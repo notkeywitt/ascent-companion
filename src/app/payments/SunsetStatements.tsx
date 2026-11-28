@@ -299,6 +299,8 @@ const validSnapRecon = () =>
 export function SunsetStatements({ embedded = false }: { embedded?: boolean } = {}) {
   const access = useAccess();
   const canOpenBill = access.can("recode");
+  // Create Bills and Link/Unlink write through "bill-manage" routes (views.ts).
+  const canManage = access.can("bill-manage");
   // Approve all posts to /api/bill-status, which rides the "bill-approve" view.
   const canApprove = access.can("bill-approve");
   const [month, setMonth] = useState<string | null>(snapMonth);
@@ -384,7 +386,7 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
 
   /** The Link button on a statement line — office/admin, once the month view is live. */
   function linkBtn(s: Statement, rc: Reconciliation, x: MatchInvoice) {
-    if (!canOpenBill || !months || !months[`${rc.month}|${rc.year}`]) return null;
+    if (!canManage || !months || !months[`${rc.month}|${rc.year}`]) return null;
     return (
       <button
         type="button"
@@ -679,7 +681,7 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
       <SunsetDuplicateScan />
 
       {/* "Create Bills" — a bill write on the same gate. */}
-      {canOpenBill && <SunsetStatementBills />}
+      {canManage && <SunsetStatementBills />}
 
       <div className="mb-4 flex items-center gap-1.5">
         {FILTERS.map((f) => (
@@ -810,7 +812,7 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
         stale={stale}
         stmtName={stmtName}
         onRemove={
-          canOpenBill
+          canManage
             ? async (l) => {
                 await fetch("/api/sunset-statement-links", {
                   method: "DELETE",

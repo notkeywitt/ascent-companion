@@ -82,6 +82,21 @@ export const isRecodeOnly = (c: LineChange) =>
   c.unitCost === undefined &&
   c.description === undefined;
 
+/**
+ * A save by a caller without "bill-manage" (a lead, views.ts): the cost code,
+ * and the description that mirrors it, never the name, quantity or cost.
+ * /api/code refuses anything else from that caller; `codingOnly` cuts a
+ * whole-bill push down to it. With no cost written, a legacy-tax draft keeps
+ * its tax and its total.
+ */
+export const isCodingOnly = (c: LineChange) =>
+  c.name === undefined && c.quantity === undefined && c.unitCost === undefined;
+export const codingOnly = (c: LineChange): LineChange => ({
+  costItemId: c.costItemId,
+  jobCostItemId: c.jobCostItemId,
+  description: c.description,
+});
+
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** A line's description mirrors its cost code: "06 10 00 - Rough Carpentry". */

@@ -4,7 +4,8 @@ import { clearJobCostCaches, updateLine } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { recordCoding } from "@/lib/usage";
 import { openJournal } from "@/lib/financialJournal";
-import { isRecodeOnly, type RecodeEntry } from "@/lib/billLineMath";
+import { isCodingOnly, isRecodeOnly, type RecodeEntry } from "@/lib/billLineMath";
+import { holdsView } from "@/lib/apiAuth";
 import { qboLock } from "@/lib/qboLock";
 import { db, ensureDb } from "@/db";
 import { savedBills } from "@/db/schema";
@@ -43,6 +44,14 @@ export async function POST(req: NextRequest) {
   const changes = (body.changes ?? []).filter(hasEdit);
   if (changes.length === 0) {
     return NextResponse.json({ error: "No line edits provided" }, { status: 400 });
+  }
+  // A lead holds this route ("recode") but not "bill-manage": cost codes only,
+  // never a line's name, quantity or cost (owner, 2026-11-28).
+  if (!changes.every(isCodingOnly) && !(await holdsView("bill-manage"))) {
+    return NextResponse.json(
+      { error: "You can change cost codes only. Ask the office to change a line's name, quantity or cost." },
+      { status: 403 },
+    );
   }
 
   if (!writesEnabled()) {

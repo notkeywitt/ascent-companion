@@ -101,6 +101,7 @@ function input(over: Partial<SaveCodingInput> = {}): SaveCodingInput {
     setCombineMsg: vi.fn(),
     setCombinePending: vi.fn(),
     lineOps: noOps(),
+    canManage: true,
     setRestoreMsg: vi.fn(),
     draftKey: "job1|2026-09",
     load: vi.fn(async () => {}),
@@ -142,6 +143,26 @@ describe("saveCoding", () => {
     expect(fetchMock.calls[2].body).toEqual({ id: "t2", hours: "2" });
     expect(fetchMock.calls[3].body).toEqual({ docId: "doc1", name: "Expense" });
     expect(fetchMock.calls[4].body).toEqual({ docId: "doc1", taxAmount: 12.5 });
+  });
+
+  it("without bill-manage (a lead) writes line coding only: no type, no tax", async () => {
+    fetchMock = fakeFetch();
+    vi.stubGlobal("fetch", fetchMock.fn);
+    await saveCoding(input({ canManage: false }));
+    expect(fetchMock.calls.map((c) => c.url)).toEqual(["/api/code", "/api/labor-review", "/api/time-entry"]);
+  });
+
+  it("without bill-manage, sends cost codes only, so a legacy-tax draft keeps its total", async () => {
+    fetchMock = fakeFetch();
+    vi.stubGlobal("fetch", fetchMock.fn);
+    const legacy = { ...data, bills: [{ ...bill, nonRecoverableTax: 80 }] } as unknown as BoardPayload;
+    await saveCoding(input({ canManage: false, data: legacy, timeStaged: new Map(), timeEdits: {} }));
+    expect(fetchMock.calls.map((c) => c.url)).toEqual(["/api/code"]);
+    const sent = (fetchMock.calls[0].body as { changes: Record<string, unknown>[] }).changes[0];
+    expect(sent).toMatchObject({ costItemId: "line1", jobCostItemId: "leafB" });
+    expect(sent).not.toHaveProperty("quantity");
+    expect(sent).not.toHaveProperty("unitCost");
+    expect(sent).not.toHaveProperty("name");
   });
 
   it("on full success drops the draft and re-reads the month", async () => {

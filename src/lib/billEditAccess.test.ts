@@ -1,8 +1,8 @@
 /**
  * The bill/invoice editing policy, as a test. Office and admin may edit a bill
- * or an invoice anywhere (owner, 2026-09-09). Leads may too, through the Jobs
- * Hub's Tracking sheet — its routes only, never the generic gateway (owner,
- * 2026-11-03).
+ * or an invoice anywhere (owner, 2026-09-09). Leads may view bills and re-code
+ * lines through the Jobs Hub's Tracking sheet — never the heavy bill writes
+ * ("bill-manage", 2026-11-28), never the generic gateway.
  *
  * Two independent gates have to agree, so both are asserted here:
  *   1. the generic Pave gateway's per-role mutation allowlist, and
@@ -25,27 +25,14 @@ const DOC_MUTATIONS = [
 ];
 
 /**
- * The write routes a lead reaches through the Jobs Hub's tabs (owner,
- * 2026-11-03): Tracking sheet ("recode"), Job Details ("clients") and
- * Specifications ("specs"). Still off field.
+ * The routes a lead reaches through the Jobs Hub's tabs (owner, 2026-11-03):
+ * Tracking sheet ("recode"), Job Details ("clients") and Specifications
+ * ("specs"). Since 2026-11-28 Tracking sheet is view + line coding only.
+ * Still off field.
  */
 const LEAD_WRITE_ROUTES = [
-  "/api/add-bill",
-  "/api/add-line",
-  "/api/combine-lines",
-  "/api/delete-line",
   "/api/code",
   "/api/coding-draft",
-  "/api/bill-fields",
-  "/api/bill-number",
-  "/api/bill-issuedate",
-  "/api/bill-duedate",
-  "/api/bill-tax",
-  "/api/buyback",
-  "/api/reassign-job",
-  "/api/change-vendor",
-  "/api/bill-void",
-  "/api/uncaptured",
   "/api/trackingsheet",
   "/api/clients",
   // A live updateCostItem on a budget line (Specifications, 2026-09-29).
@@ -54,8 +41,36 @@ const LEAD_WRITE_ROUTES = [
   "/api/coding-queue",
 ];
 
+/** The heavy bill/invoice writes: "bill-manage", office/admin only (2026-11-28). */
+const BILL_MANAGE_ROUTES = [
+  "/add-bill",
+  "/api/add-bill",
+  "/api/bill-void",
+  "/api/delete-line",
+  "/api/add-line",
+  "/api/combine-lines",
+  "/api/split-bill",
+  "/api/reassign-job",
+  "/api/change-vendor",
+  "/api/invoice-draft",
+  "/api/deposits",
+  "/api/deposits/apply",
+  "/api/uncaptured",
+  "/api/bill-number",
+  "/api/bill-issuedate",
+  "/api/bill-duedate",
+  "/api/bill-tax",
+  "/api/bill-fields",
+  "/api/buyback",
+  "/api/document-access",
+  "/api/sunset-expense",
+  "/api/sunset-statement-bills",
+  "/api/sunset-statement-links",
+];
+
 /** The write routes that stay office/admin only. */
 const OFFICE_WRITE_ROUTES = [
+  ...BILL_MANAGE_ROUTES,
   // Approving a bill can push it to QuickBooks.
   "/api/bill-status",
   "/api/email",

@@ -20,7 +20,7 @@ import {
   StatementBlock,
 } from "@/components/ui";
 import { TrackingSheetSyncFor } from "@/components/TrackingSheetSync";
-import { billLineMath, recodeLog } from "@/lib/billLineMath";
+import { billLineMath, codingOnly, recodeLog } from "@/lib/billLineMath";
 import { billingMonths, issueDateFor, monthLabel } from "@/lib/billingMonths";
 import { buildCombine, postCombine, type CombineRequest } from "@/lib/combineLines";
 import {
@@ -43,6 +43,7 @@ import { isTaxRecoverable, SALES_TAX_LINE_NAME, splitSalesTax } from "@/lib/sale
 import { money } from "@/lib/money";
 import { postSplitBill } from "@/lib/splitBillClient";
 import { hubHref } from "@/lib/hubUrl";
+import { useAccess } from "@/components/AccessProvider";
 
 interface Line {
   id: string;
@@ -198,6 +199,8 @@ export function BillView({
 }) {
   const search = useSearchParams();
   const router = useRouter();
+  // Heavy bill writes (views.ts "bill-manage"); a lead codes lines only.
+  const canManage = useAccess().can("bill-manage");
   // Bill moves run in the background, owned by the root layout — see BillMove.tsx.
   const { start: startBillMove } = useBillMove();
   // The link that opened this page usually carries ?jobId, but some review /
@@ -1035,7 +1038,7 @@ export function BillView({
         const res = await fetch("/api/code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ changes: allLineChanges, docId, codingLog }),
+          body: JSON.stringify({ changes: canManage ? allLineChanges : allLineChanges.map(codingOnly), docId, codingLog }),
         });
         const json = await res.json();
         if (!res.ok) {
@@ -1057,7 +1060,7 @@ export function BillView({
       //    so a non-draft bill has nothing to re-tax — and on a bill already in
       //    QuickBooks this write is refused (src/lib/qboLock.ts), which would
       //    report a failure for a re-code that landed.
-      if (taxChanged || (needsTaxMigration && linesEditable)) {
+      if (canManage && (taxChanged || (needsTaxMigration && linesEditable))) {
         const res = await fetch("/api/bill-tax", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1329,7 +1332,7 @@ export function BillView({
     jobId,
     c,
     writes,
-
+    manage: canManage,
     codeOptions: budget,
     leafOf: (l) => picked[l.id] ?? lineById(l.id)?.jobCostItem?.id ?? "",
     codeOf: (l) =>
@@ -1608,6 +1611,7 @@ export function BillView({
                       <button
                         key={t}
                         type="button"
+                        disabled={!canManage}
                         onClick={() => {
                           // "On" trusts either field, so a tap on it still writes when the two disagree.
                           if (!on || header?.name !== t || (header?.qboDocumentType ?? "bill") !== qbo) {
