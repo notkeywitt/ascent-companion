@@ -1,5 +1,11 @@
 [
  {
+  "sha": "7a9bdbd7",
+  "date": "2026-11-28T13:31:53-08:00",
+  "title": "close dev auth fail-open in production, gate /api/admin, fix /api/code lock and partial saves",
+  "plain": "A bill is no longer approved when its coding did not fully save, and a coding save that partly fails now says which lines failed."
+ },
+ {
   "sha": "cfb6c63b",
   "date": "2026-11-28T06:07:36Z",
   "title": "hub icon row at the top of the phone drawer",
