@@ -75,7 +75,9 @@ export default auth(async (req) => {
     return allowed.has(viewId) ? NextResponse.next() : forbidden();
   }
 
-  // 2. No sign-in method configured at all => open (local dev), no gating.
+  // 2. No sign-in method configured at all => open, no gating — but ONLY under
+  // `next dev`. noAuthConfigured() is false in production whatever the env
+  // says, so a deployment that lost its Google config falls to /login below.
   //
   // The shared-password fallback that used to sit here was retired 2026-09-14
   // (finding M-3). It carried no identity or role, so it could only ever reach

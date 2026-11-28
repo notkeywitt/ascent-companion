@@ -719,11 +719,19 @@ export function BillView({
           picked,
           budget,
         );
-        await fetch("/api/code", {
+        const codeRes = await fetch("/api/code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ changes, docId, codingLog }),
         });
+        const codeJson = await codeRes.json().catch(() => ({}));
+        // Do not approve a bill whose coding did not fully save: approving can
+        // push it to QuickBooks, which then locks the lines that failed.
+        if (!codeRes.ok || codeJson.ok === false) {
+          setHeader((h) => (h ? { ...h, status: prev } : h));
+          setSaveMsg(codeJson.error ?? "Coding did not save, so the bill was not approved.");
+          return;
+        }
       }
       // 2. Approve (moves out of draft; description is now locked).
       const res = await fetch("/api/bill-status", {
