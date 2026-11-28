@@ -101,6 +101,22 @@ describe("routes closed on 2026-11-24", () => {
     }
   });
 
+  it("puts every /api/admin route on a view, admin-only unless it is Notices", () => {
+    for (const r of ROUTES.filter((r) => r.startsWith("/api/admin/"))) {
+      const id = viewIdForPath(r);
+      expect(id, r).toBeTruthy();
+      if (id !== "notices") expect(ROLE_VIEWS.office, r).not.toContain(id);
+    }
+    expect(viewIdForPath("/api/admin/new-console")).toBe("admin");
+  });
+
+  it("opens only the agent subpaths of invoice review, never the month itself", () => {
+    for (const p of ["/api/invoice-review/agent", "/api/invoice-review/agent/progress", "/api/invoice-review/agent/requests", "/api/invoice-review/agent/research"]) {
+      expect(isPublicPath(p), p).toBe(true);
+    }
+    expect(isPublicPath("/api/invoice-review")).toBe(false);
+  });
+
   it("keeps the bill page's look-alikes on their own gates", () => {
     expect(viewIdForPath("/api/bill-status")).toBe("bill-approve");
     expect(viewIdForPath("/api/bill-search")).not.toBe("recode");

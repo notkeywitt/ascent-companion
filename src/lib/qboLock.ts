@@ -43,7 +43,29 @@
  */
 import { NextResponse } from "next/server";
 
-import { pave, type PaveConfig } from "@/lib/jobtread";
+import { pageAll, pave, type PaveConfig } from "@/lib/jobtread";
+
+/**
+ * The ids in `costItemIds` that are NOT lines of document `docId`, or null when
+ * the lines could not be read. A save names one bill; the lock checks that
+ * bill, so every line it writes must sit on it.
+ */
+export async function linesOffDocument(cfg: PaveConfig, docId: string, costItemIds: string[]): Promise<string[] | null> {
+  const ids = [...new Set(costItemIds)];
+  try {
+    const rows = await pageAll<{ id: string }>(cfg, {
+      label: "document.costItems (lines on this bill)",
+      query: (args) => ({
+        document: { $: { id: docId }, costItems: { $: { where: ["id", "in", ids], ...args }, nextPage: {}, nodes: { id: {} } } },
+      }),
+      pick: (r) => r?.document?.costItems,
+    });
+    const on = new Set(rows.map((r) => r.id));
+    return ids.filter((id) => !on.has(id));
+  } catch {
+    return null;
+  }
+}
 
 /** Name the document either directly, or by any ONE of its lines. */
 export interface BillRef {
