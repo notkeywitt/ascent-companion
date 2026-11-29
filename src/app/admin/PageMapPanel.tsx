@@ -40,6 +40,29 @@ const MAP = raw as {
 };
 
 
+/** Plain names for pages that have no menu row and share a gate with other pages. */
+const PAGE_NAMES: Record<string, string> = {
+  "/add-bill": "Add Bill",
+  "/admin/activity": "Activity Log",
+  "/art/cloud": "Art: Cloud",
+  "/art/fingerprints": "Art: Fingerprints",
+  "/art/flock": "Art: Flock",
+  "/art/river": "Art: River",
+  "/art/rose": "Art: Rose",
+  "/art/weave": "Art: Weave",
+  "/art/words": "Art: Words",
+  "/attention": "Needs Attention",
+  "/bill/[docId]": "Bill Detail",
+  "/job-board/[id]": "Job Board Detail",
+  "/jobs-hub/[...path]": "Jobs Hub Subpage",
+  "/leads/research/[id]": "Lead Research",
+  "/login": "Sign In",
+  "/notices": "Notices",
+  "/privacy": "Privacy Policy",
+  "/tool-tracker": "Tool Scanner",
+  "/widget": "Widget",
+};
+
 const ROLE_LETTER: Record<Role, string> = { admin: "A", office: "O", lead: "L", field: "F" };
 const ROLE_NAME: Record<Role, string> = { admin: "Admin", office: "Office", lead: "Lead", field: "Field" };
 const OUTSIDE = "outside";
@@ -80,6 +103,7 @@ function build(): { rows: Row[]; wsIndex: Map<string, number> } {
     const viaView = view ? viewTab.get(view) : undefined;
     const placed = own ?? viaView;
     const label =
+      PAGE_NAMES[p.route] ??
       own?.tab.label ??
       otherTab.get(p.route)?.label ??
       VIEWS.find((v) => v.id === view)?.label ??
