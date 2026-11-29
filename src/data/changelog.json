@@ -1,5 +1,11 @@
 [
  {
+  "sha": "fe11149a",
+  "date": "2026-11-29T19:11:35Z",
+  "title": "plain names for 19 pages on the page map",
+  "plain": "The Page Map shows plain names like Sign In, Add Bill and Needs Attention instead of raw page addresses."
+ },
+ {
   "sha": "d923dd58",
   "date": "2026-11-29T19:00:49Z",
   "title": "plain-language wording on the page map",
