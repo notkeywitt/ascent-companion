@@ -145,6 +145,10 @@
    "file": "src/app/expenditure-history/page.tsx"
   },
   {
+   "route": "/handbook",
+   "file": "src/app/handbook/page.tsx"
+  },
+  {
    "route": "/help",
    "file": "src/app/help/page.tsx"
   },
@@ -281,6 +285,10 @@
    "file": "src/app/schedule/page.tsx"
   },
   {
+   "route": "/sops",
+   "file": "src/app/sops/page.tsx"
+  },
+  {
    "route": "/specs",
    "file": "src/app/specs/page.tsx"
   },
@@ -412,7 +420,47 @@
   },
   {
    "from": "/",
+   "to": "/admin",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/admin/activity",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/admin/copy",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/admin/skins",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/ai-cost",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/ai-scripts",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/art",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/art/flock",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/ascentbot",
    "kind": "link"
   },
   {
@@ -427,12 +475,32 @@
   },
   {
    "from": "/",
+   "to": "/bills",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/employee-time",
    "kind": "link"
   },
   {
    "from": "/",
+   "to": "/employees",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/expenditure-history",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/help",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/historical-cost",
    "kind": "link"
   },
   {
@@ -452,12 +520,27 @@
   },
   {
    "from": "/",
+   "to": "/journal",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/labor-rates",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/leads",
    "kind": "link"
   },
   {
    "from": "/",
    "to": "/login",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/logs",
    "kind": "link"
   },
   {
@@ -487,7 +570,17 @@
   },
   {
    "from": "/",
+   "to": "/onboarding/office",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/payments",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/payroll",
    "kind": "link"
   },
   {
@@ -503,6 +596,11 @@
   {
    "from": "/",
    "to": "/schedule",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/theme",
    "kind": "link"
   },
   {

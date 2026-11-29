@@ -438,6 +438,10 @@ export const VIEWS: ViewDef[] = [
   // Company renewals calendar — companion DB only (company_details key "renewals").
   { id: "renewals", label: "Renewals", group: "Office", paths: ["/renewals", "/api/renewals"] },
   { id: "roadmap", label: "Roadmap", group: "Office", paths: ["/roadmap", "/api/roadmap"] },
+  // SOPs and the Employee Handbook (2026-11-29): office + admin by default.
+  // /api/sops is the SOP WRITE (companion DB), so it rides the page's gate.
+  { id: "sops", label: "SOPs", group: "Office", paths: ["/sops", "/api/sops"] },
+  { id: "handbook", label: "Employee Handbook", group: "Office", paths: ["/handbook"] },
   // Weekly Summary — the office's weekly email to Casey and Ty, read from the
   // files the /weekly-summary skill commits. No API route; office + admin by default.
   { id: "weekly-summary", label: "Weekly Summary", group: "Office", paths: ["/weekly-summary"] },
