@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { randomPick } from "./saver";
+import { randomPick, rollingStart } from "./saver";
 import { ART_PRESETS } from "./scheme";
 
 describe("randomPick", () => {
@@ -13,5 +13,11 @@ describe("randomPick", () => {
       else expect(["job", "vendor", "division", "type"]).toContain(p.by);
       expect(ART_PRESETS.map((x) => x.id)).toContain(p.preset);
     }
+  });
+});
+
+describe("rollingStart", () => {
+  it("is 12 months before today", () => {
+    expect(rollingStart(new Date("2026-11-29T15:00:00Z"))).toBe("2025-11-29");
   });
 });

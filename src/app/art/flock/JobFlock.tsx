@@ -381,7 +381,7 @@ export function JobFlock() {
             />
             <p className="text-xs text-neutral-500">
               After five minutes with no mouse or keyboard, the app shows a Job Flock with a random data set, grouping
-              and colours, running the year. The pointer still scatters the birds; a click or a key closes it.
+              and colours, running the last 12 months. The pointer still scatters the birds; a click or a key closes it.
             </p>
           </section>
         </div>

@@ -37,6 +37,13 @@ export function isDesktop(): boolean {
   );
 }
 
+/** The saver's window starts 12 months before today, "YYYY-MM-DD" (UTC). */
+export function rollingStart(now: Date = new Date()): string {
+  const d = new Date(now);
+  d.setUTCFullYear(d.getUTCFullYear() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 export interface SaverPick {
   set: Extract<CloudSetId, "bills" | "labor">;
   by: "job" | "vendor" | "division" | "type" | "person";

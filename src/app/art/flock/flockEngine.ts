@@ -192,8 +192,9 @@ export class FlockEngine {
   private gsy = new Float32Array(0);
 
   /** New rows or a new grouping. Same rows re-group the birds in place. */
-  setData(set: CloudSetId, rows: unknown[], by: FlockBy) {
-    const items = flockItems(set, rows, by);
+  setData(set: CloudSetId, rows: unknown[], by: FlockBy, since = "") {
+    // `since` ("YYYY-MM-DD") keeps only rows dated on or after it.
+    const items = flockItems(set, rows, by).filter((i) => !since || (i.date && i.date >= since));
     this.setup = flockSetup(items);
     if (this.rows !== rows) {
       this.clock = yearClock(items);
