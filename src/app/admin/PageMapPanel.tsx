@@ -51,15 +51,12 @@ const PAGE_NAMES: Record<string, string> = {
   "/art/rose": "Art: Rose",
   "/art/weave": "Art: Weave",
   "/art/words": "Art: Words",
-  "/attention": "Needs Attention",
   "/bill/[docId]": "Bill Detail",
   "/job-board/[id]": "Job Board Detail",
   "/jobs-hub/[...path]": "Jobs Hub Subpage",
-  "/leads/research/[id]": "Lead Research",
+  "/leads/research/[id]": "Property Research",
   "/login": "Sign In",
-  "/notices": "Notices",
   "/privacy": "Privacy Policy",
-  "/tool-tracker": "Tool Scanner",
   "/widget": "Widget",
 };
 
