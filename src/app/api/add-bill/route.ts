@@ -41,6 +41,7 @@ import {
 import { readBillingMonthOverride } from "@/lib/billingMonth";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { openJournal } from "@/lib/financialJournal";
+import { qboLock } from "@/lib/qboLock";
 import { callAppsScriptOrThrow, kickJtSync } from "@/lib/appsScript";
 import { setVendorBillType } from "@/lib/clientDirectory";
 import { qboLock } from "@/lib/qboLock";
@@ -900,6 +901,10 @@ export async function POST(req: NextRequest) {
               `revise it there.`;
         return NextResponse.json({ error: why }, { status: 409 });
       }
+      // A draft/pending bill can still be in QuickBooks (pending is pushed on
+      // approve), and a replace rewrites its lines — src/lib/qboLock.ts.
+      const locked = await qboLock(cfg, { docId: existing });
+      if (locked) return locked;
 
       // The scans this upload supersedes, read BEFORE anything is written: pdfs
       // and photos of the invoice. Their ids are the before-image of a delete,

@@ -13,7 +13,7 @@
  * Server-only (imports the DB + the grant-holding jobtread lib). Never import
  * into a client component.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, like, lt, or } from "drizzle-orm";
 
 import { db, ensureDb } from "@/db";
 import { leaveBalances, leaveImportAliases, leavePolicies, leaveRequests, leaveTransactions } from "@/db/schema";
@@ -478,16 +478,16 @@ export async function recordAdjustment(opts: {
 }
 
 // ── Sync / retry (reconciliation) ─────────────────────────────────────────────
-/** Approved leave requests that never made it to JobTread (jtEntryId blank).
- *  Enriched with the employee name (best-effort). */
+/** Approved leave requests that never made it to JobTread: `jtEntryId` blank,
+ *  or an EXPIRED post claim (a post that died part-way). An ACTIVE claim is
+ *  left out — that post is still running. Enriched with the employee name
+ *  (best-effort). */
 export async function listUnsyncedLeave(): Promise<Array<Record<string, unknown>>> {
   await ensureDb();
   const rows = (await db
     .select()
     .from(leaveRequests)
-    .where(and(eq(leaveRequests.status, "approved"), eq(leaveRequests.jtEntryId, "")))) as Array<
-    Record<string, unknown>
-  >;
+    .where(and(eq(leaveRequests.status, "approved"), claimable()))) as Array<Record<string, unknown>>;
   let roster: RosterEmployee[] = [];
   try {
     roster = await fetchRoster();
@@ -496,7 +496,13 @@ export async function listUnsyncedLeave(): Promise<Array<Record<string, unknown>
   }
   const nameById = new Map(roster.map((r) => [r.employeeId, r.name]));
   return rows
-    .map((r) => ({ ...r, name: nameById.get(String(r.employeeId)) ?? "" }) as Record<string, unknown>)
+    .map(
+      (r): Record<string, unknown> => ({
+        ...r,
+        jtEntryId: realEntryId(String(r.jtEntryId ?? "")), // an expired claim reads as not posted
+        name: nameById.get(String(r.employeeId)) ?? "",
+      }),
+    )
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
@@ -522,31 +528,127 @@ export async function retryLeavePost(
   }>;
   if (!req) return { ok: false, error: "Request not found." };
   if (req.status !== "approved") return { ok: false, error: `Request is ${req.status}, not approved.` };
-  if (req.jtEntryId) return { ok: true, jtPosted: true, jtStatus: "already posted" };
+  if (leavePostState(req.jtEntryId) === "posted") return { ok: true, jtPosted: true, jtStatus: "already posted" };
+  // An active claim is refused; an expired one (process died mid-post) is taken over.
+  const token = await claimLeavePost(req.id);
+  if (!token) return { ok: false, error: POST_IN_PROGRESS };
 
-  let payType = "";
-  if (writesEnabled()) {
+  const post = await postClaimedLeave(req, token, async () => {
+    if (!writesEnabled()) return "";
     const roster = await fetchRoster().catch(() => [] as RosterEmployee[]);
     const emp = roster.find((e) => e.employeeId === req.employeeId);
-    payType = (emp?.leavePayType || getLeaveConfig().payType || "").trim();
-  }
-  const post = await postApprovedLeaveToJobTread(req, payType);
-  if (post.jtEntryId) {
-    const now = new Date().toISOString();
-    await db.update(leaveRequests).set({ jtEntryId: post.jtEntryId, updatedAt: now }).where(eq(leaveRequests.id, req.id));
-    await db
-      .update(leaveTransactions)
-      .set({ jtEntryId: post.jtEntryId })
-      .where(
-        and(
-          eq(leaveTransactions.employeeId, req.employeeId),
-          eq(leaveTransactions.leaveType, req.leaveType),
-          eq(leaveTransactions.kind, "taken"),
-          eq(leaveTransactions.note, `request #${req.id}`),
-        ),
-      );
-  }
+    return (emp?.leavePayType || getLeaveConfig().payType || "").trim();
+  });
   return { ok: true, jtPosted: !!post.jtEntryId, jtStatus: post.jtStatus, jtError: post.jtError };
+}
+
+// ── The post claim ────────────────────────────────────────────────────────────
+// Approve, repost and the time-sync retry can all post the same request to
+// JobTread. Two taps, or a tap racing the retry, used to post it twice (and two
+// approves wrote two "taken" rows). So a post first CLAIMS the request with one
+// conditional UPDATE: `jtEntryId` is set to a claim token only where it is still
+// blank, or holds an EXPIRED token. One caller wins; the others are refused.
+// The claim is released to the real entry id on success, or back to "" when
+// the post fails.
+//
+// The token carries its own start time — `claim:<ISO instant>` — so whether a
+// claim is ACTIVE or EXPIRED is read from the token alone, in SQL (ISO strings
+// compare in time order) and in leavePostState below.
+const CLAIM_PREFIX = "claim:";
+// ponytail: time-based expiry. A process killed after JobTread created the
+// entry but before it was recorded can still double-post on takeover; a
+// JobTread lookup by the entry note would close that.
+export const CLAIM_STALE_MS = 10 * 60_000;
+const POST_IN_PROGRESS = "A JobTread post for this request is already in progress. Refresh in a minute.";
+
+/** A fresh claim token, stamped with when it was taken. */
+function newClaimToken(now = new Date()): string {
+  return CLAIM_PREFIX + now.toISOString();
+}
+
+/**
+ * What a request's `jtEntryId` says about its JobTread post:
+ *   "unposted"       blank — never posted, or a failed post released its claim
+ *   "active-claim"   a post is running now; leave it alone
+ *   "expired-claim"  a post started and never finished; treat as not posted
+ *   "posted"         a real JobTread time entry id
+ * A claim token whose time cannot be read counts as expired.
+ */
+export function leavePostState(
+  jtEntryId: string,
+  now = Date.now(),
+): "unposted" | "active-claim" | "expired-claim" | "posted" {
+  if (!jtEntryId) return "unposted";
+  if (!jtEntryId.startsWith(CLAIM_PREFIX)) return "posted";
+  const at = Date.parse(jtEntryId.slice(CLAIM_PREFIX.length));
+  return Number.isFinite(at) && now - at < CLAIM_STALE_MS ? "active-claim" : "expired-claim";
+}
+
+/** The real JobTread entry id, or "" for blank and for any claim token. */
+function realEntryId(jtEntryId: string): string {
+  return leavePostState(jtEntryId) === "posted" ? jtEntryId : "";
+}
+
+/** SQL: `jtEntryId` is blank, or holds an expired claim token. */
+function claimable(now = new Date()) {
+  const expiredBefore = newClaimToken(new Date(now.getTime() - CLAIM_STALE_MS));
+  return or(
+    eq(leaveRequests.jtEntryId, ""),
+    and(like(leaveRequests.jtEntryId, `${CLAIM_PREFIX}%`), lt(leaveRequests.jtEntryId, expiredBefore)),
+  );
+}
+
+/** Claim an APPROVED request for posting. The token when this caller won it, else null. */
+async function claimLeavePost(id: number): Promise<string | null> {
+  const now = new Date();
+  const token = newClaimToken(now);
+  const won = (await db
+    .update(leaveRequests)
+    .set({ jtEntryId: token, updatedAt: now.toISOString() })
+    .where(and(eq(leaveRequests.id, id), eq(leaveRequests.status, "approved"), claimable(now)))
+    .returning({ id: leaveRequests.id })) as Array<{ id: number }>;
+  return won.length > 0 ? token : null;
+}
+
+/**
+ * Post a CLAIMED request and release the claim: to the new entry id (stamped on
+ * the request and its "taken" ledger row), or back to "" when nothing posted.
+ * A throw releases the claim too, so the request can be retried. The release
+ * matches THIS caller's token only, so a claim taken over after expiry is never
+ * released by the caller it replaced.
+ */
+async function postClaimedLeave(
+  req: { id: number; employeeId: string; jtUserId: string; leaveType: string; startDate: string; hours: string },
+  token: string,
+  payType: () => Promise<string>,
+  takenId?: number,
+): Promise<{ jtEntryId: string; jtStatus: string; jtError?: string }> {
+  let jtEntryId = "";
+  try {
+    const post = await postApprovedLeaveToJobTread(req, await payType());
+    jtEntryId = post.jtEntryId;
+    if (jtEntryId) {
+      await db
+        .update(leaveTransactions)
+        .set({ jtEntryId })
+        .where(
+          takenId !== undefined
+            ? eq(leaveTransactions.id, takenId)
+            : and(
+                eq(leaveTransactions.employeeId, req.employeeId),
+                eq(leaveTransactions.leaveType, req.leaveType),
+                eq(leaveTransactions.kind, "taken"),
+                eq(leaveTransactions.note, `request #${req.id}`),
+              ),
+        );
+    }
+    return post;
+  } finally {
+    await db
+      .update(leaveRequests)
+      .set({ jtEntryId, updatedAt: new Date().toISOString() })
+      .where(and(eq(leaveRequests.id, req.id), eq(leaveRequests.jtEntryId, token)));
+  }
 }
 
 export async function listBalances(): Promise<Array<Record<string, unknown>>> {
@@ -771,6 +873,8 @@ export async function listRequests(filter: {
   return rows
     .filter((r) => (filter.employeeId ? r.employeeId === filter.employeeId : true))
     .filter((r) => (filter.status ? r.status === filter.status : true))
+    // A claim token is not a JobTread entry; don't show it as "posted".
+    .map((r): Record<string, unknown> => ({ ...r, jtEntryId: realEntryId(String(r.jtEntryId ?? "")) }))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
@@ -867,55 +971,70 @@ export async function decideLeaveRequest(opts: {
   if (!req) return { ok: false, error: "Request not found." };
   if (req.status !== "pending") return { ok: false, error: `Request already ${req.status}.` };
 
+  // The decision is a CLAIM: one conditional UPDATE moves the request off
+  // "pending". A second approve (double tap, two office screens) matches no row
+  // and is refused, so it never writes a second "taken" row or a second post.
   const now = new Date().toISOString();
+  const pending = and(eq(leaveRequests.id, opts.id), eq(leaveRequests.status, "pending"));
+  const decided = { decidedBy: opts.actor, decidedAt: now, updatedAt: now };
   if (!opts.approve) {
-    await db
+    const won = (await db
       .update(leaveRequests)
-      .set({ status: "denied", decidedBy: opts.actor, decidedAt: now, updatedAt: now })
-      .where(eq(leaveRequests.id, opts.id));
+      .set({ status: "denied", ...decided })
+      .where(pending)
+      .returning({ id: leaveRequests.id })) as Array<{ id: number }>;
+    if (!won.length) return { ok: false, error: "Request was already decided." };
     return { ok: true, jtPosted: false, jtEntryId: "", jtStatus: "" };
   }
+  const token = newClaimToken();
+  const won = (await db
+    .update(leaveRequests)
+    .set({ status: "approved", ...decided, jtEntryId: token })
+    .where(pending)
+    .returning({ id: leaveRequests.id })) as Array<{ id: number }>;
+  if (!won.length) return { ok: false, error: "Request was already decided." };
 
   // Record the "taken" ledger row + rebuild the balance FIRST — the companion
   // balance is the truth for PTO/sick and must not depend on the JobTread post.
+  // If that fails, the claim is undone: the request goes back to pending.
   const hours = Number(req.hours) || 0;
-  const [taken] = (await db
-    .insert(leaveTransactions)
-    .values({
-      employeeId: req.employeeId,
-      leaveType: req.leaveType,
-      kind: "taken",
-      hours: String(round2(-Math.abs(hours))), // stored negative
-      period: "",
-      note: `request #${req.id}`,
-      createdBy: opts.actor,
-      createdAt: now,
-    })
-    .returning()) as Array<{ id: number }>;
-  await recomputeBalance(req.employeeId, req.leaveType as LeaveType, req.jtUserId);
-
-  // Resolve the pay type (per-employee → by-leave-type default → org fallback).
-  // Only needed when a JobTread post will actually be attempted.
-  const payType = writesEnabled()
-    ? await resolveLeavePayType(req.employeeId, req.leaveType as LeaveType)
-    : "";
+  let takenId: number | undefined;
+  try {
+    const [taken] = (await db
+      .insert(leaveTransactions)
+      .values({
+        employeeId: req.employeeId,
+        leaveType: req.leaveType,
+        kind: "taken",
+        hours: String(round2(-Math.abs(hours))), // stored negative
+        period: "",
+        note: `request #${req.id}`,
+        createdBy: opts.actor,
+        createdAt: now,
+      })
+      .returning()) as Array<{ id: number }>;
+    takenId = taken.id;
+    await recomputeBalance(req.employeeId, req.leaveType as LeaveType, req.jtUserId);
+  } catch (e) {
+    if (takenId !== undefined) await db.delete(leaveTransactions).where(eq(leaveTransactions.id, takenId));
+    await db
+      .update(leaveRequests)
+      .set({ status: "pending", decidedBy: "", decidedAt: "", jtEntryId: "", updatedAt: new Date().toISOString() })
+      .where(and(eq(leaveRequests.id, opts.id), eq(leaveRequests.jtEntryId, token)));
+    await recomputeBalance(req.employeeId, req.leaveType as LeaveType, req.jtUserId).catch(() => {});
+    throw e;
+  }
 
   // Then post to JobTread (gated + configured). A failure never unwinds the
-  // approval — it's surfaced so the office can retry the post later.
-  const post = await postApprovedLeaveToJobTread(req, payType);
-  if (post.jtEntryId) {
-    await db.update(leaveTransactions).set({ jtEntryId: post.jtEntryId }).where(eq(leaveTransactions.id, taken.id));
-  }
-  await db
-    .update(leaveRequests)
-    .set({
-      status: "approved",
-      decidedBy: opts.actor,
-      decidedAt: now,
-      updatedAt: now,
-      jtEntryId: post.jtEntryId,
-    })
-    .where(eq(leaveRequests.id, opts.id));
+  // approval — it's surfaced so the office can retry the post later. The pay
+  // type (per-employee → by-leave-type default → org fallback) is only read
+  // when a JobTread post will actually be attempted.
+  const post = await postClaimedLeave(
+    req,
+    token,
+    async () => (writesEnabled() ? resolveLeavePayType(req.employeeId, req.leaveType as LeaveType) : ""),
+    takenId,
+  );
 
   return { ok: true, jtPosted: !!post.jtEntryId, jtEntryId: post.jtEntryId, jtStatus: post.jtStatus, jtError: post.jtError };
 }
@@ -949,27 +1068,14 @@ export async function repostLeaveRequest(opts: {
   if (req.status !== "approved") {
     return { ok: false, error: `Only approved requests can be posted (this one is ${req.status}).` };
   }
-  if (req.jtEntryId) return { ok: false, error: "Already posted to JobTread." };
+  if (leavePostState(req.jtEntryId) === "posted") return { ok: false, error: "Already posted to JobTread." };
+  // An active claim is refused; an expired one (process died mid-post) is taken over.
+  const token = await claimLeavePost(req.id);
+  if (!token) return { ok: false, error: POST_IN_PROGRESS };
 
-  const payType = writesEnabled()
-    ? await resolveLeavePayType(req.employeeId, req.leaveType as LeaveType)
-    : "";
-  const post = await postApprovedLeaveToJobTread(req, payType);
-  if (post.jtEntryId) {
-    const now = new Date().toISOString();
-    await db.update(leaveRequests).set({ jtEntryId: post.jtEntryId, updatedAt: now }).where(eq(leaveRequests.id, req.id));
-    await db
-      .update(leaveTransactions)
-      .set({ jtEntryId: post.jtEntryId })
-      .where(
-        and(
-          eq(leaveTransactions.employeeId, req.employeeId),
-          eq(leaveTransactions.leaveType, req.leaveType),
-          eq(leaveTransactions.kind, "taken"),
-          eq(leaveTransactions.note, `request #${req.id}`),
-        ),
-      );
-  }
+  const post = await postClaimedLeave(req, token, async () =>
+    writesEnabled() ? resolveLeavePayType(req.employeeId, req.leaveType as LeaveType) : "",
+  );
   return { ok: true, jtPosted: !!post.jtEntryId, jtEntryId: post.jtEntryId, jtStatus: post.jtStatus, jtError: post.jtError };
 }
 
@@ -999,16 +1105,21 @@ export async function deleteLeaveRequest(opts: {
     jtEntryId: string;
   }>;
   if (!req) return { ok: false, error: "Request not found." };
+  // A post running now must finish first. An expired claim never recorded a
+  // JobTread entry, so it is treated as not posted: there is no id to delete.
+  const postState = leavePostState(req.jtEntryId);
+  if (postState === "active-claim") return { ok: false, error: POST_IN_PROGRESS };
+  const jtEntryId = postState === "posted" ? req.jtEntryId : "";
 
   // 1) JobTread first — if this fails, bail before touching anything local so a
   //    live time entry is never left orphaned.
   let jtDeleted = false;
-  if (req.jtEntryId) {
+  if (jtEntryId) {
     if (!hasGrant()) {
       return { ok: false, error: "No JobTread grant configured — cannot delete the linked time entry." };
     }
     try {
-      await deleteTimeEntry(getPaveConfig(), req.jtEntryId);
+      await deleteTimeEntry(getPaveConfig(), jtEntryId);
       jtDeleted = true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Unknown error";

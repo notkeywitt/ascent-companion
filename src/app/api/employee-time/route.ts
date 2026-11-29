@@ -15,6 +15,7 @@ import { callAppsScript } from "@/lib/appsScript";
 import { openJournal } from "@/lib/financialJournal";
 import { resolveJtUserLink } from "@/lib/jtUserLink";
 import { resolveTimeIdentity } from "@/lib/actingAs";
+import { logName } from "@/lib/timeSubject";
 import { rosterForRole } from "@/lib/payRates";
 
 /**
@@ -296,7 +297,7 @@ export async function POST(req: NextRequest) {
       // The row is about the subject; `loggedBy` below is who really filed it.
       // An admin logging Dan's Tuesday writes Dan's name and email here and
       // their own in Logged By, so the sheet never claims Dan did it himself.
-      employee: acting ? who.identity.name : (body.employee ?? ""),
+      employee: logName(who.identity, body.employee, session?.user?.name, email),
       employeeEmail: acting ? who.identity.subjectEmail : email,
       jtUserId: userId,
       jobLabel: body.jobLabel ?? "",

@@ -81,10 +81,6 @@
    "file": "src/app/ascentbot/page.tsx"
   },
   {
-   "route": "/attention",
-   "file": "src/app/attention/page.tsx"
-  },
-  {
    "route": "/bill-clone",
    "file": "src/app/bill-clone/page.tsx"
   },
@@ -143,6 +139,10 @@
   {
    "route": "/expenditure-history",
    "file": "src/app/expenditure-history/page.tsx"
+  },
+  {
+   "route": "/handbook",
+   "file": "src/app/handbook/page.tsx"
   },
   {
    "route": "/help",
@@ -225,10 +225,6 @@
    "file": "src/app/mileage-tracker/page.tsx"
   },
   {
-   "route": "/notices",
-   "file": "src/app/notices/page.tsx"
-  },
-  {
    "route": "/office",
    "file": "src/app/office/page.tsx"
   },
@@ -281,6 +277,10 @@
    "file": "src/app/schedule/page.tsx"
   },
   {
+   "route": "/sops",
+   "file": "src/app/sops/page.tsx"
+  },
+  {
    "route": "/specs",
    "file": "src/app/specs/page.tsx"
   },
@@ -299,10 +299,6 @@
   {
    "route": "/tool-schedule/edit",
    "file": "src/app/tool-schedule/edit/page.tsx"
-  },
-  {
-   "route": "/tool-tracker",
-   "file": "src/app/tool-tracker/page.tsx"
   },
   {
    "route": "/tools",
@@ -339,6 +335,10 @@
    "to": "/email"
   },
   {
+   "from": "/attention",
+   "to": "/office"
+  },
+  {
    "from": "/coding",
    "to": "/"
   },
@@ -367,6 +367,10 @@
    "to": "/invoice-review?section=flagged"
   },
   {
+   "from": "/notices",
+   "to": "/office"
+  },
+  {
    "from": "/rfis",
    "to": "/"
   },
@@ -385,6 +389,10 @@
   {
    "from": "/time-sync",
    "to": "/payroll?section=sync"
+  },
+  {
+   "from": "/tool-tracker",
+   "to": "/tools"
   },
   {
    "from": "/tracking-sheet",
@@ -412,7 +420,47 @@
   },
   {
    "from": "/",
+   "to": "/admin",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/admin/activity",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/admin/copy",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/admin/skins",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/ai-cost",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/ai-scripts",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/art",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/art/flock",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/ascentbot",
    "kind": "link"
   },
   {
@@ -427,12 +475,32 @@
   },
   {
    "from": "/",
+   "to": "/bills",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/employee-time",
    "kind": "link"
   },
   {
    "from": "/",
+   "to": "/employees",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/expenditure-history",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/help",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/historical-cost",
    "kind": "link"
   },
   {
@@ -452,12 +520,27 @@
   },
   {
    "from": "/",
+   "to": "/journal",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/labor-rates",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/leads",
    "kind": "link"
   },
   {
    "from": "/",
    "to": "/login",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/logs",
    "kind": "link"
   },
   {
@@ -478,7 +561,7 @@
   {
    "from": "/",
    "to": "/office",
-   "kind": "link"
+   "kind": "redirect"
   },
   {
    "from": "/",
@@ -487,7 +570,17 @@
   },
   {
    "from": "/",
+   "to": "/onboarding/office",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/payments",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/payroll",
    "kind": "link"
   },
   {
@@ -507,8 +600,13 @@
   },
   {
    "from": "/",
+   "to": "/theme",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/tools",
-   "kind": "push"
+   "kind": "redirect"
   },
   {
    "from": "/",
@@ -562,6 +660,11 @@
   },
   {
    "from": "/admin",
+   "to": "/add-bill",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/admin/activity",
    "kind": "link"
   },
@@ -592,12 +695,52 @@
   },
   {
    "from": "/admin",
+   "to": "/art/cloud",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/fingerprints",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/flock",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/river",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/rose",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/weave",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/words",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/ascentbot",
    "kind": "link"
   },
   {
    "from": "/admin",
    "to": "/bill-search",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/bill/[docId]",
    "kind": "link"
   },
   {
@@ -627,12 +770,32 @@
   },
   {
    "from": "/admin",
+   "to": "/job-board/[id]",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/jobs-hub/[...path]",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/journal",
    "kind": "link"
   },
   {
    "from": "/admin",
    "to": "/labor-rates",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/leads/research/[id]",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/login",
    "kind": "link"
   },
   {
@@ -657,6 +820,11 @@
   },
   {
    "from": "/admin",
+   "to": "/privacy",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/theme",
    "kind": "link"
   },
@@ -668,6 +836,11 @@
   {
    "from": "/admin",
    "to": "/vendors",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/widget",
    "kind": "link"
   },
   {
@@ -704,11 +877,6 @@
    "from": "/ascentbot",
    "to": "/unbilled",
    "kind": "link"
-  },
-  {
-   "from": "/attention",
-   "to": "/office",
-   "kind": "redirect"
   },
   {
    "from": "/bill-search",
@@ -1481,11 +1649,6 @@
    "kind": "link"
   },
   {
-   "from": "/notices",
-   "to": "/office",
-   "kind": "redirect"
-  },
-  {
    "from": "/office",
    "to": "/bill/[docId]",
    "kind": "link"
@@ -1795,11 +1958,6 @@
    "from": "/tool-schedule",
    "to": "/tools",
    "kind": "strip"
-  },
-  {
-   "from": "/tool-tracker",
-   "to": "/tools",
-   "kind": "redirect"
   },
   {
    "from": "/tools",

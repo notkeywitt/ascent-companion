@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideTimeSubject } from "./timeSubject";
+import { decideTimeSubject, logName } from "./timeSubject";
 
 /**
  * WHOSE TIME A REQUEST MAY TOUCH. This is the whole of the rule that lets an
@@ -58,20 +58,30 @@ describe("decideTimeSubject", () => {
     });
   });
 
-  it("still lets an UNLINKED person identify themselves, as before", () => {
-    // No link means no "own" to compare against — this is the one-time "who are
-    // you in JobTread?" pick, not impersonation. An admin closes it for good by
-    // linking them on the Employees page.
-    expect(decideTimeSubject({ requested: DAN, ownJtUserId: "", role: "field" })).toEqual({
-      subject: DAN,
-      acting: false,
-    });
+  it("refuses an UNLINKED non-office person with 403, whether or not they name anyone", () => {
+    // No own user means nothing to compare against, so a requested id is NOT
+    // taken as self: that let anyone unlinked log time as anyone (fail closed).
+    // Checked FIRST, so a blank pick is 403 too, not 400 "pick who you are".
+    for (const role of ["field", "lead", ""]) {
+      for (const requested of [DAN, "", "  "]) {
+        expect(decideTimeSubject({ requested, ownJtUserId: "", role })).toMatchObject({
+          status: 403,
+          unlinked: true,
+        });
+      }
+    }
   });
 
-  it("asks an unlinked person with no pick to say who they are", () => {
-    expect(decideTimeSubject({ requested: "", ownJtUserId: "", role: "admin" })).toMatchObject({
-      status: 400,
-    });
+  it("lets an UNLINKED admin or office act for someone, marked acting", () => {
+    for (const role of ["admin", "office"]) {
+      expect(decideTimeSubject({ requested: DAN, ownJtUserId: "", role })).toEqual({ subject: DAN, acting: true });
+    }
+  });
+
+  it("asks an unlinked admin or office with no pick to say who they are", () => {
+    for (const role of ["admin", "office"]) {
+      expect(decideTimeSubject({ requested: "", ownJtUserId: "", role })).toMatchObject({ status: 400 });
+    }
   });
 
   it("ignores whitespace on both sides", () => {
@@ -83,5 +93,22 @@ describe("decideTimeSubject", () => {
       subject: ME,
       acting: false,
     });
+  });
+});
+
+describe("logName", () => {
+  it("never takes the phone's name from field or lead", () => {
+    for (const role of ["field", "lead", ""]) {
+      expect(logName({ name: "Me", role }, "Dan", "Session", "me@x")).toBe("Me");
+      expect(logName({ name: "", role }, "Dan", "Session", "me@x")).toBe("Session");
+      expect(logName({ name: "", role }, "Dan", "", "me@x")).toBe("me@x");
+    }
+  });
+
+  it("lets admin and office fill a missing name from the phone, after the server's", () => {
+    for (const role of ["admin", "office"]) {
+      expect(logName({ name: "Me", role }, "Dan", "Session", "me@x")).toBe("Me");
+      expect(logName({ name: "", role }, "Dan", "Session", "me@x")).toBe("Dan");
+    }
   });
 });

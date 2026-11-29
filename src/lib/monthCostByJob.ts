@@ -1,4 +1,4 @@
-import { pageEach, type PaveConfig } from "@/lib/jobtread";
+import { orgMonthWindow, pageEach, type PaveConfig } from "@/lib/jobtread";
 
 /** One cost code's month on one job — the same shape the job workbench's
  *  cost rings take (CostDonutRow), so the all-jobs cards can draw them. */
@@ -79,6 +79,7 @@ export async function getMonthCostByJob(
     j[field] += cost;
   };
   const jobNodes = { id: {}, name: {}, location: { account: { name: {} } } };
+  const timeWindow = orgMonthWindow(year, month);
 
   await Promise.all([
     pageEach<any>(
@@ -133,16 +134,11 @@ export async function getMonthCostByJob(
             id: {},
             timeEntries: {
               $: {
-                where: {
-                  and: [
-                    ["startedAt", ">=", first],
-                    ["startedAt", "<=", `${last}T23:59:59`],
-                  ],
-                },
+                where: timeWindow.where,
                 ...args,
               },
               nextPage: {},
-              nodes: { cost: {}, job: jobNodes, costItem: { costCode: { number: {}, name: {} } } },
+              nodes: { cost: {}, startedAt: {}, job: jobNodes, costItem: { costCode: { number: {}, name: {} } } },
             },
           },
         }),
@@ -150,6 +146,7 @@ export async function getMonthCostByJob(
       },
       (rows) => {
         for (const n of rows) {
+          if (!timeWindow.inMonth(n?.startedAt)) continue;
           const cc = n?.costItem?.costCode;
           add(n, String(cc?.number ?? "").trim(), cc?.name ?? "", "labor");
         }

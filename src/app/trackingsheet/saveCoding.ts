@@ -131,8 +131,9 @@ export async function saveCoding(input: SaveCodingInput): Promise<void> {
           body: JSON.stringify({ docId, changes: canManage ? changes : changes.map(codingOnly), codingLog }),
         });
         const j = await r.json();
-        if (j.error) failures.push(j.error);
-        else if (j.wrote === false) failures.push(j.message ?? "Writes are disabled.");
+        // A partial save carries both `error` and per-line `results`; count the lines.
+        if (j.error && !j.results) failures.push(j.error);
+        else if (j.previewed) failures.push(j.message ?? "Writes are disabled.");
         else {
           for (const res of j.results ?? []) {
             if (res.ok) ok++;

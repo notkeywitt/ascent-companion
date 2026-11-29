@@ -224,6 +224,7 @@ export {
   JT_ORG_TZ,
   orgLocalToJtIso,
   jtIsoToOrgLocal,
+  orgMonthWindow,
   getJobTimeLines,
   createTimeEntry,
   getTimeEntryJournalSnapshot,

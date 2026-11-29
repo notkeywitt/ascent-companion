@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { callAppsScriptResponse } from "@/lib/appsScript";
 
 // Proxy the "Not in JobTread" queue to the Apps Script doPost router.
@@ -37,6 +38,9 @@ export async function GET() {
 //   { expId, delete: true }                  → forgetStuckBill   → { ok, expId, trashed, untagged }
 //   { expId, linkAccountId }                 → linkVendor        → { ok, vendorId, vendor, moved }
 export async function POST(req: NextRequest) {
+  // Money-moving: office or admin by ROLE, not a per-user view grant (src/lib/officeOnly.ts).
+  const denied = await requireOfficeOrAdmin();
+  if (denied) return denied;
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();

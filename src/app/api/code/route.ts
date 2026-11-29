@@ -6,7 +6,7 @@ import { recordCoding } from "@/lib/usage";
 import { openJournal } from "@/lib/financialJournal";
 import { isCodingOnly, isRecodeOnly, type RecodeEntry } from "@/lib/billLineMath";
 import { holdsView } from "@/lib/apiAuth";
-import { qboLock } from "@/lib/qboLock";
+import { linesOffDocument, qboLock } from "@/lib/qboLock";
 import { db, ensureDb } from "@/db";
 import { savedBills } from "@/db/schema";
 
@@ -24,7 +24,8 @@ const hasEdit = (c: Change) =>
   (c.name !== undefined ||
     c.jobCostItemId !== undefined ||
     c.quantity !== undefined ||
-    c.unitCost !== undefined);
+    c.unitCost !== undefined ||
+    c.description !== undefined);
 
 /**
  * Phase B — save bill-line edits (coding / quantity / unitCost) to JobTread.
@@ -69,13 +70,25 @@ export async function POST(req: NextRequest) {
   const email = (session?.user?.email ?? "").trim().toLowerCase();
 
   const cfg = getPaveConfig();
+  // The save names ONE bill, and the lock below checks that bill. So docId is
+  // required, and every line in the save must sit on it: a line from another
+  // bill would skip that bill's lock. Read failure = refuse (fail closed).
+  const docId = (body.docId ?? "").trim();
+  if (!docId) return NextResponse.json({ error: "docId is required." }, { status: 400 });
+  const stray = await linesOffDocument(cfg, docId, changes.map((c) => c.costItemId));
+  if (stray === null) {
+    return NextResponse.json({ error: "Could not read this bill's lines, so nothing was saved. Try again." }, { status: 502 });
+  }
+  if (stray.length) {
+    return NextResponse.json({ error: `These lines are not on this bill: ${stray.join(", ")}. Nothing was saved.` }, { status: 400 });
+  }
   // Frozen once it is in QuickBooks — see src/lib/qboLock.ts — EXCEPT for a
   // pure re-code. Moving a line to another cost code moves no money, and
   // JobTread itself allows it in any status; QuickBooks holds the amount, not
   // the code (owner, 2026-09-11). One cost/content edit anywhere in the save
   // re-arms the lock for the whole save.
   if (!changes.every(isRecodeOnly)) {
-    const locked = await qboLock(cfg, { docId: body.docId, costItemId: changes[0]?.costItemId });
+    const locked = await qboLock(cfg, { docId });
     if (locked) return locked;
   }
   const results: { costItemId: string; ok: boolean; error?: string }[] = [];
@@ -88,10 +101,16 @@ export async function POST(req: NextRequest) {
   // twenty, which is why the honest label is preferred over the slow read. The
   // single-record routes (tax, status, issue date, delete) all read live.
   const j = await openJournal("/api/code", { email, role: (session?.user as { role?: string })?.role ?? "" });
-  const priorCode = new Map<string, string>();
+  // The prior code, keyed by line id. Two lines can share a name, so the name
+  // is only the fallback for a log sent by an older browser tab without ids.
+  const priorById = new Map<string, string>();
+  const priorByName = new Map<string, string>();
   for (const entry of body.codingLog ?? []) {
-    if (entry?.line) priorCode.set(String(entry.line), String(entry.from ?? ""));
+    const from = String(entry?.from ?? "");
+    if (entry?.costItemId) priorById.set(String(entry.costItemId), from);
+    else if (entry?.line) priorByName.set(String(entry.line), from);
   }
+  const priorOf = (c: Change) => priorById.get(c.costItemId) ?? (c.name ? priorByName.get(c.name) : undefined);
   for (const c of changes) {
     const line = {
       name: c.name,
@@ -107,16 +126,17 @@ export async function POST(req: NextRequest) {
     try {
       await updateLine(cfg, c.costItemId, line);
       results.push({ costItemId: c.costItemId, ok: true });
+      const before = priorOf(c);
       await j.record([
         {
           action: "line.update",
           entity: "line",
           entityId: c.costItemId,
-          docId: (body.docId ?? "").trim(),
+          docId,
           field: "",
-          before: c.name ? priorCode.get(c.name) : undefined,
+          before,
           after: line,
-          beforeSource: c.name && priorCode.has(c.name) ? "client" : "none",
+          beforeSource: before !== undefined ? "client" : "none",
           amount: extended,
         },
       ]);
@@ -128,7 +148,7 @@ export async function POST(req: NextRequest) {
           action: "line.update",
           entity: "line",
           entityId: c.costItemId,
-          docId: (body.docId ?? "").trim(),
+          docId,
           after: line,
           beforeSource: "none",
           amount: extended,
@@ -147,13 +167,13 @@ export async function POST(req: NextRequest) {
   // coding queue can flag bills the office has already worked, and log the
   // coding change to the Admin → Activity feed. Both best-effort — a DB hiccup
   // here must never fail the save itself.
-  if (body.docId && results.some((r) => r.ok)) {
+  if (results.some((r) => r.ok)) {
     try {
       await ensureDb();
       const now = new Date().toISOString();
       await db
         .insert(savedBills)
-        .values({ docId: body.docId, savedAt: now, savedBy: email })
+        .values({ docId, savedAt: now, savedBy: email })
         .onConflictDoUpdate({ target: savedBills.docId, set: { savedAt: now, savedBy: email } });
     } catch {
       /* indicator is best-effort */
@@ -162,8 +182,20 @@ export async function POST(req: NextRequest) {
     // swallows its own errors). codingLog is the client's diff of which lines
     // actually changed cost code (the whole-bill push can't reveal that server-
     // side); recordCoding sanitizes it before storing.
-    void recordCoding(email, body.docId, body.codingLog);
+    void recordCoding(email, docId, body.codingLog);
   }
 
-  return NextResponse.json({ previewed: false, wrote: true, results });
+  // A half-failed save must not read as a clean one. `ok` is true only when
+  // every line landed; `failed` counts the rest, and `error` names them.
+  const failed = results.filter((r) => !r.ok);
+  return NextResponse.json({
+    previewed: false,
+    wrote: results.length > failed.length,
+    ok: failed.length === 0,
+    failed: failed.length,
+    ...(failed.length
+      ? { error: `${failed.length} of ${results.length} lines did not save: ${failed.map((r) => r.error).join("; ")}` }
+      : {}),
+    results,
+  });
 }

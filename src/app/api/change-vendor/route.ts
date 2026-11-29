@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { clearJobCostCaches } from "@/lib/jobtread";
 import { callAppsScript } from "@/lib/appsScript";
 import { getPaveConfig } from "@/lib/config";
@@ -16,6 +17,9 @@ import { qboLock } from "@/lib/qboLock";
 export const maxDuration = 120;
 
 export async function POST(req: NextRequest) {
+  // Money-moving: office or admin by ROLE, not a per-user view grant (src/lib/officeOnly.ts).
+  const denied = await requireOfficeOrAdmin();
+  if (denied) return denied;
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();

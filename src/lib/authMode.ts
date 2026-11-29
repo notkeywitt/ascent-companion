@@ -9,16 +9,16 @@
  * each spelled the test out by hand, and each had to be edited when the shared
  * password was retired. One function now, so the next change is one line.
  *
- * ⚠️ This is a FAIL-OPEN branch: every caller treats `true` as "let it through".
- * A production deployment that lost AUTH_GOOGLE_ID would serve itself to the
- * open internet, and nothing would look broken. Finding H-4 of the September
- * 2026 security review proposes replacing the test with an explicit development
- * flag so that absence of configuration always means "refuse". That change is
- * deliberately NOT made here — it is a behaviour change to every one of those
- * call sites and wants its own review. This module is where it lands.
+ * This is a fail-open branch: every caller treats `true` as "let it through".
+ * So it answers `true` ONLY under `next dev` (NODE_ENV "development"). A
+ * production or preview deployment that lost AUTH_GOOGLE_ID gets `false`, and
+ * every caller refuses: middleware sends the person to /login, the API helpers
+ * answer 401/403. Finding H-4 of the September 2026 security review, closed
+ * 2026-11-28 with the owner's ok. The check sits here, not in middleware, so
+ * every caller above gets it at once.
  */
 
-/** True when no sign-in method is configured — i.e. a local dev machine. */
+/** True when no sign-in method is configured on a local dev machine. */
 export function noAuthConfigured(): boolean {
-  return !process.env.AUTH_GOOGLE_ID;
+  return process.env.NODE_ENV === "development" && !process.env.AUTH_GOOGLE_ID;
 }

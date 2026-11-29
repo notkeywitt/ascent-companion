@@ -97,7 +97,7 @@ export function BuildFooter() {
             items={[
               backEnd?.error ?? null,
               backEnd?.checkedAt ? `checked ${fmtWhen(backEnd.checkedAt)}` : null,
-              backEnd ? null : "Apps Script — ask it when you need to know",
+              backEnd ? null : "Apps Script (click to check version)",
             ]}
           />
         </div>
@@ -110,7 +110,7 @@ export function BuildFooter() {
         onClick={check}
         disabled={checking}
       >
-        {checking ? "Checking…" : "Check back end"}
+        {checking ? "Checking…" : "Check Apps Script"}
       </Button>
     </section>
   );

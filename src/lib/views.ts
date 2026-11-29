@@ -441,6 +441,10 @@ export const VIEWS: ViewDef[] = [
   // Company renewals calendar — companion DB only (company_details key "renewals").
   { id: "renewals", label: "Renewals", group: "Office", paths: ["/renewals", "/api/renewals"] },
   { id: "roadmap", label: "Roadmap", group: "Office", paths: ["/roadmap", "/api/roadmap"] },
+  // SOPs and the Employee Handbook (2026-11-29): office + admin by default.
+  // /api/sops is the SOP WRITE (companion DB), so it rides the page's gate.
+  { id: "sops", label: "SOPs", group: "Office", paths: ["/sops", "/api/sops"] },
+  { id: "handbook", label: "Employee Handbook", group: "Office", paths: ["/handbook"] },
   // Weekly Summary — the office's weekly email to Casey and Ty, read from the
   // files the /weekly-summary skill commits. No API route; office + admin by default.
   { id: "weekly-summary", label: "Weekly Summary", group: "Office", paths: ["/weekly-summary"] },
@@ -620,7 +624,10 @@ export const VIEWS: ViewDef[] = [
   // Skins — set a person's skin on all their devices (/admin/skins, also a tab
   // of /admin). ADMIN-ONLY (ADMIN_MENU below); the route checks admin too.
   { id: "skins", label: "Skins", group: "System", paths: ["/admin/skins", "/api/admin/skins"] },
-  { id: "admin", label: "Access", group: "System", paths: ["/admin"] },
+  // /api/admin rides this gate (2026-11-28): every /api/admin/* route without
+  // its own longer prefix (notices, skins, copy) is admin-only in middleware,
+  // not only in its handler. A new /api/admin route is admin-only by default.
+  { id: "admin", label: "Access", group: "System", paths: ["/admin", "/api/admin"] },
   // AscentBot — who may ask the Google Chat bot and which areas (financials,
   // staff records, the office mailbox) each role's answers may draw on.
   // ADMIN-ONLY (ADMIN_MENU below): it hands out money and staff details. The
@@ -910,9 +917,6 @@ export const SIGNED_IN_API: { path: string; why: string }[] = [
   { path: "/api/team/menu", why: "checks admin in the handler" },
   { path: "/api/team/roles", why: "checks admin in the handler" },
   { path: "/api/usage", why: "checks admin in the handler" },
-  { path: "/api/admin/build", why: "checks admin in the handler" },
-  { path: "/api/admin/digest-settings", why: "checks admin in the handler" },
-  { path: "/api/admin/sheet-tables", why: "checks admin in the handler" },
 ];
 
 function routeMatches(pathname: string, route: string): boolean {

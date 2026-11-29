@@ -1,5 +1,65 @@
 [
  {
+  "sha": "197fed28",
+  "date": "2026-11-29T19:19:59Z",
+  "title": "page map lists redirect-only pages as old links",
+  "plain": "The Page Map lists Attention, Notices and Tool Tracker under old links, and names the lead research page Property Research."
+ },
+ {
+  "sha": "fe11149a",
+  "date": "2026-11-29T19:11:35Z",
+  "title": "plain names for 19 pages on the page map",
+  "plain": "The Page Map shows plain names like Sign In, Add Bill and Needs Attention instead of raw page addresses."
+ },
+ {
+  "sha": "d923dd58",
+  "date": "2026-11-29T19:00:49Z",
+  "title": "plain-language wording on the page map",
+  "plain": "The Page Map and the Build footer use plainer wording: Main menu, Top tab, Link, Not linked, and a Check Apps Script button."
+ },
+ {
+  "sha": "3997cf75",
+  "date": "2026-11-29T09:49:33-08:00",
+  "title": "SOPs get named, reorderable sections",
+  "plain": "SOPs get named, reorderable sections"
+ },
+ {
+  "sha": "6de8ef8f",
+  "date": "2026-11-29T09:29:31-08:00",
+  "title": "add SOPs and Employee Handbook pages, Office menu box",
+  "plain": "add SOPs and Employee Handbook pages, Office menu box"
+ },
+ {
+  "sha": "40dba474",
+  "date": "2026-11-29T09:29:06-08:00",
+  "title": "add SOPs and Employee Handbook pages, Office menu box",
+  "plain": "add SOPs and Employee Handbook pages, Office menu box"
+ },
+ {
+  "sha": "db3a915c",
+  "date": "2026-11-28T23:17:54-08:00",
+  "title": "harden write gates on clock-out, bill lines, leave posting, time identity and money routes",
+  "plain": "harden write gates on clock-out, bill lines, leave posting, time identity and money routes"
+ },
+ {
+  "sha": "ddbc65f8",
+  "date": "2026-11-28T21:59:31-08:00",
+  "title": "cut labor months by Pacific date so month-end shifts land in the right month",
+  "plain": "cut labor months by Pacific date so month-end shifts land in the right month"
+ },
+ {
+  "sha": "63600730",
+  "date": "2026-11-29T05:11:14Z",
+  "title": "lopezrocks never shows a first read older than 15 minutes",
+  "plain": "LopezRocks pages now always load fresh after 15 minutes, and show the last copy with its age if the site does not answer."
+ },
+ {
+  "sha": "7a9bdbd7",
+  "date": "2026-11-28T13:31:53-08:00",
+  "title": "close dev auth fail-open in production, gate /api/admin, fix /api/code lock and partial saves",
+  "plain": "A bill is no longer approved when its coding did not fully save, and a coding save that partly fails now says which lines failed."
+ },
+ {
   "sha": "cfb6c63b",
   "date": "2026-11-28T06:07:36Z",
   "title": "hub icon row at the top of the phone drawer",

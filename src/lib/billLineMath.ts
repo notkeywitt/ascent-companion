@@ -54,6 +54,7 @@ export interface CodeOption {
 /** One re-coding, in the human-readable terms the activity log stores. */
 export interface RecodeEntry {
   line: string; // the bill line's name
+  costItemId?: string; // the bill line's id; two lines can share a name
   from: string; // prior cost-code label ("Uncoded" if it had none)
   to: string; // new cost-code label
 }
@@ -140,6 +141,7 @@ export function recodeLog(
     if (sel === undefined || sel === cur) continue; // untouched or unchanged
     out.push({
       line: line.name || "(unnamed line)",
+      costItemId: line.id,
       from: codeLabel(cur, budget),
       to: codeLabel(sel, budget),
     });

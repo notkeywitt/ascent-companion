@@ -67,11 +67,11 @@ export async function GET(req: NextRequest) {
       {
         ok: false,
         error:
-          who.status === 400
+          who.status === 400 || who.unlinked
             ? "No linked JobTread user for your login — an admin can link you on the Employees page."
             : who.error,
       },
-      who.status === 400 ? undefined : { status: who.status },
+      who.status === 400 || who.unlinked ? undefined : { status: who.status },
     );
   }
   const userId = who.identity.jtUserId;
