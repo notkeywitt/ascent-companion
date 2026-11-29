@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import {
   getInvoiceForDraw,
   getJobDepositInputs,
@@ -35,6 +36,9 @@ export const maxDuration = 60;
  * `writesEnabled()`.
  */
 export async function POST(req: NextRequest) {
+  // Money-moving: office or admin by ROLE, not a per-user view grant (src/lib/officeOnly.ts).
+  const denied = await requireOfficeOrAdmin();
+  if (denied) return denied;
   if (!hasGrant()) return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
   if (!writesEnabled()) {
     return NextResponse.json({ error: "JobTread writes are switched off for this app." }, { status: 403 });
