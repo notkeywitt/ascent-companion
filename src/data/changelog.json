@@ -1,5 +1,23 @@
 [
  {
+  "sha": "e72c4e72",
+  "date": "2026-11-29T19:33:01Z",
+  "title": "leads code lines only; bill-manage view for heavy bill writes",
+  "plain": "Lead users can now only change the code on bill lines. Heavy bill edits need the new Manage bills permission."
+ },
+ {
+  "sha": "7c6129b9",
+  "date": "2026-11-29T19:31:42Z",
+  "title": "leads code lines only; bill-manage view for heavy bill writes",
+  "plain": "Lead users can now only change the code on bill lines. Heavy bill edits need the new Manage bills permission."
+ },
+ {
+  "sha": "9b56210f",
+  "date": "2026-11-28T13:59:59-08:00",
+  "title": "leads code lines only; bill-manage view for heavy bill writes; add-bill and clock route fixes",
+  "plain": "leads code lines only; bill-manage view for heavy bill writes; add-bill and clock route fixes"
+ },
+ {
   "sha": "c5ed2a90",
   "date": "2026-11-29T19:23:10Z",
   "title": "add UI copy rule to CLAUDE.md",
