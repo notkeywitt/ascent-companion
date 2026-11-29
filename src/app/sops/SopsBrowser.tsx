@@ -121,13 +121,13 @@ export function SopsBrowser() {
                 <>
                   <SectionHeading
                     trailing={
-                      <span className="flex gap-3 text-xs font-semibold">
-                        <button type="button" className="text-accent hover:underline" onClick={() => startEdit(open)}>
+                      <span className="flex gap-2">
+                        <Button size="xs" variant="secondary" onClick={() => startEdit(open)}>
                           Edit
-                        </button>
-                        <button type="button" className="text-danger hover:underline" onClick={() => remove(open)}>
+                        </Button>
+                        <Button size="xs" variant="ghost" onClick={() => remove(open)}>
                           Delete
-                        </button>
+                        </Button>
                       </span>
                     }
                   >
