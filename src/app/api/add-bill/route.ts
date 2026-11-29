@@ -44,7 +44,6 @@ import { openJournal } from "@/lib/financialJournal";
 import { qboLock } from "@/lib/qboLock";
 import { callAppsScriptOrThrow, kickJtSync } from "@/lib/appsScript";
 import { setVendorBillType } from "@/lib/clientDirectory";
-import { qboLock } from "@/lib/qboLock";
 
 /**
  * Roadmap D — add a bill without the email card: upload a photo/PDF of an
