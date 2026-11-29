@@ -17,11 +17,11 @@
  *   Someone else's, ADMIN or OFFICE   → allowed, and marked `acting`.
  *   Someone else's, and you are not   → refused, 403.
  *
- * ONE EXCEPTION, and it is the reason the loose field existed: a person whose
- * roster link carries NO JobTread user has no "own" to compare against. They
- * are identifying themselves, not impersonating anyone, so any real org user is
- * accepted from them — exactly as before. An admin can close that gap for good
- * by linking them on the Employees page.
+ * NO OWN USER: when neither the roster link nor a JobTread membership under the
+ * login's email names a JobTread user, there is nothing to compare against.
+ * That used to accept any org user as "self". It now fails closed: only admin
+ * and office may name someone (as `acting`). Everyone else is refused until an
+ * admin links them on the Employees page (src/lib/timeSubject.ts).
  *
  * ── WHAT "ACTING" CHANGES, AND WHAT IT NEVER CHANGES ────────────────────────
  *
@@ -58,7 +58,7 @@ export interface TimeIdentity {
 
 export type TimeIdentityResult =
   | { ok: true; identity: TimeIdentity }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; unlinked?: boolean };
 
 /**
  * The signed-in person's OWN JobTread user, asked of JobTread itself.
@@ -103,7 +103,9 @@ export async function resolveTimeIdentity(requested: string): Promise<TimeIdenti
   const own = (link?.jtUserId ?? "").trim() || (fallback?.userId ?? "");
 
   const decided = decideTimeSubject({ requested, ownJtUserId: own, role });
-  if ("error" in decided) return { ok: false, status: decided.status, error: decided.error };
+  if ("error" in decided) {
+    return { ok: false, status: decided.status, error: decided.error, unlinked: "unlinked" in decided };
+  }
 
   if (!decided.acting) {
     return {

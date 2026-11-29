@@ -473,6 +473,8 @@ export interface TimeEntrySpan {
   endedAt: string | null;
   /** JobTread's own duration, break-deducted. 0 while running. */
   minutes: number;
+  /** timeEntry.isApproved — payroll has signed it off. */
+  isApproved: boolean;
 }
 
 /**
@@ -488,7 +490,7 @@ export interface TimeEntrySpan {
  */
 export async function getTimeEntrySpan(cfg: PaveConfig, id: string): Promise<TimeEntrySpan | null> {
   const r = await pave(cfg, {
-    timeEntry: { $: { id }, id: {}, startedAt: {}, endedAt: {}, minutes: {} },
+    timeEntry: { $: { id }, id: {}, startedAt: {}, endedAt: {}, minutes: {}, isApproved: {} },
   });
   const te = r?.timeEntry;
   if (!te?.id) return null;
@@ -497,6 +499,7 @@ export async function getTimeEntrySpan(cfg: PaveConfig, id: string): Promise<Tim
     startedAt: String(te.startedAt ?? ""),
     endedAt: te.endedAt ? String(te.endedAt) : null,
     minutes: Number(te.minutes ?? 0),
+    isApproved: te.isApproved === true,
   };
 }
 

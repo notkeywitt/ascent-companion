@@ -72,6 +72,13 @@ export interface BillRef {
   docId?: string;
   /** A cost item on the bill — used by the line routes, which carry no docId. */
   costItemId?: string;
+  /**
+   * Every line the write will change. When set, `docId` is required and each
+   * line must sit on that document: otherwise a write could name an unlocked
+   * bill and touch a locked bill's line, and the lock would check the wrong
+   * bill.
+   */
+  costItemIds?: string[];
 }
 
 export interface QboState {
@@ -106,10 +113,34 @@ export async function readQboState(cfg: PaveConfig, ref: BillRef): Promise<QboSt
  *   const lock = await qboLock(cfg, { docId });
  *   if (lock) return lock;
  *
+ * A route that changes named lines passes them too — `{ docId, costItemIds }` —
+ * and gets a 400 for a line that is not on `docId` (502 if they can't be read).
+ *
  * Returns a 409 when the document is already in QuickBooks, a 502 when its
  * state could not be read, and `null` when the write may proceed.
  */
 export async function qboLock(cfg: PaveConfig, ref: BillRef): Promise<NextResponse | null> {
+  if (ref.costItemIds) {
+    const docId = (ref.docId ?? "").trim();
+    const lines = ref.costItemIds.map((id) => String(id ?? "").trim()).filter(Boolean);
+    if (!docId || !lines.length) {
+      return NextResponse.json({ error: "docId and the lines to change are required." }, { status: 400 });
+    }
+    // Fail closed, like the lock itself.
+    const stray = await linesOffDocument(cfg, docId, lines);
+    if (stray === null) {
+      return NextResponse.json(
+        { error: "Could not read this bill's lines, so nothing was changed. Try again." },
+        { status: 502 },
+      );
+    }
+    if (stray.length) {
+      return NextResponse.json(
+        { error: `These lines are not on this bill: ${stray.join(", ")}. Nothing was changed.` },
+        { status: 400 },
+      );
+    }
+  }
   const { qboId, unknown } = await readQboState(cfg, ref);
   if (unknown) {
     return NextResponse.json(
