@@ -1,5 +1,11 @@
 [
  {
+  "sha": "63600730",
+  "date": "2026-11-29T05:11:14Z",
+  "title": "lopezrocks never shows a first read older than 15 minutes",
+  "plain": "LopezRocks pages now always load fresh after 15 minutes, and show the last copy with its age if the site does not answer."
+ },
+ {
   "sha": "7a9bdbd7",
   "date": "2026-11-28T13:31:53-08:00",
   "title": "close dev auth fail-open in production, gate /api/admin, fix /api/code lock and partial saves",
