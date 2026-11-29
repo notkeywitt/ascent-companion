@@ -1,5 +1,17 @@
 [
  {
+  "sha": "6de8ef8f",
+  "date": "2026-11-29T09:29:31-08:00",
+  "title": "add SOPs and Employee Handbook pages, Office menu box",
+  "plain": "add SOPs and Employee Handbook pages, Office menu box"
+ },
+ {
+  "sha": "40dba474",
+  "date": "2026-11-29T09:29:06-08:00",
+  "title": "add SOPs and Employee Handbook pages, Office menu box",
+  "plain": "add SOPs and Employee Handbook pages, Office menu box"
+ },
+ {
   "sha": "db3a915c",
   "date": "2026-11-28T23:17:54-08:00",
   "title": "harden write gates on clock-out, bill lines, leave posting, time identity and money routes",
