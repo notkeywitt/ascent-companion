@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ART_PRESETS } from "@/lib/art/scheme";
-import { randomPick } from "@/lib/art/saver";
+import { randomPick, rollingStart } from "@/lib/art/saver";
 import { schemeStyle } from "../SchemePicker";
 import { ArtCanvas, useArtRows } from "../artKit";
 import { FLOCK_BY, FlockEngine } from "./flockEngine";
 
 /**
- * The desktop screen saver: a full-screen Job Flock running the year, with a
+ * The desktop screen saver: a full-screen Job Flock running the last 12 months, with a
  * random data set, grouping and colour preset (src/lib/art/saver.ts). The
  * pointer still scatters the birds. A click or a key closes it, and that
  * click goes no further: it lands on this layer, not the page under it.
@@ -26,7 +26,7 @@ export default function FlockSaverStage({ onClose }: { onClose: () => void }) {
   }, [engine]);
   useMemo(() => {
     if (!rows) return;
-    engine.setData(pick.set, rows as unknown[], pick.by);
+    engine.setData(pick.set, rows as unknown[], pick.by, rollingStart());
     engine.wrap = pick.wrap;
     // Start somewhere around the middle of the work, so two sessions differ.
     engine.t += (Math.random() - 0.5) * 60;
