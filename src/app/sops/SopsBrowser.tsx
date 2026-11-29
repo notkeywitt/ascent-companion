@@ -15,7 +15,7 @@ import {
   SplitView,
   Textarea,
 } from "@/components/ui";
-import { sortSops, type Sop } from "@/lib/sops";
+import { sortSops, type Sop, type SopSection } from "@/lib/sops";
 
 /**
  * SOPs — the list on the left, the open SOP on the right (the Vendors layout).
@@ -27,7 +27,11 @@ export function SopsBrowser() {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ title: "", body: "" });
+  const [draft, setDraft] = useState<{ title: string; body: string; sections: SopSection[] }>({
+    title: "",
+    body: "",
+    sections: [],
+  });
 
   useEffect(() => {
     fetch("/api/sops")
@@ -66,11 +70,11 @@ export function SopsBrowser() {
     setEditing(false);
   }
   function startEdit(s: Sop) {
-    setDraft({ title: s.title, body: s.body });
+    setDraft({ title: s.title, body: s.body, sections: s.sections });
     setEditing(true);
   }
   async function add() {
-    const s: Sop = { id: `s-${Date.now()}`, title: "New SOP", body: "" };
+    const s: Sop = { id: `s-${Date.now()}`, title: "New SOP", body: "", sections: [] };
     if (await save([...list!, s])) {
       setOpenId(s.id);
       startEdit(s);
@@ -79,6 +83,15 @@ export function SopsBrowser() {
   async function saveEdit() {
     if (open && (await save(list!.map((s) => (s.id === open.id ? { ...s, ...draft } : s))))) setEditing(false);
   }
+  const patchSection = (id: string, p: Partial<SopSection>) =>
+    setDraft((d) => ({ ...d, sections: d.sections.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
+  const moveSection = (i: number, by: -1 | 1) =>
+    setDraft((d) => {
+      const next = [...d.sections];
+      [next[i], next[i + by]] = [next[i + by], next[i]];
+      return { ...d, sections: next };
+    });
+
   async function remove(s: Sop) {
     if (!confirm(`Delete ${s.title}?`)) return;
     if (await save(list!.filter((x) => x.id !== s.id))) setOpenId(null);
@@ -104,12 +117,57 @@ export function SopsBrowser() {
                     aria-label="Title"
                   />
                   <Textarea
-                    rows={18}
+                    rows={4}
                     value={draft.body}
                     onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
-                    aria-label="Steps"
-                    placeholder="Write the steps…"
+                    aria-label="Intro"
+                    placeholder="Intro (optional) — or write the steps here if the SOP has no sections"
                   />
+                  {draft.sections.map((sec, i) => (
+                    <div key={sec.id} className="space-y-2 rounded-card border border-line p-3">
+                      <Input
+                        value={sec.title}
+                        onChange={(e) => patchSection(sec.id, { title: e.target.value })}
+                        aria-label="Section title"
+                        placeholder="Section title"
+                      />
+                      <Textarea
+                        rows={10}
+                        value={sec.body}
+                        onChange={(e) => patchSection(sec.id, { body: e.target.value })}
+                        aria-label={`${sec.title} steps`}
+                        placeholder="Write the steps…"
+                      />
+                      <div className="flex gap-2">
+                        <Button size="xs" variant="secondary" disabled={i === 0} onClick={() => moveSection(i, -1)}>
+                          Up
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="secondary"
+                          disabled={i === draft.sections.length - 1}
+                          onClick={() => moveSection(i, 1)}
+                        >
+                          Down
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => setDraft((d) => ({ ...d, sections: d.sections.filter((x) => x.id !== sec.id) }))}
+                        >
+                          Remove section
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      setDraft((d) => ({ ...d, sections: [...d.sections, { id: `x-${Date.now()}`, title: "", body: "" }] }))
+                    }
+                  >
+                    Add section
+                  </Button>
                   <div className="flex gap-2">
                     <Button onClick={saveEdit}>Save</Button>
                     <Button variant="secondary" onClick={() => setEditing(false)}>
@@ -133,9 +191,14 @@ export function SopsBrowser() {
                   >
                     {open.title}
                   </SectionHeading>
-                  {open.body ? (
-                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{open.body}</p>
-                  ) : (
+                  {open.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{open.body}</p>}
+                  {open.sections.map((sec) => (
+                    <section key={sec.id} className="space-y-2">
+                      <h3 className="text-sm font-semibold tracking-tight">{sec.title}</h3>
+                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{sec.body}</p>
+                    </section>
+                  ))}
+                  {!open.body && open.sections.length === 0 && (
                     <EmptyState>This SOP has no steps yet. Tap Edit.</EmptyState>
                   )}
                 </>
@@ -157,7 +220,11 @@ export function SopsBrowser() {
             ) : (
               <ListCard>
                 {shown.map((s) => (
-                  <ListRow key={s.id} label={s.title} selected={s.id === openId} onClick={() => pick(s)} />
+                  <ListRow
+                    key={s.id}
+                    label={s.title}
+                    desc={s.sections.length ? s.sections.map((x) => x.title).join(" · ") : undefined}
+                    selected={s.id === openId} onClick={() => pick(s)} />
                 ))}
               </ListCard>
             )}
