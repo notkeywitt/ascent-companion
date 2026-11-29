@@ -81,10 +81,6 @@
    "file": "src/app/ascentbot/page.tsx"
   },
   {
-   "route": "/attention",
-   "file": "src/app/attention/page.tsx"
-  },
-  {
    "route": "/bill-clone",
    "file": "src/app/bill-clone/page.tsx"
   },
@@ -229,10 +225,6 @@
    "file": "src/app/mileage-tracker/page.tsx"
   },
   {
-   "route": "/notices",
-   "file": "src/app/notices/page.tsx"
-  },
-  {
    "route": "/office",
    "file": "src/app/office/page.tsx"
   },
@@ -309,10 +301,6 @@
    "file": "src/app/tool-schedule/edit/page.tsx"
   },
   {
-   "route": "/tool-tracker",
-   "file": "src/app/tool-tracker/page.tsx"
-  },
-  {
    "route": "/tools",
    "file": "src/app/tools/page.tsx"
   },
@@ -347,6 +335,10 @@
    "to": "/email"
   },
   {
+   "from": "/attention",
+   "to": "/office"
+  },
+  {
    "from": "/coding",
    "to": "/"
   },
@@ -375,6 +367,10 @@
    "to": "/invoice-review?section=flagged"
   },
   {
+   "from": "/notices",
+   "to": "/office"
+  },
+  {
    "from": "/rfis",
    "to": "/"
   },
@@ -393,6 +389,10 @@
   {
    "from": "/time-sync",
    "to": "/payroll?section=sync"
+  },
+  {
+   "from": "/tool-tracker",
+   "to": "/tools"
   },
   {
    "from": "/tracking-sheet",
@@ -561,7 +561,7 @@
   {
    "from": "/",
    "to": "/office",
-   "kind": "link"
+   "kind": "redirect"
   },
   {
    "from": "/",
@@ -606,7 +606,7 @@
   {
    "from": "/",
    "to": "/tools",
-   "kind": "push"
+   "kind": "redirect"
   },
   {
    "from": "/",
@@ -660,6 +660,11 @@
   },
   {
    "from": "/admin",
+   "to": "/add-bill",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/admin/activity",
    "kind": "link"
   },
@@ -690,12 +695,52 @@
   },
   {
    "from": "/admin",
+   "to": "/art/cloud",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/fingerprints",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/flock",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/river",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/rose",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/weave",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/art/words",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/ascentbot",
    "kind": "link"
   },
   {
    "from": "/admin",
    "to": "/bill-search",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/bill/[docId]",
    "kind": "link"
   },
   {
@@ -725,12 +770,32 @@
   },
   {
    "from": "/admin",
+   "to": "/job-board/[id]",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/jobs-hub/[...path]",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/journal",
    "kind": "link"
   },
   {
    "from": "/admin",
    "to": "/labor-rates",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/leads/research/[id]",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/login",
    "kind": "link"
   },
   {
@@ -755,6 +820,11 @@
   },
   {
    "from": "/admin",
+   "to": "/privacy",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/theme",
    "kind": "link"
   },
@@ -766,6 +836,11 @@
   {
    "from": "/admin",
    "to": "/vendors",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/widget",
    "kind": "link"
   },
   {
@@ -802,11 +877,6 @@
    "from": "/ascentbot",
    "to": "/unbilled",
    "kind": "link"
-  },
-  {
-   "from": "/attention",
-   "to": "/office",
-   "kind": "redirect"
   },
   {
    "from": "/bill-search",
@@ -1579,11 +1649,6 @@
    "kind": "link"
   },
   {
-   "from": "/notices",
-   "to": "/office",
-   "kind": "redirect"
-  },
-  {
    "from": "/office",
    "to": "/bill/[docId]",
    "kind": "link"
@@ -1893,11 +1958,6 @@
    "from": "/tool-schedule",
    "to": "/tools",
    "kind": "strip"
-  },
-  {
-   "from": "/tool-tracker",
-   "to": "/tools",
-   "kind": "redirect"
   },
   {
    "from": "/tools",
