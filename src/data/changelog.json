@@ -1,5 +1,11 @@
 [
  {
+  "sha": "db3a915c",
+  "date": "2026-11-28T23:17:54-08:00",
+  "title": "harden write gates on clock-out, bill lines, leave posting, time identity and money routes",
+  "plain": "harden write gates on clock-out, bill lines, leave posting, time identity and money routes"
+ },
+ {
   "sha": "ddbc65f8",
   "date": "2026-11-28T21:59:31-08:00",
   "title": "cut labor months by Pacific date so month-end shifts land in the right month",
