@@ -5,6 +5,7 @@ import type { UntaxedLine } from "@/lib/taxableLines";
 import { DEPOSIT_CSI } from "@/lib/deposits";
 import { _jobCostKey, cachedRef, JOB_COST_TTL_MS, pageAll, pageEach, pave, type PaveConfig, PaveTooManyPagesError } from "./core";
 import { _isInvoicedToClient, _isOnAnyInvoice } from "./unbilled";
+import { orgMonthWindow } from "./timeEntries";
 import { _costToCompleteByFullWalk, _sumCostByCostCode, CTC_ACTUAL_WHERE, CTC_BUDGET_WHERE } from "./codingQueue";
 // ---------------------------------------------------------------------------
 // JOB COST DETAIL  — the three-level tree behind the /jobs browser
@@ -1253,13 +1254,7 @@ export async function getJobTimeEntriesForMonth(
   year: number,
   month: number,
 ): Promise<MonthTimeEntry[]> {
-  const mm = String(month).padStart(2, "0");
-  const first = `${year}-${mm}-01`;
-  const last = `${year}-${mm}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`;
-  const inMonth = (d?: string | null) => {
-    const s = String(d ?? "").slice(0, 10);
-    return s >= first && s <= last;
-  };
+  const { first, where: monthWhere, inMonth } = orgMonthWindow(year, month);
 
   const walk = (where: unknown): Promise<any[]> =>
     pageAll<any>(cfg, {
@@ -1297,12 +1292,7 @@ export async function getJobTimeEntriesForMonth(
 
   let nodes: any[];
   try {
-    nodes = await walk({
-      and: [
-        ["startedAt", ">=", first],
-        ["startedAt", "<=", `${last}T23:59:59`],
-      ],
-    });
+    nodes = await walk(monthWhere);
   } catch (e) {
     // Date filter rejected — fall back to the whole job, filtered here. Too much
     // data is not a rejected filter, and the unbounded walk would overflow too.
@@ -1373,13 +1363,7 @@ export async function getOrgTimeEntriesForMonth(
   year: number,
   month: number,
 ): Promise<OrgMonthTimeEntry[]> {
-  const mm = String(month).padStart(2, "0");
-  const first = `${year}-${mm}-01`;
-  const last = `${year}-${mm}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`;
-  const inMonth = (d?: string | null) => {
-    const s = String(d ?? "").slice(0, 10);
-    return s >= first && s <= last;
-  };
+  const { first, where: monthWhere, inMonth } = orgMonthWindow(year, month);
 
   const walk = (where: unknown): Promise<any[]> =>
     pageAll<any>(cfg, {
@@ -1420,12 +1404,7 @@ export async function getOrgTimeEntriesForMonth(
   // history fits in a client-side filter; the ORG's does not, so a fallback
   // walk would hit the page cap somewhere in 2024 and hand back a month that
   // looks empty. If the narrowing shape is ever rejected, say so and stop.
-  const nodes = await walk({
-    and: [
-      ["startedAt", ">=", first],
-      ["startedAt", "<=", `${last}T23:59:59`],
-    ],
-  }).catch((e) => {
+  const nodes = await walk(monthWhere).catch((e) => {
     // Too many rows is its own answer and already says so. Anything else here
     // means the filter shape was refused.
     if (e instanceof PaveTooManyPagesError) throw e;

@@ -77,6 +77,35 @@ export function jtIsoToOrgLocal(iso: string, tz: string = JT_ORG_TZ): string {
   return new Date(t + tzOffsetMs(t, tz)).toISOString().slice(0, 19);
 }
 
+/**
+ * A billing month for a `startedAt` read. `startedAt` is a UTC instant, so a
+ * 5:30 PM PDT shift on Oct 31 (2026-11-01T00:30:00Z) reads as November when cut
+ * by its UTC date. Ask the API for one day more on each side (`where`; no UTC
+ * offset can drop a shift there), then keep what `inMonth` says: the entry's
+ * ORG-LOCAL date, `first` to `last` inclusive. A missing or invalid `startedAt`
+ * is out.
+ */
+export function orgMonthWindow(year: number, month: number) {
+  const mm = String(month).padStart(2, "0");
+  const first = `${year}-${mm}-01`;
+  const last = `${year}-${mm}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`;
+  const day = (m: number, d: number) => new Date(Date.UTC(year, m - 1, d)).toISOString().slice(0, 10);
+  return {
+    first,
+    last,
+    where: {
+      and: [
+        ["startedAt", ">=", day(month, 0)],
+        ["startedAt", "<=", `${day(month + 1, 1)}T23:59:59`],
+      ],
+    },
+    inMonth: (startedAt?: string | null) => {
+      const d = jtIsoToOrgLocal(String(startedAt ?? "")).slice(0, 10);
+      return d !== "" && d >= first && d <= last;
+    },
+  };
+}
+
 /** One time entry on a job, as AscentBot reads it: who, when, on what. Never pay or cost. */
 export interface JobTimeLine {
   person: string;
