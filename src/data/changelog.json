@@ -1,5 +1,11 @@
 [
  {
+  "sha": "c5ed2a90",
+  "date": "2026-11-29T19:23:10Z",
+  "title": "add UI copy rule to CLAUDE.md",
+  "plain": "Screen wording guide for future pages now says to use plain office English."
+ },
+ {
   "sha": "197fed28",
   "date": "2026-11-29T19:19:59Z",
   "title": "page map lists redirect-only pages as old links",
