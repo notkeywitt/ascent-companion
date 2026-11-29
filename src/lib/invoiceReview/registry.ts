@@ -34,7 +34,6 @@ import { duplicateBillCheck } from "./checks/duplicateBill";
 import { duplicateDraftCheck } from "./checks/duplicateDraft";
 import { duplicateWideCheck } from "./checks/duplicateWide";
 import { duplicateCrossJobCheck } from "./checks/duplicateCrossJob";
-import { trackingSheetCheck } from "./checks/trackingSheet";
 import { invoiceLinesCheck } from "./checks/invoiceLines";
 import { lineCodeMismatchCheck } from "./checks/lineCodeMismatch";
 import { taxDoubledCheck } from "./checks/taxDoubled";
@@ -86,7 +85,6 @@ const MONTH_CHECKS: MonthCheck<never>[] = [
   vendorSilentCheck,
   markupDriftCheck,
   duplicateCrossJobCheck,
-  trackingSheetCheck,
 ] as unknown as MonthCheck<never>[];
 
 /** Every declared check, whatever its scope — for listing and validation. */

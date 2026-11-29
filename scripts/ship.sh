@@ -70,10 +70,22 @@ fi
 
 # A skill on the office Mac commits on local main (/weekly-summary). Queue it
 # under its own name; local main fast-forwards once the lander has merged it.
+# A local main that missed what landed since would carry stale work into the
+# queue unseen (stuck/main-42ea7dfe, 2026-11-29: 295 commits behind), so it
+# must take origin/main in first.
+if [ "$name" = "main" ] && ! git merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
+  behind=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo "?")
+  echo "ship: local main is $behind commits behind origin/main — not queued." >&2
+  echo "      Run: git pull --no-rebase origin main   then ship again." >&2
+  exit 1
+fi
 [ "$name" = "main" ] && name="main-$(git rev-parse --short HEAD)"
 
 npm run -s typecheck || { echo "ship: typecheck FAILED — not queued" >&2; exit 1; }
 npm test --silent || { echo "ship: tests FAILED — not queued" >&2; exit 1; }
+
+# Refresh the Repomix copy Gemini audits. Never blocks a ship.
+sh scripts/gemini-pack.sh || true
 
 n=0
 until git push -q origin "HEAD:refs/heads/ready/$prefix$name"; do
