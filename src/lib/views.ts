@@ -42,10 +42,9 @@ export const VIEWS: ViewDef[] = [
   // Tracking Sheets — the whole billing workflow on one route: the month's
   // invoices across every job, the needs-coding queue, and the per-job coding
   // workbench (which WRITES coding, unlike the read-only pages it absorbed).
-  // /bill and /add-bill ride this gate because it is the only surface that
-  // reaches them. So does /api/uncaptured — unlike the read-only /api/stage
-  // routes below, it pushes bills to JobTread and can delete a sheet row and
-  // trash its PDF, so it must not be callable by a role that can't see the page.
+  // /bill rides this gate because it is the only surface that reaches it.
+  // Since 2026-11-28 this view is VIEW + LINE CODING only: every heavier bill
+  // write rides "bill-manage" below, which leads do not hold.
   {
     id: "recode",
     label: "Tracking Sheets",
@@ -54,8 +53,6 @@ export const VIEWS: ViewDef[] = [
       "/trackingsheet",
       "/api/trackingsheet",
       "/bill",
-      "/add-bill",
-      "/api/uncaptured",
       // The Time & labor panel's own write. It rides THIS gate, not
       // "labor-review": the panel is part of the Tracking Sheets workbench, and
       // a longer path wins in viewIdForPath, so listing it here is what makes it
@@ -66,60 +63,81 @@ export const VIEWS: ViewDef[] = [
       // rides the same gate as the page whose month it reports — and a longer
       // path wins, so the plain jobs list stays open.
       "/api/jobs/to-be-invoiced",
-      // EVERY purpose-built bill/invoice WRITE route. These were ungated until
-      // 2026-09-09 — the pages that call them ride this gate, but the routes
-      // themselves did not, so any signed-in role could POST one directly.
-      // Listing them here is what makes "bill editing is office+admin" true at
-      // the route, not just in the UI. Read-only bill routes (/api/bill,
-      // /api/bill-reviewed) stay OFF this list on purpose: anyone may look at
-      // a bill. /api/bill-review is the exception, gated below.
+      // The Jobs page's money subpaths (2026-11-21, field got the Jobs page):
+      // the year ribbon (every job's bills and invoices by week), Check for
+      // Bills (the Gmail bill scan) and Notes' bill picker (the month's bills
+      // with their cost). A longer path wins, so these leave the "jobs-hub"
+      // view, which field holds, for this one, which field does not.
+      "/api/jobs-hub/ribbon",
+      "/api/jobs-hub/scan-bills",
+      "/api/notes/month-bills",
+      // The bill reads and the line-coding writes. The bill reads joined on
+      // 2026-11-24 (security item M-1): /api/bill (+ files, drive, create-file),
+      // the "reviewed" flag, the shop job, /api/stage (uninvoiced bills) and
+      // /api/job-budget. Every caller already requires this view.
       //
       // /api/coding-queue is the exception among the reads, gated 2026-09-30:
-      // it lists EVERY job's draft bills (vendor, amount, job), and its only
-      // callers — Today's "Bills to code" row and the bill page's pager — both
-      // already require this view.
+      // it lists EVERY job's draft bills (vendor, amount, job), and its callers
+      // (the Bills list and the bill page's pager) already require this view.
       "/api/coding-queue",
+      "/api/bill",
+      "/api/bill-reviewed",
+      "/api/shop-job",
+      "/api/stage",
+      "/api/job-budget",
       // The Bill Corrections queue. Gated 2026-10-18: GET returned the whole
       // queue to any signed-in role. Every caller (the bill page, the board,
       // Bill Corrections, Today) already requires this view.
       "/api/bill-review",
-      "/api/add-bill",
-      "/api/add-line",
-      "/api/combine-lines",
-      "/api/delete-line",
+      // The ✍ handwritten chip on the bill lists (Board, AllBills).
+      "/api/bill-handwriting",
       "/api/code",
       "/api/coding-draft",
-      "/api/bill-fields",
-      // The bulk Expense → Bill switch for draft Sunset bills. Its panel sits
-      // on Sunset Statements, which a lead also holds, so the route rides THIS
-      // gate and the panel only shows to a role that has it.
-      "/api/sunset-expense",
-      // "Create Bills" on Sunset Statements — same reason, same gate.
-      "/api/sunset-statement-bills",
-      // "Link" a statement line to a bill on Sunset Statements — same gate.
-      "/api/sunset-statement-links",
+      // When each month-closing action last ran — the all-jobs cards' stamps.
+      "/api/month-actions",
+    ],
+  },
+  // Bill management (owner, 2026-11-28): every heavy bill/invoice write split
+  // out of "recode", so a lead can view Tracking Sheets and re-code lines
+  // (/api/code, /api/coding-draft) but cannot add, void, split, move, re-file,
+  // re-tax or invoice a bill. Office and admin hold it (OFFICE_VIEWS takes
+  // every id outside ADMIN_MENU); leads do not. No page of its own: the
+  // controls that call these routes hide without it (useAccess().can).
+  {
+    id: "bill-manage",
+    label: "Bill Management",
+    group: "Financials",
+    paths: [
+      // Add Bill: the page and its write.
+      "/add-bill",
+      "/api/add-bill",
+      // Line structure: add, delete, merge, Shop buyback, split.
+      "/api/add-line",
+      "/api/delete-line",
+      "/api/combine-lines",
+      "/api/buyback",
+      "/api/split-bill",
+      // Moving a bill: job, vendor (void + recreate), void.
+      "/api/reassign-job",
+      "/api/change-vendor",
+      "/api/bill-void",
+      // Bill header fields: number, dates, tax, Bill/Expense type.
       "/api/bill-number",
       "/api/bill-issuedate",
       "/api/bill-duedate",
       "/api/bill-tax",
-      "/api/buyback",
-      // "Split bill" (POST) and its pieces-still-add-up check (GET).
-      "/api/split-bill",
-      "/api/reassign-job",
-      // "Change vendor": void + recreate under another vendor, like a job move.
-      "/api/change-vendor",
-      "/api/bill-void",
-      // "Create draft invoice" — creates a customer invoice in JobTread.
+      "/api/bill-fields",
+      // Customer invoices and deposits (balance read, entry, draw line).
       "/api/invoice-draft",
-      // Bulk "Document Access" — adds a customer contact to the ACE list on a
-      // month's vendor bills, so it must not be callable by a role that cannot
-      // see the month.
-      "/api/document-access",
-      // When each month-closing action last ran — the all-jobs cards' stamps.
-      "/api/month-actions",
-      // The job's deposit card: the balance (read), the deposit entered by
-      // hand, and (/api/deposits/apply) the draw line on a draft invoice.
       "/api/deposits",
+      // Pushes uncaptured bills to JobTread, deletes sheet rows, bins PDFs.
+      "/api/uncaptured",
+      // Bulk client "Document Access" on a month's vendor bills.
+      "/api/document-access",
+      // Sunset Statements' write panels: Expense → Bill, Create Bills, Link.
+      "/api/sunset-expense",
+      "/api/sunset-statement-bills",
+      "/api/sunset-statement-links",
     ],
   },
   // Labor Review — Tracking Sheets' workbench applied to time entries: the
@@ -212,6 +230,11 @@ export const VIEWS: ViewDef[] = [
     paths: ["/clients", "/api/clients"],
   },
   { id: "unbilled", label: "Unbilled", group: "Financials", paths: ["/unbilled"] },
+  // The printable client budget report sent with each invoice. Read only.
+  { id: "client-budget", label: "Client Budget", group: "Financials", paths: ["/client-budget", "/api/client-budget"] },
+  // Change orders: the log and New CO, which creates a DRAFT customer order in
+  // JobTread (owner, 2026-11-23). Office + admin by default.
+  { id: "change-orders", label: "Change Orders", group: "Financials", paths: ["/change-orders", "/api/change-orders"] },
   // Receivables — unpaid client invoices, aged. Read-only, and every figure is
   // JobTread's own (it derives balance/amountPaid from QuickBooks). Office +
   // admin by default, like the rest of Financials; the API route is listed
@@ -255,7 +278,7 @@ export const VIEWS: ViewDef[] = [
   // it must ride the same gate as the page — office + admin, never a field role.
   // Bills — the draft bills with the open one beside the list (2026-10-26,
   // owner). It reads /api/coding-queue, which stays on "recode" because the
-  // bill page's pager reads it too, and /api/bill, which is ungated on purpose.
+  // bill page's pager reads it too, and /api/bill, which rides "recode" too.
   { id: "bills", label: "Bills", group: "Financials", paths: ["/bills"] },
   {
     id: "vendors",
@@ -287,7 +310,7 @@ export const VIEWS: ViewDef[] = [
     id: "needs-project",
     label: "Not in JobTread",
     group: "Financials",
-    paths: ["/needs-project", "/api/needs-project"],
+    paths: ["/needs-project", "/api/needs-project", "/api/vendor-bill-count"],
   },
   {
     id: "payments",
@@ -354,14 +377,20 @@ export const VIEWS: ViewDef[] = [
     paths: ["/amazon-import", "/api/amazon-import"],
   },
   // Field
-  { id: "safety-meeting", label: "Safety Meeting", group: "Field", paths: ["/safety-meeting"] },
+  { id: "safety-meeting", label: "Safety Meeting", group: "Field", paths: ["/safety-meeting", "/api/safety-meeting"] },
   { id: "mileage", label: "Miles", group: "Field", paths: ["/mileage-tracker"] },
   { id: "employee-time", label: "Time", group: "Field", paths: ["/employee-time"] },
+  // Final Inspection Punch List for every role (owner, 2026-11-20). Same
+  // /api/punch-list as the Jobs hub tab; writes only the companion DB.
+  { id: "punch-list", label: "Punch List", group: "Field", paths: ["/punch-list", "/api/punch-list"] },
+  // The Jobs page's Precon tab: a job's 27 preconstruction steps. Office, admin
+  // and leads tick it (owner, 2026-11-23). Writes only the companion DB.
+  { id: "precon", label: "Precon Checklist", group: "Field", paths: ["/api/precon-checklist"] },
   // Batch add (lib/toolBatch.ts): every role captures through /api/tools/batch;
   // only "tools-batch-analyze" (office + admin) asks the office Mac to analyze.
-  { id: "tools", label: "Tools", group: "Field", paths: ["/tools", "/tool-tracker", "/api/tools/trailer", "/api/tools/batch"] },
+  { id: "tools", label: "Tools", group: "Field", paths: ["/tools", "/tool-tracker", "/api/tools/trailer", "/api/tools/batch", "/api/ocr-serial"] },
   { id: "tools-batch-analyze", label: "Tools (analyze batch)", group: "Field", paths: ["/api/tools/batch/analyze"] },
-  // The tool schedule (docs/plans/TOOL_SCHEDULE_PLAN.md): which tools each job
+  // The tool schedule (docs/CODEBASE_DIRS.md, `toolSchedule.ts`): which tools each job
   // needs when, from the JobTread schedules. Everyone sees it (owner,
   // 2026-11-10); only "tool-schedule-edit" changes what it counts. The edit
   // routes are longer prefixes, so they win over "/api/tool-schedule" here.
@@ -409,7 +438,16 @@ export const VIEWS: ViewDef[] = [
   { id: "office", label: "Office Dashboard", group: "Office", paths: ["/office", "/api/office"] },
   // Roadmap — the features the Drive survey (2026-11-17) proposed, ranked by
   // the office. Votes only; office + admin by default.
+  // Company renewals calendar — companion DB only (company_details key "renewals").
+  { id: "renewals", label: "Renewals", group: "Office", paths: ["/renewals", "/api/renewals"] },
   { id: "roadmap", label: "Roadmap", group: "Office", paths: ["/roadmap", "/api/roadmap"] },
+  // SOPs and the Employee Handbook (2026-11-29): office + admin by default.
+  // /api/sops is the SOP WRITE (companion DB), so it rides the page's gate.
+  { id: "sops", label: "SOPs", group: "Office", paths: ["/sops", "/api/sops"] },
+  { id: "handbook", label: "Employee Handbook", group: "Office", paths: ["/handbook"] },
+  // Weekly Summary — the office's weekly email to Casey and Ty, read from the
+  // files the /weekly-summary skill commits. No API route; office + admin by default.
+  { id: "weekly-summary", label: "Weekly Summary", group: "Office", paths: ["/weekly-summary"] },
   // The email-blast API is listed here so it inherits the office/admin gate; the
   // page-less /api/employees (read/edit) stays ungated because /safety-meeting
   // (a field view) reads the Active roster through it.
@@ -417,7 +455,7 @@ export const VIEWS: ViewDef[] = [
     id: "employees",
     label: "Employees",
     group: "Office",
-    paths: ["/employees", "/api/employees/email", "/api/employees/jt-members", "/api/employees/job-access"],
+    paths: ["/employees", "/api/employees/email", "/api/employees/clock-status", "/api/employees/jt-members", "/api/employees/job-access"],
   },
   // New Hires — the office side of new-hire paperwork: invite a hire, upload
   // the blank forms, download the signed packet for the bookkeeper. Office +
@@ -439,9 +477,11 @@ export const VIEWS: ViewDef[] = [
   // Job Cost. The API prefix rides the same gate, so a role without the page
   // can't read every job's to-dos by calling the route. Office, admin and lead
   // (lead since 2026-11-03: the Jobs Hub's job card reads /api/job-board).
-  { id: "job-board", label: "Jobs", group: "Office", paths: ["/job-board", "/api/job-board"] },
+  // /api/jobs/cost-detail rides it too (2026-11-24): a job's cost by division,
+  // read by Job Cost, Labor and the lead's job panel. Field never fetches it.
+  { id: "job-board", label: "Jobs", group: "Office", paths: ["/job-board", "/api/job-board", "/api/jobs/cost-detail"] },
   // The Schedule page: a Gantt of every open JobTread schedule task
-  // (docs/plans/SCHEDULE_PLAN.md). Read-only in stage 1. Office + admin by default.
+  // (CODEBASE_MAP.md, "The Schedule page"). Office + admin by default.
   { id: "schedule", label: "Schedule", group: "Office", paths: ["/schedule", "/api/schedule"] },
   // The bills and estimates on a schedule task (stage 4). The route READS their
   // amounts and WRITES one thing: a document's task (`updateDocument taskId`).
@@ -553,6 +593,10 @@ export const VIEWS: ViewDef[] = [
   // strip, the merged to-do list and the widget layout. Office + admin; field
   // and lead keep their own Home and never call these.
   { id: "home", label: "Office Home", group: "System", paths: ["/api/home"] },
+  // Home's Inbox widget (2026-11-23): the office inbox plus mail forwarded from
+  // keillor@. Mail is private, so admin-only (ADMIN_MENU); a per-user grant
+  // hands it to someone else. The longer prefix wins over "home".
+  { id: "office-inbox", label: "Inbox widget", group: "System", paths: ["/api/home/inbox"] },
   // The in-app instructions — /help. EVERY role holds this one (it is in
   // FIELD_VIEWS below, the base every role inherits): a help page a crew member
   // cannot open is worse than no help page. Read-only and self-contained — the
@@ -577,7 +621,13 @@ export const VIEWS: ViewDef[] = [
   // action bar — buttons on a page EVERY role loads — can't be driven by a
   // non-admin who POSTs /api/actions directly.
   { id: "actions", label: "Actions", group: "System", paths: ["/actions", "/api/actions"] },
-  { id: "admin", label: "Access", group: "System", paths: ["/admin"] },
+  // Skins — set a person's skin on all their devices (/admin/skins, also a tab
+  // of /admin). ADMIN-ONLY (ADMIN_MENU below); the route checks admin too.
+  { id: "skins", label: "Skins", group: "System", paths: ["/admin/skins", "/api/admin/skins"] },
+  // /api/admin rides this gate (2026-11-28): every /api/admin/* route without
+  // its own longer prefix (notices, skins, copy) is admin-only in middleware,
+  // not only in its handler. A new /api/admin route is admin-only by default.
+  { id: "admin", label: "Access", group: "System", paths: ["/admin", "/api/admin"] },
   // AscentBot — who may ask the Google Chat bot and which areas (financials,
   // staff records, the office mailbox) each role's answers may draw on.
   // ADMIN-ONLY (ADMIN_MENU below): it hands out money and staff details. The
@@ -636,12 +686,17 @@ export const VIEWS: ViewDef[] = [
   // The desktop screen for every job at once: a compact job list, the month's
   // rings, one job's overview and the Lopez Island map. Its own routes: the
   // job's files, the Punch List tab (writes only the companion DB,
-  // punch_lists) and Notes (job_notes, kept forever; src/lib/notes.ts). Office, admin and lead (2026-11-03).
+  // punch_lists) and Notes (job_notes, kept forever; src/lib/notes.ts).
+  // EVERY role holds it since 2026-11-21 (owner: a Jobs icon on the field bar,
+  // with no dollars). So every path here must answer field without money:
+  // /api/jobs-hub/cards is the Job Board's cards (no budget), /api/home/gantt
+  // is the Schedule tab's phase chart, and /api/notes drops a note's bill links
+  // for a caller without Tracking Sheets. The money subpaths ride "recode".
   {
     id: "jobs-hub",
     label: "Jobs",
     group: "Office",
-    paths: ["/jobs-hub", "/api/jobs-hub", "/api/jobs/files", "/api/punch-list", "/api/notes"],
+    paths: ["/jobs-hub", "/api/jobs-hub", "/api/jobs/files", "/api/notes", "/api/home/gantt"],
   },
 ];
 
@@ -666,6 +721,7 @@ const FIELD_VIEWS: string[] = [
   "tools",
   "tool-schedule",
   "requisitions",
+  "punch-list",
   "time-off",
   "help",
   "lopezrocks",
@@ -674,26 +730,32 @@ const FIELD_VIEWS: string[] = [
   // already told field and leads to send it. Changing a request's status stays
   // office/admin, checked in /api/feature-requests/[id].
   "requests",
+  // The Jobs page, with no dollars (owner, 2026-11-21): the job list, the
+  // job's details, map, Schedule, Plans, Photos, Notes and Punch List. Its
+  // money reads ride "recode" and "job-board", which field does not hold.
+  "jobs-hub",
 ];
-// Leads additionally see Sunset statements, and the Jobs Hub with the tabs it
-// draws (owner, 2026-11-03): the job card's data ("job-board"), Tracking sheet
-// ("recode" — it EDITS bills; this reverses the 2026-09-09 office+admin-only
-// rule for leads), Job Details ("clients"), Specifications ("specs") and House
-// Manual. Budget Import, the Leads board and the month's Sync stay off.
+// Leads additionally see Sunset statements, and the Jobs Hub's money and the
+// tabs it draws (owner, 2026-11-03; the hub itself is a field view now): the job card's data ("job-board"), Tracking sheet
+// ("recode" — view and line coding only since 2026-11-28; "bill-manage", the
+// heavy bill writes, stays off), Job Details ("clients"), Specifications
+// ("specs") and House Manual. Budget Import, the Leads board and the month's
+// Sync stay off.
 const LEAD_VIEWS: string[] = [
   ...FIELD_VIEWS,
   "payments",
-  "jobs-hub",
   "job-board",
   "recode",
   "clients",
   "specs",
   "house-manual",
+  "precon",
 ];
 // The admin-only consoles — access control + the audit log. No one below admin
 // gets these by default (a per-user grant can still hand them to an individual).
 const ADMIN_MENU: string[] = [
   "admin",
+  "skins",
   "ascentbot",
   "logs",
   "journal",
@@ -710,6 +772,8 @@ const ADMIN_MENU: string[] = [
   // Deposit checks — the owner asked for it on the ADMIN home screen. A
   // per-user grant in /admin hands it to an office user.
   "deposit-tracker",
+  // Home's Inbox widget: the office mailbox and Keillor's forwarded mail.
+  "office-inbox",
 ];
 // Office gets Financials, Office (was HR), and Utilities ("everything else") — i.e. every
 // view except the admin consoles, including the header Sync button.
@@ -772,4 +836,96 @@ export function viewIdForPath(pathname: string): string | null {
     }
   }
   return best?.id ?? null;
+}
+
+/**
+ * Routes that skip the session check entirely (middleware step 1). Everything
+ * here authenticates ITSELF: being listed removes the session requirement, NOT
+ * the authorization. Never add a route that has no credential of its own.
+ *
+ * - `/api/digest/run`, `/api/invoice-review/run`: called by the scheduler, which
+ *   carries no Google session. Each verifies a cron bearer secret (or an admin
+ *   session) in its own handler.
+ * - `/api/invoice-review/agent`: Claude Code on the office Mac. Checks its own
+ *   bearer token, REVIEW_AGENT_TOKEN. Only the `/run` and `/agent` SUBPATHS of
+ *   invoice review are public: `/api/invoice-review` itself stays behind its
+ *   view, or a prefix match would open the whole month's billing.
+ * - `/m`: a published house manual for the Squarespace page
+ *   (src/app/m/[token]/route.ts). GET-only, read-only, nothing but the html the
+ *   office chose to publish. The unguessable token is its key. Keep anything
+ *   else out of `/m/`.
+ * - `/api/google-chat`: Google Chat for the bot's spaces. Verifies a
+ *   Google-signed token before reading the event, then answers only the emails
+ *   on its pilot list.
+ *
+ * This list does NOT skip the cross-site check, which runs first. The scheduler
+ * sends no Origin header, so it passes that check on its own.
+ */
+export const PUBLIC_PATHS = [
+  "/login",
+  "/api/auth",
+  "/privacy",
+  "/api/digest/run",
+  "/api/invoice-review/run",
+  "/api/invoice-review/agent",
+  "/api/google-chat",
+  "/m",
+];
+
+export function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some((p) => pathMatches(pathname, p));
+}
+
+/**
+ * API routes on no view that ANY signed-in role may call (security item M-1,
+ * closed 2026-11-24). Middleware refuses every other API route that no view
+ * lists, so a new route is closed until it joins a view or this list.
+ *
+ * Each entry is ONE route, matched exactly (a `[param]` segment matches any one
+ * segment), never a prefix: a new route under the same folder stays closed.
+ * Each is here because its callers span roles, and the handler itself scopes
+ * the answer to the caller or checks the role for anything more.
+ */
+export const SIGNED_IN_API: { path: string; why: string }[] = [
+  { path: "/api/attention", why: "Today's counts; gates each queue by its own view" },
+  { path: "/api/notices", why: "every role's notices" },
+  { path: "/api/notices/dismiss", why: "a reader dismisses their own notice" },
+  { path: "/api/version", why: "the new-version notice; build id only" },
+  { path: "/api/usage-track", why: "the page-view beacon; records the caller only" },
+  { path: "/api/page-guide", why: "every page's help overlay; PUT checks admin" },
+  { path: "/api/billing-month", why: "the masthead's month; POST checks admin/office" },
+  { path: "/api/feature-requests", why: "App Feedback, every role" },
+  { path: "/api/feature-requests/[id]", why: "status change checks admin/office" },
+  { path: "/api/jobs", why: "the job list behind every job picker; no money" },
+  { path: "/api/vendors", why: "vendor names for pickers and search; no money" },
+  { path: "/api/jt-users", why: "the JobTread user list, cut to the caller's role (rosterForRole)" },
+  { path: "/api/employees", why: "roster open; full read and edits check the employees view" },
+  { path: "/api/employee-time", why: "the caller's own time; acting for others checks admin/office" },
+  { path: "/api/employee-time/clock", why: "the caller's own clock" },
+  { path: "/api/employee-time/email", why: "checks the role" },
+  { path: "/api/employee-time/history", why: "the caller's own history" },
+  { path: "/api/employee-time/jobs", why: "jobs to clock into" },
+  { path: "/api/employee-time/pay-rules", why: "the caller's own pay rules" },
+  { path: "/api/mileage", why: "Miles and Payroll; scoped to the caller (mileageScope)" },
+  { path: "/api/mileage/active", why: "the caller's open trip" },
+  { path: "/api/mileage/map", why: "a trip's map image" },
+  { path: "/api/mileage/report", why: "checks seesAllMileage" },
+  { path: "/api/mileage/route-miles", why: "driving miles for a typed trip" },
+  { path: "/api/tools", why: "Tools, Miles and the tool schedule; field cannot delete" },
+  { path: "/api/tool-tracker", why: "Tools and Miles" },
+  { path: "/api/team", why: "checks admin in the handler" },
+  { path: "/api/team/menu", why: "checks admin in the handler" },
+  { path: "/api/team/roles", why: "checks admin in the handler" },
+  { path: "/api/usage", why: "checks admin in the handler" },
+];
+
+function routeMatches(pathname: string, route: string): boolean {
+  const a = pathname.split("/");
+  const b = route.split("/");
+  return a.length === b.length && b.every((seg, i) => seg === a[i] || (seg.startsWith("[") && a[i] !== ""));
+}
+
+/** True when `pathname` is one of the SIGNED_IN_API routes. */
+export function isSignedInApi(pathname: string): boolean {
+  return SIGNED_IN_API.some((r) => routeMatches(pathname, r.path));
 }

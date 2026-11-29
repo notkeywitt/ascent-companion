@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   LOPEZ_COAST,
@@ -14,6 +14,8 @@ import {
   project,
   type MapJob,
 } from "@/lib/lopezMap";
+import { roadPath } from "@/lib/lopezRoute";
+import { LOPEZ_TOPO_INDEX, LOPEZ_TOPO_MINOR } from "@/lib/lopezTopo";
 
 /**
  * A point drawn over the dots: the trip's start and end, and where the person
@@ -25,6 +27,17 @@ export interface MapMark {
   lng: number;
   /** The hover text — the place's name or address. */
   title?: string;
+}
+
+/** What a tap on the map hit: a dot (one or more jobs/places), or a trip end. */
+export interface MapPick {
+  kind: "place" | "start" | "end";
+  lat: number;
+  lng: number;
+  /** For a dot: the ids of the jobs/places at that spot. */
+  ids: string[];
+  /** For a dot: their names. For a trip end: its text, if any. */
+  names: string[];
 }
 
 const MARK_COLOR: Record<MapMark["kind"], string> = {
@@ -53,7 +66,17 @@ export function LopezMap({
   focusId = null,
   zoom = 3,
   marks = [],
+  topo = true,
+  glow = true,
+  onPick,
 }: {
+  /** Makes every dot and the trip's start and end tappable (with a thumb-sized
+   *  hit area). Gets what was tapped; the caller draws the card. */
+  onPick?: (pick: MapPick) => void;
+  /** Elevation contours every 50 ft, all one light weight. On by default; pass false to hide. */
+  topo?: boolean;
+  /** A soft light behind the island, to lift it off the page. On by default. */
+  glow?: boolean;
   /** Start, end and "you are here", drawn on top of the job dots. */
   marks?: MapMark[];
   /** The job to zoom in on, centred (the Jobs page's picked job). The dots,
@@ -102,6 +125,25 @@ export function LopezMap({
   const vh = (MAP_H + 2 * pad) / view.k;
   // Lengths in map units that should hold their size on screen.
   const s = 1 / view.k;
+  const uid = useId().replace(/:/g, "");
+
+  // Start and end: the road line between them, highlighted.
+  const startMark = marks.find((m) => m.kind === "start");
+  const endMark = marks.find((m) => m.kind === "end");
+  const a = startMark ? project(startMark.lat, startMark.lng) : null;
+  const b = endMark ? project(endMark.lat, endMark.lng) : null;
+  const route = useMemo(
+    () => (a && b ? roadPath(a, b) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the points, not the objects
+    [a?.x, a?.y, b?.x, b?.y],
+  );
+  const routeD = route ? "M" + route.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L") : "";
+
+  const pickPlace = (js: MapJob[]) =>
+    onPick?.({ kind: "place", lat: js[0].lat as number, lng: js[0].lng as number, ids: js.map((j) => j.id), names: js.map((j) => j.name) });
+  const pickEnd = (m: MapMark) =>
+    onPick?.({ kind: m.kind as "start" | "end", lat: m.lat, lng: m.lng, ids: [], names: m.title ? [m.title] : [] });
+
   const shownPhases = PHASE_COLORS.filter(
     (p, i) =>
       PHASE_COLORS.findIndex((q) => q.color === p.color) === i &&
@@ -116,9 +158,22 @@ export function LopezMap({
         role="img"
         aria-label={label}
       >
+        <defs>
+          <filter id={`glow-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation={18 * s} />
+          </filter>
+        </defs>
+        {glow && (
+          <path
+            d={LOPEZ_COAST}
+            filter={`url(#glow-${uid})`}
+            className="fill-neutral-900/25 dark:fill-amber-100/20"
+            aria-hidden
+          />
+        )}
         <path
           d={LOPEZ_COAST}
-          className="fill-neutral-100 stroke-line-strong dark:fill-neutral-800"
+          className="fill-[rgb(var(--map-land))] stroke-line-strong"
           strokeWidth={2 * s}
           strokeLinejoin="round"
         />
@@ -127,12 +182,24 @@ export function LopezMap({
           fill="none"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="stroke-neutral-200 dark:stroke-neutral-700"
+          className="stroke-[rgb(var(--map-road))]"
           aria-hidden
         >
           <path d={LOPEZ_ROADS_MINOR} strokeWidth={1.25 * s} />
           <path d={LOPEZ_ROADS_MAJOR} strokeWidth={2.5 * s} />
         </g>
+        {/* Topo lines over the roads but quieter: shape, not detail. */}
+        {topo && (
+          <g fill="none" strokeLinejoin="round" className="stroke-amber-800/25 dark:stroke-amber-200/20" aria-hidden>
+            <path d={LOPEZ_TOPO_MINOR} strokeWidth={0.8 * s} />
+            <path d={LOPEZ_TOPO_INDEX} strokeWidth={0.8 * s} />
+          </g>
+        )}
+        {routeD && (
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" aria-hidden>
+            <path d={routeD} className="stroke-[rgb(var(--accent))]" strokeWidth={4 * s} opacity={0.85} />
+          </g>
+        )}
         {selected && (
           <circle
             cx={selected.x}
@@ -170,6 +237,28 @@ export function LopezMap({
               >
                 <title>{title}</title>
               </circle>
+              {onPick && (
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={26 * s}
+                  fill="transparent"
+                  className="cursor-pointer"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={p.jobs.map((j) => j.name).join(", ")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pickPlace(p.jobs);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      pickPlace(p.jobs);
+                    }
+                  }}
+                />
+              )}
               {counted && (
                 <text
                   x={p.x}
@@ -195,6 +284,7 @@ export function LopezMap({
             return (
               <g key="here" pointerEvents="none">
                 <circle cx={pt.x} cy={pt.y} r={22 * s} fill={MARK_COLOR.here} opacity={0.2} />
+                <circle cx={pt.x} cy={pt.y} r={12 * s} fill={MARK_COLOR.here} className="map-pulse" />
                 <circle cx={pt.x} cy={pt.y} r={9 * s} fill={MARK_COLOR.here} className="stroke-white dark:stroke-ink-raised" strokeWidth={3 * s}>
                   <title>{m.title ?? "You are here"}</title>
                 </circle>
@@ -206,10 +296,33 @@ export function LopezMap({
           const left = pt.x > MAP_W * 0.65;
           return (
             <g key={m.kind}>
+              <circle cx={pt.x} cy={pt.y} r={20 * s} fill={c} className="map-pulse" style={{ animationDelay: m.kind === "end" ? "1.2s" : undefined }} />
               <circle cx={pt.x} cy={pt.y} r={24 * s} fill="none" stroke={c} strokeWidth={5 * s} />
               <circle cx={pt.x} cy={pt.y} r={12 * s} fill={c} className="stroke-white dark:stroke-ink-raised" strokeWidth={3 * s}>
                 <title>{m.title ?? (m.kind === "start" ? "Start" : "End")}</title>
               </circle>
+              {onPick && (
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={28 * s}
+                  fill="transparent"
+                  className="cursor-pointer"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={m.title ?? (m.kind === "start" ? "Start" : "End")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pickEnd(m);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      pickEnd(m);
+                    }
+                  }}
+                />
+              )}
               <text
                 x={left ? pt.x - 30 * s : pt.x + 30 * s}
                 y={pt.y}

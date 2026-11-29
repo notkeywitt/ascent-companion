@@ -52,6 +52,7 @@ export const WORKSPACES: Workspace[] = [
       // Checks holds Bill Corrections and Taxable Flags as sections since
       // 2026-10-18 (CONSOLIDATION_PLAN.md stage 2); their routes redirect.
       tab("invoice-review", "/invoice-review", "Checks", "Findings, flagged bills and non-taxable lines for the month"),
+      tab("client-budget", "/client-budget", "Client Budget", "The printable budget report sent with each invoice"),
     ],
   },
   {
@@ -82,6 +83,8 @@ export const WORKSPACES: Workspace[] = [
       tab("schedule", "/schedule", "Schedule", "Every open task on every job as a Gantt chart"),
       // Customers = Leads + Directory's list, as sections (stage 4).
       tab("leads", "/leads", "Customers", "Leads to follow up, and every customer and job"),
+      tab("punch-list", "/punch-list", "Punch List", "The final inspection checklist for a job"),
+      tab("change-orders", "/change-orders", "Change Orders", "Every change order, and a new one"),
       tab("ar-aging", "/ar-aging", "Receivables", "Unpaid client invoices, oldest first"),
       tab("deposit-tracker", "/deposit-tracker", "Deposit Checks", "Photograph the checks, mark their invoices paid, email Sara and Casey"),
     ],
@@ -104,11 +107,9 @@ export const WORKSPACES: Workspace[] = [
     title: "Bills",
     desc: "Bills to code, and bills arriving from the inbox, the mail and the monthly statements.",
     tabs: [
+      // The Bills hub (owner, 2026-11-27): one menu row. Inbox, Add bill and
+      // the statement pages are tabs on its tab row (BILLS_TABS).
       tab("bills", "/bills", "Bills", "Draft bills to code, with the open bill beside the list"),
-      // One inbox since 2026-10-18 (CONSOLIDATION_PLAN.md stage 3): To log,
-      // Stuck (was Not in JobTread) and Check mail (was Mail Check) are its
-      // sections; /needs-project and /vendor-mail redirect.
-      tab("email", "/email", "Inbox", "Invoice emails to log, stuck bills, and the vendor mail check"),
     ],
   },
   {
@@ -127,7 +128,11 @@ export const WORKSPACES: Workspace[] = [
     desc: "The Office job, its warnings and notices, and the script jobs.",
     tabs: [
       tab("office", "/office", "Office Dashboard", "The Office job's to-dos and files"),
+      tab("renewals", "/renewals", "Renewals", "Bond, insurance, permits and licences — due dates with a warning"),
       tab("roadmap", "/roadmap", "Roadmap", "Features the old Drive and sheets did that the app does not yet — rank them"),
+      tab("weekly-summary", "/weekly-summary", "Weekly Summary", "The week's email to Casey and Ty, and every earlier week"),
+      tab("sops", "/sops", "SOPs", "The company's standard operating procedures"),
+      tab("handbook", "/handbook", "Employee Handbook", "The employee handbook, from Google Docs"),
     ],
   },
   {
@@ -143,11 +148,10 @@ export const WORKSPACES: Workspace[] = [
     ],
   },
   {
-    id: "help",
-    title: "Help",
-    desc: "How the app works, what changed, and where to ask for more.",
+    id: "requests",
+    title: "Feature Requests",
+    desc: "Ask for fixes and new features.",
     tabs: [
-      tab("help", "/help", "Help", "How to do the things this app does, step by step"),
       tab("requests", "/requests", "Feature Requests", "Ask for fixes and new features"),
     ],
   },
@@ -156,7 +160,11 @@ export const WORKSPACES: Workspace[] = [
     title: "Admin",
     desc: "Access, the app's wording and look, the audit trails, and the data art.",
     tabs: [
+      // The Admin hub (owner, 2026-11-27): every page here draws the Admin tab
+      // row (src/app/admin/AdminTabs.tsx); the menu lists only MENU_ROWS.
       tab("admin", "/admin", "Access", "Who can sign in, and what each role can open"),
+      // Its own menu row so the phone menu can link it (owner, 2026-11-21, kept 2026-11-27).
+      tab("skins", "/admin/skins", "Skins", "Set a person's skin on all their devices"),
       tab("ascentbot", "/ascentbot", "AscentBot", "Who can ask the Chat bot, and what each role's answers may include"),
       // Pairs joined by a PageTabs row (stage 6): Look & Text opens Page Text
       // (Theme beside it), Audit opens System Logs (Financial Journal beside it).
@@ -186,9 +194,12 @@ export const JOB_PAGES: WorkspaceTab[] = [
   tab("house-manual", "/house-manual", "House Manual", "A homeowner's manual to paste into Squarespace"),
   tab("unbilled", "/unbilled", "Unbilled", "A job's bills and time not yet invoiced"),
 ];
-/** The Bills dashboard's statement tabs: on no menu (its tab row reaches them),
+/** The Bills dashboard's other tabs: on no menu (its tab row reaches them),
  *  but still found by the header search, so a lead (Sunset, no Bills) has a way in. */
 export const BILLS_TABS: WorkspaceTab[] = [
+  // One inbox since 2026-10-18: To log, Stuck (was Not in JobTread) and Check
+  // mail (was Mail Check) are its sections; /needs-project and /vendor-mail redirect.
+  tab("email", "/email", "Inbox", "Invoice emails to log, stuck bills, and the vendor mail check"),
   tab("accounts-payable", "/accounts-payable", "Accounts Payable", "The month's bills, paid or not (no Sunset, no Expenses)"),
   tab("payments", "/payments", "Sunset Statements", "Pay a statement & reconcile its invoices"),
   tab("lswdd", "/lswdd", "LSWDD Statement", "Split the dump's monthly statement across jobs"),
@@ -196,34 +207,37 @@ export const BILLS_TABS: WorkspaceTab[] = [
   tab("bill-clone", "/bill-clone", "Bill Clones", "Re-file a vendor's month of Expenses as Bills"),
 ];
 export const OUTSIDE_WORKSPACES: Record<string, string> = {
-  "accounts-payable": "a tab on the Bills dashboard (/bills) and the header search (BILLS_TABS)",
-  payments: "a tab on the Bills dashboard (/bills) and the header search (BILLS_TABS)",
-  lswdd: "a tab on the Bills dashboard (/bills) and the header search (BILLS_TABS)",
-  "amazon-import": "a tab on the Bills dashboard (/bills) and the header search (BILLS_TABS)",
-  "bill-clone": "a tab on the Bills dashboard (/bills) and the header search (BILLS_TABS)",
+  "bill-manage": "/add-bill: the header's Add bill button and the Bills dashboard tab; the rest is write routes",
+  email: "Tab on the Bills page and available in search",
+  "accounts-payable": "Tab on the Bills page and available in search",
+  payments: "Tab on the Bills page and available in search",
+  lswdd: "Tab on the Bills page and available in search",
+  "amazon-import": "Tab on the Bills page and available in search",
+  "bill-clone": "Tab on the Bills page and available in search",
   attention: "a section of the Office Dashboard (/office); /attention redirects",
   notices: "a section of the Office Dashboard (/office); /notices redirects",
-  changelog: "Help's What's new tab (PageTabs on /help)",
-  "theme-editor": "Look & Text's Theme tab (PageTabs on /admin/copy), and Appearance",
-  journal: "Audit's Financial Journal tab (PageTabs on /logs), and a bill's History link",
-  "ai-cost": "Audit's AI Cost tab (PageTabs on /logs)",
+  help: "Opens from in-page links or search (hidden from the main menu)",
+  changelog: "What's New tab inside Help",
+  "theme-editor": "Theme tab inside Look & Text, and Appearance",
+  journal: "Financial Journal tab inside Audit, or from a bill's History link",
+  "ai-cost": "AI Cost tab inside Audit",
   actions: "retired 2026-10-18; its buttons are on Inbox (email scans) and Tracking Sheets' Company tools (syncs); /actions redirects",
-  onboarding: "a new hire's own paperwork, reached from the invite link and the field landing redirect on Today (src/app/page.tsx)",
+  onboarding: "Opened by new hires from their invite link (or automatically when they sign in)",
   "time-off-admin": "a section of Payroll (/payroll?section=timeoff); /time-off/office redirects",
   "labor-import": "a section of Payroll (/payroll?section=labor); /labor-import redirects",
-  clients: "Customers' All toggle (/leads), and a job's Record tab (/clients?jobId)",
-  jobs: "a job's tab row (JobTabs) and the header search (JOB_PAGES)",
-  "budget-import": "a job's tab row (JobTabs) and the header search (JOB_PAGES)",
-  specs: "a job's tab row (JobTabs) and the header search (JOB_PAGES)",
-  "house-manual": "a job's tab row (JobTabs) and the header search (JOB_PAGES)",
-  unbilled: "a job's tab row (JobTabs) and the header search (JOB_PAGES)",
-  chat: "menu footer (EXTRA_LINKS)",
-  lopezrocks: "menu footer (EXTRA_LINKS) and the home page",
+  clients: "Opened from the Customers page or a job's Record tab",
+  jobs: "Tab inside any Job page and available in search",
+  "budget-import": "Tab inside any Job page and available in search",
+  specs: "Tab inside any Job page and available in search",
+  "house-manual": "Tab inside any Job page and available in search",
+  unbilled: "Tab inside any Job page and available in search",
+  chat: "Link at the bottom of the main menu",
+  lopezrocks: "Link at the bottom of the main menu and on the Home page",
   rfis: "retired 2026-10-18 (owner); the page is deleted and /rfis redirects home. The view still gates /api/rfis and its stored rows",
   "labor-review": "folded into the Tracking Sheets job workbench's labor panel 2026-10-18; /labor-review redirects; the view still gates /api/labor-review and /api/labor-report",
   "needs-project": "a section of Inbox (/email?section=stuck); /needs-project redirects",
-  "vendor-mail": "a section of Inbox (/email?section=mail); /vendor-mail redirects",
-  "tool-schedule-edit": "the Edit button on the Tool Schedule page (/tool-schedule/edit)",
+  "vendor-mail": "Section inside Inbox",
+  "tool-schedule-edit": "Opens from the Edit button on Tool Schedule",
   "tools-batch-analyze": "the Analyze Tools Batch button on the Tools page's batch card",
   "tracking-sheet": "Sheet sync settings, a panel on the Jobs Hub and Tracking Sheets' Company tools; /tracking-sheet redirects to the hub",
   "bill-review": "a section of Checks (/invoice-review?section=flagged); /needs-review redirects",
@@ -250,6 +264,27 @@ export const NO_STRIP_WORKSPACES = new Set(["close"]);
  * Customers, Receivables and Deposit Checks are on the Jobs workspace's tab
  * strip and in the header search. */
 export const MENU_SINGLE_WORKSPACES = new Set(["close", "clients"]);
+
+/** Hubs whose own tab row reaches their other pages: the ☰ menu and the phone
+ *  drawer list only these rows (views) of the workspace. Search and the rail
+ *  still know every page. Admin is one hub (owner, 2026-11-27); Skins keeps its
+ *  row at the owner's ask, and AI Scripts keeps its rail entry (OWN_ENTRY_UNDER).
+ *  Each hub's tab row: HUBS in src/components/HubTabs.tsx. */
+export const MENU_ROWS: Record<string, string[]> = {
+  admin: ["admin", "skins"],
+  // People hub (2026-11-28): New Hires and Pay Rates are on its tab row
+  // (src/components/HubTabs.tsx). Safety Meeting keeps its row: the foreman's page.
+  employees: ["employees", "safety-meeting"],
+  // Find hub (2026-11-28): Vendors and Bill Archive are on its tab row.
+  // Vendors keeps its own rail entry (DESK_TOP).
+  search: ["bill-search"],
+};
+
+/** The tabs a workspace lists in the ☰ menu and the drawer. */
+export function menuRows<T extends WorkspaceTab>(workspaceId: string, tabs: T[]): T[] {
+  const keep = MENU_ROWS[workspaceId];
+  return keep ? tabs.filter((t) => keep.includes(t.view)) : tabs;
+}
 
 /** Today — the home page. Not a workspace: it is the bar's first slot. */
 export const TODAY: WorkspaceTab = tab("", "/", "Home", "What needs you today");
@@ -288,12 +323,13 @@ export type BarSlot =
  */
 export const BARS: Record<Role, BarSlot[]> = {
   // Home took Time Off's slot (owner, 2026-11-15). Time Off stays in the menu.
+  // Jobs is the fifth slot (owner, 2026-11-21): the Jobs page with no dollars.
   field: [
     { kind: "today" },
     { kind: "tab", view: "employee-time" },
     { kind: "tab", view: "mileage" },
     { kind: "tab", view: "tools" },
-    { kind: "tab", view: "requisitions" },
+    { kind: "tab", view: "jobs-hub" },
   ],
   lead: [
     { kind: "today" },
@@ -411,7 +447,7 @@ export function barFor(role: Role, can: (view: string) => boolean, pin = ""): Ba
 /** Pages and workspaces the desktop rail leaves out (owner, 2026-11-14). They stay in the ☰ menu, search and links. */
 export const RAIL_OFF_VIEWS = new Set(["invoice-review", "invoicing-summary", "time-sync"]);
 /** A page that gets its own rail entry right under its workspace's. */
-const OWN_ENTRY_UNDER: Record<string, string> = { help: "requests", admin: "ai-scripts" };
+const OWN_ENTRY_UNDER: Record<string, string> = { admin: "ai-scripts" };
 const RAIL_OFF_WORKSPACES = new Set(["mywork"]);
 
 const DESK_TOP: BarSlot[] = [
@@ -432,6 +468,8 @@ const DESK_TOP: BarSlot[] = [
   // Roadmap on the office rail (owner, 2026-11-17). App Feedback already has
   // its own entry under Help.
   { kind: "tab", view: "roadmap" },
+  // Change Orders on the office and admin rails (owner, 2026-11-23).
+  { kind: "tab", view: "change-orders" },
 ];
 export const RAIL_TOP: Partial<Record<Role, BarSlot[]>> = { admin: DESK_TOP, office: DESK_TOP };
 
@@ -573,7 +611,7 @@ const PARENT_WORKSPACE: [string, string][] = [
   ...JOB_PAGES.map((t) => [t.href, "clients"] as [string, string]),
   ...BILLS_TABS.map((t) => [t.href, "incoming"] as [string, string]),
   ["/bill", "close"],
-  ["/add-bill", "close"],
+  ["/add-bill", "incoming"],
 ];
 
 /**
@@ -612,7 +650,7 @@ export function drawerFor(
     add(next ? page(next) : i);
   }
   for (const ws of WORKSPACES) {
-    for (const t of reachableTabs(ws, can)) add(page(t));
+    for (const t of menuRows(ws.id, reachableTabs(ws, can))) add(page(t));
   }
   for (const t of EXTRA_LINKS) {
     if (can(t.view)) add(page(t));

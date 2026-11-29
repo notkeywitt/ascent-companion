@@ -39,13 +39,26 @@ const MAP = raw as {
   embeds: { from: string; to: string }[];
 };
 
-/** The Phase 7 folds named in docs/plans/OVERHAUL_PLAN.md. Update with the plan. */
-const PHASE7: { id: string; label: string; routes: string[] }[] = [
-  { id: "bills", label: "Bills hub", routes: ["/bills", "/email", "/payments", "/lswdd", "/amazon-import", "/add-bill"] },
-  { id: "find", label: "Find", routes: ["/vendors", "/bill-search", "/expenditure-history", "/vendor-mail/index"] },
-  { id: "people", label: "People", routes: ["/employees", "/labor-rates", "/onboarding/office", "/payroll", "/time-off"] },
-  { id: "admin", label: "Admin", routes: ["/admin", "/ascentbot", "/admin/copy", "/theme", "/logs", "/journal", "/ai-cost"] },
-];
+
+/** Plain names for pages that have no menu row and share a gate with other pages. */
+const PAGE_NAMES: Record<string, string> = {
+  "/add-bill": "Add Bill",
+  "/admin/activity": "Activity Log",
+  "/art/cloud": "Art: Cloud",
+  "/art/fingerprints": "Art: Fingerprints",
+  "/art/flock": "Art: Flock",
+  "/art/river": "Art: River",
+  "/art/rose": "Art: Rose",
+  "/art/weave": "Art: Weave",
+  "/art/words": "Art: Words",
+  "/bill/[docId]": "Bill Detail",
+  "/job-board/[id]": "Job Board Detail",
+  "/jobs-hub/[...path]": "Jobs Hub Subpage",
+  "/leads/research/[id]": "Property Research",
+  "/login": "Sign In",
+  "/privacy": "Privacy Policy",
+  "/widget": "Widget",
+};
 
 const ROLE_LETTER: Record<Role, string> = { admin: "A", office: "O", lead: "L", field: "F" };
 const ROLE_NAME: Record<Role, string> = { admin: "Admin", office: "Office", lead: "Lead", field: "Field" };
@@ -69,7 +82,6 @@ export interface Row {
   embedsOut: string[];
   embedsIn: string[];
   redirectsIn: string[];
-  p7: string;
   views30: number | null;
 }
 
@@ -88,6 +100,7 @@ function build(): { rows: Row[]; wsIndex: Map<string, number> } {
     const viaView = view ? viewTab.get(view) : undefined;
     const placed = own ?? viaView;
     const label =
+      PAGE_NAMES[p.route] ??
       own?.tab.label ??
       otherTab.get(p.route)?.label ??
       VIEWS.find((v) => v.id === view)?.label ??
@@ -96,7 +109,6 @@ function build(): { rows: Row[]; wsIndex: Map<string, number> } {
     const bars = ROLES.filter((r) =>
       BARS[r].some((s) => (s.kind === "today" ? p.route === "/" : s.kind === "tab" && s.view === view)),
     );
-    const p7 = PHASE7.find((g) => g.routes.includes(p.route))?.label ?? "";
     return {
       route: p.route,
       label,
@@ -112,7 +124,6 @@ function build(): { rows: Row[]; wsIndex: Map<string, number> } {
       embedsOut: MAP.embeds.filter((e) => e.from === p.route).map((e) => e.to),
       embedsIn: MAP.embeds.filter((e) => e.to === p.route).map((e) => e.from),
       redirectsIn: MAP.redirects.filter((r) => r.to.split("?")[0] === p.route).map((r) => r.from),
-      p7,
       views30: null,
     };
   });
@@ -134,7 +145,7 @@ export function PageMapPanel() {
   const [q, setQ] = useState("");
   const [wsOn, setWsOn] = useState<string | null>(null);
   const [role, setRole] = useState<Role | null>(null);
-  const [lens, setLens] = useState<"" | "p7" | "noway">("");
+  const [lens, setLens] = useState<"" | "noway">("");
   const [sel, setSel] = useState<string | null>(null);
   const [mode, setMode] = useState<"flow" | "cards">("flow");
 
@@ -169,7 +180,7 @@ export function PageMapPanel() {
     const needle = q.trim().toLowerCase();
     return (
       (!role || r.roles.includes(role)) &&
-      (lens === "" || (lens === "p7" ? !!r.p7 : noWay(r))) &&
+      (lens === "" || noWay(r)) &&
       (!needle || (r.label + " " + r.route).toLowerCase().includes(needle))
     );
   };
@@ -179,7 +190,7 @@ export function PageMapPanel() {
   );
   const groups = useMemo(() => {
     const keep = (r: Row) => (!wsOn || r.ws === wsOn) && keepNoWs(r);
-    const order = [...WORKSPACES.map((w) => ({ id: w.id, title: w.title })), { id: OUTSIDE, title: "Reached only from other pages, or on no menu" }];
+    const order = [...WORKSPACES.map((w) => ({ id: w.id, title: w.title })), { id: OUTSIDE, title: "Not in the main menu (linked from other pages)" }];
     return order
       .map((g) => ({ ...g, rows: rows.filter((r) => (r.ws === g.id || (g.id === OUTSIDE && r.ws === OUTSIDE)) && keep(r)) }))
       .filter((g) => g.rows.length > 0);
@@ -197,15 +208,15 @@ export function PageMapPanel() {
   return (
     <div>
       <Banner tone="info">
-        {rows.length} pages. Colour is the workspace the page sits in. Tap a page to see where it opens and how to reach it.
-        Workspace, gate, roles and menu are live. Links between pages come from a scan taken at the last build.
+        {rows.length} pages. Colors match the menu section each page belongs to. Click a page to see how to get there and what it links to.
+        Menu sections and permissions are live. Links between pages were scanned during the last update.
       </Banner>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <FilterChip on={wsOn === null && !lens} onClick={() => { setWsOn(null); setLens(""); }}>
           All
         </FilterChip>
-        {[...WORKSPACES.map((w) => ({ id: w.id, title: w.title })), { id: OUTSIDE, title: "On no menu" }].map((w) => (
+        {[...WORKSPACES.map((w) => ({ id: w.id, title: w.title })), { id: OUTSIDE, title: "Not in menu" }].map((w) => (
           <FilterChip key={w.id} on={wsOn === w.id} onClick={() => setWsOn(wsOn === w.id ? null : w.id)}>
             <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: hue(w.id === OUTSIDE ? -1 : wsIndex.get(w.id) ?? -1) }} />
             {w.title}
@@ -215,27 +226,14 @@ export function PageMapPanel() {
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {ROLES.map((r) => (
           <FilterChip key={r} on={role === r} onClick={() => setRole(role === r ? null : r)} title={`Pages a ${ROLE_NAME[r]} can open`}>
-            {ROLE_NAME[r]} sees
+            {ROLE_NAME[r]} can view
           </FilterChip>
         ))}
-        <FilterChip on={lens === "p7"} onClick={() => setLens(lens === "p7" ? "" : "p7")} title="Pages named in OVERHAUL_PLAN Phase 7">
-          Phase 7 folds
-        </FilterChip>
-        <FilterChip on={lens === "noway"} onClick={() => setLens(lens === "noway" ? "" : "noway")} title="No menu row, no bar slot, no link from another page">
-          No way in ({flagged})
+        <FilterChip on={lens === "noway"} onClick={() => setLens(lens === "noway" ? "" : "noway")} title="Not in the main menu, bottom bar, or linked from another page">
+          Not linked ({flagged})
         </FilterChip>
         <Input placeholder="Find a page" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-[14rem]" />
       </div>
-
-      {lens === "p7" && (
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400">
-          {PHASE7.map((g) => (
-            <span key={g.id}>
-              <b>{g.label}:</b> {g.routes.length} pages
-            </span>
-          ))}
-        </div>
-      )}
 
       <div className="mt-3">
         <Segmented
@@ -314,13 +312,12 @@ export function PageMapPanel() {
                                 </span>
                               ))}
                             </span>
-                            <span>{r.menu ? "☰ menu" : r.searchOnly ? "search / in-page" : "no menu"}</span>
-                            {r.bars.length > 0 && <span>bar: {r.bars.map((x) => ROLE_LETTER[x]).join("")}</span>}
+                            <span>{r.menu ? "Main menu" : r.searchOnly ? "Search or in-page link" : "Not in menu"}</span>
+                            {r.bars.length > 0 && <span>Bottom bar: {r.bars.map((x) => ROLE_LETTER[x]).join("")}</span>}
                             <span>
-                              in {r.inn.length + r.embedsIn.length} · out {r.out.length}
+                              {r.inn.length + r.embedsIn.length} links in · {r.out.length} links out
                             </span>
-                            {r.p7 && <span className="font-semibold text-warn">P7 {r.p7}</span>}
-                            {noWay(r) && <span className="font-semibold text-danger">no way in</span>}
+                            {noWay(r) && <span className="font-semibold text-danger">Not linked</span>}
                           </div>
                         </button>
                         {open && picked && <Detail r={picked} colorOf={colorOf} nameOf={nameOf} jump={jump} />}
@@ -332,11 +329,11 @@ export function PageMapPanel() {
             </section>
           );
         })}
-        {groups.length === 0 && <p className="text-sm text-neutral-500">No page matches.</p>}
+        {groups.length === 0 && <p className="text-sm text-neutral-500">No matching pages.</p>}
       </div>
 
       <div className="mt-8">
-        <SectionLabel>Old routes that redirect</SectionLabel>
+        <SectionLabel>Old links (auto-redirect)</SectionLabel>
         <Card pad={false}>
           <ul className="divide-y divide-line-soft text-sm">
             {MAP.redirects.map((r) => (
@@ -379,30 +376,30 @@ function Detail({
   nameOf: (route: string) => string;
   jump: (route: string) => void;
 }) {
-  const kindMark = (k: Link["kind"]) => (k === "redirect" ? " (redirects)" : k === "push" ? " (after an action)" : k === "strip" ? " (tab strip)" : "");
+  const kindMark = (k: Link["kind"]) => (k === "redirect" ? " (redirects)" : k === "push" ? " (after saving)" : k === "strip" ? " (top tab)" : "");
   return (
     <div className="grid gap-4 border-t border-line-soft px-3 py-3 pad:grid-cols-2">
       <div>
-        <SectionLabel>Opens ({r.out.length + r.embedsOut.length})</SectionLabel>
+        <SectionLabel>Links to ({r.out.length + r.embedsOut.length})</SectionLabel>
         <div className="flex flex-wrap gap-1.5">
           {r.out.map((l) => (
             <Chipish key={l.to} color={colorOf(l.to)} label={nameOf(l.to) + kindMark(l.kind)} extra={l.q?.join(", ")} onClick={() => jump(l.to)} />
           ))}
           {r.embedsOut.map((to) => (
-            <Chipish key={"e" + to} dashed color={colorOf(to)} label={nameOf(to) + " (drawn inside)"} onClick={() => jump(to)} />
+            <Chipish key={"e" + to} dashed color={colorOf(to)} label={nameOf(to) + " (shown inside this page)"} onClick={() => jump(to)} />
           ))}
-          {r.out.length + r.embedsOut.length === 0 && <span className="text-sm text-neutral-500">Dead end. Only the menu and back lead away.</span>}
+          {r.out.length + r.embedsOut.length === 0 && <span className="text-sm text-neutral-500">No links out. Use the menu or Back button to leave.</span>}
         </div>
       </div>
       <div>
-        <SectionLabel>How a person gets here</SectionLabel>
+        <SectionLabel>How to get here</SectionLabel>
         <ul className="mb-2 space-y-0.5 text-sm">
-          <li>{r.menu ? `☰ menu: ${r.wsTitle}` : "Not a row in the ☰ menu"}</li>
-          {r.bars.length > 0 && <li>Bottom bar for {r.bars.map((x) => ROLE_NAME[x]).join(", ")}</li>}
+          <li>{r.menu ? `Main menu: ${r.wsTitle}` : "Not in the main menu"}</li>
+          {r.bars.length > 0 && <li>Mobile bottom bar: {r.bars.map((x) => ROLE_NAME[x]).join(", ")}</li>}
           {r.searchOnly && <li className="text-neutral-500">{r.searchOnly}</li>}
-          {r.redirectsIn.length > 0 && <li className="text-neutral-500">Old routes: {r.redirectsIn.join(", ")}</li>}
+          {r.redirectsIn.length > 0 && <li className="text-neutral-500">Old links that redirect here: {r.redirectsIn.join(", ")}</li>}
           <li className="text-neutral-500">
-            Gate: {r.view ?? "none"} · file {MAP.pages.find((p) => p.route === r.route)?.file}
+            Permission: {r.view ?? "none"} · File: {MAP.pages.find((p) => p.route === r.route)?.file}
           </li>
         </ul>
         <SectionLabel>Linked from ({r.inn.length + r.embedsIn.length})</SectionLabel>
@@ -411,7 +408,7 @@ function Detail({
             <Chipish key={l.from} color={colorOf(l.from)} label={nameOf(l.from)} extra={l.q?.join(", ")} onClick={() => jump(l.from)} />
           ))}
           {r.embedsIn.map((from) => (
-            <Chipish key={"e" + from} dashed color={colorOf(from)} label={nameOf(from) + " (draws it)"} onClick={() => jump(from)} />
+            <Chipish key={"e" + from} dashed color={colorOf(from)} label={nameOf(from) + " (displays this inside)"} onClick={() => jump(from)} />
           ))}
           {r.inn.length + r.embedsIn.length === 0 && <span className="text-sm text-neutral-500">No other page links here.</span>}
         </div>

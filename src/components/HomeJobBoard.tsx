@@ -11,7 +11,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { Donut, type DonutSlice } from "@/components/Donut";
-import { JobGantt } from "@/components/JobGantt";
+import { JobSchedule } from "@/app/schedule/JobSchedule";
 import { jtBudgetUrl } from "@/lib/jtLinks";
 import { MonthTotalCard, useMonthJobs } from "@/app/trackingsheet/MonthJobDonuts";
 import { useAccess } from "@/components/AccessProvider";
@@ -376,13 +376,13 @@ function DivisionList({ jobId, detail }: { jobId: string; detail: CostDetail }) 
 
 /**
  * The drilldown body: the job's Gantt chart, then its cost by division. Two
- * independent fetches — the chart carries its own (JobGantt), so a slow cost
+ * independent fetches — the chart carries its own (JobSchedule), so a slow cost
  * tree never holds up the schedule or the other way round.
  */
 function DetailBody({ jobId, state }: { jobId: string; state: DetailState | undefined }) {
   return (
     <div className="space-y-3">
-      <JobGantt jobId={jobId} />
+      <JobSchedule jobId={jobId} />
       {!state || state.status === "loading" ? (
         <Loading label="Loading cost detail…" />
       ) : state.status === "error" ? (
@@ -758,7 +758,6 @@ export function HomeJobBoard() {
  */
 export function JobOverview({ jobId }: { jobId: string }) {
   const [cards, setCards] = useState<JobBoardCard[] | null>(null);
-  const detail = useCostDetail(jobId);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/home/board")
@@ -775,14 +774,13 @@ export function JobOverview({ jobId }: { jobId: string }) {
       {c && (
         <Card className="space-y-2">
           <div className="text-sm font-semibold tracking-tight">{c.name}</div>
-          <MetaLine
-            items={[c.customer, `${money0(spentOf(c))} of ${money0(c.budget)}`, `${usedPct(c)} of budget`, basisNote(c)]}
-          />
+          <MetaLine items={[c.customer]} />
           <ScheduleBlock c={c} />
         </Card>
       )}
+      {/* The chart only: the job's cost by division is not on the Schedule tab (owner, 2026-11-21). */}
       <Card>
-        <DetailBody jobId={jobId} state={detail} />
+        <JobSchedule jobId={jobId} />
       </Card>
     </div>
   );

@@ -4,6 +4,7 @@
 import { WARRANTY_CSI } from "@/lib/warranty";
 import { cachedRef, clearJobCostCaches, pageAll, pageEach, pave, type PaveConfig, PaveTooManyPagesError } from "./core";
 import { _isInvoicedToClient, _isOnAnyInvoice } from "./unbilled";
+import { orgMonthWindow } from "./timeEntries";
 import { _getJobBudgetUncached, type BudgetItem, getJobBudget, getSalesTaxByDoc, getWarrantyByDoc } from "./codingQueue";
 import { createLine, deleteLine } from "./homeJobBoard";
 import type { CsiAmount, InvoicePreviewMeta, UninvoicedBillLine, UninvoicedBills } from "./invoiceStaging";
@@ -1001,9 +1002,7 @@ export async function getMonthlyInvoiceTime(
   year: number,
   month: number,
 ): Promise<Record<string, number>> {
-  const mm = String(month).padStart(2, "0");
-  const first = `${year}-${mm}-01`;
-  const last = `${year}-${mm}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`;
+  const { where, inMonth } = orgMonthWindow(year, month);
 
   const byJob: Record<string, number> = {};
   await pageEach<any>(
@@ -1019,18 +1018,14 @@ export async function getMonthlyInvoiceTime(
           id: {},
           timeEntries: {
             $: {
-              where: {
-                and: [
-                  ["startedAt", ">=", first],
-                  ["startedAt", "<=", `${last}T23:59:59`],
-                ],
-              },
+              where,
               ...args,
             },
             nextPage: {},
             nodes: {
               id: {},
               cost: {},
+              startedAt: {},
               job: { id: {} },
               referencedDocuments: { nodes: { type: {}, status: {} } },
             },
@@ -1042,7 +1037,7 @@ export async function getMonthlyInvoiceTime(
     (rows) => {
       for (const t of rows) {
         const jobId = t.job?.id;
-        if (!jobId) continue;
+        if (!jobId || !inMonth(t.startedAt)) continue;
         if (_isInvoicedToClient(t)) continue;
         byJob[jobId] = (byJob[jobId] ?? 0) + (t.cost ?? 0);
       }

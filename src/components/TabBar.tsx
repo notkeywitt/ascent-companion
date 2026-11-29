@@ -9,12 +9,15 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useAccess } from "@/components/AccessProvider";
 import { useCopy } from "@/components/CopyProvider";
 import { LinkPendingOverlay } from "@/components/LinkPending";
-import { toggleKloi, useKloi } from "@/lib/kloi";
+import { CastIcon } from "@/components/KloiCast";
+import { castKloi, toggleKloi, useKloi } from "@/lib/kloi";
 import { AppMenu } from "@/components/AppMenu";
 import { carryJobAndMonth } from "@/lib/urlParam";
 import { confirmLeaveIfDirty } from "@/lib/useUnsavedChanges";
+import { HUBS } from "@/components/HubTabs";
 import {
   BAR_PIN_EVENT,
+  BILLS_TABS,
   BAR_PIN_KEY,
   MENU_SINGLE_WORKSPACES,
   WORKSPACES,
@@ -68,6 +71,7 @@ const IconBase = ({ children }: { children: React.ReactNode }) => (
   </svg>
 );
 
+/** A house — the Jobs page. */
 const HomeIcon = () => (
   <IconBase>
     <path d="M3 10.5 12 3l9 7.5" />
@@ -142,10 +146,16 @@ const SearchIcon = () => (
     <path d="m20 20-3.5-3.5" />
   </IconBase>
 );
-const HelpIcon = () => (
+/** The Ascent mark: the notched double peak, drawn as a line. Home. */
+const MountainIcon = () => (
   <IconBase>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.8M12 17h.01" />
+    <path d="M3 18 8.7 7.6l1.8.9L14.1 6 21 18z" />
+  </IconBase>
+);
+const ToolCalendarIcon = () => (
+  <IconBase>
+    <path d="M20 12V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h6M8 2v4M16 2v4M4 10h16" />
+    <path d="m21.7 16.3-3.1 3.1a1.4 1.4 0 0 1-2-2l3.1-3.1a3 3 0 0 0-3.5 3.5l-3 3a1.4 1.4 0 0 0 2 2l3-3" />
   </IconBase>
 );
 const ShieldIcon = () => (
@@ -268,7 +278,8 @@ const HardHatIcon = () => (
 
 /** A slot's icon, by its key (a workspace id, a view id, or "today"). */
 const ICONS: Record<string, () => React.ReactNode> = {
-  today: HomeIcon,
+  today: MountainIcon,
+  "jobs-hub": HomeIcon,
   close: BanknoteIcon,
   incoming: InboxIcon,
   office: ComputerIcon,
@@ -277,12 +288,12 @@ const ICONS: Record<string, () => React.ReactNode> = {
   people: BadgeIcon,
   employees: UserIcon,
   search: SearchIcon,
-  help: HelpIcon,
   admin: ShieldIcon,
   time: ClockIcon,
   "employee-time": ClockIcon,
   mileage: RouteIcon,
   tools: WrenchIcon,
+  "tool-schedule": ToolCalendarIcon,
   requisitions: ClipboardIcon,
   "job-board": HalfHouseIcon,
   vendors: StoreIcon,
@@ -303,6 +314,28 @@ const ICONS: Record<string, () => React.ReactNode> = {
   chat: MessageIcon,
   lopezrocks: MapPinIcon,
 };
+
+/** The drawer's hub row, for admin and office (owner, 2026-11-28): one icon
+ *  per hub, each shown to someone who holds its first page's view. Jobs is
+ *  left out: it is already a bar slot. `routes` light the icon. */
+const HUB_ROW: { key: string; label: string; href: string; view: string; routes: string[] }[] = [
+  {
+    key: "incoming",
+    label: "Bills",
+    href: "/bills",
+    view: "bills",
+    routes: ["/bills", ...BILLS_TABS.map((t) => t.href), "/add-bill"],
+  },
+  { key: "people", label: "People", href: "/employees", view: "employees", routes: HUBS.people.map((t) => t.href) },
+  { key: "search", label: "Find", href: "/bill-search", view: "bill-search", routes: HUBS.find.map((t) => t.href) },
+  {
+    key: "admin",
+    label: "Admin",
+    href: "/admin",
+    view: "admin",
+    routes: HUBS.admin.flatMap((t: { href: string; also?: string[] }) => [t.href, ...(t.also ?? [])]),
+  },
+];
 
 /** Where the drawer's second icon row is kept (per device), and its first picks. */
 const DRAWER_ROW_KEY = "bar.drawerRow";
@@ -387,6 +420,9 @@ export function TabBar() {
   }, []);
   // A swipe up on the bar opens the drawer, like a sheet's handle.
   const touchY = useRef<number | null>(null);
+  // How far the finger has pulled the bar up (px). The bar follows it, with a
+  // rubber-band ease, so the swipe reads as a handle, then springs back.
+  const [lift, setLift] = useState(0);
 
   // The bar is chrome for the signed-in app; these two pages have none.
   if (pathname === "/login" || pathname === "/privacy") return null;
@@ -451,17 +487,43 @@ export function TabBar() {
           light and white in dark. */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 rounded-t-sheet border-t border-line bg-white pb-[env(safe-area-inset-bottom)] text-neutral-900 shadow-xl dark:bg-ink-overlay dark:text-white print:hidden pad:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 touch-none rounded-t-sheet border-t border-line bg-white pb-[env(safe-area-inset-bottom)] text-neutral-900 shadow-xl dark:bg-ink-overlay dark:text-white print:hidden pad:hidden"
+        // `touch-none`: a drag that starts on the bar must not pan the window.
+        // The bar sits outside #app-shell, so iOS scrolls the window instead
+        // and the whole app, bar included, slides up. Taps and this swipe still work.
         onTouchStart={(e) => (touchY.current = e.touches[0].clientY)}
+        onTouchMove={(e) => {
+          const start = touchY.current;
+          if (start === null) return;
+          const up = Math.max(0, start - e.touches[0].clientY);
+          setLift(Math.min(28, up * 0.45));
+        }}
         onTouchEnd={(e) => {
           const start = touchY.current;
           touchY.current = null;
+          setLift(0);
           if (start !== null && start - e.changedTouches[0].clientY > 30)
             setOpen(true);
         }}
+        onTouchCancel={() => {
+          touchY.current = null;
+          setLift(0);
+        }}
+        style={{
+          transform: lift ? `translateY(${-lift}px)` : undefined,
+          transition: lift ? "none" : "transform 220ms cubic-bezier(.2,.9,.3,1.2)",
+        }}
       >
+        {/* The grabber: wider and darker while a finger pulls, so the bar
+            reads as something that slides up. */}
         <div className="flex justify-center pt-1.5" aria-hidden>
-          <div className="h-1 w-10 rounded-pill bg-neutral-300 dark:bg-neutral-600" />
+          <div
+            className={`h-1 rounded-pill transition-all duration-150 ${
+              lift > 0
+                ? "w-14 bg-neutral-500 dark:bg-neutral-300"
+                : "w-10 bg-neutral-300 dark:bg-neutral-600"
+            }`}
+          />
         </div>
         <div
           className="relative grid"
@@ -503,7 +565,38 @@ export function TabBar() {
         {(() => {
           // Icon rows styled like the home row. They live in the sheet, so they
           // are hidden while the drawer is closed.
-          const top =
+          // The hub row (admin and office): one tap to each hub.
+          const hubs =
+            access.role === "admin" || access.role === "office"
+              ? HUB_ROW.filter((h) => access.can(h.view))
+              : [];
+          const hubRow =
+            hubs.length > 0 ? (
+              <nav aria-label="Hubs" className="grid grid-cols-5 border-b border-line pb-1">
+                {hubs.map((h) => {
+                  const on = h.routes.includes(pathname);
+                  const Icon = ICONS[h.key] ?? PinIcon;
+                  return (
+                    <Link
+                      key={h.key}
+                      href={h.href + qs}
+                      aria-current={on ? "page" : undefined}
+                      onClick={guard}
+                      className={`relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] font-semibold leading-tight transition active:bg-black/5 dark:active:bg-white/10 ${
+                        on
+                          ? "text-neutral-900 dark:text-white"
+                          : "text-neutral-500 hover:text-neutral-900 dark:text-white/60 dark:hover:text-white"
+                      }`}
+                    >
+                      <Icon />
+                      {h.label}
+                      <LinkPendingOverlay spinnerClassName="h-5 w-5" />
+                    </Link>
+                  );
+                })}
+              </nav>
+            ) : null;
+          const icons =
             drawerIcons.length > 0 ? (
               <div>
               <div className="grid grid-cols-5">
@@ -554,6 +647,15 @@ export function TabBar() {
               </button>
               </div>
             ) : null;
+          const top =
+            hubRow || icons ? (
+              <div className="space-y-1">
+                {hubRow}
+                {icons}
+              </div>
+            ) : null;
+          if (access.role === "field")
+            return <AppMenu themeOnly open={open} onOpenChange={setOpen} />;
           return access.role === "office" ? (
             <AppMenu account pages qs={qs} top={top} open={open} onOpenChange={setOpen} />
           ) : (
@@ -629,6 +731,22 @@ export function TabBar() {
               {kloi.playing ? "Pause KLOI" : "Listen to KLOI"}
             </span>
           </button>
+          {(kloi.castReady || kloi.castDevice) && (
+            <button
+              type="button"
+              onClick={castKloi}
+              aria-pressed={!!kloi.castDevice}
+              title={kloi.castDevice ? `Stop casting to ${kloi.castDevice}` : "Play KLOI on a Chromecast or Google speaker"}
+              className={`relative mb-1 flex w-full flex-col items-center gap-1 rounded-card px-1 py-2 text-center text-[11px] font-semibold leading-tight transition active:bg-accent/15 wide:flex-row wide:gap-3 wide:px-2 wide:text-left wide:text-[13px] ${
+                kloi.castDevice
+                  ? "bg-accent/10 text-accent dark:text-accent-soft"
+                  : "text-neutral-500 hover:text-accent dark:text-neutral-400"
+              }`}
+            >
+              <CastIcon />
+              <span className="rail-label min-w-0">{kloi.castDevice ? "Stop cast" : "Cast KLOI"}</span>
+            </button>
+          )}
           {access.can("lopezrocks") && (
             <Link
               href="/lopezrocks"
@@ -664,7 +782,7 @@ export function TabBar() {
           <AppMenu account />
           {/* The desktop widget's launcher sits beside the Hide arrow (owner,
               2026-11-11). Narrow rail: two small buttons in a row. */}
-          <div className="rail-foot mt-1 flex items-center justify-center gap-0.5 wide:justify-start">
+          <div className="rail-foot mt-1 flex h-[4.75rem] items-start justify-center gap-0.5 wide:justify-start">
             <RailWidgetButton />
             <button
               type="button"

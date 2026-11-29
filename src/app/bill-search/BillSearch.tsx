@@ -14,6 +14,7 @@ import {
 } from "@/components/ui";
 import { money } from "@/lib/money";
 import { CoiDot } from "@/components/CoiDot";
+import { HubTabs } from "@/components/HubTabs";
 
 /**
  * The Bill Search screen.
@@ -232,6 +233,7 @@ export function BillSearch({ initialQuery = "" }: { initialQuery?: string }) {
 
   return (
     <main className="max-w-2xl w-full px-4 pad:px-7 pb-24 pt-6 lg:max-w-[1600px]">
+      <HubTabs hub="find" />
       <PageHeader
         title="Bill Search"
         description="Search every bill and line item — a material like “2x4”, a vendor, or an invoice number."
@@ -293,7 +295,7 @@ export function BillSearch({ initialQuery = "" }: { initialQuery?: string }) {
             {results.length}
             {results.length === 200 ? "+" : ""} match{results.length === 1 ? "" : "es"}
           </p>
-          {/* One hairline list, not a box per hit (CONSOLIDATION_PLAN look rule 1). */}
+          {/* One hairline list, not a box per hit (THEME.md: a hairline, not a box). */}
           <div className="divide-y divide-line-soft lg:grid lg:grid-cols-2 lg:divide-y-0 lg:[&>*]:border-b lg:[&>*]:border-line-soft lg:[&>*:nth-child(odd)]:border-r overflow-hidden rounded-card border border-line bg-white dark:bg-ink-raised">
             {results.map((r) => (
               <ResultCard key={r.id} r={r} terms={terms} />

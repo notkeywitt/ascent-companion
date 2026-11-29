@@ -25,8 +25,9 @@ import {
 } from "@/components/ui";
 import { money } from "@/lib/money";
 import { setUrlParam } from "@/lib/urlParam";
-import { coiKey, gmailComposeUrl, type VendorCoiRow } from "@/lib/vendorCoi";
+import { coiKey, coiRegister, gmailComposeUrl, missingW9, type VendorCoiRow } from "@/lib/vendorCoi";
 import { CoiDot } from "@/components/CoiDot";
+import { HubTabs } from "@/components/HubTabs";
 
 /**
  * Vendor bill search — job, date, amount, status, per vendor or per bill
@@ -82,6 +83,8 @@ interface VendorDetail {
   phone: string;
   billType: "Bill" | "Expense";
   coiExpires: string;
+  w9: boolean;
+  holdHarmless: string;
   vendorType: string;
   addresses: string[];
   contacts: VendorContact[];
@@ -118,6 +121,7 @@ const FIELD_DEFS = [
   { key: "phone", label: "Phone", type: "tel", placeholder: "(360) 555-0134" },
   { key: "address", label: "Address", type: "text", placeholder: "Street, city, state ZIP" },
   { key: "coiExpires", label: "COI expires", type: "date", placeholder: "" },
+  { key: "holdHarmless", label: "Hold harmless", type: "text", placeholder: "Date or on file" },
 ] as const;
 
 /** The COI status read for every vendor (/api/vendor-coi/status). */
@@ -160,6 +164,7 @@ function VendorDetailCard({
     phone: detail.phone,
     address: detail.addresses[0] ?? "",
     coiExpires: detail.coiExpires,
+    holdHarmless: detail.holdHarmless,
   };
   const valueOf = (k: string) => draft[k] ?? stored[k];
   const changed = Object.fromEntries(
@@ -190,7 +195,7 @@ function VendorDetailCard({
         }
         setDraft({});
         if (j.detail) onSaved(j.detail as VendorDetail);
-        if ("coiExpires" in fields) onCoiChanged();
+        if ("coiExpires" in fields || "w9" in fields || "holdHarmless" in fields) onCoiChanged();
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Network error"))
       .finally(() => setSaving(false));
@@ -252,6 +257,22 @@ function VendorDetailCard({
                 title={t === "Expense" ? "Already paid when it arrives" : "Paid later, on terms"}
               >
                 {t}
+              </FilterChip>
+            ))}
+          </div>
+        </div>
+
+        {/* W-9 on file. Saves on tap. */}
+        <div className={rowCls}>
+          <span className={rowLabelCls}>W-9</span>
+          <div className="flex gap-2">
+            {([true, false] as const).map((t) => (
+              <FilterChip
+                key={String(t)}
+                on={detail.w9 === t}
+                onClick={() => !saving && detail.w9 !== t && save({ w9: String(t) })}
+              >
+                {t ? "On file" : "None"}
               </FilterChip>
             ))}
           </div>
@@ -385,6 +406,50 @@ function CoiRequestRow({
   );
 }
 
+const STATE_LABEL = { expired: "Expired", unknown: "None on file", expiring: "Expiring", current: "OK" } as const;
+const STATE_TONE = { expired: "danger", unknown: "neutral", expiring: "warning", current: "success" } as const;
+
+/** The COI register: every sub that needs a COI, worst first. A "No W-9" chip marks a missing W-9. */
+function CoiRegisterDialog({ status, onClose }: { status: CoiStatus; onClose: () => void }) {
+  const rows = coiRegister(Object.values(status.byId), status.today);
+  const th = "px-3 py-2 text-left text-[11px] uppercase tracking-wide text-neutral-500 font-medium";
+  return (
+    <Dialog onClose={onClose} size="lg" title="COI register" description="Every vendor that needs a COI and was billed in the past year. Worst first.">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-line-soft">
+              <th className={th}>Vendor</th>
+              <th className={th}>Status</th>
+              <th className={th}>Expires</th>
+              <th className={th}>Last asked</th>
+              <th className={th}>W-9</th>
+              <th className={th}>Hold harmless</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} className="border-b border-line-soft last:border-b-0">
+                <td className="px-3 py-2">{r.name}</td>
+                <td className="px-3 py-2">
+                  <Chip tone={STATE_TONE[r.state]}>{STATE_LABEL[r.state]}</Chip>
+                </td>
+                <td className="px-3 py-2 tabular-nums">{isoLabel(r.coiExpires) || "—"}</td>
+                <td className="px-3 py-2 tabular-nums">{isoLabel(r.lastRequestedOn) || "never"}</td>
+                <td className="px-3 py-2">
+                  {missingW9(r) ? <Chip tone="warning">No W-9</Chip> : "Yes"}
+                </td>
+                <td className="px-3 py-2">{r.holdHarmless || "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 && <EmptyState>No vendors need a COI.</EmptyState>}
+      </div>
+    </Dialog>
+  );
+}
+
 /**
  * "Request COIs" — every vendor billed in the past year whose COI has expired
  * or has no expiry recorded, minus vendors that need none (lib/vendorCoi.ts).
@@ -444,7 +509,9 @@ function RequestCoisDialog({
 
   const why = (r: VendorCoiRow) =>
     [
-      r.coiExpires ? `Expired ${isoLabel(r.coiExpires)}` : "No expiry on record",
+      r.coiExpires
+        ? `${r.state === "expiring" ? "Expires" : "Expired"} ${isoLabel(r.coiExpires)}`
+        : "No expiry on record",
       r.lastRequestedOn ? `asked ${isoLabel(r.lastRequestedOn)}` : "never asked",
       `last bill ${isoLabel(r.lastBillOn)}`,
     ].join(" · ");
@@ -455,7 +522,7 @@ function RequestCoisDialog({
       busy={busy}
       size="lg"
       title="Request COIs"
-      description="Vendors billed in the past year whose COI has expired or has no expiry date. Stores, software and utilities are left out."
+      description="Vendors billed in the past year whose COI has expired, expires within 30 days or has no expiry date. Stores, software and utilities are left out."
       footer={
         <>
           <button type="button" className={btn("secondary", "md")} onClick={onClose} disabled={busy}>
@@ -489,7 +556,7 @@ function RequestCoisDialog({
       }
     >
       <div className="space-y-4">
-        {rows.length === 0 && <EmptyState>Every vendor billed this year has a current COI.</EmptyState>}
+        {rows.length === 0 && <EmptyState>Every vendor billed this year has a COI good for 30 days or more.</EmptyState>}
         {opened && !marked && (
           <Banner tone="info">
             Gmail opened in a new tab. Send it from there, then mark these vendors as asked.
@@ -832,6 +899,7 @@ function Vendors() {
   const [coiStatus, setCoiStatus] = useState<CoiStatus | null>(null);
   const [coiStatusError, setCoiStatusError] = useState("");
   const [requesting, setRequesting] = useState(false);
+  const [register, setRegister] = useState(false);
   const [coiOnly, setCoiOnly] = useState(false);
 
   const [numberQuery, setNumberQuery] = useState(initialNumber);
@@ -1020,6 +1088,7 @@ function Vendors() {
 
   return (
     <main className="w-full max-w-2xl px-4 pad:px-7 lg:max-w-6xl pb-24 pt-6">
+      <HubTabs hub="find" />
       <PageHeader
         title="Vendors"
         description="Pick a vendor to see every bill — job, date, amount, status."
@@ -1030,9 +1099,17 @@ function Vendors() {
               className={btn("secondary", "md")}
               onClick={() => setRequesting(true)}
               disabled={!coiStatus}
-              title="Draft one email asking every vendor with an expired COI for a new one"
+              title="Draft one email asking every vendor with an expired or expiring COI for a new one"
             >
               {coiStatus ? `Request COIs (${coiStatus.request.length})` : "Request COIs"}
+            </button>
+            <button
+              type="button"
+              className={btn("secondary", "md")}
+              onClick={() => setRegister(true)}
+              disabled={!coiStatus}
+            >
+              COI register
             </button>
             <button type="button" className={btn("secondary", "md")} onClick={() => setAdding(true)}>
               Add vendor
@@ -1045,6 +1122,7 @@ function Vendors() {
           COI status: {coiStatusError}
         </Banner>
       )}
+      {register && coiStatus && <CoiRegisterDialog status={coiStatus} onClose={() => setRegister(false)} />}
       {requesting && coiStatus && (
         <RequestCoisDialog
           status={coiStatus}

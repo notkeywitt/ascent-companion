@@ -224,6 +224,7 @@ export {
   JT_ORG_TZ,
   orgLocalToJtIso,
   jtIsoToOrgLocal,
+  orgMonthWindow,
   getJobTimeLines,
   createTimeEntry,
   getTimeEntryJournalSnapshot,
@@ -308,10 +309,12 @@ export type {
   DocAccessRow,
 } from "./jobtread/documentAccess";
 export {
+  getAllJobDepositLines,
   getJobDepositInputs,
 } from "./jobtread/jobDeposits";
 export type {
   ClientPaymentRow,
+  JobDepositLines,
   JobDepositRead,
 } from "./jobtread/jobDeposits";
 export {
@@ -345,7 +348,12 @@ export type {
 export { getLswddStatementBills } from "./jobtread/lswddBills";
 export type { LswddBill, LswddStatementBills } from "./jobtread/lswddBills";
 export { getYearRibbonRows } from "./jobtread/yearRibbon";
+export { getUnpaidBillsSince } from "./jobtread/unpaidBills";
 export { getResearchSubject } from "./jobtread/leadResearch";
 export type { ResearchSubject } from "./jobtread/leadResearch";
 export { getArtRows } from "./jobtread/artCloud";
 export { getVendorMonthDocs, cloneVendorDocument } from "./jobtread/billClone";
+export { getClientBudgetInputs } from "./jobtread/clientBudget";
+export type { ClientBudgetRead } from "./jobtread/clientBudget";
+export { createChangeOrder, getChangeOrderForm, getChangeOrderLog } from "./jobtread/changeOrders";
+export type { CoFormData } from "./jobtread/changeOrders";

@@ -56,14 +56,14 @@ describe("the bottom bar", () => {
     }
   });
 
-  it("gives leads a Home slot, and field staff Home plus their four pages", () => {
+  it("gives leads a Home slot, and field staff Home plus their four pages and Jobs", () => {
     expect(barFor("lead", canFor("lead"))[0].key).toBe("today");
     expect(barFor("field", canFor("field")).map((i) => i.label)).toEqual([
       "Home",
       "Time",
       "Miles",
       "Tools",
-      "Requisitions",
+      "Jobs",
     ]);
   });
 
@@ -121,13 +121,13 @@ describe("the iPad rail", () => {
     const views = resolveAllowedViews(role);
     return (v: string) => views.has(v);
   };
-  it("starts the office's rail with the owner's ten, then a space, then every other workspace once", () => {
+  it("starts the office's rail with the owner's eleven, then a space, then every other workspace once", () => {
     const items = railFor("office", can("office"));
     const rail = items.map((i) => i.key);
-    expect(rail.slice(0, 10)).toEqual(["today", "close", "employees", "clients", "leads", "vendors", "time", "labor", "tools", "roadmap"]);
-    expect(items[10].gap).toBe(true);
+    expect(rail.slice(0, 11)).toEqual(["today", "close", "employees", "clients", "leads", "vendors", "time", "labor", "tools", "roadmap", "change-orders"]);
+    expect(items[11].gap).toBe(true);
     expect(items.filter((i) => i.gap)).toHaveLength(1);
-    expect(rail).toEqual(expect.arrayContaining(["incoming", "search", "help", "office"]));
+    expect(rail).toEqual(expect.arrayContaining(["incoming", "search", "requests", "office"]));
     expect(rail).not.toContain("mywork");
     expect(rail).not.toContain("admin");
     expect(new Set(rail).size).toBe(rail.length);
@@ -150,12 +150,12 @@ describe("the iPad rail", () => {
     expect(activeBarKey(rail, "/tools")).toBe("tools");
     expect(activeBarKey(rail, "/labor")).toBe("labor");
   });
-  it("lists Feature Requests right under Help, on the rail and in the drawer", () => {
+  it("lists Feature Requests on the rail and in the drawer, and no Help", () => {
     for (const role of ["office", "field"] as const) {
-      const rail = railFor(role, can(role)).map((i) => i.key);
-      expect(rail.indexOf("requests")).toBe(rail.indexOf("help") + 1);
-      const drawer = drawerFor(role, can(role)).map((i) => i.key);
-      expect(drawer.indexOf("requests")).toBe(drawer.indexOf("help") + 1);
+      expect(railFor(role, can(role)).map((i) => i.key)).toContain("requests");
+      expect(railFor(role, can(role)).map((i) => i.key)).not.toContain("help");
+      expect(drawerFor(role, can(role)).map((i) => i.key)).toContain("requests");
+      expect(drawerFor(role, can(role)).map((i) => i.key)).not.toContain("help");
     }
     expect(activeBarKey(railFor("office", can("office")), "/requests")).toBe("requests");
   });
@@ -164,7 +164,7 @@ describe("the iPad rail", () => {
     expect(activeBarKey(rail, "/jobs")).toBe("clients");
     expect(activeBarKey(rail, "/budget-import")).toBe("clients");
     expect(activeBarKey(rail, "/bill/123")).toBe("close");
-    expect(activeBarKey(rail, "/add-bill")).toBe("close");
+    expect(activeBarKey(rail, "/add-bill")).toBe("incoming");
     expect(activeBarKey(rail, "/bill-search")).not.toBe("close");
   });
 });
@@ -175,15 +175,15 @@ describe("a role's side-menu edit", () => {
     return (v: string) => views.has(v);
   };
   it("takes a hidden item off the top group and the rest", () => {
-    const keys = railFor("office", can("office"), "", { add: [], hide: ["page:vendors", "ws:help"] }).map((i) => i.key);
+    const keys = railFor("office", can("office"), "", { add: [], hide: ["page:vendors", "ws:requests"] }).map((i) => i.key);
     expect(keys).not.toContain("vendors");
-    expect(keys).not.toContain("help");
+    expect(keys).not.toContain("requests");
     expect(keys.slice(0, 8)).toEqual(["today", "close", "employees", "clients", "leads", "time", "labor", "tools"]);
   });
   it("puts an added item at the end of the top group, before the space", () => {
     const items = railFor("office", can("office"), "", { add: ["page:bills"], hide: [] });
-    expect(items[10].key).toBe("bills");
-    expect(items[11].gap).toBe(true);
+    expect(items[11].key).toBe("bills");
+    expect(items[12].gap).toBe(true);
   });
   it("skips an added item the role cannot open", () => {
     const keys = railFor("field", can("field"), "", { add: ["ws:admin"], hide: [] }).map((i) => i.key);
@@ -200,13 +200,13 @@ describe("a role's side-menu edit", () => {
     expect(keys.slice(0, 3)).toEqual(["time", "today", "employees"]);
     expect(keys[6]).toBe("close");
     expect(new Set(keys)).toEqual(new Set(base));
-    expect(items[10].gap).toBe(true);
+    expect(items[11].gap).toBe(true);
   });
   it("keeps only known keys", () => {
-    expect(cleanMenuKeys(["today", "ws:clients", "page:bills", "ws:nope", 3, "today"])).toEqual([
+    expect(cleanMenuKeys(["today", "ws:clients", "page:vendors", "ws:nope", 3, "today"])).toEqual([
       "today",
       "ws:clients",
-      "page:bills",
+      "page:vendors",
     ]);
   });
 });
@@ -220,6 +220,22 @@ describe("the phone bar's drawer", () => {
     for (const role of ["office", "admin"] as const) {
       expect(drawerFor(role, can(role)).map((i) => i.href), role).toContain("/payroll");
     }
+  });
+  it("lists the Admin hub as its menu rows, not every Admin page", () => {
+    const hrefs = drawerFor("admin", can("admin")).map((i) => i.href);
+    expect(hrefs).toContain("/admin/skins");
+    expect(hrefs).toContain("/ai-scripts");
+    expect(hrefs).not.toContain("/ascentbot");
+    expect(hrefs).not.toContain("/logs");
+  });
+  it("lists the People and Find hubs as their menu rows", () => {
+    const hrefs = drawerFor("office", can("office")).map((i) => i.href);
+    expect(hrefs).toContain("/safety-meeting");
+    expect(hrefs).toContain("/bill-search");
+    expect(hrefs).toContain("/vendors"); // its own rail entry
+    expect(hrefs).not.toContain("/labor-rates");
+    expect(hrefs).not.toContain("/onboarding/office");
+    expect(hrefs).not.toContain("/expenditure-history");
   });
   it("holds pages each role can open, none already on the bar, none twice", () => {
     for (const role of ROLES) {

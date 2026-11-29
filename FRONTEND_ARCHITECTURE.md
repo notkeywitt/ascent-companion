@@ -47,9 +47,38 @@ only `/api/pave`, so it gates nothing. `COMPANION_WRITES_ENABLED` is the master
 switch for every write.
 
 The `jobs` page is the worked example of a purpose-built read:
-`src/app/jobs/` reads `/api/jobs/browser` and `/api/jobs/cost-detail`. Those two
-routes are not on the `jobs` view's `paths`, because a lead's job panel also
-reads cost-detail.
+`src/app/jobs/` reads `/api/jobs/browser` and `/api/jobs/cost-detail`.
+Cost-detail rides the `job-board` view, not `jobs`, because a lead's job panel
+also reads it.
+
+## Views, gates and links — rules that hold for every page
+
+- **Never rename or merge a view id.** Role Defaults, per-user grants, rail
+  pins and `home.dest.<view>` copy keys all hang off it.
+- **A new view id reaches a user only at their next sign-in.** The role sits in
+  the session token.
+- **A tab that needs its own gate is its own path,** listed in that view's
+  `paths` in `src/lib/views.ts`. Middleware ignores the query string.
+- **Gate each section, not only the tab,** when a page calls another view's API
+  (the `TrackingSheetSync.tsx` pattern).
+- **Folding pages into a hub.** Every old route redirects, non-permanent, in
+  `next.config.mjs`. Staff have bookmarks. Each section keeps its own view gate.
+  Three patterns exist: hub tabs with embedded pages (the Jobs page,
+  `src/app/jobs-hub/`), `?section=` strips (Inbox, Payroll), and a tab row of
+  routes that keep their own address (Bills, `src/app/bills/BillsDashboard.tsx`;
+  Admin, `src/app/admin/AdminTabs.tsx`; People and Find, `src/components/HubTabs.tsx`; nothing redirects). `MENU_ROWS` in
+  `src/lib/workspaces.ts` trims a hub's ☰ menu rows.
+- **Link to a job with `hubHref`** (`src/lib/hubUrl.ts`), never
+  `/trackingsheet?jobId=`.
+- **Today's rows read stored or cached results.** A live sweep (vendor mail
+  runs up to 120 s) never runs on Today's load.
+- **Keep the Chrome side panel's `/?jobId=` contract on Today.**
+- **An API route on no view is refused (403)** unless `SIGNED_IN_API` in
+  `src/lib/views.ts` names it (security item M-1, closed 2026-11-24). That list
+  holds shared plumbing every role calls (job pickers, the caller's own time
+  and miles, notices), each entry one exact route with its reason. A new route
+  joins the view whose page calls it; `src/lib/apiGate.test.ts` fails until it
+  does. Public routes (no session) are `PUBLIC_PATHS` in the same file.
 
 ## View roadmap (each maps to a JT_API_REFERENCE.md domain)
 

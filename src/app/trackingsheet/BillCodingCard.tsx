@@ -130,6 +130,17 @@ function useDriveBackup(docId: string | undefined): DriveBackup | null {
   return drive;
 }
 
+/**
+ * Drive's direct-download link for a filed file, so the PDF saves under its
+ * Drive name (the re-filed "code - amount - vendor" name). The viewer's own
+ * Google sign-in grants it; the app still needs no Drive grant. "" when the
+ * link carries no file id.
+ */
+function driveDownloadUrl(fileUrl: string): string {
+  const id = fileUrl.match(/\/d\/([\w-]{10,})/)?.[1] ?? fileUrl.match(/[?&]id=([\w-]{10,})/)?.[1];
+  return id ? `https://drive.google.com/uc?export=download&id=${id}` : "";
+}
+
 /** The bill the card is coding, as both callers can describe it. */
 export interface CodingBill {
   id: string;
@@ -207,6 +218,10 @@ export interface CodingCardCtl {
   /* ---- gates ---- */
   /** COMPANION_WRITES_ENABLED, as the server reported it. */
   writes: boolean;
+  /** The caller holds "bill-manage" (views.ts): tax, type, due date, filing,
+      add/delete/combine/buyback/split lines, client access and void. Without
+      it (a lead) the card codes lines and nothing else. */
+  manage: boolean;
 
   /* ---- coding ---- */
   codeOptions: Option[];
@@ -408,6 +423,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
     jobId,
     c,
     writes,
+    manage: holdsManage,
     codeOptions,
     leafOf,
     codeOf,
@@ -667,10 +683,11 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   const showRecodeAll = Boolean(
     bill && !bill.invoiced && codeOptions.length > 0 && lines.length > 1,
   );
-  const showCombine = Boolean(bill && !bill.invoiced && writes && anyCombinable);
+  const manage = writes && holdsManage;
+  const showCombine = Boolean(bill && !bill.invoiced && manage && anyCombinable);
   // Same gate the per-line arrow carried: draft-only and writes-gated, because
   // buyback deletes a line off this bill and adds it to another.
-  const showBuyback = Boolean(bill && math.isDraft && writes && lines.length > 0);
+  const showBuyback = Boolean(bill && math.isDraft && manage && lines.length > 0);
 
   // A different bill in the panel closes the dialog: it was opened against the
   // bill that was on screen, and its pick applies to whatever is open now.
@@ -734,7 +751,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
 
   // SPLIT (owner, 2026-11-02): same gates as buyback — draft, writes on — and a
   // second line, since a split needs one to stay and one to go.
-  const showSplit = Boolean(bill && math.isDraft && writes && lines.length > 1 && splitBill);
+  const showSplit = Boolean(bill && math.isDraft && manage && lines.length > 1 && splitBill);
   /** A ticked line with unsaved coding would move with JobTread's old values. */
   const splitUnsaved = buybackRows.filter(
     (r) => splitSel.includes(r.line.id) && (staged.has(r.line.id) || edits[r.line.id] !== undefined),
@@ -827,12 +844,30 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               the re-file pipeline rewrites from this bill's coding, so it is
               where you check that a recode reached the filed backup. */}
           {drive?.fileUrl && (
-            <ListRow
-              href={drive.fileUrl}
-              external
-              label="Drive backup"
-              desc={drive.fileName || "The filed PDF"}
-            />
+            <div className="flex items-center border-b border-line-soft last:border-b-0">
+              <div className="min-w-0 flex-1">
+                <ListRow
+                  className="!border-b-0"
+                  href={drive.fileUrl}
+                  external
+                  label="Drive backup"
+                  desc={drive.fileName || "The filed PDF"}
+                />
+              </div>
+              {driveDownloadUrl(drive.fileUrl) && (
+                <a
+                  href={driveDownloadUrl(drive.fileUrl)}
+                  download={drive.fileName || undefined}
+                  aria-label="Download the filed PDF"
+                  title="Download the filed PDF"
+                  className="mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-neutral-500 transition hover:bg-accent/10 hover:text-accent active:scale-95 dark:text-neutral-400 dark:hover:bg-accent/20 dark:hover:text-accent-soft"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
+                  </svg>
+                </a>
+              )}
+            </div>
           )}
           {drive?.folderUrl && (
             <ListRow
@@ -857,7 +892,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
       {/* Filing — bill number, billing month and job. Writes-gated like the
           rest of the card, and hidden on an invoiced bill, whose month and
           job are fixed by what the client was already sent. */}
-      {writes && !bill.invoiced && (
+      {manage && !bill.invoiced && (
         <section className="space-y-3">
           <SectionLabel>Filing</SectionLabel>
           {/* Vendor Bill Number (JobTread externalId); commits on blur.
@@ -980,7 +1015,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
       {/* Client access — this bill on the client's "Document Access" list in
           JobTread. Not hidden on an invoiced bill: that is exactly the one a
           client asks to see. */}
-      {writes && (
+      {manage && (
         <section>
           <SectionLabel className="mb-2">Client access</SectionLabel>
           <p className={actionNote}>Let the client open this vendor invoice in JobTread.</p>
@@ -1007,7 +1042,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
       {/* Delete = VOID. Not offered on an invoiced bill: its figures are
           already on the client's invoice. Last, so it is never the first
           thing a thumb lands on. */}
-      {(stageVoid || onVoided) && writes && !bill.invoiced && (
+      {(stageVoid || onVoided) && manage && !bill.invoiced && (
         <section>
           <SectionLabel className="mb-2">Void</SectionLabel>
           <p className={actionNote}>
@@ -1130,10 +1165,10 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                       type="date"
                       value={(bill.dueDate ?? "").slice(0, 10)}
                       min={(bill.issueDate ?? "").slice(0, 10) || undefined}
-                      disabled={!setDueDate || !writes || Boolean(dueDateSaving)}
+                      disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
                       onChange={(e) => setDueDate?.(e.target.value)}
                       title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
-                      className={`${quietSm} tabular-nums disabled:opacity-60`}
+                      className={`${quietSm} min-w-[7.5rem] !border-line-strong !bg-white tabular-nums disabled:opacity-60 dark:!bg-ink-raised`}
                     />
                   </label>
                   {/* A bill with no due date is not undated — it is on net
@@ -1156,7 +1191,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             <button
                               key={t}
                               type="button"
-                              disabled={!writes}
+                              disabled={!manage}
                               onClick={() => {
                                 // "On" trusts either field, so a tap on it still writes when the two disagree.
                                 if (!on || bill.name !== t || (bill.qboDocumentType ?? "bill") !== qbo) setBillType(t);
@@ -1472,7 +1507,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                               value={edits[l.id]?.name ?? l.name ?? ""}
                               onChange={(e) => setEdit({ name: e.target.value })}
                               placeholder="Description"
-                              disabled={mergeLocked}
+                              disabled={mergeLocked || !holdsManage}
                               title={
                                 mergeLocked
                                   ? "Locked until the staged merge is saved or undone"
@@ -1501,7 +1536,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             value={edits[l.id]?.quantity ?? String(l.quantity ?? 0)}
                             onChange={(e) => setEdit({ quantity: e.target.value })}
                             aria-label="Quantity"
-                            disabled={mergeLocked}
+                            disabled={mergeLocked || !holdsManage}
                             className={`${quietLine} w-14 text-right text-sm tabular-nums disabled:opacity-60`}
                           />
                           <span className="text-xs text-neutral-400">×</span>
@@ -1510,7 +1545,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             value={edits[l.id]?.unitCost ?? t.curPreTaxUnit.toFixed(2)}
                             onChange={(e) => setEdit({ unitCost: e.target.value })}
                             aria-label="Unit cost (pre-tax)"
-                            disabled={mergeLocked}
+                            disabled={mergeLocked || !holdsManage}
                             className={`${quietLine} w-24 text-sm tabular-nums disabled:opacity-60`}
                           />
                           </div>
@@ -1522,7 +1557,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                         )}
                         {/* Split: one line into two, amounts always summing to
                       the original. STAGED — Save writes the edit and the add. */}
-                        {math.isDraft && writes && lineOps && t && !mergeLocked && !gone && !bought && extended > 0.01 && (
+                        {math.isDraft && manage && lineOps && t && !mergeLocked && !gone && !bought && extended > 0.01 && (
                           <button
                             type="button"
                             onClick={() => setSplitLineId(l.id)}
@@ -1535,7 +1570,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                         {/* Delete: removes this line from the bill entirely —
                       ported from the bill page. Draft-only + writes-gated,
                       like Buyback/Combine/Add line. */}
-                        {math.isDraft && writes && !mergeLocked && (
+                        {math.isDraft && manage && !mergeLocked && (
                           <button
                             type="button"
                             onClick={() =>
@@ -1653,7 +1688,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             the list, where a paper invoice puts it: under the lines it is charged
             on. The bill-level tools that used to follow it are above the
             list now. */}
-              {math.isDraft && writes && !bill.invoiced && (
+              {math.isDraft && manage && !bill.invoiced && (
                 <div className="mt-3 flex items-center justify-end gap-1.5">
                   <span className="text-xs text-neutral-500">
                     {SALES_TAX_LINE_NAME}
@@ -1684,7 +1719,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
 
               {/* Add a new line (createCostItem) — ported from the bill page.
             Draft-only + writes-gated, like Delete/Combine/Buyback. */}
-              {math.isDraft && writes && (
+              {math.isDraft && manage && (
                 <div className="mt-3">
                   {!addingLine ? (
                     <button

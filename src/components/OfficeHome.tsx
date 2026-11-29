@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 
@@ -12,10 +12,12 @@ import {
   MetaLine,
   Segmented,
   Skeleton,
+  Select,
   Toggle,
   btn,
   Button,
 } from "@/components/ui";
+import { KloiCastButton } from "@/components/KloiCast";
 import { toggleKloi, useKloi } from "@/lib/kloi";
 import { toast } from "@/components/Toast";
 import { useAccess } from "@/components/AccessProvider";
@@ -26,7 +28,9 @@ import { PaymentMark, liveTotals, useInvoicingSummary } from "@/app/invoicing-su
 import { ItemForm, WeekAhead } from "@/components/WeekAhead";
 import { Dialog } from "@/components/Dialog";
 import type { MapJob } from "@/lib/lopezMap";
-import { WIDGETS, isWide, type HomeLayout, type WidgetId } from "@/lib/homeWidgets";
+import { WIDGETS, isWide, type HomeLayout, type PhoneCard, type WidgetId } from "@/lib/homeWidgets";
+import { moveAmong } from "@/lib/reorder";
+import { ReorderArrows } from "@/components/ReorderArrows";
 import {
   DEFAULT_PREFS,
   applyTodoPrefs,
@@ -36,21 +40,38 @@ import {
 } from "@/lib/homeTodos";
 import { orgDay } from "@/lib/orgTime";
 import { fmtDate } from "@/lib/leadBoard";
-import { money0 } from "@/lib/money";
+import { money, money0 } from "@/lib/money";
+import type { UnpaidBills } from "@/lib/unpaidBills";
+import {
+  GMAIL_APP_URL,
+  isAppleTouch,
+  isPdfAttachment,
+  senderName,
+  TAG_KINDS,
+  tagNeedsJob,
+  threadUrl,
+  type TagKind,
+  type InboxSource,
+  type InboxThread,
+  type ThreadRead,
+} from "@/lib/officeInbox";
 
 /**
  * Home for ADMIN and OFFICE (OVERHAUL_PLAN Phase 4, 2026-11-13). Field and lead
  * keep their own Home (HomeClient.tsx).
  *
  *   Both:    one "Needs attention" count, the This week widget, one to-do list.
- *   Phone:   four big action buttons (HomeActions), under the count.
- *   Desktop: widgets — This week, To-dos, Monthly invoicing, Newest leads —
+ *   Phone:   four big action buttons (HomeActions), under the count, then
+ *            This week, To-dos and Unpaid bills.
+ *   Desktop: widgets — This week, To-dos, Clocked in, Monthly invoicing,
+ *            Newest leads, Unpaid bills, Inbox —
  *            that each person shows, hides, orders and sizes (saved per user
  *            in `home_layouts`, read on the server and passed in). This week
  *            is always full width (owner, 2026-11-14: it replaced Today).
  *
  * Requests on load: /api/attention, /api/home/week (+ /week/events), /api/home/todos, and on a
- * desktop /api/invoicing-summary and /api/leads when those widgets show. A
+ * desktop /api/invoicing-summary and /api/leads when those widgets show, and
+ * /api/accounts-payable/unpaid when Unpaid bills shows. A
  * phone never fetches the desktop widgets: the screen width is read before any
  * widget mounts.
  */
@@ -67,8 +88,12 @@ const FindingsInbox = dynamic(
   () => import("@/components/FindingsInbox").then((m) => m.FindingsInbox),
   { ssr: false },
 );
-const FeatureRequestForm = dynamic(
-  () => import("@/components/FeatureRequestForm").then((m) => m.FeatureRequestForm),
+const BillView = dynamic(() => import("@/app/bill/[docId]/BillView").then((m) => m.BillView), {
+  ssr: false,
+});
+// The Add bill form, for the Inbox widget's Log invoice pop-up.
+const AddBillForm = dynamic(
+  () => import("@/app/add-bill/AddBillForm").then((m) => m.AddBillForm),
   { ssr: false },
 );
 const CreateTodo = dynamic(() => import("@/components/DigestFindings").then((m) => m.CreateTodo), {
@@ -89,36 +114,65 @@ function useDesktop(): boolean | null {
 }
 
 export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
-  const { can, role } = useAccess();
+  const { can } = useAccess();
   const desktop = useDesktop();
   const kloi = useKloi();
   const [layout, setLayout] = useState(initial);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsUsed = useUsed(settingsOpen);
-  // Admin's Feature Request button (owner, 2026-11-14): the form in a sheet.
-  const askable = role === "admin" && can("requests");
-  const [askOpen, setAskOpen] = useState(false);
-  const askUsed = useUsed(askOpen);
 
   const allowed = (id: WidgetId) => {
     const w = WIDGETS.find((x) => x.id === id);
     return can("home") && (!w || !("view" in w) || can(w.view));
   };
 
+  const phoneAllowed = (id: PhoneCard) => (id === "radio" || id === "attention" ? true : allowed(id));
+  const [arranging, setArranging] = useState(false);
+  const phoneShown = layout.phone.filter(phoneAllowed);
+  const movePhone = (id: PhoneCard, by: -1 | 1) => {
+    const prev = layout;
+    const next = { ...layout, phone: moveAmong(layout.phone, phoneShown, id, by) };
+    setLayout(next);
+    void fetch("/api/home/layout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(next),
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error();
+      })
+      .catch(() => {
+        setLayout(prev);
+        toast("Could not save the order", { tone: "error" });
+      });
+  };
+
+  const radioButtons = (
+    <div className="grid grid-cols-2 gap-3">
+      <button
+        type="button"
+        onClick={toggleKloi}
+        aria-pressed={kloi.playing}
+        className={btn("secondary", "md", "min-h-12 w-full")}
+      >
+        {kloi.castDevice && kloi.playing ? `❚❚ Pause KLOI on ${kloi.castDevice}` : kloi.playing ? "❚❚ Pause KLOI" : kloi.failed ? "KLOI — try again" : "▶ KLOI radio"}
+      </button>
+      <KloiCastButton className={btn("secondary", "md", "col-span-2 min-h-12 w-full")} />
+      {can("lopezrocks") ? (
+        <Link href="/lopezrocks" className={btn("secondary", "md", "min-h-12 w-full")}>
+          Lopez Rocks
+        </Link>
+      ) : (
+        <span />
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex items-stretch gap-2">
-        <NeedsAttention />
-        {askable && (
-          <IconButton
-            label="New feature request"
-            onClick={() => setAskOpen(true)}
-            className="h-auto self-stretch border border-line"
-          >
-            <RequestMark />
-          </IconButton>
-        )}
-        {desktop && (
+      {desktop && (
+        <div className="flex items-stretch gap-2">
+          <NeedsAttention />
           <IconButton
             label="Arrange Home"
             onClick={() => setSettingsOpen(true)}
@@ -126,17 +180,47 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
           >
             <SlidersMark />
           </IconButton>
-        )}
-      </div>
+        </div>
+      )}
 
       <HomeActions />
 
       {desktop === false && (
-        <>
-          {allowed("week") && <WeekWidget />}
-          {allowed("todos") && <TodosWidget />}
-        </>
+        <div className="flex justify-end">
+          <Button variant="secondary" size="xs" onClick={() => setArranging((a) => !a)}>
+            {arranging ? "Done" : "Arrange cards"}
+          </Button>
+        </div>
       )}
+
+      {desktop === false &&
+        phoneShown.map((id, i) => (
+          <div key={id} className={arranging ? "rounded-card ring-2 ring-accent/40" : ""}>
+            {arranging && (
+              <div className="flex justify-end">
+                <ReorderArrows
+                  first={i === 0}
+                  last={i === phoneShown.length - 1}
+                  onUp={() => movePhone(id, -1)}
+                  onDown={() => movePhone(id, 1)}
+                />
+              </div>
+            )}
+            {id === "week" ? (
+              <WeekWidget />
+            ) : id === "todos" ? (
+              <TodosWidget />
+            ) : id === "bills" ? (
+              <UnpaidBillsWidget />
+            ) : id === "inbox" ? (
+              <InboxWidget />
+            ) : id === "radio" ? (
+              radioButtons
+            ) : (
+              <NeedsAttention />
+            )}
+          </div>
+        ))}
 
       {desktop && (
         <div className="grid grid-cols-2 gap-4">
@@ -152,6 +236,10 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
                   <CrewWidget />
                 ) : id === "invoicing" ? (
                   <InvoicingWidget />
+                ) : id === "bills" ? (
+                  <UnpaidBillsWidget />
+                ) : id === "inbox" ? (
+                  <InboxWidget />
                 ) : (
                   <HubLeadsCard className="h-full max-h-[420px]" />
                 )}
@@ -160,44 +248,6 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
         </div>
       )}
 
-      {desktop === false && (
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={toggleKloi}
-            aria-pressed={kloi.playing}
-            className={btn("secondary", "md", "min-h-12 w-full")}
-          >
-            {kloi.playing ? "❚❚ Pause KLOI" : kloi.failed ? "KLOI — try again" : "▶ KLOI radio"}
-          </button>
-          {can("lopezrocks") ? (
-            <Link href="/lopezrocks" className={btn("secondary", "md", "min-h-12 w-full")}>
-              Lopez Rocks
-            </Link>
-          ) : (
-            <span />
-          )}
-        </div>
-      )}
-
-      {askUsed && (
-        <Sheet open={askOpen} onClose={() => setAskOpen(false)} title="New feature request">
-          {askOpen && (
-            <FeatureRequestForm
-              onDone={() => {
-                setAskOpen(false);
-                toast("Request sent");
-              }}
-            />
-          )}
-          <Link
-            href="/requests"
-            className="mt-3 block min-h-11 py-2 text-[12px] font-semibold text-accent"
-          >
-            See all requests
-          </Link>
-        </Sheet>
-      )}
 
       {settingsUsed && (
         <WidgetSettings
@@ -527,7 +577,7 @@ function WeekWidget() {
 interface ClockedJob {
   jobId: string;
   jobName: string;
-  people: string[];
+  people: { name: string; code: string }[];
 }
 
 /** Who is clocked in, and where: the island map with a dot per job that has
@@ -570,7 +620,14 @@ function CrewWidget() {
               {clocked.map((c) => (
                 <li key={c.jobId} className="py-1.5 text-[13px]">
                   <span className="font-medium">{c.jobName}</span>
-                  <span className="text-neutral-500"> · {c.people.join(", ")}</span>
+                  <ul className="text-neutral-500">
+                    {c.people.map((p) => (
+                      <li key={`${p.name}|${p.code}`}>
+                        {p.name}
+                        {p.code ? ` · ${p.code}` : " · no cost code"}
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>
@@ -645,6 +702,619 @@ function InvoicingWidget() {
   );
 }
 
+/* ---------------------------------------------------------- unpaid bills */
+
+/**
+ * Every unpaid or part-paid Bill from November 2026 on, newest first
+ * (rules in `src/lib/unpaidBills.ts`). A tap opens the bill in a pop-up.
+ */
+function UnpaidBillsWidget() {
+  const [data, setData] = useState<UnpaidBills | null>(null);
+  const [error, setError] = useState("");
+  const [openId, setOpenId] = useState("");
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    fetch("/api/accounts-payable/unpaid", { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Could not read the bills.");
+        setData(j);
+        setError("");
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not read the bills."));
+  }, [reload]);
+
+  return (
+    <WidgetCard
+      title="Unpaid bills"
+      trailing={
+        <Link
+          href="/accounts-payable"
+          className="text-[11px] font-semibold text-accent hover:underline"
+        >
+          Accounts Payable
+        </Link>
+      }
+    >
+      {error ? (
+        <p className="text-[12px] text-neutral-500">{error}</p>
+      ) : !data ? (
+        <Skeleton className="h-32 w-full rounded-control" />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            <span className="text-[26px] font-bold tabular-nums tracking-tight">
+              {money0(data.owed)}
+            </span>
+            <MetaLine
+              items={[
+                `${data.bills.length} ${data.bills.length === 1 ? "bill" : "bills"} owed`,
+                `from ${fmtDate(data.from)}`,
+              ]}
+            />
+          </div>
+          {data.bills.length === 0 ? (
+            <p className="text-[12px] text-neutral-500">Every bill is paid.</p>
+          ) : (
+            <ul className="mt-2 max-h-[360px] divide-y divide-line-soft overflow-y-auto">
+              {data.bills.map((b) => (
+                <li key={b.id}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(b.id)}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-inner px-1 py-1.5 text-left text-[13px] hover:bg-line-soft"
+                  >
+                    <span className="w-16 shrink-0 tabular-nums text-neutral-500">
+                      <span className="block">{shortDate(b.issueDate)}</span>
+                      <span className="block text-[11px]">
+                        Due {b.dueDate ? shortDate(b.dueDate) : "—"}
+                      </span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{b.vendor}</span>
+                      <span className="block truncate text-[12px] text-neutral-500">
+                        {[b.jobName, b.customerName].filter(Boolean).join(" · ") || "No job"}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-0.5">
+                      <span className="tabular-nums">{money(b.owed)}</span>
+                      {(b.paid === "partial" || b.status === "draft") && (
+                        <span className="flex gap-1">
+                          {b.status === "draft" && <Chip>Draft</Chip>}
+                          {b.paid === "partial" && <Chip tone="warning">Part paid</Chip>}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {openId && (
+        <Dialog
+          size="xl"
+          pad={false}
+          label="Bill"
+          onClose={() => {
+            setOpenId("");
+            setReload((n) => n + 1);
+          }}
+        >
+          <BillView key={openId} docId={openId} embedded inset />
+        </Dialog>
+      )}
+    </WidgetCard>
+  );
+}
+
+/**
+ * The office inbox and the mail forwarded from keillor@ (label Keillor), newest
+ * first, Sunset's mail left out, each row with its Gmail labels
+ * (`src/lib/officeInbox.ts`). Read-only; a tap opens the thread in Gmail.
+ */
+function InboxWidget() {
+  const [threads, setThreads] = useState<InboxThread[] | null>(null);
+  const [partial, setPartial] = useState(false);
+  const [error, setError] = useState("");
+  const [show, setShow] = useState<"all" | InboxSource>("all");
+  const [reload, setReload] = useState(0);
+  const [openId, setOpenId] = useState("");
+  useEffect(() => {
+    fetch("/api/home/inbox", { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Could not read the mailbox.");
+        setThreads(j.threads ?? []);
+        setPartial(Boolean(j.partial));
+        setError("");
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not read the mailbox."));
+  }, [reload]);
+
+  const rows = (threads ?? []).filter((t) => show === "all" || t.source === show);
+
+  return (
+    <WidgetCard
+      title="Inbox"
+      trailing={
+        <span className="flex items-baseline gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setThreads(null);
+              setReload((n) => n + 1);
+            }}
+            className="text-[11px] font-semibold text-accent hover:underline"
+          >
+            Refresh
+          </button>
+          <a
+            href="https://mail.google.com/mail/u/?authuser=office%40ascentbuildingco.com"
+            target="_blank"
+            rel="noreferrer"
+            className="text-[11px] font-semibold text-accent hover:underline"
+          >
+            Gmail
+          </a>
+        </span>
+      }
+    >
+      <Segmented
+        label="Which mail"
+        value={show}
+        onChange={setShow}
+        options={[
+          { value: "all", label: "All" },
+          { value: "office", label: "Office" },
+          { value: "keillor", label: "Keillor" },
+        ]}
+      />
+      {error ? (
+        <p className="mt-2 text-[12px] text-neutral-500">{error}</p>
+      ) : !threads ? (
+        <Skeleton className="mt-2 h-32 w-full rounded-control" />
+      ) : (
+        <>
+          {partial && (
+            <p className="mt-2 text-[12px] text-warn">One of the two mailboxes did not answer.</p>
+          )}
+          {rows.length === 0 ? (
+            <p className="mt-2 text-[12px] text-neutral-500">No mail here.</p>
+          ) : (
+            <ul className="mt-2 max-h-[360px] divide-y divide-line-soft overflow-y-auto">
+              {rows.map((t) => (
+                <li key={t.threadId}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(t.threadId)}
+                    className="flex min-h-11 w-full items-start gap-3 rounded-inner px-1 py-1.5 text-left text-[13px] hover:bg-line-soft"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <span className="truncate font-medium">{t.sender}</span>
+                        {t.messages > 1 && (
+                          <span className="shrink-0 text-[11px] text-neutral-500">
+                            {t.messages}
+                          </span>
+                        )}
+                      </span>
+                      <span className="block truncate">{t.subject}</span>
+                      <span className="block truncate text-[12px] text-neutral-500">
+                        {t.preview}
+                      </span>
+                      {t.labels.length > 0 && (
+                        <span className="mt-0.5 flex flex-wrap gap-1">
+                          {t.labels.map((l) => (
+                            <Chip key={l}>{l}</Chip>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-0.5 text-[12px] tabular-nums text-neutral-500">
+                      <span>{mailTime(t.date)}</span>
+                      {t.source === "keillor" && <Chip>Keillor</Chip>}
+                      {t.attachments > 0 && <span aria-label="Has attachments">📎</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {openId && <MailThread threadId={openId} onClose={() => setOpenId("")} />}
+    </WidgetCard>
+  );
+}
+
+/**
+ * One email thread, read in the app (`/api/home/inbox/thread`), newest message
+ * last. Under it: Gmail on the web (opens this thread) and, on an iPhone or
+ * iPad, the Gmail app (opens the app; Gmail has no app link to one thread).
+ */
+function MailThread({ threadId, onClose }: { threadId: string; onClose: () => void }) {
+  const [data, setData] = useState<ThreadRead | null>(null);
+  const [error, setError] = useState("");
+  const [apple, setApple] = useState(false);
+  useEffect(() => {
+    setApple(isAppleTouch(navigator.userAgent, navigator.maxTouchPoints ?? 0));
+    fetch(`/api/home/inbox/thread?id=${encodeURIComponent(threadId)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Could not read the email.");
+        setData(j);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not read the email."));
+  }, [threadId]);
+
+  return (
+    <Dialog
+      size="lg"
+      label="Email"
+      title={data?.subject ?? "Email"}
+      onClose={onClose}
+      footer={
+        <div className="flex flex-wrap justify-end gap-2">
+          {apple && (
+            <a href={GMAIL_APP_URL} className={btn("secondary")}>
+              Gmail app
+            </a>
+          )}
+          <a href={threadUrl(threadId)} target="_blank" rel="noreferrer" className={btn("primary")}>
+            Open in Gmail
+          </a>
+        </div>
+      }
+    >
+      {error ? (
+        <p className="text-[13px] text-neutral-500">{error}</p>
+      ) : !data ? (
+        <Skeleton className="h-40 w-full rounded-control" />
+      ) : (
+        <div className="divide-y divide-line-soft">
+          {data.olderLeftOut > 0 && (
+            <p className="pb-2 text-[12px] text-neutral-500">
+              {data.olderLeftOut} older {data.olderLeftOut === 1 ? "message" : "messages"} not
+              shown.
+            </p>
+          )}
+          {data.messages.map((m, i) => (
+            <div key={i} className="py-3 first:pt-0 last:pb-0">
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="truncate font-semibold">{senderName(m.from)}</span>
+                <span className="shrink-0 text-[12px] tabular-nums text-neutral-500">
+                  {mailTime(m.date)}
+                </span>
+              </div>
+              <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                {m.text || "(no text)"}
+              </p>
+              {m.attachments.length > 0 && (
+                <ul className="mt-1.5 space-y-1">
+                  {m.attachments.map((a, j) => (
+                    <li key={j} className="flex items-center gap-2 text-[12px]">
+                      <span className="min-w-0 flex-1 truncate text-neutral-500">📎 {a.name}</span>
+                      {isPdfAttachment(a) && (
+                        <LogInvoice
+                          threadId={threadId}
+                          attachmentId={String(a.attachmentId)}
+                          name={a.name}
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+          <TagThread threadId={threadId} />
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/**
+ * Tag the thread for a job (`/api/home/inbox/tag` → appscript `tagEmailThread`).
+ * The Apps Script scans act on the tag; a to-do tag writes to JobTread on the
+ * next scan, so the note names what will happen. Invoices are logged directly
+ * (LogInvoice), not tagged. Above the picker: the thread's job tags, each
+ * removable (ThreadTags).
+ */
+function TagThread({ threadId }: { threadId: string }) {
+  const [kind, setKind] = useState<TagKind | "">("");
+  const [jobId, setJobId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const [tagsKey, setTagsKey] = useState(0);
+  const needsJob = kind !== "" && tagNeedsJob(kind);
+  const { jobs, error: jobsError } = useInboxJobs(needsJob);
+
+  const apply = async () => {
+    if (!kind || (needsJob && !jobId)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch("/api/home/inbox/tag", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ threadId, kind, jobId: needsJob ? jobId : undefined }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Could not tag the email.");
+      setDone(j.message || "Tagged.");
+      setKind("");
+      setJobId("");
+      setTagsKey((n) => n + 1);
+      toast("Tagged");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not tag the email.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const note = TAG_KINDS.find((t) => t.kind === kind)?.note;
+
+  return (
+    <div className="space-y-2 pt-3">
+      <p className="text-[12px] font-semibold text-neutral-500">Tags</p>
+      <ThreadTags key={tagsKey} threadId={threadId} />
+      {done && <p className="text-[13px] text-ok">{done}</p>}
+      <>
+        <Select
+          aria-label="Tag"
+          value={kind}
+          onChange={(e) => {
+            setKind(e.target.value as TagKind | "");
+            setError("");
+            setDone("");
+          }}
+        >
+          <option value="">Pick a tag…</option>
+          {TAG_KINDS.map((t) => (
+            <option key={t.kind} value={t.kind}>
+              {t.label}
+            </option>
+          ))}
+        </Select>
+        {needsJob &&
+          (jobs ? (
+            <JobSelect jobs={jobs} value={jobId} onChange={setJobId} by="jobId" />
+          ) : jobsError ? (
+            <p className="text-[12px] text-danger">{jobsError}</p>
+          ) : (
+            <Skeleton className="h-11 w-full rounded-control" />
+          ))}
+        {note && <p className="text-[12px] text-neutral-500">{note}</p>}
+        {error && <p className="text-[12px] text-danger">{error}</p>}
+        <Button disabled={!kind || (needsJob && !jobId) || busy} onClick={apply}>
+          {busy ? "Tagging…" : "Apply tag"}
+        </Button>
+      </>
+    </div>
+  );
+}
+
+/** The job tags on a thread, each with a remove button (`/api/home/inbox/tag`). */
+function ThreadTags({ threadId }: { threadId: string }) {
+  const [tags, setTags] = useState<string[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  useEffect(() => {
+    fetch(`/api/home/inbox/tag?thread=${encodeURIComponent(threadId)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Could not read the tags.");
+        setTags(j.tags ?? []);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not read the tags."));
+  }, [threadId]);
+
+  const remove = async (tag: string) => {
+    setBusy(tag);
+    setError("");
+    try {
+      const r = await fetch("/api/home/inbox/tag", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ threadId, tag }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Could not remove the tag.");
+      setTags(j.tags ?? []);
+      toast("Tag removed");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not remove the tag.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  if (error) return <p className="text-[12px] text-danger">{error}</p>;
+  if (!tags) return <Skeleton className="h-6 w-40 rounded-control" />;
+  if (tags.length === 0) return <p className="text-[12px] text-neutral-500">No job tags.</p>;
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {tags.map((t) => (
+        <li key={t}>
+          <span className="inline-flex items-center gap-1 rounded-full border border-line py-0.5 pl-2.5 pr-1 text-[12px]">
+            {t}
+            <button
+              type="button"
+              aria-label={`Remove ${t}`}
+              disabled={busy !== ""}
+              onClick={() => remove(t)}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 hover:bg-line-soft disabled:opacity-50"
+            >
+              {busy === t ? "…" : "✕"}
+            </button>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Log one email PDF as a bill. The tap fetches the PDF
+ * (`/api/home/inbox/attachment`) and opens the Add bill form in a pop-up with
+ * it already picked — the same form, route and checks as /add-bill. When the
+ * bill is written, the email is tagged Processed plus the job's customer
+ * (`/api/home/inbox/tag`, kind `processed`), so the To log list and the Sunset
+ * scan skip it.
+ */
+function LogInvoice({
+  threadId,
+  attachmentId,
+  name,
+}: {
+  threadId: string;
+  attachmentId: string;
+  name: string;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+
+  const open = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const r = await fetch(`/api/home/inbox/attachment?id=${encodeURIComponent(attachmentId)}`, {
+        cache: "no-store",
+      });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(j.error || "Could not open the PDF.");
+      }
+      const blob = await r.blob();
+      const fileName = /\.pdf$/i.test(name) ? name : `${name || "invoice"}.pdf`;
+      setFile(new File([blob], fileName, { type: "application/pdf" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not open the PDF.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const tagEmail = async (jobId: string) => {
+    try {
+      const r = await fetch("/api/home/inbox/tag", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ threadId, kind: "processed", jobId }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "The email was not tagged.");
+      setDone("Logged · email tagged Processed");
+    } catch (e) {
+      setDone(`Logged · email not tagged: ${e instanceof Error ? e.message : "unknown error"}`);
+    }
+  };
+
+  return (
+    <>
+      {done ? (
+        <span className="shrink-0 text-ok">{done}</span>
+      ) : (
+        <Button size="xs" variant="secondary" disabled={loading} onClick={open}>
+          {loading ? "Opening…" : "Log invoice"}
+        </Button>
+      )}
+      {error && <span className="shrink-0 text-danger">{error}</span>}
+      {file && (
+        <Dialog size="xl" label="Add bill" onClose={() => setFile(null)}>
+          <Suspense fallback={<Skeleton className="h-40 w-full rounded-control" />}>
+            <AddBillForm
+              embedded
+              initialFile={file}
+              onClose={() => setFile(null)}
+              onCreated={({ jobId }) => {
+                toast("Bill logged");
+                void tagEmail(jobId);
+              }}
+            />
+          </Suspense>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+interface InboxJob {
+  jobId: string;
+  projectId: string;
+  label: string;
+}
+
+/** The jobs a tag or a Log invoice can name, read once per page load. */
+let inboxJobsRead: Promise<InboxJob[]> | null = null;
+function useInboxJobs(wanted: boolean): { jobs: InboxJob[] | null; error: string } {
+  const [jobs, setJobs] = useState<InboxJob[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!wanted || jobs) return;
+    inboxJobsRead ??= fetch("/api/home/inbox/tag", { cache: "no-store" }).then(async (r) => {
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Could not read the job list.");
+      return (j.jobs ?? []) as InboxJob[];
+    });
+    inboxJobsRead.then(setJobs).catch((e) => {
+      inboxJobsRead = null;
+      setError(e instanceof Error ? e.message : "Could not read the job list.");
+    });
+  }, [wanted, jobs]);
+  return { jobs, error };
+}
+
+function JobSelect({
+  jobs,
+  value,
+  onChange,
+  by,
+}: {
+  jobs: InboxJob[];
+  value: string;
+  onChange: (v: string) => void;
+  by: "jobId" | "projectId";
+}) {
+  return (
+    <Select aria-label="Job" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Pick a job…</option>
+      {jobs.map((j) => (
+        <option key={j.jobId} value={j[by]}>
+          {j.label}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/** Today: "2:15 PM". Earlier: "Nov 18". */
+function mailTime(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** "Nov 18" — the year is plain from the list's start date. */
+const shortDate = (d: string) =>
+  d
+    ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+    : "—";
+
 /* --------------------------------------------------------------- settings */
 
 function WidgetSettings({
@@ -688,7 +1358,7 @@ function WidgetSettings({
   return (
     <Sheet open={open} onClose={onClose} title="Arrange Home">
       <p className="mb-3 text-[12px] text-neutral-500">
-        Saved for your account. A phone always shows This week and To-dos. This week is always full
+        Saved for your account. A phone always shows This week, To-dos and Unpaid bills. This week is always full
         width.
       </p>
       <ul className="divide-y divide-line-soft">
@@ -749,25 +1419,6 @@ function WidgetCard({
       </div>
       <div className="min-h-0 flex-1">{children}</div>
     </Card>
-  );
-}
-
-/** A speech bubble with a plus — ask for a feature. */
-function RequestMark() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
-      <path d="M12 9v6M9 12h6" />
-    </svg>
   );
 }
 

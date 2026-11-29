@@ -36,7 +36,18 @@ function routeOf(file) {
 }
 
 export function buildPageMap() {
-  const pageFiles = walk(APP).filter((f) => /[\\/]page\.tsx$/.test(f));
+  const allPageFiles = walk(APP).filter((f) => /[\\/]page\.tsx$/.test(f));
+  // A page whose whole body is `redirect("/x")` is an old link, not a page: it
+  // goes in the redirect list and off the chart.
+  const PURE_REDIRECT = /export\s+default\s+(?:async\s+)?function\s+\w+\s*\([^)]*\)\s*\{\s*redirect\(\s*["'`]([^"'`$]+)["'`]\s*\);?\s*\}/;
+  const pageRedirects = [];
+  const pageFiles = allPageFiles.filter((f) => {
+    const code = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const m = code.match(PURE_REDIRECT);
+    if (!m) return true;
+    pageRedirects.push({ from: routeOf(f), to: m[1] });
+    return false;
+  });
   const pages = pageFiles
     .map((f) => ({ route: routeOf(f), file: relative(ROOT, f).split(sep).join("/") }))
     .sort((a, b) => a.route.localeCompare(b.route));
@@ -50,6 +61,7 @@ export function buildPageMap() {
   }
   const arr = cfg.match(/\.\.\.\[((?:\s*"\/[^"]*",?)+)\s*\]\.map/);
   if (arr) for (const m of arr[1].matchAll(/"(\/[^"]*)"/g)) found.push({ from: m[1], to: "/" });
+  found.push(...pageRedirects);
   const seen = new Set();
   const redirects = found.filter((r) => {
     const k = r.from + ">" + r.to;

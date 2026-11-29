@@ -65,6 +65,19 @@ export const allowedUsers = sqliteTable("allowed_users", {
 export type AllowedUser = typeof allowedUsers.$inferSelect;
 
 /**
+ * The skin an admin set for one person (/admin → Skins). Each set (a new
+ * `updatedAt`) switches every device they sign in on ONCE; they can change it
+ * after in Appearance. No row = nothing pushed. `palette` is a
+ * `Palette` id from src/lib/palette.ts.
+ */
+export const userSkins = sqliteTable("user_skins", {
+  email: text("email").primaryKey(), // lower-cased login email
+  palette: text("palette").notNull(),
+  setBy: text("set_by").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(""),
+});
+
+/**
  * The signed-in email → JobTread identity link, cached out of the Employee
  * roster (Apps Script `timeEntryBootstrap`).
  *
@@ -1708,6 +1721,18 @@ export const punchLists = sqliteTable("punch_lists", {
 });
 
 /**
+ * A job's Preconstruction Checklist (src/lib/preconChecklist.ts): one JSON
+ * `PreconState` per job — step statuses and notes, hidden and added steps, open
+ * questions. Companion data only.
+ */
+export const preconChecklists = sqliteTable("precon_checklists", {
+  jobId: text("job_id").primaryKey(), // JobTread job id
+  value: text("value").notNull(),
+  updatedAt: text("updated_at").notNull(),
+  updatedBy: text("updated_by").notNull().default(""), // signed-in email
+});
+
+/**
  * NOTES — kept forever (src/lib/notes.ts). One row per note, edited in place.
  * Nothing deletes a row here, and no route offers to.
  *
@@ -1922,6 +1947,18 @@ export const fileTexts = sqliteTable("file_texts", {
 });
 
 /**
+ * Whether a bill's scanned invoice is handwritten (src/lib/billHandwriting.ts).
+ * Claude looks at the scan once; the answer is kept here so the bill lists can
+ * show the ✍ chip without a second call. Companion-only, never JobTread.
+ */
+export const billHandwriting = sqliteTable("bill_handwriting", {
+  docId: text("doc_id").primaryKey(),
+  fileId: text("file_id").notNull().default(""),
+  handwritten: integer("handwritten", { mode: "boolean" }).notNull().default(false),
+  checkedAt: text("checked_at").notNull(),
+});
+
+/**
  * The Signal chats on the office Mac mini (signalChats.ts), reported by
  * scripts/signal-sync/ each run and assigned on the AscentBot page. `rule`:
  * "" = not set yet, "job", "office" or "skip". Only "job" and "office" chats
@@ -2008,7 +2045,7 @@ export const vendorCoi = sqliteTable("vendor_coi", {
 });
 
 /**
- * The tool schedule (docs/plans/TOOL_SCHEDULE_PLAN.md, src/lib/toolSchedule.ts).
+ * The tool schedule (src/lib/toolSchedule.ts; docs/CODEBASE_DIRS.md).
  * JobTread has no equipment object and links no schedule task to a cost code, so
  * the plan lives here and the schedule is only read.
  *
@@ -2194,7 +2231,7 @@ export const toolBatchEvents = sqliteTable("tool_batch_events", {
 
 /**
  * STAGE 7 — the Tools list, moving off the Project Database "Tools" tab
- * (ARCHITECTURE_REVIEW.md finding 1, docs/plans/STAGE7_TOOLS_MILEAGE.md).
+ * (ARCHITECTURE_REVIEW.md finding 1 and Stage 7).
  *
  * One row per tool, keyed by the sheet's ToolId. The columns are the fields
  * Apps Script's tool object carries; `locationLabel` and `photoUrl` are derived

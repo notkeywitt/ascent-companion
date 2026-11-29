@@ -11,8 +11,8 @@ JobTread↔Sheet↔Drive mirror).
 | Before you… | Read |
 |---|---|
 | touch `src/` | the task table in `CODEBASE_MAP.md`. It is not auto-loaded. Do not guess where a file lives. If it does not name the file: `docs/CODEBASE_DIRS.md` |
-| write UI | "Rules for writing UI" in `THEME.md` |
-| compose or change a Pave query | `PAVE_GOTCHAS.md`, then `JT_API_REFERENCE.md` (the full schema) |
+| write UI | "Rules for writing UI" in `THEME.md`. Only that section, unless the task is a palette |
+| compose or change a Pave query | `PAVE_GOTCHAS.md`, then only the `JT_API_REFERENCE.md` section you need (`PAVE_GOTCHAS.md` says how) |
 | refactor, or ask "should we rewrite X" | `ARCHITECTURE_REVIEW.md`. Do not re-open its closed decisions. Tick its checklist as stages land |
 | change how views reach JobTread | `FRONTEND_ARCHITECTURE.md` |
 
@@ -30,6 +30,15 @@ Simplified Technical English, relaxed. These rules apply to every response.
 - Define a dev-tooling term the first time you use it, in eight words or fewer,
   in parentheses. The owner knows this system well but not dev jargon.
 
+## UI copy
+
+Write every label, tooltip and helper text in plain everyday English for a
+construction office team, not developers.
+
+- Never use internal jargon: route, nav, strip tab, fold, workspace, rendered.
+- Prefer short, concrete phrases.
+- Examples: "Link inside the page", not "NAV to another page". "Collapse", not "Fold".
+
 ## Shipping
 
 **`main` is production.** Only the lander (a GitHub Action that merges the
@@ -43,8 +52,11 @@ hook says so. A cloud session on a `claude/*` branch is already isolated.
 
 ```
 git add <each file this change touched>
-npm run ship -- "companion: <message>"
+npm run ship -- "companion: <message>" "<one plain sentence>"
 ```
+
+The second argument becomes the commit's `Change-log:` line. Admin's Change Log
+shows it. Write what the office will notice, with no code words.
 
 `ship` checks for binary-looking text files, runs typecheck and tests, refreshes
 the Gemini audit copy (`~/Desktop/gemini-code`, via `scripts/gemini-pack.sh`),
@@ -57,6 +69,12 @@ what is queued for production. Do not show git output.
   through": `npm run ship -- --now "companion: <message>"`.
 - Commit message: short, lowercase, imperative, prefixed `companion:`. End it
   with a `Co-Authored-By:` trailer naming the model in use.
+- **The code ratchet** (`src/lib/codeRatchet.test.ts`) fails when a retired
+  habit grows: `any`, raw `<button>`/`<input>`, `process.env` outside
+  `config.ts`, a local money formatter, a hand-tinted warning box, a new file
+  over 1,500 lines. Fix what it names. When it says a count went DOWN, run
+  `npm run ratchet` and stage `src/lib/codeRatchet.baseline.json`. Never raise
+  a count to make it pass.
 - Never force-push `main`. Never rewrite history on `main`.
 - A branch the lander cannot land moves to `stuck/<name>`. The session-start
   hook lists stuck branches and prints the fix.
@@ -73,6 +91,7 @@ Get the owner's ok before you change any of these. Do not ship them on your own.
 - `src/auth.ts`, `src/middleware.ts` (who can do what)
 - `src/lib/config.ts`, `src/lib/paveGateway.ts` (the write gates)
 - Any JobTread write path, including a new one. New pages are read-first.
+- A new inline Fix on a warnings-inbox row (`src/components/findingFix.ts`).
 
 **`COMPANION_WRITES_ENABLED` is armed in production.** Coding saves, bill
 creation, invoicing, time entries and leave posting write to the live JobTread
@@ -106,8 +125,9 @@ Do not read `HANDOFF.md` unless the owner asks.
 2. **Server page → client component.** `page.tsx` renders a `"use client"`
    component that fetches the route (`jobs/page.tsx` → `JobsBrowser.tsx`).
 3. **Gate it.** Add a `VIEW` in `src/lib/views.ts` (a new id defaults to
-   office+admin). List every API route the page calls in its `paths`, or any
-   signed-in role can call it. Add a tab in `src/lib/workspaces.ts`.
+   office+admin). List every API route the page calls in its `paths`. A route
+   on no view gets a 403, and `apiGate.test.ts` fails. Add a tab in
+   `src/lib/workspaces.ts`.
 4. **Build on `ui.tsx` primitives.** Mobile-first (`max-w-2xl`, thumb-sized
    targets), theme-aware. Match `src/app/jobs`, `src/app/unbilled`.
 5. **Ship.** Run `npm run build` first when you add a page or a route.
@@ -152,3 +172,10 @@ ingestion. `CODEBASE_MAP.md` names the file.
 - A plan or audit goes in `docs/plans/`, with a status line under its title
   (`Status: draft | agreed | in progress | done — YYYY-MM-DD`). A test enforces it.
 - When a plan is done, move its still-true rules to the owning doc, then delete it.
+  Open work goes to the `ARCHITECTURE_REVIEW.md` checklist (code) or
+  `src/lib/roadmap.ts` (features, shown on `/roadmap`). Code comments that
+  cite a deleted plan (`OVERHAUL_PLAN`, `CONSOLIDATION_PLAN`, …) are history.
+  To read one: `git log --oneline -1 -- docs/plans/<NAME>.md` names the commit
+  that deleted it; `git show <commit>^:docs/plans/<NAME>.md` prints it.
+- Keep a code comment that records a live API probe, with its date. Delete one
+  that says what the code used to be; git holds that.

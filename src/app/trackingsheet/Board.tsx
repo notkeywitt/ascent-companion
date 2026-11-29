@@ -27,7 +27,7 @@ import type { Option } from "@/components/CostCodeSelect";
 import { JobPicker, WORKING_PHASES, jobAddress } from "@/components/JobPicker";
 import { useBillMove } from "@/components/BillMove";
 import { JtLink } from "@/components/JtLink";
-import { CloseMonth } from "./CloseMonth";
+import { InvoiceDraftButton } from "./InvoiceDraftButton";
 import { sheetWriteBlocked } from "@/lib/monthClose";
 import { SplitGrid } from "@/components/SplitGrid";
 import { CostDonuts, type CostDonutRow } from "./CostDonuts";
@@ -65,12 +65,15 @@ import {
   monthIsInvoiced,
   monthInvoicedTotal,
 } from "./boardMath";
+import { FilterIconButton, SortIconButton } from "@/components/FilterSortButtons";
 import { TimeCodingCard } from "./TimeCodingCard";
 import { AllTimeLists } from "./AllTimeLists";
 import {
   TimeEntryList,
+  TimeFilterStrip,
   TimeGroupSwitch,
   TimeRecodeCard,
+  timeFilterCount,
   type CodeHeadroom,
   type TimeEntryRow,
 } from "@/components/TimeEntryList";
@@ -87,6 +90,7 @@ import { useCodeDrill } from "./useCodeDrill";
 import { useBillFiles } from "./useBillFiles";
 import { useLineEdits } from "./useLineEdits";
 import { useBillReview } from "./useBillReview";
+import { useHandwriting } from "./useHandwriting";
 import { useBillFields } from "./useBillFields";
 import { useCodingDraft } from "./useCodingDraft";
 import { useMonthLoad } from "./useMonthLoad";
@@ -103,7 +107,7 @@ import { billPaidState, driveMainWindowToDoc, type Detail } from "@/components/B
 import { runTrackingSync } from "@/components/TrackingSheetSync";
 import { LastRun } from "@/components/LastRun";
 import { TrackingSheetRisks } from "@/components/TrackingSheetRisks";
-import { PreSendCheck, sourceLinkOf, type FindingLink } from "./PreSendCheck";
+import { sourceLinkOf, type FindingLink } from "./PreSendCheck";
 import { BillPopup } from "./BillPopup";
 import { InvoicingTabs } from "@/components/InvoicingTabs";
 import type { Selection } from "./DraftWorkbench";
@@ -247,6 +251,8 @@ export interface BoardPayload {
   budget: BudgetItem[];
   costDetail: { divisions: CostDivisionRow[]; budgetBasis: string };
   writesEnabled: boolean;
+  /** The month is closed for this job on Invoice Status: read-only here. */
+  closed?: { at: string; by: string } | null;
   error?: string;
 }
 
@@ -424,6 +430,9 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    *  the month's actual work, not the noise either of its neighbours is. */
   const [billBlockOpen, setBillBlockOpen] = useState(true);
   const [data, setData] = useState<BoardPayload | null>(null);
+  /** Closed on Invoice Status: every edit on the board is off for the month. */
+  const closed = data?.closed ?? null;
+  const canWrite = Boolean(data?.writesEnabled) && !closed;
   const [loading, setLoading] = useState(true);
   /** A reload over a board that's already on screen. Unlike `loading` it does
       NOT unmount the page — every write here (approve, sync, delete, combine)
@@ -512,6 +521,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const { can } = useAccess();
   const canTrack = can("tracking-sheet");
   const canApprove = can("bill-approve");
+  // Heavy bill writes (views.ts "bill-manage"); a lead codes lines only.
+  const canManage = can("bill-manage");
   // Admin-only: the tracking-sheet-vs-JobTread gap panel in the budget rail
   // reads /api/historical-cost, which carries the same view gate.
   const canSheetGap = can("historical-cost");
@@ -922,6 +933,9 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
      *  what ties the banner below to the arc that set it. */
     color?: string;
   } | null>(null);
+  // The Labor block's filter and sort panels start folded; the icons open them.
+  const [laborFilterOpen, setLaborFilterOpen] = useState(false);
+  const [laborSortOpen, setLaborSortOpen] = useState(false);
 
   /**
    * The month's bills, narrowed to the picked codes. A bill is IN when any of
@@ -1048,7 +1062,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const allApproved = (data?.bills?.length ?? 0) > 0 && draftBills.length === 0;
   /** Does the bottom action row carry an Approve button? It needs the role AND a
    *  loaded month — the check button beside it needs neither. */
-  const showApprove = canApprove && !!data && !loading;
+  const showApprove = canApprove && !!data && !loading && !closed;
   /** The reconcile banner reads green: an invoice already holds the whole
    *  month, so "Create Invoice in JobTread" would only raise a duplicate. */
   const reconReady = !!recon && reconStatus(recon).good;
@@ -1075,6 +1089,10 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     load,
     openDocId,
   });
+  // The ✍ chip: bills whose invoice is handwritten — ./useHandwriting
+  const handwritten = useHandwriting(
+    (data?.bills ?? []).filter((b) => b.fileCount !== 0).map((b) => b.id),
+  );
   const openLines = openDocId ? (linesByDoc.get(openDocId) ?? []) : [];
 
   // Tax is staged the same way as edits/staged (keyed by docId, not line id) —
@@ -1284,7 +1302,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     math: openMath,
     jobId,
     c,
-    writes: Boolean(data?.writesEnabled),
+    writes: canWrite,
+    manage: canManage,
     codeOptions,
     leafOf,
     codeOf,
@@ -1473,6 +1492,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       setCombineMsg,
       setCombinePending,
       lineOps,
+      canManage,
       setRestoreMsg,
       draftKey,
       load,
@@ -1768,6 +1788,15 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                     ⚑ Needs review
                   </Chip>
                 ),
+                handwritten.has(b.id) && (
+                  <Chip
+                    key="hand"
+                    tone="warning"
+                    title="Handwritten invoice — check every amount against the scan"
+                  >
+                    ✍ Handwritten
+                  </Chip>
+                ),
                 b.fileCount === 0 && (
                   <Chip
                     key="nofile"
@@ -1874,8 +1903,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           every="every 30 min"
           // A sheet write runs only in the sheets' month (src/lib/monthClose.ts);
           // any other month says why and offers no retry.
-          quiet={sheetWriteBlocked(ym, pinnedYm) || undefined}
-          retry={sheetWriteBlocked(ym, pinnedYm) ? "" : "Sync now"}
+          quiet={(closed ? "Month closed: the sheet stays as filed." : sheetWriteBlocked(ym, pinnedYm)) || undefined}
+          retry={closed || sheetWriteBlocked(ym, pinnedYm) ? "" : "Sync now"}
           busy={trackingBusy}
           busyLabel="Syncing sheet…"
           detail={
@@ -1889,7 +1918,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             runTrackingSync(trackingTarget.projectId, m, y, setTrackingSync);
           }}
         />
-        {/* Finalize is a step of Close month (./CloseMonth) now. */}
+        {/* Finalize is a step of Close month on Invoice Status (./CloseMonth). */}
         </>
       );
     }
@@ -1970,6 +1999,13 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             routes refile the month on their own after a write, so this is the
             stamp and a retry, not a button. */}
         <LaborReportStatus ym={ym} className="text-center" />
+        <Link
+          href={`/client-budget?jobId=${encodeURIComponent(jobId)}&month=${ym}`}
+          target="_blank"
+          className="text-center text-sm text-accent underline"
+        >
+          Client budget report
+        </Link>
       </div>
       {/* Document Access has no button here: approval gives it to a job's one
           contact, Close month covers what is left, and the all-jobs card keeps
@@ -1984,31 +2020,29 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       {embed?.actions}
       {showApprove &&
         (allApproved ? (
-          /* Every bill is approved, so the month closes in ONE step — sheet
-             push, finalize, client access, draft invoice (./CloseMonth). Staged
-             coding still blocks it: an invoice built now would carry the OLD
-             cost codes, so save first. Hidden once the reconcile banner above
-             is already green — an invoice exists and holds the whole month, so
-             this would only raise a duplicate one; the banner's own "Open
-             invoice" link is the way in from here. */
+          /* Every bill is approved: the next step is the month's draft
+             invoice. Staged coding still blocks it: an invoice built now would
+             carry the OLD cost codes, so save first. Hidden once the reconcile
+             banner above is already green — an invoice exists and holds the
+             whole month, so this would only raise a duplicate one. The month
+             CLOSES on Invoice Status, after the invoice is sent
+             (./CloseMonth). */
           reconReady ? null : dirty ? (
             <Button
               disabled
               title="Save staged coding changes to JobTread first"
               className="min-h-11"
             >
-              Close month
+              Create draft invoice
             </Button>
           ) : (
-            <CloseMonth
+            <InvoiceDraftButton
               jobId={jobId}
               ym={ym}
               month={monthLabel(ym)}
               jobTitle={jobTitle}
-              target={canTrack && trackingChecked ? trackingTarget : null}
-              pinnedYm={pinnedYm}
-              writes={Boolean(data?.writesEnabled)}
-              onClosed={() => void load({ preserveStaged: true })}
+              writes={canWrite}
+              onCreated={() => void load({ preserveStaged: true })}
             />
           )
         ) : (
@@ -2283,10 +2317,20 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               </span>
               Labor ({monthTime.length} {monthTime.length === 1 ? "entry" : "entries"})
             </button>
-            {/* Group sits in the header, not under the filters (owner, 2026-11-02). */}
+            {/* Filter and sort sit behind icons, like the Bills list. */}
             {timeBlockOpen && monthTime.length > 0 && (
-              <div className="shrink-0 self-center">
-                <TimeGroupSwitch filters={timeFilters} />
+              <div className="flex shrink-0 items-center gap-1.5 self-center">
+                <FilterIconButton
+                  open={laborFilterOpen}
+                  onClick={() => setLaborFilterOpen((o) => !o)}
+                  label="Filter labor"
+                  count={timeFilterCount(timeFilters)}
+                />
+                <SortIconButton
+                  open={laborSortOpen}
+                  onClick={() => setLaborSortOpen((o) => !o)}
+                  label="Group labor"
+                />
               </div>
             )}
             {/* Logging FOR somebody — /employee-time can only log for the
@@ -2324,9 +2368,16 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                   single-entry editor (hours, day, code, job, approve),
                   which is this board's own affordance and the reason a
                   correction no longer means leaving the month. */}
+              {laborFilterOpen && <TimeFilterStrip filters={timeFilters} hideGroup />}
+              {laborSortOpen && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+                  <TimeGroupSwitch filters={timeFilters} />
+                </div>
+              )}
               <TimeEntryList
                 filters={timeFilters}
                 hideGroup
+                hideFilters
                 jobId={jobId}
                 monthEntries={monthTime}
                 codeOf={timeCodeOf}
@@ -2371,7 +2422,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                     isStaged={(t) => timeStaged.has(t.id)}
                     onUndo={undoTimeStage}
                     onApproved={markTimeApproved}
-                    writes={Boolean(data?.writesEnabled)}
+                    writes={canWrite}
                   />
                 </div>
               )}
@@ -2468,7 +2519,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             entry={openTime}
             jobId={jobId}
             codeOptions={timeCodeOptions}
-            writes={Boolean(data?.writesEnabled)}
+            writes={canWrite}
             staged={timeEdits[openTime.id]}
             stagedLeafId={timeStaged.get(openTime.id)}
             onStage={(patch) => stageTimeEdit(openTime.id, patch)}
@@ -2505,7 +2556,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             isStaged={(t) => timeStaged.has(t.id)}
             onUndo={undoTimeStage}
             onApproved={markTimeApproved}
-            writes={Boolean(data?.writesEnabled)}
+            writes={canWrite}
           />
         </>
       ) : (
@@ -2644,8 +2695,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           <Button
             size="sm"
             onClick={save}
-            disabled={!dirty || syncing}
-            title="Write staged coding to JobTread"
+            disabled={!dirty || syncing || !!closed}
+            title={closed ? "This month is closed" : "Write staged coding to JobTread"}
             className="min-h-11"
           >
             {syncing ? "Saving…" : "Save Changes"}
@@ -2666,7 +2717,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             entry={openTime}
             jobId={jobId}
             codeOptions={timeCodeOptions}
-            writes={Boolean(data?.writesEnabled)}
+            writes={canWrite}
             staged={timeEdits[openTime.id]}
             stagedLeafId={timeStaged.get(openTime.id)}
             onStage={(patch) => stageTimeEdit(openTime.id, patch)}
@@ -2688,7 +2739,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             jobId={jobId}
             jobLabel={jobTitle}
             codeOptions={timeCodeOptions}
-            writes={Boolean(data?.writesEnabled)}
+            writes={canWrite}
             onSaved={() => {
               setAddTimeOpen(false);
               // The write already landed in JobTread — a re-read, not a sync,
@@ -2944,12 +2995,24 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           figure on this page (budget rail, "to be invoiced", coding queue)
           because none of it is in JobTread yet. Scoped to this job; the all-jobs
           view lists the rest. Renders nothing when the queue is empty. */}
-      {jobId && !loading && <UncapturedBills jobId={jobId} />}
+      {jobId && !loading && canManage && <UncapturedBills jobId={jobId} />}
 
       {data && !data.writesEnabled && (
         <p className="mb-4 text-[11px] text-warn">
           Writes are disabled on this deployment — Sync will preview only.
         </p>
+      )}
+
+      {closed && (
+        <Banner tone="info" className="mb-4">
+          {monthLabel(ym)} is closed for this job
+          {closed.at ? ` (${new Date(closed.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${closed.by ? `, ${closed.by}` : ""})` : ""}.
+          Edits are off. Unlock it on{" "}
+          <Link className="underline" href={`/invoicing-summary?ym=${ym}`}>
+            Invoice Status
+          </Link>
+          .
+        </Banner>
       )}
 
       {/* Unsynced work came back. Said out loud rather than restored silently:
@@ -3127,25 +3190,6 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         </SplitGrid>
       )}
 
-      {/* THE CHECK'S RESULT, wherever the check was run from. It sits at this
-          spot in the DOM so it lands above the workbench on desktop (the grid
-          below is `lg:order-1`) and below it on a phone, and it renders only
-          once there is something to report. Embedded (the Jobs page) it stays
-          at the foot of the sheet on every width. */}
-      {jobId && (preSend.mem || preSend.error || preSendRunning) && (
-        <div className={embed ? "order-last mt-4" : "order-last mt-4 lg:order-none lg:mb-4"}>
-          <PreSendCheck
-            run={preSend}
-            onRun={runPreSend}
-            linkFor={findingLink}
-            onRecheck={recheck}
-            onClear={clear}
-            onUnclear={unclear}
-          />
-        </div>
-      )}
-
-
       {/* THE MONTH'S LAST STEP, on touch: approve the month's draft bills, then
           raise its invoice in JobTread. `order-last` drops it below the columns.
 
@@ -3164,9 +3208,9 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           puts it after the workbench (`lg:order-1`); it is DOM-before the
           sticky action bar, which also claims `order-last`, so the bar stays
           the last thing in the column. */}
-      {jobId && !loading && (
+      {jobId && !loading && canManage && (
         <div className="order-last">
-          <DepositCard jobId={jobId} recon={recon} writes={Boolean(data?.writesEnabled)} />
+          <DepositCard jobId={jobId} recon={recon} writes={canWrite} />
         </div>
       )}
 

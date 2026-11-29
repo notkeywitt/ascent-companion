@@ -25,8 +25,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
   const costItemId = (body.costItemId ?? "").trim();
-  if (!costItemId) {
-    return NextResponse.json({ error: "costItemId is required." }, { status: 400 });
+  const docId = (body.docId ?? "").trim();
+  if (!costItemId || !docId) {
+    return NextResponse.json({ error: "docId and costItemId are required." }, { status: 400 });
   }
 
   if (!writesEnabled()) {
@@ -41,8 +42,9 @@ export async function POST(req: NextRequest) {
   // says what it held. This snapshot is the whole reason a deleted charge is
   // now recoverable: amount, cost code, and the bill it was on.
   const cfg = getPaveConfig();
-  // Frozen once it is in QuickBooks — see src/lib/qboLock.ts.
-  const locked = await qboLock(cfg, { docId: body.docId, costItemId });
+  // The line must sit on docId, and docId is frozen once it is in QuickBooks —
+  // see src/lib/qboLock.ts.
+  const locked = await qboLock(cfg, { docId, costItemIds: [costItemId] });
   if (locked) return locked;
   const j = await openJournal("/api/delete-line");
   const prior = await getLineJournalSnapshot(cfg, costItemId);
@@ -50,7 +52,7 @@ export async function POST(req: NextRequest) {
     action: "line.delete",
     entity: "line",
     entityId: costItemId,
-    docId: prior?.docId || (body.docId ?? "").trim(),
+    docId: prior?.docId || docId,
     jobId: prior?.jobId ?? "",
     // A delete has no field: the whole record is the change, so `before` carries
     // the line and `after` is empty.

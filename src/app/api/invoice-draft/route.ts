@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { prepareInvoiceDraft, sendInvoiceDraft } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { parseBillingYm } from "@/lib/billing";
@@ -12,6 +13,9 @@ import { parseBillingYm } from "@/lib/billing";
 export const maxDuration = 120;
 
 export async function POST(req: NextRequest) {
+  // Money-moving: office or admin by ROLE, not a per-user view grant (src/lib/officeOnly.ts).
+  const denied = await requireOfficeOrAdmin();
+  if (denied) return denied;
   if (!hasGrant()) {
     return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
   }

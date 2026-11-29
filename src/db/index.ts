@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1h3p-hhifsg";
+export const SCHEMA_FINGERPRINT = "1hsh-xu4m9y";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -256,6 +256,16 @@ async function applySchema() {
   } catch {
     /* column already exists */
   }
+  // Per-user skin an admin set (/admin → Skins). Keyed by email so env founders
+  // can have one too. No row = the device's own choice applies.
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS user_skins (
+      email TEXT PRIMARY KEY,
+      palette TEXT NOT NULL,
+      set_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT ''
+    )
+  `);
   // Per-check overrides on top of the hardcoded DIGEST_SETTINGS defaults — lets
   // /admin tune the Daily Digest without a redeploy. Read fresh on every run.
   await getClient().execute(`
@@ -1460,6 +1470,14 @@ async function applySchema() {
     )
   `);
   await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS bill_handwriting (
+      doc_id TEXT PRIMARY KEY,
+      file_id TEXT NOT NULL DEFAULT '',
+      handwritten INTEGER NOT NULL DEFAULT 0,
+      checked_at TEXT NOT NULL
+    )
+  `);
+  await getClient().execute(`
     CREATE TABLE IF NOT EXISTS chat_space_sync (
       space TEXT PRIMARY KEY,
       synced_to TEXT NOT NULL
@@ -1889,6 +1907,13 @@ async function applySchema() {
       seq INTEGER NOT NULL,
       bytes BLOB NOT NULL,
       PRIMARY KEY (file_id, seq)
+    )`,
+    // A job's Preconstruction Checklist (src/lib/preconChecklist.ts), one row per job.
+    `CREATE TABLE IF NOT EXISTS precon_checklists (
+      job_id TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      updated_by TEXT NOT NULL DEFAULT ''
     )`,
     // Roadmap: each person's priority for each proposed feature (src/lib/roadmap.ts).
     `CREATE TABLE IF NOT EXISTS roadmap_votes (

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 
 import { auth } from "@/auth";
+import { photoLimitError } from "@/lib/photoLimit";
 import {
   getOrgUsers,
   getOrgTimeEntryTypeNames,
@@ -14,6 +15,7 @@ import { callAppsScript } from "@/lib/appsScript";
 import { openJournal } from "@/lib/financialJournal";
 import { resolveJtUserLink } from "@/lib/jtUserLink";
 import { resolveTimeIdentity } from "@/lib/actingAs";
+import { logName } from "@/lib/timeSubject";
 import { rosterForRole } from "@/lib/payRates";
 
 /**
@@ -282,6 +284,8 @@ export async function POST(req: NextRequest) {
   // phone is answered now; the Drive upload, the Sheet row and the JobTread
   // write finish on the server.
   const photos = (body.photos ?? []).filter((p) => p && p.base64);
+  const photoErr = photoLimitError(photos);
+  if (photoErr) return NextResponse.json({ ok: false, error: photoErr }, { status: 413 });
   after(async () => {
     // 1) RESERVE the durable record FIRST, keyed by clientKey. On a retry this
     //    returns the row already written (duplicate:true) instead of appending a
@@ -293,7 +297,7 @@ export async function POST(req: NextRequest) {
       // The row is about the subject; `loggedBy` below is who really filed it.
       // An admin logging Dan's Tuesday writes Dan's name and email here and
       // their own in Logged By, so the sheet never claims Dan did it himself.
-      employee: acting ? who.identity.name : (body.employee ?? ""),
+      employee: logName(who.identity, body.employee, session?.user?.name, email),
       employeeEmail: acting ? who.identity.subjectEmail : email,
       jtUserId: userId,
       jobLabel: body.jobLabel ?? "",

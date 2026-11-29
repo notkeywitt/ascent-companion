@@ -14,20 +14,19 @@ import type { Note, NoteBill } from "@/lib/notes";
 import { WORKING_PHASES } from "@/components/JobPicker";
 import { Donut } from "@/components/Donut";
 import { HeaderTitle } from "@/components/HeaderTitle";
-import { Button, Card, Loading, Segmented, Select, Skeleton } from "@/components/ui";
+import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
 import dynamic from "next/dynamic";
 import { DraftInvoicingEmail } from "@/components/PackageEmail";
 import { CheckForBills } from "@/components/CheckForBills";
 import { ApproveAllBills } from "@/components/ApproveAllBills";
-import { SyncAllTrackingSheetsFor } from "@/components/TrackingSheetSync";
 import { SheetSyncButton } from "@/components/SheetSyncSettings";
 import { monthJobRows, monthWarrantyRow, useMonthJobs } from "@/app/trackingsheet/MonthJobDonuts";
 import { WARRANTY_SLICE_KEY } from "@/lib/warranty";
 import { billingMonths } from "@/lib/billingMonths";
 import { confirmLeaveIfDirty } from "@/lib/useUnsavedChanges";
 import type { MapJob } from "@/lib/lopezMap";
-import type { JobsPageCard } from "@/lib/jobBoard";
+import { PRECON_PHASES, type JobsPageCard } from "@/lib/jobBoard";
 import { money0 } from "@/lib/money";
 import { appScrollTo, appScrollY } from "@/lib/appScroll";
 
@@ -39,6 +38,8 @@ const LopezMap = dynamic(() => import("@/components/LopezMap").then((m) => m.Lop
 const NotesPanel = dynamic(() => import("@/components/NotesPanel").then((m) => m.NotesPanel));
 const Board = dynamic(() => import("@/app/trackingsheet/Board").then((m) => m.Board));
 const PunchList = dynamic(() => import("./PunchList").then((m) => m.PunchList));
+const PreconChecklist = dynamic(() => import("./PreconChecklist").then((m) => m.PreconChecklist));
+const ChangeOrders = dynamic(() => import("@/app/change-orders/ChangeOrders").then((m) => m.ChangeOrders));
 const ClientsBrowser = dynamic(() => import("@/app/clients/ClientsBrowser").then((m) => m.ClientsBrowser));
 const CustomerPopup = dynamic(() => import("@/app/clients/CustomerPopup").then((m) => m.CustomerPopup));
 const BudgetImport = dynamic(() => import("@/app/budget-import/BudgetImport").then((m) => m.BudgetImport));
@@ -67,12 +68,17 @@ const InvoicingSummary = dynamic(() => import("@/app/invoicing-summary/Invoicing
  *
  * Every write is an embedded page's own; the Punch List writes only the
  * companion DB.
+ *
+ * A caller without Tracking Sheets — field (owner, 2026-11-21: "No dollars")
+ * — gets the page with no money: no month totals, rings, ribbon, month picker,
+ * Tracking sheet or month actions, and no JobTread link. Each money read it
+ * would make is gated at the route too (src/lib/views.ts), not just hidden.
  */
 
 type HubJob = MapJob & { customer?: string | null };
 // "month" is the all-jobs view (no job picked); "checks" and "status" are the
 // month's invoice review and invoice status, with or without a job.
-type Tab = "sheet" | "schedule" | "plans" | "photos" | "punch" | "record" | "budget" | "specs" | "manual" | "month" | "checks" | "status";
+type Tab = "sheet" | "schedule" | "plans" | "photos" | "precon" | "punch" | "co" | "record" | "budget" | "specs" | "manual" | "month" | "checks" | "status";
 
 /** Ascent's own jobs — customer "Ascent" (Office, Shop, Electrical) — stay out of
  *  the list and the totals: overhead, not client work (owner, 2026-11-01). */
@@ -100,6 +106,8 @@ const caption =
 export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   const { can } = useAccess();
   const canTrackingSheet = can("recode");
+  /** Every dollar on this page is a Tracking Sheets figure: no view, no money. */
+  const seesMoney = canTrackingSheet;
   const [jobs, setJobs] = useState<HubJob[] | null>(null);
   // The server page passes the billing month, so the month's figures fetch at
   // once instead of after a round trip that only learns it.
@@ -144,6 +152,9 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
    *  month's Sync hide then (owner, 2026-11-02). A new board starts on This
    *  Month, so a new job or month does too. */
   const [ringScope, setRingScope] = useState<"month" | "job">("month");
+  // Jobs whose precon checklist someone has started: their Precon tab stays
+  // after the job leaves the PreCon phases.
+  const [preconStarted, setPreconStarted] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -151,7 +162,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
       .then((r) => r.json())
       .then((d) => !cancelled && setJobs(d.error ? [] : (d.jobs ?? [])))
       .catch(() => !cancelled && setJobs([]));
-    fetch("/api/job-board")
+    // The Job Board's cards under this page's own gate (field holds it, not "job-board").
+    fetch("/api/jobs-hub/cards")
       .then((r) => r.json())
       .then(
         (d: {
@@ -167,7 +179,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
       )
       .catch(() => !cancelled && setDetails(new Map()));
     // Only for the billing month's name: the month the rings open on.
-    if (!billingYm)
+    if (!billingYm && seesMoney)
       fetch("/api/jobs/to-be-invoiced")
         .then((r) => r.json())
         .then((d) => !cancelled && !d?.error && setDefaultYm(d.ym ?? ""))
@@ -175,7 +187,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
     return () => {
       cancelled = true;
     };
-  }, [billingYm]);
+  }, [billingYm, seesMoney]);
 
   // The month: the billing month until someone picks another.
   const [pickedYm, setPickedYm] = useState<string | null>(null);
@@ -201,7 +213,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   // Bumped when the open job's figure changes, so the list re-reads the month.
   const [monthRefresh, setMonthRefresh] = useState(0);
   const refreshMonth = useCallback(() => setMonthRefresh((n) => n + 1), []);
-  const { jobs: monthJobs } = useMonthJobs(ym, monthRefresh);
+  // No month figures without Tracking Sheets: "" asks for none.
+  const { jobs: monthJobs } = useMonthJobs(seesMoney ? ym : "", monthRefresh);
 
   // Each client job's month: bills and labor, sales tax and warranty out.
   const ranked = useMemo(
@@ -293,6 +306,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
     const docId = q.get("bill");
     if (!docId) return;
     window.history.replaceState(null, "", window.location.pathname);
+    // A bill is money: without Tracking Sheets the link opens the page alone.
+    if (!seesMoney) return;
     const fallback = () =>
       window.location.replace(
         `/bill/${encodeURIComponent(docId)}?page=1${q.get("jobId") ? `&jobId=${encodeURIComponent(q.get("jobId")!)}` : ""}`,
@@ -305,7 +320,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         setLinkedBill({ docId, jobId: d.jobId, ym: (d.header?.issueDate ?? "").slice(0, 7), label });
       })
       .catch(fallback);
-  }, []);
+  }, [seesMoney]);
   useEffect(() => {
     if (!linkedBill || !jobs) return;
     setLinkedBill(null);
@@ -407,10 +422,9 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   const canChecks = can("invoice-review");
   const canStatus = can("invoicing-summary");
   const shown: Tab = selected || tab === "checks" || tab === "status" ? tab : "month";
-  const monthTabs = [
-    ...(canChecks ? [{ value: "checks" as const, label: "Checks" }] : []),
-    ...(canStatus ? [{ value: "status" as const, label: "Invoice Status" }] : []),
-  ];
+  // Checks and Invoice Status have no tab here (owner, 2026-11-21). Check All
+  // Jobs and the invoicing pages still open them.
+  const monthTabs: { value: "checks" | "status"; label: string }[] = [];
   const tabs = (
     <Segmented
       label="Show"
@@ -424,7 +438,11 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               { value: "schedule" as const, label: "Schedule" },
               { value: "plans" as const, label: "Plans" },
               { value: "photos" as const, label: "Photos" },
+              ...(can("precon") && (PRECON_PHASES.includes(selected.phase ?? "") || preconStarted.has(selected.id))
+                ? [{ value: "precon" as const, label: "Precon" }]
+                : []),
               { value: "punch" as const, label: "Punch List" },
+              ...(can("change-orders") ? [{ value: "co" as const, label: "Change Orders" }] : []),
               // The job's own pages, drawn here instead of opened (owner, 2026-11-02).
               // Each shows only to someone who holds its view.
               ...(can("clients") ? [{ value: "record" as const, label: "Job Details" }] : []),
@@ -441,14 +459,27 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   );
 
   useEffect(() => setRingScope("month"), [selectedId, ym]);
+  const canPrecon = can("precon");
+  useEffect(() => {
+    if (!canPrecon) return;
+    let cancelled = false;
+    fetch("/api/precon-checklist?summary=1")
+      .then((r) => r.json())
+      .then((d) => !cancelled && d.summary && setPreconStarted(new Set(Object.keys(d.summary))))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canPrecon]);
   const allTimeOn = !!selectedId && tab === "sheet" && ringScope === "job";
   // One row — the rings' scope switch, then the month.
-  const monthControls = (
+  // The month only picks money (rings, the sheet's month): none without it.
+  const monthControls = seesMoney ? (
     <div className="flex items-center gap-3">
       {selected && tab === "sheet" && <div ref={setScopeSlot} />}
       {!allTimeOn && monthSelect}
     </div>
-  );
+  ) : null;
 
   // The picked job's month buttons. The board draws them in the menu that opens
   // beside Save Changes, so the job card carries none (owner, 2026-11-14).
@@ -475,14 +506,13 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
       className="w-full px-4 pb-10 pt-3 pad:px-7 pad:pt-5"
       style={{ minHeight: heldHeight }}
     >
-      {/* The picked job's name stays in view: in the header bar on a phone, and
-          in the ribbon head line, pinned from `pad` up (owner, 2026-11-15). */}
+      {/* The picked job's name stays in the header bar. */}
       {selected && <HeaderTitle>{jobLabel(selected)}</HeaderTitle>}
-      {/* Home's masthead and ribbon, with the picked job in place of the date
-          (owner, 2026-11-15). */}
+      {/* Home's masthead and ribbon: the date, as on Home (owner, 2026-11-21). */}
       <HomeMasthead
-        title={selected ? jobLabel(selected) : undefined}
-        backdrop={<YearRibbon url="/api/jobs-hub/ribbon" focusId={selected?.id ?? null} />}
+        backdrop={
+          seesMoney ? <YearRibbon url="/api/jobs-hub/ribbon" focusId={selected?.id ?? null} /> : undefined
+        }
         pinned
       />
       <div className="min-w-0 space-y-6">
@@ -517,9 +547,11 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                             className={`flex w-full items-center gap-2 rounded-inner px-2 py-1 text-left text-[13px] hover:bg-line-soft ${j.id === selectedId ? "bg-accent/10 font-semibold shadow-[inset_3px_0_0_rgb(var(--accent))]" : j.id === hoverId ? "bg-line-soft" : ""}`}
                           >
                             <span className="min-w-0 flex-1 truncate">{jobLabel(j)}</span>
-                            <span className="shrink-0 text-[12px] font-normal tabular-nums text-neutral-500 dark:text-neutral-400">
-                              {r && r.bills + r.labor > 0 ? money0(r.bills + r.labor) : "—"}
-                            </span>
+                            {seesMoney && (
+                              <span className="shrink-0 text-[12px] font-normal tabular-nums text-neutral-500 dark:text-neutral-400">
+                                {r && r.bills + r.labor > 0 ? money0(r.bills + r.labor) : "—"}
+                              </span>
+                            )}
                           </button>
                         </li>
                       );
@@ -539,6 +571,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 <JobCard
                   c={details.get(selected.id)!}
                   nameLink={false}
+                  jtLink={seesMoney}
                   onCustomer={can("clients") ? () => setCustomerOf(selected.id) : undefined}
                   // No buttons on the card: the month's actions are in the menu
                   // beside Save Changes (`jobActions`, owner 2026-11-14).
@@ -569,6 +602,9 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               ) : (
                 <Skeleton className="h-40 w-full rounded-card" />
               )
+            ) : !seesMoney ? (
+              // No money: the month card's rings and actions are all figures.
+              <EmptyState className="h-full">Pick a job to see its schedule, plans, photos, notes and punch list.</EmptyState>
             ) : (
               // The list's height, with the tabs on their own row at the foot.
               <Card className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
@@ -600,8 +636,6 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                     Sheet sync settings left this card: the Checks tab and the
                     Month tab's Company tools hold them (owner, 2026-11-14). */}
                 <div className="flex shrink-0 flex-col items-center gap-2 border-t border-line-soft pt-3">
-                  <SyncAllTrackingSheetsFor ym={ym} className="text-center" resultSlot={syncResultSlot} />
-                  {can("jobs-hub") && <CheckForBills />}
                   <div className="flex flex-wrap items-start justify-center gap-2">
                     <DraftInvoicingEmail ym={ym} />
                     <ApproveAllBills ym={ym} />
@@ -611,7 +645,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               </Card>
             )}
             {/* A picked job's card carries these in its head row (owner, 2026-11-06). */}
-            {!selected && (
+            {!selected && seesMoney && (
               <div className="order-first flex items-center justify-end gap-4 pad:absolute pad:right-4 pad:top-3 pad:z-10">
                 {monthControls}
               </div>
@@ -642,7 +676,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                     return (
                       <option key={j.id} value={j.id}>
                         {jobLabel(j)}
-                        {r && r.bills + r.labor > 0 ? ` · ${money0(r.bills + r.labor)}` : ""}
+                        {seesMoney && r && r.bills + r.labor > 0 ? ` · ${money0(r.bills + r.labor)}` : ""}
                       </option>
                     );
                   })}
@@ -660,7 +694,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         {/* The tabs, a row of their own under the header: at the card's foot
             they ran off a narrow screen (owner, 2026-11-03). Too wide still,
             the row scrolls sideways. With no job picked they are the month's. */}
-        {(selected || monthTabs.length > 0 || canTrackingSheet) && (
+        {selected && (
           <div className="no-scrollbar overflow-x-auto">
             <div className="mx-auto w-max">{tabs}</div>
           </div>
@@ -688,8 +722,12 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           <JobPlans state={files} />
         ) : tab === "photos" ? (
           <JobPhotos state={files} />
+        ) : tab === "precon" && can("precon") ? (
+          <PreconChecklist key={selected.id} jobId={selected.id} />
         ) : tab === "punch" ? (
           <PunchList key={selected.id} jobId={selected.id} />
+        ) : tab === "co" && can("change-orders") ? (
+          <ChangeOrders key={selected.id} jobId={selected.id} />
         ) : tab === "record" && can("clients") ? (
           <ClientsBrowser key={selected.id} jobId={selected.id} />
         ) : tab === "budget" && can("budget-import") ? (

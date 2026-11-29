@@ -145,6 +145,13 @@
   /* A background-image layered over `--page`: a CSS gradient or a small
      tiled file in /public. Keep it faint; body text sits on it. */
   --page-texture: none;
+  --map-land: 245 245 244; /* #F5F5F4 neutral-100 */
+  --map-road: 229 229 228; /* #E5E5E4 neutral-200 */
+}
+.dark {
+  /* The job map (LopezMap): land and roads. Every skin sets both themes. */
+  --map-land: 39 38 36; /* #272624 neutral-800 */
+  --map-road: 65 64 61; /* #41403D neutral-700 */
 }
 
 /* Page titles. One hook, so a skin restyles every title at once. */
@@ -224,6 +231,8 @@
   --ink: 10 10 10; /* #0A0A0A — near-black ground */
   --ink-raised: 27 27 27; /* #1B1B1B — the site's own black */
   --ink-overlay: 38 38 38; /* #262626 — menus and bottom sheets only */
+  --map-land: 242 238 228; /* #F2EEE4 a step off the cream */
+  --map-road: 228 222 208; /* #E4DED0 */
 }
 
 /* The site has no dark mode, so this half is DERIVED — by inverting the rule
@@ -253,6 +262,10 @@
 
   --page: 10 10 10; /* #0A0A0A */
   --page-fg: 250 247 238; /* #FAF7EE */
+}
+[data-palette="website"].dark {
+  --map-land: 31 31 31; /* #1F1F1F neutral, like the site's black */
+  --map-road: 51 51 51; /* #333333 */
 }
 
 /* The other prominent grey was not a token at all: ~40 places spell a dark
@@ -300,6 +313,8 @@
   --ink: 28 26 22; /* #1C1A16 */
   --ink-raised: 38 35 30; /* #26231E */
   --ink-overlay: 48 44 37; /* #302C25 */
+  --map-land: 231 221 199; /* #E7DDC7 a printed tint on the paper */
+  --map-road: 216 203 174; /* #D8CBAE */
 
   --font-body: var(--font-jost);
   --font-display: var(--font-jost);
@@ -333,8 +348,81 @@
 
   --page: 28 26 22; /* #1C1A16 */
   --page-fg: 238 230 212; /* #EEE6D4 */
+  --map-land: 44 40 33; /* #2C2821 */
+  --map-road: 66 60 49; /* #423C31 */
 
   --page-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .9 0 0 0 0 .8 .12 0 0 0 -.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* --- Skin 4 — "Vice" (2026-11-21) -----------------------------------------
+   A nod to the GTA VI key art: a Vice City sunset. Hot pink on peach in light,
+   neon pink on night purple in dark, with a faint pink-to-orange glow at the
+   top of the page. Titles are Anton (SIL OFL), a tall condensed caps face like
+   the game's title cards. Body text stays Roboto: Anton is unreadable small.
+
+   Contrast (WCAG, measured 2026-11-21):
+     #D6246E fill on #FFF4EE page     4.48:1  fills, not words
+     #FFFFFF label on #D6246E         4.84:1
+     #B8195A text on page / white     5.84 / 6.32:1
+     #FF5FA2 fill on #120A21 / card   6.79 / 6.25:1
+     #120A21 label on #FF5FA2         6.79:1
+     #FF7AB3 text on card / overlay   7.32 / 6.54:1 */
+[data-palette="vice"] {
+  --accent: 214 36 110; /* #D6246E hot pink */
+  --accent-hover: 190 28 96; /* #BE1C60 */
+  --accent-soft: 214 36 110;
+  --accent-text: 184 25 90; /* #B8195A a step deeper, so a link reads */
+  --accent-fg: 255 255 255; /* white label on a pink fill */
+  --brand: 230 46 123; /* #E62E7B logo square, peak mark, heading rules */
+
+  --line: 242 220 224; /* #F2DCE0 */
+  --line-soft: 248 233 236; /* #F8E9EC */
+  --line-strong: 227 195 203; /* #E3C3CB */
+
+  --page: 255 244 238; /* #FFF4EE peach sand */
+  --page-fg: 29 16 41; /* #1D1029 purple-black ink */
+  --ink: 18 10 33; /* #120A21 night purple */
+  --ink-raised: 29 18 51; /* #1D1233 */
+  --ink-overlay: 41 26 69; /* #291A45 */
+  --map-land: 251 225 230; /* #FBE1E6 pink sand */
+  --map-road: 240 201 211; /* #F0C9D3 */
+
+  --font-display: var(--font-anton);
+  --display-weight: 400; /* Anton has one weight, already heavy */
+  --display-tracking: 0.02em;
+  --display-case: uppercase;
+  --caption-tracking: 0.1em;
+
+  /* The sunset: a pink-to-orange glow across the top of the page. */
+  --page-texture: radial-gradient(120% 100% at 50% 0%, rgb(255 138 76 / 0.16), rgb(230 46 123 / 0.1) 45%, transparent 75%) top center / 100% 520px no-repeat;
+}
+[data-palette="vice"].dark {
+  --accent: 255 95 162; /* #FF5FA2 neon pink */
+  --accent-hover: 255 122 179; /* #FF7AB3 */
+  --accent-soft: 255 141 190; /* #FF8DBE */
+  --accent-text: 255 122 179; /* #FF7AB3 */
+  --accent-fg: 18 10 33; /* #120A21 night label on a pink fill */
+  --brand: 255 95 162;
+
+  --line: 51 35 77; /* #33234D */
+  --line-soft: 39 26 61; /* #271A3D */
+  --line-strong: 74 54 104; /* #4A3668 */
+
+  --page: 18 10 33; /* #120A21 */
+  --page-fg: 246 236 247; /* #F6ECF7 */
+  --map-land: 38 23 74; /* #26174A plum island */
+  --map-road: 58 39 102; /* #3A2766 */
+
+  /* Night version: the sunset sits lower and hotter, with a teal ocean edge. */
+  --page-texture: radial-gradient(120% 100% at 50% 0%, rgb(255 95 162 / 0.18), rgb(255 138 76 / 0.08) 40%, rgb(32 201 196 / 0.05) 65%, transparent 80%) top center / 100% 560px no-repeat;
+}
+/* Same redirect as the Website palette: the warm `neutral-600/700` borders
+   read brown on night purple, so point them at this skin's hairlines. */
+[data-palette="vice"].dark .dark\:border-neutral-600 {
+  border-color: rgb(var(--line-strong));
+}
+[data-palette="vice"].dark .dark\:border-neutral-700 {
+  border-color: rgb(var(--line));
 }
 
 /* FLAT SKINS. A printed page has no drop shadows. This zeroes Tailwind's
@@ -486,8 +574,8 @@ html.dark .dark\:text-neutral-500 {
    and <StickyActionBar>'s `bottom` — both read the ONE number instead of each
    hardcoding an offset that drifts the moment the bar changes height. */
 :root {
-  /* h-14 (3.5rem) tab + the home-indicator inset. */
-  --tabbar-h: calc(3.5rem + env(safe-area-inset-bottom));
+  /* grab bar (0.625rem) + h-14 (3.5rem) tab + the home-indicator inset. */
+  --tabbar-h: calc(4.125rem + env(safe-area-inset-bottom));
 
   /* Height of the sticky TOP chrome (components/AppHeader — logo, search and
      Add bill, all on one row). Unlike the tab bar this is not a fixed
@@ -623,6 +711,7 @@ html[data-rail="hidden"] {
   body {
     height: 100%;
     overflow: hidden;
+    overscroll-behavior: none;
   }
   /* The bar's clearance moves to the box that scrolls (rule below). `html
      body` so it outranks the plain `body` rule further down this file. */
@@ -633,7 +722,16 @@ html[data-rail="hidden"] {
     height: 100%;
     overflow-y: auto;
     overflow-x: hidden;
-    padding-bottom: var(--tabbar-h);
+  }
+  /* The tab bar's clearance is a spacer at the END of the scroll box, not
+     padding on it. A scroll box's padding also pushes every `sticky bottom-*`
+     child up by that much, so the bill's Save drawer (bottom: --tabbar-h)
+     floated a tab bar's height above the tab bar, with the bill showing
+     through the gap. */
+  #app-shell::after {
+    content: "";
+    display: block;
+    height: var(--tabbar-h);
   }
   /* A sheet locks the page by setting `overflow: hidden` on body (Dialog,
      InvoiceViewer, the time-entry sheet). Body no longer scrolls here, so
@@ -999,4 +1097,25 @@ textarea:focus-visible {
   .jc-d {
     width: 100%;
   }
+}
+
+/* The Lopez map's start, end and "you are here": a light that swells and fades.
+   Reduced motion stops it at its last frame (faded out). */
+.map-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-pulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes map-pulse {
+  0% { transform: scale(0.6); opacity: 0.55; }
+  70% { opacity: 0.12; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+/* The trip line's light dashes drift from start to end. */
+.map-route-flow {
+  animation: map-route-flow 1.6s linear infinite;
+}
+@keyframes map-route-flow {
+  to { stroke-dashoffset: -18; }
 }

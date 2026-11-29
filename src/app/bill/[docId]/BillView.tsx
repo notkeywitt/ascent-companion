@@ -20,7 +20,7 @@ import {
   StatementBlock,
 } from "@/components/ui";
 import { TrackingSheetSyncFor } from "@/components/TrackingSheetSync";
-import { billLineMath, recodeLog } from "@/lib/billLineMath";
+import { billLineMath, codingOnly, recodeLog } from "@/lib/billLineMath";
 import { billingMonths, issueDateFor, monthLabel } from "@/lib/billingMonths";
 import { buildCombine, postCombine, type CombineRequest } from "@/lib/combineLines";
 import {
@@ -43,6 +43,7 @@ import { isTaxRecoverable, SALES_TAX_LINE_NAME, splitSalesTax } from "@/lib/sale
 import { money } from "@/lib/money";
 import { postSplitBill } from "@/lib/splitBillClient";
 import { hubHref } from "@/lib/hubUrl";
+import { useAccess } from "@/components/AccessProvider";
 
 interface Line {
   id: string;
@@ -186,9 +187,20 @@ function reloadJtWindow() {
  * it drops the page's Back link, its ‹ prev / next › links stay on /bills, and
  * the action drawer docks to the bill's own column instead of the whole width.
  */
-export function BillView({ docId, embedded = false }: { docId: string; embedded?: boolean }) {
+export function BillView({
+  docId,
+  embedded = false,
+  inset = false,
+}: {
+  docId: string;
+  embedded?: boolean;
+  /** Embedded in a Dialog with no padding of its own: pad the bill's edges. */
+  inset?: boolean;
+}) {
   const search = useSearchParams();
   const router = useRouter();
+  // Heavy bill writes (views.ts "bill-manage"); a lead codes lines only.
+  const canManage = useAccess().can("bill-manage");
   // Bill moves run in the background, owned by the root layout — see BillMove.tsx.
   const { start: startBillMove } = useBillMove();
   // The link that opened this page usually carries ?jobId, but some review /
@@ -710,11 +722,19 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
           picked,
           budget,
         );
-        await fetch("/api/code", {
+        const codeRes = await fetch("/api/code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ changes, docId, codingLog }),
         });
+        const codeJson = await codeRes.json().catch(() => ({}));
+        // Do not approve a bill whose coding did not fully save: approving can
+        // push it to QuickBooks, which then locks the lines that failed.
+        if (!codeRes.ok || codeJson.ok === false) {
+          setHeader((h) => (h ? { ...h, status: prev } : h));
+          setSaveMsg(codeJson.error ?? "Coding did not save, so the bill was not approved.");
+          return;
+        }
       }
       // 2. Approve (moves out of draft; description is now locked).
       const res = await fetch("/api/bill-status", {
@@ -1026,7 +1046,7 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
         const res = await fetch("/api/code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ changes: allLineChanges, docId, codingLog }),
+          body: JSON.stringify({ changes: canManage ? allLineChanges : allLineChanges.map(codingOnly), docId, codingLog }),
         });
         const json = await res.json();
         if (!res.ok) {
@@ -1048,7 +1068,7 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
       //    so a non-draft bill has nothing to re-tax — and on a bill already in
       //    QuickBooks this write is refused (src/lib/qboLock.ts), which would
       //    report a failure for a re-code that landed.
-      if (taxChanged || (needsTaxMigration && linesEditable)) {
+      if (canManage && (taxChanged || (needsTaxMigration && linesEditable))) {
         const res = await fetch("/api/bill-tax", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1320,7 +1340,7 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
     jobId,
     c,
     writes,
-
+    manage: canManage,
     codeOptions: budget,
     leafOf: (l) => picked[l.id] ?? lineById(l.id)?.jobCostItem?.id ?? "",
     codeOf: (l) =>
@@ -1451,7 +1471,9 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
       embedded={embedded}
       className={
         embedded
-          ? "w-full"
+          ? inset
+            ? "w-full px-3 pt-2"
+            : "w-full"
           : "w-full max-w-2xl px-4 pad:px-7 lg:max-w-6xl pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5"
       }
     >
@@ -1597,6 +1619,7 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
                       <button
                         key={t}
                         type="button"
+                        disabled={!canManage}
                         onClick={() => {
                           // "On" trusts either field, so a tap on it still writes when the two disagree.
                           if (!on || header?.name !== t || (header?.qboDocumentType ?? "bill") !== qbo) {
@@ -1762,16 +1785,16 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
         <div
           style={
             embedded
-              ? { bottom: "var(--tabbar-h, 0px)" }
+              ? { bottom: "var(--tabbar-h, 0px)", paddingBottom: "var(--bar-pad, 0px)" }
               : { bottom: "var(--tabbar-h, 0px)", left: "var(--rail-w, 0px)" }
           }
-          className={`${embedded ? "sticky mt-4" : "fixed inset-x-0"} z-30 print:hidden ${
+          className={`${embedded ? `sticky mt-4 ${inset ? "-mx-3" : ""}` : "fixed inset-x-0"} z-30 print:hidden ${
             // Open, it reads as a sheet over the bill: a full edge, a shadow,
             // and a see-through ground blurring what is behind it. Closed, it
             // is the quiet strip it always was.
             drawerOpen
               ? "rounded-t-card border border-b-0 border-line-strong bg-page/70 shadow-lg backdrop-blur-xl dark:bg-ink/70"
-              : "border-t border-line bg-page/95 backdrop-blur dark:border-white/10 dark:bg-ink/95"
+              : "border-t border-line-strong bg-page shadow-[0_-4px_12px_rgba(0,0,0,0.06)] dark:border-white/10 dark:bg-ink"
           }`}
         >
           <div className={embedded ? "px-3" : "max-w-2xl px-4 pad:px-7 lg:max-w-6xl"}>
@@ -1784,7 +1807,7 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
               onClick={() => setDrawerOpen((v) => !v)}
               aria-expanded={drawerOpen}
               aria-controls="bill-actions"
-              className="flex min-h-9 w-full items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-500 transition hover:text-accent dark:text-neutral-400"
+              className="flex min-h-7 w-full items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-500 transition hover:text-accent dark:text-neutral-400"
             >
               <span
                 aria-hidden
@@ -1814,8 +1837,8 @@ export function BillView({ docId, embedded = false }: { docId: string; embedded?
             </div>
 
             <div
-              className={`flex items-center justify-between gap-3 py-2.5 ${
-                drawerOpen ? "" : "border-t border-line dark:border-white/10"
+              className={`flex items-center justify-between gap-3 ${
+                drawerOpen ? "border-t border-line py-2.5 dark:border-white/10" : "pb-2"
               }`}
             >
               {/* Unsaved work is stated in amber — the same "something is

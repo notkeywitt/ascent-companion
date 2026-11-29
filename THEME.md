@@ -1,5 +1,16 @@
 # THEME.md — the app's colour palettes
 
+**Read only the section your task needs.** Most of this file is palette
+history. List the sections with `grep -n '^## ' THEME.md`, then read that range.
+
+| Task | Section |
+|---|---|
+| Build or change any UI | "Rules for writing UI" (enough for most tasks) |
+| Light/dark or palette switching | "Palette vs. theme" |
+| A skin's type, corners or paper | "Skins — palette plus type, corners and paper" |
+| Tune a colour value | "Editing a palette — `/theme`" |
+| One palette's exact values or reasoning | That palette's or skin's own section |
+
 A record of each named palette, its exact values, and the reasoning that fixed
 them. Add a palette here when you add one; change a value here in the same
 commit that changes it in the code.
@@ -54,8 +65,8 @@ Moved here from `CLAUDE.md` so they load only for UI work.
   `Notice` in place, not a toast). Never hand-roll an open state, an
   outside-click listener and an Escape handler again. `Notice` is a `Banner`
   with one action, Later and ✕; the caller owns where dismissal is stored.
-  **Why Base UI over the native Popover API (decided 2026-11-13, OVERHAUL_PLAN
-  3.1):** the native API gives top-layer stacking and light dismiss, but not
+  **Why Base UI over the native Popover API (owner,
+  2026-11-13):** the native API gives top-layer stacking and light dismiss, but not
   anchor placement on iOS Safari before 26, not arrow-key or typeahead
   navigation of menu items, and no drawer swipe or snap points. Base UI covers
   all four in one dependency, is unstyled (so the tokens above still apply),
@@ -76,6 +87,40 @@ Moved here from `CLAUDE.md` so they load only for UI work.
   per record. Ordinary state goes in a `MetaLine`; a `Chip` is spent only on the
   exception (flagged, over budget, unsaved). A dense editing row uses quiet fields,
   not a stroke around every input.
+- **One left edge, three widths.** Every page shell starts at `px-4 pad:px-7`,
+  so the header, notices and content share one edge. Fixed bottom docks follow
+  it. Widths: form `max-w-2xl`, read `max-w-4xl`, wide (`110rem` or none: Today,
+  Job Board, Job Cost, the Jobs page's board, Specifications). Login, Privacy
+  and LopezRocks stay centred.
+- **No second heading in a section.** A page embedded under a tab keeps its
+  title for screen readers only and drops its description. The tab names it.
+- **The first screen shows the list.** Tools and settings fold, or sit below it.
+- **A warning is a `Notice` or a `Banner`, never a hand-tinted box.** Do not
+  write `bg-amber-50` or `bg-red-50` boxes. About 27 pages still carry old ones;
+  convert a page's boxes when you edit that page.
+- **One save rule.** An edit that changes money (a line added or deleted, a
+  buyback, a void, coding) stages behind **Save Changes**. Anything else
+  (approve, billing month, due date, bill number) saves at once with a `toast`.
+  The board follows it (`trackingsheet/useLineOps.ts`). The bill page
+  `/bill/<id>` does not yet: it still writes delete, add, buyback and void at once.
+- **A job that runs on a timer shows its last run, not a Run button.** Use
+  `LastRun` (`src/components/LastRun.tsx`): "updated 3 min ago" plus a small
+  retry link.
+- **Name things in the office's words.**
+  1. Name a page for the work done there. Keep a name people already use
+     (Tracking Sheets, Invoicing Package, LSWDD) unless it collides.
+  2. One word for one thing: "job", never "project". "Sync" only for the
+     JobTread mirror. "Push to sheet" for tracking sheets. "Save" for every
+     JobTread write. "Void" for a void.
+  3. Never give a retired name to a different page. That is why Requisitions
+     kept its name and Requests became App Feedback.
+  4. A tab label must make sense alone: in search, the browser title, a link.
+  5. One label per page on every surface: bar, title, Help.
+  6. Title Case for page and tab names. Sentence case for descriptions.
+  7. No variable names on screen.
+
+  A rename is a copy-registry label change; the route stays. **Read production
+  `page_copy` first**: an old override there hides a rename on some screens.
 - **Two Tailwind utilities for the same property are resolved by STYLESHEET order,
   not attribute order.** `` `${quietInputCls} w-16` `` only works because the base
   carries no width — if a base class string and a caller's extra both set one, the
@@ -189,11 +234,23 @@ The non-colour tokens live in the "Skin tokens" block of `globals.css`. The
 | `--radius-sheet` | `1rem` | `rounded-sheet`: `Dialog`, `Sheet` |
 | `--radius-pill` | `9999px` | `rounded-pill`: `FilterChip`, `Toggle`, `Meter`, `CountBadge` |
 | `--page-texture` | `none` | `body` background image, over `--page` |
+| `--map-land` | `#F5F5F4` / dark `#272624` | the island on the job map (`LopezMap`); coast is `line-strong` |
+| `--map-road` | `#E5E5E4` / dark `#41403D` | roads on the job map, one step off the land |
+
+`--map-*` are per theme. A skin that sets them in its light block must also
+set them in its `.dark` block, or its light values win in dark.
+
+Skin values: Website `#F2EEE4`/`#E4DED0`, dark `#1F1F1F`/`#333333`. Shop
+Manual `#E7DDC7`/`#D8CBAE`, dark `#2C2821`/`#423C31`. Vice `#FBE1E6`/`#F0C9D3`,
+dark `#26174A`/`#3A2766`.
 
 Two more skin hooks, outside the token block:
 
-- **`bg-page`** paints the skin's page colour as a fill. The header, rail,
-  sticky bars and full-screen loaders use it. Never paint a surface
+- **`bg-page`** paints the skin's page colour as a fill. The rail, sticky
+  bars and full-screen loaders use it. The app header and the Home/Jobs
+  masthead (the ribbon band) have NO fill, in every skin (owner, 2026-11-21):
+  the page and its texture show through, and `backdrop-blur` keeps them
+  readable over scrolled content. Never paint a surface
   `bg-cream`: that is the fixed brand constant, and it is wrong in any skin
   whose paper is not `#FAF7EE`.
 - **Flat skins.** Add a skin's selector to the `:is()` list of the flat-skin
@@ -220,6 +277,12 @@ texture is a faint CSS gradient or a small tiled file in `/public`.
 
 The `/theme` editor tunes colour tokens only. Skin tokens are edited in
 `globals.css`.
+
+**An admin can set one person's skin** (/admin → Skins, table `user_skins`).
+Each set is a PUSH: every device that person signs in on switches to it once
+(the `data-skin-set` stamp vs localStorage `skinPushed`). After that the person
+picks any skin they like. Setting it again, or "Again", switches them back.
+Light/dark stays per device.
 
 ## Editing a palette — `/theme`
 
@@ -550,3 +613,29 @@ The skin is FLAT: it is on the `:is()` list of the flat-skin rule in
 `globals.css`, which zeroes every Tailwind drop shadow and keeps focus rings.
 
 Cards and the phone tab bar stay white on the paper, like a pasted label.
+
+## Skin 4 — "Vice" (shipped 2026-11-21)
+
+A nod to the GTA VI key art: a Vice City sunset. Hot pink on peach sand in
+light, neon pink on night purple in dark. It is opt-in; the default stays
+Website · Dark.
+
+| Role | Light | Dark |
+|---|---|---|
+| Page | `#FFF4EE` peach, pink-orange glow at top | `#120A21` night purple, pink-orange-teal glow at top |
+| Raised card | `#FFFFFF` | `#1D1233` (overlay `#291A45`) |
+| Body text | `#1D1029` (16.77:1) | `#F6ECF7` (16.74:1 page, 15.39:1 card) |
+| Accent fill | `#D6246E` (4.48:1 on page: fills only) | `#FF5FA2` (6.79:1 page, 6.25:1 card) |
+| Accent text | `#B8195A` (5.84:1 page, 6.32:1 white) | `#FF7AB3` (7.32:1 card, 6.54:1 overlay) |
+| Label on a fill | `#FFFFFF` (4.84:1) | `#120A21` (6.79:1) |
+| `brand` | `#E62E7B` | `#FF5FA2` |
+| Hairlines | `#F2DCE0` / `#F8E9EC` / `#E3C3CB` | `#33234D` / `#271A3D` / `#4A3668` |
+
+Skin tokens: titles in Anton (SIL OFL, `src/app/fonts`, not preloaded),
+uppercase, weight 400, tracking 0.02em. Body stays Roboto: Anton is
+unreadable at body size. Captions 0.1em. Corners and shadows are the
+defaults. The glow is a `radial-gradient` in `--page-texture`, sized to the
+top 520–560px.
+
+Dark redirects `dark:border-neutral-600/700` to the skin's hairlines, the same
+as Website: the warm neutrals read brown on purple.

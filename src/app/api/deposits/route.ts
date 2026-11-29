@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { hasGrant } from "@/lib/config";
 import { parseDollars } from "@/lib/deposits";
 import { readDeposits as readAll } from "@/lib/depositRead";
@@ -38,6 +39,9 @@ const dollars = (v: unknown) => {
 };
 
 export async function POST(req: NextRequest) {
+  // Money-moving: office or admin by ROLE, not a per-user view grant (src/lib/officeOnly.ts).
+  const denied = await requireOfficeOrAdmin();
+  if (denied) return denied;
   if (!hasGrant()) return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
   let body: any;
   try {

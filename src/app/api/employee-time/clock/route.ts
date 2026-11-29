@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse, after } from "next/server";
+import { captureMessage } from "@sentry/nextjs";
 
 import { auth } from "@/auth";
+import { photoLimitError } from "@/lib/photoLimit";
 import {
   createTimeEntry,
   updateTimeEntry,
@@ -14,6 +16,7 @@ import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { callAppsScript } from "@/lib/appsScript";
 import { blockingClock, readOpenClock, readRunningClocks } from "@/lib/employeeClock";
 import { resolveTimeIdentity } from "@/lib/actingAs";
+import { logName } from "@/lib/timeSubject";
 import { openJournal } from "@/lib/financialJournal";
 import { markWorkedDeleted } from "@/lib/timeSync";
 
@@ -75,6 +78,9 @@ import { markWorkedDeleted } from "@/lib/timeSync";
  *        `startEdited` means the crew member CORRECTED the clock-in time in the
  *        Clock out sheet; only then does the JobTread update write startedAt.
  *        The Time Entries log row always records the startTime as sent.
+ *        Refused up front (403/404/409) unless the entry is the subject's own,
+ *        still running and not approved; 413 for more than 8 photos or ~4 MB.
+ *        A Sheet failure never blocks the JobTread update in after().
  * POST { op:"cancel", entryId, userId? } → { ok }   (own RUNNING entry only)
  * POST { op:"pause", entryId, userId, startTime, note? } → { ok, previewed, endedAt }
  *        Going on BREAK: closes the running entry at `startTime`. Coming back
@@ -103,7 +109,8 @@ import { markWorkedDeleted } from "@/lib/timeSync";
  *        user is re-read from JobTread and compared to the session identity, so a
  *        client-supplied entryId can't touch someone else's time. The pay type is
  *        NOT edited (its update shape is unverified, and changing it re-rates the
- *        entry) — it rides along for display only.
+ *        entry) — it rides along for display only. An APPROVED entry is refused
+ *        (409), and every edit is read into the financial journal first.
  * POST { op:"delete", entryId } → { ok, previewed, wrote }
  *        Deletes one of the caller's OWN closed entries (Split View). Same owner
  *        check as an edit. An APPROVED entry is refused: payroll has read it,
@@ -149,7 +156,7 @@ export async function GET(req: NextRequest) {
     // A person with no JobTread link has no clock to look up. That is not an
     // error here: the bootstrap already tells them how to link, and the page
     // must still fall back to whatever it holds locally.
-    if (who.status === 400) {
+    if (who.status === 400 || who.unlinked) {
       return NextResponse.json({ ok: true, openEntry: null, openCount: 0, linked: false });
     }
     return NextResponse.json({ ok: false, error: who.error }, { status: who.status });
@@ -403,6 +410,55 @@ export async function POST(req: NextRequest) {
         ? "pending push"
         : "not pushed (no JobTread clock-in id)"; // clock-in never got an id
     const photos = (body.photos ?? []).filter((p) => p && p.base64);
+    const photoErr = photoLimitError(photos);
+    if (photoErr) return NextResponse.json({ ok: false, error: photoErr }, { status: 413 });
+
+    // The entry id comes from the client, so check it before anything is
+    // filed: your own (or, acting, the subject's), still running, not approved.
+    if (pushable) {
+      const cfg = getPaveConfig();
+      let owner: string | null;
+      let prior: Awaited<ReturnType<typeof getTimeEntryJournalSnapshot>>;
+      try {
+        [owner, prior] = await Promise.all([
+          getTimeEntryOwner(cfg, entryId),
+          getTimeEntryJournalSnapshot(cfg, entryId),
+        ]);
+      } catch (e) {
+        return NextResponse.json(
+          { ok: false, error: e instanceof Error ? e.message : "Could not check that entry." },
+          { status: 502 },
+        );
+      }
+      if (!owner) {
+        return NextResponse.json({ ok: false, error: "That time entry no longer exists." }, { status: 404 });
+      }
+      if (owner !== who.identity.jtUserId) {
+        return NextResponse.json({ ok: false, error: "You can only clock out your own clock." }, { status: 403 });
+      }
+      // The entry exists, so a null snapshot is a failed read, not a missing entry.
+      if (!prior || prior.isApproved === null) {
+        return NextResponse.json({ ok: false, error: "Could not check that entry. Try again." }, { status: 502 });
+      }
+      if (prior.isApproved) {
+        return NextResponse.json(
+          { ok: false, error: "This entry is approved. Unapprove it in JobTread before you change it." },
+          { status: 409 },
+        );
+      }
+      // Already closed = a retry whose first try landed (bad service drops the
+      // response, not the work). Answer as that try did; file nothing twice.
+      if (prior.endedAt) {
+        return NextResponse.json({
+          ok: true,
+          accepted: true,
+          alreadyClosed: true,
+          previewed: false,
+          jtEntryId: entryId,
+          photoCount: 0,
+        });
+      }
+    }
 
     // DETACHED — see the note at the top of this file. Clocking out is the
     // slowest thing this page does (photos to Drive, a Sheet append, then the
@@ -415,7 +471,7 @@ export async function POST(req: NextRequest) {
         action: "logTimeEntry",
         clientKey,
         // The row is about the subject; `loggedBy` below is who really filed it.
-        employee: who.identity.acting ? who.identity.name : (body.employee ?? ""),
+        employee: logName(who.identity, body.employee, session?.user?.name, email),
         employeeEmail: who.identity.acting ? who.identity.subjectEmail : email,
         jtUserId: who.identity.jtUserId,
         jobLabel: body.jobLabel ?? "",
@@ -431,22 +487,22 @@ export async function POST(req: NextRequest) {
         loggedBy: email,
         photos,
       });
-      if (reserved.error) {
-        console.error(`[clock-out] ${clientKey}: could not file the record:`, reserved.error);
-        return;
-      }
       const l = (reserved.data ?? {}) as {
         ok?: boolean;
         error?: string;
         duplicate?: boolean;
       };
-      if (l?.ok === false) {
-        console.error(`[clock-out] ${clientKey}: the record was refused:`, l.error ?? "");
-        return;
-      }
       // Already handled under this key — the outcome is on the row; never
       // update JobTread twice.
-      if (l.duplicate) return;
+      if (!reserved.error && l.duplicate) return;
+      // A Sheet failure or timeout never blocks the JobTread clock-out: a clock
+      // left open runs overnight. The up-front closed check stops a retry from
+      // updating JobTread twice when this dedupe could not run.
+      const sheetError = reserved.error ?? (l.ok === false ? l.error || "refused" : "");
+      if (sheetError) {
+        console.error(`[clock-out] ${clientKey}: could not file the record, closing the JobTread clock anyway:`, sheetError);
+        captureMessage(`[clock-out] Time Entries record not filed: ${sheetError}`, "error");
+      }
 
       // First time for this key: set endedAt on the open JobTread entry, then
       // record the outcome back onto the reserved row.
@@ -865,6 +921,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Read BEFORE the edit: JobTread rewrites the entry in place and keeps no
+    // history, so this is the only record of what it held. Payroll has read an
+    // approved entry, so it is unapproved in JobTread first (same rule as delete).
+    // Fail closed: an unread approval is treated as approved.
+    const prior = await getTimeEntryJournalSnapshot(getPaveConfig(), entryId).catch(() => null);
+    if (!prior || prior.isApproved === null) {
+      return NextResponse.json(
+        { ok: false, error: "Could not verify whether this entry is approved — try again." },
+        { status: 502 },
+      );
+    }
+    if (prior.isApproved) {
+      return NextResponse.json(
+        { ok: false, error: "This entry is approved. Unapprove it in JobTread before you edit it." },
+        { status: 409 },
+      );
+    }
+
     // jobId + costItemId are sent together: JobTread rejects a job move without
     // a cost item (cost items are per-job). Re-timing recomputes minutes/cost.
     try {
@@ -875,27 +949,26 @@ export async function POST(req: NextRequest) {
         endedAt,
         notes: note,
       });
-      if (who.identity.acting) {
-        const j = await openJournal("/api/employee-time/clock", {
-          email: who.identity.email,
-          role: who.identity.role,
-        });
-        await j.record([
-          {
-            action: "time-entry.update",
-            entity: "time-entry",
-            entityId: entryId,
-            jobId,
-            after: { jobId, costItemId, startedAt, endedAt, notes: note },
-            beforeSource: "none",
-            meta: {
-              actingAs: who.identity.name,
-              actingAsJtUserId: userId,
-              op: "timesheet-edit",
-            },
+      // Every edit is journaled, not only an admin's: it moves labor cost.
+      const j = await openJournal("/api/employee-time/clock", {
+        email: who.identity.email,
+        role: who.identity.role,
+      });
+      await j.record([
+        {
+          action: "time-entry.update",
+          entity: "time-entry",
+          entityId: entryId,
+          jobId,
+          before: prior ?? undefined,
+          beforeSource: prior ? "read" : "none",
+          after: { jobId, costItemId, startedAt, endedAt, notes: note },
+          meta: {
+            op: "timesheet-edit",
+            ...(who.identity.acting ? { actingAs: who.identity.name, actingAsJtUserId: userId } : {}),
           },
-        ]);
-      }
+        },
+      ]);
       return NextResponse.json({
         ok: true,
         previewed: false,
@@ -937,8 +1010,15 @@ export async function POST(req: NextRequest) {
     }
 
     // Read BEFORE the delete: afterwards nothing anywhere says what it held.
-    const prior = await getTimeEntryJournalSnapshot(cfg, entryId);
-    if (prior?.isApproved) {
+    // Fail closed: an unread approval is treated as approved.
+    const prior = await getTimeEntryJournalSnapshot(cfg, entryId).catch(() => null);
+    if (!prior || prior.isApproved === null) {
+      return NextResponse.json(
+        { ok: false, error: "Could not verify whether this entry is approved — try again." },
+        { status: 502 },
+      );
+    }
+    if (prior.isApproved) {
       return NextResponse.json(
         { ok: false, error: "This entry is approved. Unapprove it in JobTread before you delete it." },
         { status: 409 },

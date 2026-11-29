@@ -54,6 +54,7 @@ export interface CodeOption {
 /** One re-coding, in the human-readable terms the activity log stores. */
 export interface RecodeEntry {
   line: string; // the bill line's name
+  costItemId?: string; // the bill line's id; two lines can share a name
   from: string; // prior cost-code label ("Uncoded" if it had none)
   to: string; // new cost-code label
 }
@@ -81,6 +82,21 @@ export const isRecodeOnly = (c: LineChange) =>
   c.quantity === undefined &&
   c.unitCost === undefined &&
   c.description === undefined;
+
+/**
+ * A save by a caller without "bill-manage" (a lead, views.ts): the cost code,
+ * and the description that mirrors it, never the name, quantity or cost.
+ * /api/code refuses anything else from that caller; `codingOnly` cuts a
+ * whole-bill push down to it. With no cost written, a legacy-tax draft keeps
+ * its tax and its total.
+ */
+export const isCodingOnly = (c: LineChange) =>
+  c.name === undefined && c.quantity === undefined && c.unitCost === undefined;
+export const codingOnly = (c: LineChange): LineChange => ({
+  costItemId: c.costItemId,
+  jobCostItemId: c.jobCostItemId,
+  description: c.description,
+});
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -125,6 +141,7 @@ export function recodeLog(
     if (sel === undefined || sel === cur) continue; // untouched or unchanged
     out.push({
       line: line.name || "(unnamed line)",
+      costItemId: line.id,
       from: codeLabel(cur, budget),
       to: codeLabel(sel, budget),
     });

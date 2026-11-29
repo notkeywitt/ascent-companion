@@ -9,7 +9,6 @@ import {
   Loading,
   MetaLine,
   PageHeader,
-  SectionHeading,
 } from "@/components/ui";
 import { getPaveConfig, hasGrant } from "@/lib/config";
 import { listDocuments, readDetails } from "@/lib/companyDetails";
@@ -31,6 +30,7 @@ import { listVehicles } from "@/lib/vehicles";
 import { AscentDetails } from "./AscentDetails";
 import { Vehicles } from "./Vehicles";
 import { OfficeImages } from "./OfficeImages";
+import { MobileSection, OfficeSections } from "./MobileSection";
 import { OfficeFeeds } from "./OfficeFeeds";
 import { CoiDot } from "@/components/CoiDot";
 
@@ -72,39 +72,35 @@ export default async function OfficePage({
       ) : (
         <>
           {/* Desktop: warnings | notices | details and bills | files. Phones stack. */}
-          <div className="grid items-start gap-x-8 lg:grid-cols-2 xl:grid-cols-4">
+          <OfficeSections>
             <OfficeFeeds />
 
-            <div className="min-w-0">
-              <section className="mb-6">
-                <SectionHeading>Ascent Details</SectionHeading>
+            <div className="contents min-w-0 lg:block">
+              <MobileSection id="details" title="Ascent Details">
                 <Suspense fallback={<Loading label="Loading details…" />}>
                   <AscentDetailsSection />
                 </Suspense>
-              </section>
+              </MobileSection>
 
-              <section className="mb-6">
-                <SectionHeading>Vehicles</SectionHeading>
+              <MobileSection id="vehicles" title="Vehicles">
                 <Suspense fallback={<Loading label="Loading vehicles…" />}>
                   <VehiclesSection />
                 </Suspense>
-              </section>
+              </MobileSection>
 
-              <section className="mb-6">
-                <SectionHeading>{monthLabel(ym)} bills</SectionHeading>
+              <MobileSection id="bills" title={`${monthLabel(ym)} bills`}>
                 <Suspense fallback={<Loading label="Loading bills…" />}>
                   <Bills year={billingYear} month={billingMonthNum} />
                 </Suspense>
-              </section>
+              </MobileSection>
             </div>
 
-            <section className="min-w-0">
-              <SectionHeading trailing={<JtLink href={`${jobUrl}/files`} />}>Files</SectionHeading>
+            <MobileSection id="files" title="Files" trailing={<JtLink href={`${jobUrl}/files`} />} className="mb-6 lg:mb-0">
               <Suspense key={folder} fallback={<Loading label="Loading files…" />}>
                 <Files folder={folder} />
               </Suspense>
-            </section>
-          </div>
+            </MobileSection>
+          </OfficeSections>
         </>
       )}
     </main>

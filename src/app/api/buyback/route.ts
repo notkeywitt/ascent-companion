@@ -57,9 +57,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const cfg = getPaveConfig();
-    // The SOURCE bill is the one being changed (a line comes off it), so it is
-    // the one that must not be in QuickBooks — see src/lib/qboLock.ts.
-    const locked = await qboLock(cfg, { docId: sourceDocId, costItemId });
+    // The SOURCE bill is the one being changed (a line comes off it), so the
+    // line must sit on it, and it must not be in QuickBooks — src/lib/qboLock.ts.
+    const locked = await qboLock(cfg, { docId: sourceDocId, costItemIds: [costItemId] });
     if (locked) return locked;
     const { shopDocId, created } = await buybackLine(cfg, {
       sourceDocId,

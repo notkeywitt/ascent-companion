@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 
-import { toggleKloi, useKloi } from "@/lib/kloi";
+import { CastIcon, castLabel } from "@/components/KloiCast";
+import { castKloi, toggleKloi, useKloi } from "@/lib/kloi";
 import { useAccess } from "@/components/AccessProvider";
 import { AppearanceCard } from "@/components/AppearanceCard";
 import { Sheet } from "@/components/Sheet";
@@ -16,6 +17,7 @@ import {
   BAR_PIN_KEY,
   EXTRA_LINKS,
   MENU_SINGLE_WORKSPACES,
+  menuRows,
   TODAY,
   WORKSPACES,
   locate,
@@ -78,10 +80,29 @@ const AccountIcon = () => (
   </svg>
 );
 
+const ThemesIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="h-[19px] w-[19px] shrink-0"
+    aria-hidden
+  >
+    <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H16a5 5 0 0 0 5-5c0-3.9-4-7-9-7Z" />
+    <circle cx="7.5" cy="11" r="1" />
+    <circle cx="10" cy="7" r="1" />
+    <circle cx="14.5" cy="7" r="1" />
+  </svg>
+);
+
 export function AppMenu({
   qs = "",
   account = false,
   pages = false,
+  themeOnly = false,
   top,
   open: openProp,
   onOpenChange,
@@ -96,6 +117,8 @@ export function AppMenu({
   /** Account drawer only: also list one row per workspace. The office phone has
    *  no ☰ (owner, 2026-10-18), so this is its way to an off-bar page. */
   pages?: boolean;
+  /** Phone drawer for field staff (owner, 2026-11-21): the theme selector and nothing else. */
+  themeOnly?: boolean;
 }) {
   const access = useAccess();
   const c = useCopy();
@@ -172,10 +195,28 @@ export function AppMenu({
       />
     );
 
+  const signOutBlock = (
+    <div className="border-t border-line pt-4 text-center">
+      <p className="text-xs text-neutral-500">
+        Signed in — access level: <span className="font-semibold">{access.role}</span>
+      </p>
+      <button
+        type="button"
+        onClick={() => signOut({ callbackUrl: "/login" })}
+        className={btn("secondary", "md", "mt-3")}
+      >
+        Sign out
+      </button>
+    </div>
+  );
+
   return (
     <>
       {controlled ? null : account ? (
         // Styled as one of the sidebar's own items (TabBar's rail links).
+        // Themes sits right below Account and opens the same drawer, so people
+        // see the themes exist (owner, 2026-11-23).
+        <>
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -185,6 +226,16 @@ export function AppMenu({
           <AccountIcon />
           <span className="rail-label min-w-0">Account</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={open}
+          className="flex w-full flex-col items-center gap-1 rounded-card px-1 py-2 text-center text-[11px] font-semibold leading-tight text-neutral-500 transition hover:text-accent active:bg-accent/15 dark:text-neutral-400 wide:flex-row wide:gap-3 wide:px-2 wide:text-left wide:text-[13px]"
+        >
+          <ThemesIcon />
+          <span className="rail-label min-w-0">Themes</span>
+        </button>
+        </>
       ) : (
         <button
           type="button"
@@ -204,7 +255,7 @@ export function AppMenu({
         title={
           <div className="flex items-center gap-3">
             <span className="flex-1">{account ? "Account" : "Menu"}</span>
-            {!account && (
+            {!account && !themeOnly && (
               <button
                 type="button"
                 onClick={() => setPinning((was) => !was)}
@@ -224,6 +275,12 @@ export function AppMenu({
           </div>
         }
       >
+        {themeOnly ? (
+          <div className="space-y-4 py-1">
+            <AppearanceCard />
+            {signOutBlock}
+          </div>
+        ) : (
         <div className="space-y-4 py-1">
           {pinning && (
             <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
@@ -251,7 +308,7 @@ export function AppMenu({
               ) : (
                 <div key={w.id} className="space-y-1.5">
                   <SectionLabel>{w.title}</SectionLabel>
-                  <ListCard>{w.tabs.map(row)}</ListCard>
+                  <ListCard>{(pinning ? w.tabs : menuRows(w.id, w.tabs)).map(row)}</ListCard>
                 </div>
               ),
             )}
@@ -297,6 +354,23 @@ export function AppMenu({
                     }
                   />
                 )}
+                {!pinning && (kloi.castReady || kloi.castDevice) && (
+                  <ListRow
+                    onClick={castKloi}
+                    label={castLabel(kloi.castDevice)}
+                    desc={
+                      kloi.castDevice
+                        ? "KLOI plays on the speaker, not this phone"
+                        : "Play KLOI on a Chromecast or Google speaker"
+                    }
+                    chevron={false}
+                    trailing={
+                      <span aria-hidden className="shrink-0 text-accent dark:text-accent-soft">
+                        <CastIcon />
+                      </span>
+                    }
+                  />
+                )}
                 {extras.map(row)}
                 {showBoids && (
                   <ListRow
@@ -329,19 +403,9 @@ export function AppMenu({
             <DesktopAlertsCard />
           </div>
 
-          <div className="border-t border-line pt-4 text-center">
-            <p className="text-xs text-neutral-500">
-              Signed in — access level: <span className="font-semibold">{access.role}</span>
-            </p>
-            <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              className={btn("secondary", "md", "mt-3")}
-            >
-              Sign out
-            </button>
-          </div>
+          {signOutBlock}
         </div>
+        )}
       </Sheet>
     </>
   );
