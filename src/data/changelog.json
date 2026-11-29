@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ddbc65f8",
+  "date": "2026-11-28T21:59:31-08:00",
+  "title": "cut labor months by Pacific date so month-end shifts land in the right month",
+  "plain": "cut labor months by Pacific date so month-end shifts land in the right month"
+ },
+ {
   "sha": "63600730",
   "date": "2026-11-29T05:11:14Z",
   "title": "lopezrocks never shows a first read older than 15 minutes",
