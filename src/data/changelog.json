@@ -1,5 +1,23 @@
 [
  {
+  "sha": "58c16c41",
+  "date": "2026-11-29T19:49:01Z",
+  "title": "ship refuses a local main that is behind origin/main",
+  "plain": "Invoice review stops reporting tracking sheet sync state."
+ },
+ {
+  "sha": "42ea7dfe",
+  "date": "2026-11-28T22:17:25-08:00",
+  "title": "refresh size-capped Gemini audit packs on ship",
+  "plain": "refresh size-capped Gemini audit packs on ship"
+ },
+ {
+  "sha": "02c3ab40",
+  "date": "2026-11-23T10:12:19-08:00",
+  "title": "invoice review no longer reports tracking sheet sync state",
+  "plain": "invoice review no longer reports tracking sheet sync state"
+ },
+ {
   "sha": "e72c4e72",
   "date": "2026-11-29T19:33:01Z",
   "title": "leads code lines only; bill-manage view for heavy bill writes",
