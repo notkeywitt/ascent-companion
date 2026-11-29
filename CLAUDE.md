@@ -18,17 +18,34 @@ JobTread↔Sheet↔Drive mirror).
 
 ## Write like this
 
-Simplified Technical English, relaxed. These rules apply to every response.
+Write for the business owner, not a developer. I know how Ascent's workflow,
+JobTread, and this app behave, but I do not speak developer jargon.
 
-- One idea per sentence, under 25 words. Active voice, present tense.
-- Use one word for one thing. Do not vary wording for style.
-- Answer first. Add a reason only when it changes a decision.
-- Report the result. Do not narrate your process or restate the diff.
-- Prefer lists and tables. Six sentences per paragraph, maximum.
-- Cut filler ("essentially", "basically", "it's worth noting", "let me").
-- State a risk once, in one sentence. Do not soften it.
-- Define a dev-tooling term the first time you use it, in eight words or fewer,
-  in parentheses. The owner knows this system well but not dev jargon.
+- **Plain English, normal sentences.** Write like a clear, direct coworker—not
+  a telegraph and not an academic paper. Short paragraphs (2–4 sentences).
+- **Talk about what the app and office see, not the code.** Leave out file
+  names, function names, and dev terms (hydration, hook, worktree, schema,
+  middleware) unless I ask for them or they change my decision. If a technical
+  term is unavoidable, explain what it means in plain words right there.
+- **No process narration.** Don't walk me through what files you opened or what
+  you tried before finding the answer.
+- **For a routine finished task:** Give me 1–2 sentences—what changed for the
+  office, and that it is queued for production.
+- **For a bug, trade-off, or "Stop and ask" decision, use this shape:**
+  - **What's happening:** the plain facts in 1–2 sentences.
+  - **What it means for you:** how this affects the office, JobTread, or live data.
+  - **Risk (if any):** stated plainly, once.
+  - **My recommendation:** what you suggest I do, and what you need from me to proceed.
+
+**Example — don't write:**
+> `paveGateway.ts` mutation detection (stops write retries) bypassed the
+> idempotency token (duplicate-bill guard). Refactored `route.ts` to gate via
+> `writesEnabled()`. Queued `ready/fix-bill-retry`.
+
+**Write:**
+> Fixed a bug where a slow JobTread response could create a duplicate bill.
+> Bills will now only submit once, even if the connection hiccups. Queued for
+> production.
 
 ## UI copy
 
@@ -52,23 +69,32 @@ hook says so. A cloud session on a `claude/*` branch is already isolated.
 
 ```
 git add <each file this change touched>
-npm run ship -- "companion: <message>" "<one plain sentence>"
+git commit -m "companion: <message>" \
+  --trailer "Change-log: <one plain sentence>" \
+  --trailer "Co-Authored-By: <model in use> <noreply@anthropic.com>"
+npm run ship
 ```
 
-The second argument becomes the commit's `Change-log:` line. Admin's Change Log
-shows it. Write what the office will notice, with no code words.
+`ship` does not add a `Co-Authored-By:` trailer. Commit yourself, as above, so
+each trailer is its own argument. Then run `npm run ship` with no arguments: it
+queues what is committed. (`ship -- "<message>" "<sentence>"` also works, but it
+can add only the `Change-log:` trailer.)
+
+The `Change-log:` line shows in Admin's Change Log. Write what the office will
+notice, with no code words.
 
 `ship` checks for binary-looking text files, runs typecheck and tests, refreshes
 the Gemini audit copy (`~/Desktop/gemini-code`, via `scripts/gemini-pack.sh`),
-commits what is staged and queues the branch as `ready/<name>`. Tell the owner one line:
+and queues the branch as `ready/<name>`. Tell the owner one line:
 what is queued for production. Do not show git output.
 
 - Stage only the files this change touched, by name. Never `git add -A` or
   `git commit -a`. Leave edits you did not make, and name those files.
 - `--now` (express deploy, ahead of the batch) only when the owner says "push
-  through": `npm run ship -- --now "companion: <message>"`.
-- Commit message: short, lowercase, imperative, prefixed `companion:`. End it
-  with a `Co-Authored-By:` trailer naming the model in use.
+  through". Commit as above, then: `npm run ship -- --now`. With staged files
+  it also takes the message and sentence:
+  `npm run ship -- --now "companion: <message>" "<one plain sentence>"`.
+- Commit message: short, lowercase, imperative, prefixed `companion:`.
 - **The code ratchet** (`src/lib/codeRatchet.test.ts`) fails when a retired
   habit grows: `any`, raw `<button>`/`<input>`, `process.env` outside
   `config.ts`, a local money formatter, a hand-tinted warning box, a new file
@@ -81,15 +107,17 @@ what is queued for production. Do not show git output.
 - To look at a change: `npm run dev`. On the owner's phone: commit, then
   `npm run preview` (JobTread writes off). The preview uses the production
   companion database: do not preview an `applySchema` change unless asked.
-- One task per session. Default model is Sonnet. Use Opus for a design decision,
-  a schema change, the lander, or a "Stop and ask" change.
+- One task per session. Default model is Sonnet. If you are on Sonnet and the
+  task is a design decision, schema change, the lander, or a "Stop and ask"
+  change, stop and ask the owner to switch to Opus before starting.
 
 ## Stop and ask
 
 Get the owner's ok before you change any of these. Do not ship them on your own.
 
 - `src/auth.ts`, `src/middleware.ts` (who can do what)
-- `src/lib/config.ts`, `src/lib/paveGateway.ts` (the write gates)
+- `src/lib/config.ts` (the write gates)
+- `src/lib/paveGateway.ts` (decides what counts as a write, so a write is never retried)
 - Any JobTread write path, including a new one. New pages are read-first.
 - A new inline Fix on a warnings-inbox row (`src/components/findingFix.ts`).
 
