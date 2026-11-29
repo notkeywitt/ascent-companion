@@ -1,5 +1,11 @@
 [
  {
+  "sha": "197fed28",
+  "date": "2026-11-29T19:19:59Z",
+  "title": "page map lists redirect-only pages as old links",
+  "plain": "The Page Map lists Attention, Notices and Tool Tracker under old links, and names the lead research page Property Research."
+ },
+ {
   "sha": "fe11149a",
   "date": "2026-11-29T19:11:35Z",
   "title": "plain names for 19 pages on the page map",
