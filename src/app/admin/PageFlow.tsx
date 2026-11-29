@@ -66,13 +66,13 @@ interface Sketch {
 const EMPTY: Sketch = { ov: {}, added: [], gone: [] };
 
 const REL_NAME: Record<Rel, string> = {
-  menu: "Menu row",
-  tab: "Tab on the parent page",
-  strip: "Tab strip, opens its own page",
-  nav: "Navigation to another page",
+  menu: "Main menu",
+  tab: "Tab inside page",
+  strip: "Top tab (separate page)",
+  nav: "Link inside page",
   none: "",
 };
-const REL_SHORT: Record<Rel, string> = { menu: "", tab: "TAB", strip: "STRIP", nav: "NAV", none: "" };
+const REL_SHORT: Record<Rel, string> = { menu: "", tab: "TAB", strip: "TOP TAB", nav: "LINK", none: "" };
 const STORE = "pagemap.sketch.v2";
 const STORE_V1 = "pagemap.overrides.v1";
 
@@ -198,7 +198,7 @@ export function PageFlow({
       }
       const lost = rows.filter((r) => !placed.has(r.route));
       if (lost.length) {
-        const g: N = { id: "lost", label: "No way in", color: "var(--viz-other)", kids: [], kind: "group", rel: "none", depth: 0, y: 0 };
+        const g: N = { id: "lost", label: "Not linked anywhere", color: "var(--viz-other)", kids: [], kind: "group", rel: "none", depth: 0, y: 0 };
         nodes.set("lost", g);
         attach(top, g, "none");
         for (const r of lost) attach(g, nodes.get(r.route)!, "none");
@@ -354,7 +354,7 @@ export function PageFlow({
     const p = nodes.get(parentId);
     if (!c || !p) return;
     if (p === c || insideOf(c, p)) {
-      setNote("A page cannot sit under itself or its own pages");
+      setNote("You can't move a page inside itself.");
       setTimeout(() => setNote(""), 2500);
       return;
     }
@@ -426,11 +426,11 @@ export function PageFlow({
         const c = nodes.get(id)!;
         const moved = o.parent !== baseParent.get(id);
         const from = nameOfId(baseParent.get(id) ?? "");
-        return `${moved ? "MOVE" : "RE-LINK"} ${c.label} (${id}): ${moved ? `from ${from} to ${nameOfId(o.parent)}` : `under ${nameOfId(o.parent)}`}${c.rel !== "none" ? `, reached as ${REL_NAME[c.rel]}` : ""}`;
+        return `${moved ? "MOVE" : "RE-LINK"} ${c.label} (${id}): ${moved ? `from ${from} to ${nameOfId(o.parent)}` : `under ${nameOfId(o.parent)}`}${c.rel !== "none" ? `, opens as ${REL_NAME[c.rel]}` : ""}`;
       }),
     ...added
       .filter((a) => nodes.get(a.id))
-      .map((a) => `ADD "${a.label}" under ${nameOfId(a.parent)}${a.rel !== "none" ? `, reached as ${REL_NAME[a.rel]}` : ""}`),
+      .map((a) => `ADD "${a.label}" under ${nameOfId(a.parent)}${a.rel !== "none" ? `, opens as ${REL_NAME[a.rel]}` : ""}`),
     ...gone
       .filter((id) => base.nodes.get(id))
       .map((id) => `REMOVE ${nameOfId(id)} (${id}); its pages move up to ${nameOfId(baseParent.get(id) ?? "")}`),
@@ -567,50 +567,50 @@ export function PageFlow({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400">
-        <Legend rel="menu" text="MENU row" />
-        <Legend rel="tab" text="TAB on the parent page" />
-        <Legend rel="strip" text="STRIP tab, own page" />
-        <Legend rel="nav" text="NAV to another page" />
+        <Legend rel="menu" text="Main menu" />
+        <Legend rel="tab" text="Tab inside page" />
+        <Legend rel="strip" text="Top tab (separate page)" />
+        <Legend rel="nav" text="Link inside page" />
         <span>
           <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: "var(--danger, #b91c1c)" }} />
-          no way in
+          Not linked anywhere
         </span>
-        <span>Dashed box = moved or added in your sketch</span>
+        <span>Dashed outline = your draft changes</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-control bg-neutral-100 p-2 text-xs dark:bg-white/[0.07]">
         {selNode && selNode.kind === "page" && selNode !== root ? (
           <>
             <b className="text-sm">{selNode.label}</b>
-            <span className="text-neutral-500">under {selNode.parent?.label}</span>
+            <span className="text-neutral-500">in {selNode.parent?.label}</span>
             <Select
-              aria-label="Move under"
+              aria-label="Move to"
               value=""
               onChange={(e) => e.target.value && moveTo(selNode.id, e.target.value)}
               className="!w-auto max-w-[13rem]"
             >
-              <option value="">Move under…</option>
+              <option value="">Move to…</option>
               {targets
                 .filter((t) => t !== selNode)
                 .map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.kind === "ws" ? "Workspace: " : ""}
+                    {t.kind === "ws" ? "Section: " : ""}
                     {t.label}
                   </option>
                 ))}
             </Select>
             <Button size="xs" variant={picking ? "primary" : "secondary"} onClick={() => setPicking(!picking)}>
-              {picking ? "Tap the new parent… (Esc)" : "Pick on chart"}
+              {picking ? "Click the new parent… (Esc)" : "Pick on chart"}
             </Button>
             {selNode.parent?.kind === "page" && (
               <Segmented
-                label="How it is reached"
+                label="How it opens"
                 value={(selNode.rel === "none" || selNode.rel === "menu" ? "nav" : selNode.rel) as "tab" | "strip" | "nav"}
                 onChange={(v) => setRelFor(selNode.id, v)}
                 options={[
                   { value: "tab", label: "Tab" },
-                  { value: "strip", label: "Strip" },
-                  { value: "nav", label: "Nav" },
+                  { value: "strip", label: "Top tab" },
+                  { value: "nav", label: "Link" },
                 ]}
               />
             )}
@@ -623,7 +623,7 @@ export function PageFlow({
                   saveOv(rest);
                 }}
               >
-                Undo this page
+                Undo changes
               </Button>
             )}
             <Button size="xs" variant="danger" onClick={() => removePage(selNode.id)}>
@@ -631,7 +631,7 @@ export function PageFlow({
             </Button>
           </>
         ) : (
-          <span className="text-neutral-500">Tap a page to move it or change how it is reached. Tap a workspace to fold it.</span>
+          <span className="text-neutral-500">Click a page to move it or change how it opens. Click a section to collapse it.</span>
         )}
         <Button size="xs" variant={adding ? "primary" : "secondary"} onClick={() => setAdding(!adding)}>
           {adding ? "Cancel add" : "Add page"}
@@ -671,24 +671,24 @@ export function PageFlow({
             onKeyDown={(e) => e.key === "Enter" && addPage()}
             className="!w-48"
           />
-          <Select aria-label="Put it under" value={draft.parent} onChange={(e) => setDraft({ ...draft, parent: e.target.value })} className="!w-auto max-w-[14rem]">
-            <option value="">Put it under…</option>
+          <Select aria-label="Place under" value={draft.parent} onChange={(e) => setDraft({ ...draft, parent: e.target.value })} className="!w-auto max-w-[14rem]">
+            <option value="">Place under…</option>
             {targets.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.kind === "ws" ? "Workspace: " : ""}
+                {t.kind === "ws" ? "Section: " : ""}
                 {t.label}
               </option>
             ))}
           </Select>
           {nodes.get(draft.parent)?.kind === "page" || nodes.get(draft.parent)?.kind === "root" ? (
             <Segmented
-              label="How it is reached"
+              label="How it opens"
               value={draft.rel === "menu" || draft.rel === "none" ? "nav" : (draft.rel as "tab" | "strip" | "nav")}
               onChange={(v) => setDraft({ ...draft, rel: v })}
               options={[
                 { value: "tab", label: "Tab" },
-                { value: "strip", label: "Strip" },
-                { value: "nav", label: "Nav" },
+                { value: "strip", label: "Top tab" },
+                { value: "nav", label: "Link" },
               ]}
             />
           ) : null}
@@ -727,7 +727,7 @@ export function PageFlow({
                   onClick={() => cycleRel(e.cid)}
                   style={{ cursor: e.pk === "page" ? "pointer" : "default" }}
                 >
-                  <title>{e.pk === "page" ? "Click to change: Tab, Strip, Nav" : REL_NAME[e.rel]}</title>
+                  <title>{e.pk === "page" ? "Click to switch: Tab, Top tab, or Link" : REL_NAME[e.rel]}</title>
                   <rect width={w} height={14} rx={3} fill="var(--chart-badge, #fff)" stroke={e.c} strokeWidth={1} />
                   <text x={w / 2} y={10.5} fontSize={9} style={{ userSelect: "none" }} fontWeight={700} textAnchor="middle" fill="#444">
                     {t}
