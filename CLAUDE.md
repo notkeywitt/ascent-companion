@@ -46,8 +46,9 @@ git add <each file this change touched>
 npm run ship -- "companion: <message>"
 ```
 
-`ship` checks for binary-looking text files, runs typecheck and tests, commits
-what is staged and queues the branch as `ready/<name>`. Tell the owner one line:
+`ship` checks for binary-looking text files, runs typecheck and tests, refreshes
+the Gemini audit copy (`~/Desktop/gemini-code`, via `scripts/gemini-pack.sh`),
+commits what is staged and queues the branch as `ready/<name>`. Tell the owner one line:
 what is queued for production. Do not show git output.
 
 - Stage only the files this change touched, by name. Never `git add -A` or

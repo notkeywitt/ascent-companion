@@ -69,6 +69,9 @@ fi
 npm run -s typecheck || { echo "ship: typecheck FAILED — not queued" >&2; exit 1; }
 npm test --silent || { echo "ship: tests FAILED — not queued" >&2; exit 1; }
 
+# Refresh the Repomix copy Gemini audits. Never blocks a ship.
+sh scripts/gemini-pack.sh || true
+
 n=0
 until git push -q origin "HEAD:refs/heads/ready/$prefix$name"; do
   n=$((n + 1))

@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "check:map": "node scripts/check-codebase-map.mjs",
     "ship": "sh scripts/ship.sh",
+    "pack": "sh scripts/gemini-pack.sh",
     "preview": "sh scripts/preview.sh",
     "test": "vitest run",
     "test:watch": "vitest"
