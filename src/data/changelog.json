@@ -1,5 +1,11 @@
 [
  {
+  "sha": "e7441da4",
+  "date": "2026-11-29T21:50:23Z",
+  "title": "plain-English reply rules, output style, shipping fixes",
+  "plain": "Claude now explains changes to the owner in plain English."
+ },
+ {
   "sha": "58c16c41",
   "date": "2026-11-29T19:49:01Z",
   "title": "ship refuses a local main that is behind origin/main",
