@@ -90,6 +90,7 @@ export default async function Page({
   }
 
   const { sections, page } = res.data;
+  const staleMinutes = res.staleAt ? Math.max(1, Math.round((Date.now() - res.staleAt) / 60_000)) : 0;
   const current = currentSection(link);
 
   let title = res.data.title || "LopezRocks";
@@ -157,6 +158,15 @@ export default async function Page({
     <main className="mx-auto max-w-2xl px-4 pb-10 pt-5">
       {page.kind !== "home" && <SectionChips sections={sections} current={current} />}
       <PageHeader title={title} description={description || undefined} />
+      {staleMinutes > 0 && (
+        <Banner tone="info" className="mb-3">
+          LopezRocks did not answer, so this is the copy from{" "}
+          {staleMinutes < 60 ? `${staleMinutes} minutes` : `${Math.round(staleMinutes / 60)} hours`} ago.{" "}
+          <a href={readerHref(link)} className="font-semibold underline">
+            Try again
+          </a>
+        </Banner>
+      )}
       {body}
       <Credit site={site} />
     </main>
