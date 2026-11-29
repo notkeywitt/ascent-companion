@@ -460,40 +460,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Your own RUNNING, unapproved entry only. The entry id comes from the
-    // client, so the owner and state are re-read from JobTread before the
-    // detached work starts — same rule as "edit", "cancel" and "note". A read
-    // that fails refuses the clock-out; the entry stays open and can be retried.
-    if (pushable) {
-      try {
-        const cfg = getPaveConfig();
-        const [owner, span] = await Promise.all([getTimeEntryOwner(cfg, entryId), getTimeEntrySpan(cfg, entryId)]);
-        if (!owner || !span) {
-          return NextResponse.json({ ok: false, error: "That time entry no longer exists." }, { status: 404 });
-        }
-        if (owner !== who.identity.jtUserId) {
-          return NextResponse.json({ ok: false, error: "You can only clock out your own clock." }, { status: 403 });
-        }
-        if (span.isApproved) {
-          return NextResponse.json(
-            { ok: false, error: "That entry is already approved, so it was not changed." },
-            { status: 409 },
-          );
-        }
-        if (span.endedAt) {
-          return NextResponse.json(
-            { ok: false, closed: true, error: "That entry is already clocked out." },
-            { status: 409 },
-          );
-        }
-      } catch (e) {
-        return NextResponse.json(
-          { ok: false, error: e instanceof Error ? e.message : "Could not check that entry." },
-          { status: 502 },
-        );
-      }
-    }
-
     // DETACHED — see the note at the top of this file. Clocking out is the
     // slowest thing this page does (photos to Drive, a Sheet append, then the
     // JobTread update) and it happens where service is worst, so the phone is
