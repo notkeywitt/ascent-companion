@@ -30,6 +30,15 @@ Simplified Technical English, relaxed. These rules apply to every response.
 - Define a dev-tooling term the first time you use it, in eight words or fewer,
   in parentheses. The owner knows this system well but not dev jargon.
 
+## UI copy
+
+Write every label, tooltip and helper text in plain everyday English for a
+construction office team, not developers.
+
+- Never use internal jargon: route, nav, strip tab, fold, workspace, rendered.
+- Prefer short, concrete phrases.
+- Examples: "Link inside the page", not "NAV to another page". "Collapse", not "Fold".
+
 ## Shipping
 
 **`main` is production.** Only the lander (a GitHub Action that merges the
