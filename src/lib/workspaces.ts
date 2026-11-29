@@ -131,6 +131,8 @@ export const WORKSPACES: Workspace[] = [
       tab("renewals", "/renewals", "Renewals", "Bond, insurance, permits and licences — due dates with a warning"),
       tab("roadmap", "/roadmap", "Roadmap", "Features the old Drive and sheets did that the app does not yet — rank them"),
       tab("weekly-summary", "/weekly-summary", "Weekly Summary", "The week's email to Casey and Ty, and every earlier week"),
+      tab("sops", "/sops", "SOPs", "The company's standard operating procedures"),
+      tab("handbook", "/handbook", "Employee Handbook", "The employee handbook, from Google Docs"),
     ],
   },
   {
