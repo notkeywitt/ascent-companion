@@ -38,7 +38,7 @@ export function HomeActions() {
   const scanUsed = useUsed(scanning);
 
   const deposit = can("deposit-tracker");
-  const bill = can("recode");
+  const bill = can("bill-manage");
   const tools = can("tools");
   const miles = can("mileage");
   if (!deposit && !bill && !tools && !miles) return null;

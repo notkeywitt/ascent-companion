@@ -42,10 +42,9 @@ export const VIEWS: ViewDef[] = [
   // Tracking Sheets — the whole billing workflow on one route: the month's
   // invoices across every job, the needs-coding queue, and the per-job coding
   // workbench (which WRITES coding, unlike the read-only pages it absorbed).
-  // /bill and /add-bill ride this gate because it is the only surface that
-  // reaches them. So does /api/uncaptured — unlike the read-only /api/stage
-  // routes below, it pushes bills to JobTread and can delete a sheet row and
-  // trash its PDF, so it must not be callable by a role that can't see the page.
+  // /bill rides this gate because it is the only surface that reaches it.
+  // Since 2026-11-28 this view is VIEW + LINE CODING only: every heavier bill
+  // write rides "bill-manage" below, which leads do not hold.
   {
     id: "recode",
     label: "Tracking Sheets",
@@ -54,8 +53,6 @@ export const VIEWS: ViewDef[] = [
       "/trackingsheet",
       "/api/trackingsheet",
       "/bill",
-      "/add-bill",
-      "/api/uncaptured",
       // The Time & labor panel's own write. It rides THIS gate, not
       // "labor-review": the panel is part of the Tracking Sheets workbench, and
       // a longer path wins in viewIdForPath, so listing it here is what makes it
@@ -74,11 +71,7 @@ export const VIEWS: ViewDef[] = [
       "/api/jobs-hub/ribbon",
       "/api/jobs-hub/scan-bills",
       "/api/notes/month-bills",
-      // EVERY purpose-built bill/invoice WRITE route. These were ungated until
-      // 2026-09-09 — the pages that call them ride this gate, but the routes
-      // themselves did not, so any signed-in role could POST one directly.
-      // Listing them here is what makes "bill editing is office+admin" true at
-      // the route, not just in the UI. The bill reads joined them on
+      // The bill reads and the line-coding writes. The bill reads joined on
       // 2026-11-24 (security item M-1): /api/bill (+ files, drive, create-file),
       // the "reviewed" flag, the shop job, /api/stage (uninvoiced bills) and
       // /api/job-budget. Every caller already requires this view.
@@ -98,43 +91,53 @@ export const VIEWS: ViewDef[] = [
       "/api/bill-review",
       // The ✍ handwritten chip on the bill lists (Board, AllBills).
       "/api/bill-handwriting",
-      "/api/add-bill",
-      "/api/add-line",
-      "/api/combine-lines",
-      "/api/delete-line",
       "/api/code",
       "/api/coding-draft",
-      "/api/bill-fields",
-      // The bulk Expense → Bill switch for draft Sunset bills. Its panel sits
-      // on Sunset Statements, which a lead also holds, so the route rides THIS
-      // gate and the panel only shows to a role that has it.
-      "/api/sunset-expense",
-      // "Create Bills" on Sunset Statements — same reason, same gate.
-      "/api/sunset-statement-bills",
-      // "Link" a statement line to a bill on Sunset Statements — same gate.
-      "/api/sunset-statement-links",
+      // When each month-closing action last ran — the all-jobs cards' stamps.
+      "/api/month-actions",
+    ],
+  },
+  // Bill management (owner, 2026-11-28): every heavy bill/invoice write split
+  // out of "recode", so a lead can view Tracking Sheets and re-code lines
+  // (/api/code, /api/coding-draft) but cannot add, void, split, move, re-file,
+  // re-tax or invoice a bill. Office and admin hold it (OFFICE_VIEWS takes
+  // every id outside ADMIN_MENU); leads do not. No page of its own: the
+  // controls that call these routes hide without it (useAccess().can).
+  {
+    id: "bill-manage",
+    label: "Bill Management",
+    group: "Financials",
+    paths: [
+      // Add Bill: the page and its write.
+      "/add-bill",
+      "/api/add-bill",
+      // Line structure: add, delete, merge, Shop buyback, split.
+      "/api/add-line",
+      "/api/delete-line",
+      "/api/combine-lines",
+      "/api/buyback",
+      "/api/split-bill",
+      // Moving a bill: job, vendor (void + recreate), void.
+      "/api/reassign-job",
+      "/api/change-vendor",
+      "/api/bill-void",
+      // Bill header fields: number, dates, tax, Bill/Expense type.
       "/api/bill-number",
       "/api/bill-issuedate",
       "/api/bill-duedate",
       "/api/bill-tax",
-      "/api/buyback",
-      // "Split bill" (POST) and its pieces-still-add-up check (GET).
-      "/api/split-bill",
-      "/api/reassign-job",
-      // "Change vendor": void + recreate under another vendor, like a job move.
-      "/api/change-vendor",
-      "/api/bill-void",
-      // "Create draft invoice" — creates a customer invoice in JobTread.
+      "/api/bill-fields",
+      // Customer invoices and deposits (balance read, entry, draw line).
       "/api/invoice-draft",
-      // Bulk "Document Access" — adds a customer contact to the ACE list on a
-      // month's vendor bills, so it must not be callable by a role that cannot
-      // see the month.
-      "/api/document-access",
-      // When each month-closing action last ran — the all-jobs cards' stamps.
-      "/api/month-actions",
-      // The job's deposit card: the balance (read), the deposit entered by
-      // hand, and (/api/deposits/apply) the draw line on a draft invoice.
       "/api/deposits",
+      // Pushes uncaptured bills to JobTread, deletes sheet rows, bins PDFs.
+      "/api/uncaptured",
+      // Bulk client "Document Access" on a month's vendor bills.
+      "/api/document-access",
+      // Sunset Statements' write panels: Expense → Bill, Create Bills, Link.
+      "/api/sunset-expense",
+      "/api/sunset-statement-bills",
+      "/api/sunset-statement-links",
     ],
   },
   // Labor Review — Tracking Sheets' workbench applied to time entries: the
@@ -734,9 +737,10 @@ const FIELD_VIEWS: string[] = [
 ];
 // Leads additionally see Sunset statements, and the Jobs Hub's money and the
 // tabs it draws (owner, 2026-11-03; the hub itself is a field view now): the job card's data ("job-board"), Tracking sheet
-// ("recode" — it EDITS bills; this reverses the 2026-09-09 office+admin-only
-// rule for leads), Job Details ("clients"), Specifications ("specs") and House
-// Manual. Budget Import, the Leads board and the month's Sync stay off.
+// ("recode" — view and line coding only since 2026-11-28; "bill-manage", the
+// heavy bill writes, stays off), Job Details ("clients"), Specifications
+// ("specs") and House Manual. Budget Import, the Leads board and the month's
+// Sync stay off.
 const LEAD_VIEWS: string[] = [
   ...FIELD_VIEWS,
   "payments",

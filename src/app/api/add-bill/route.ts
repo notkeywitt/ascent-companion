@@ -75,6 +75,8 @@ import { setVendorBillType } from "@/lib/clientDirectory";
  *   billType    "Bill" | "Expense" (already paid) — omitted = the vendor's
  *               "Bill Type" custom field, else Bill. Sunset is always a Bill
  *               (a Sunset credit is a Credit), whatever this says.
+ *   saveAsVendorDefault  "1" = also make the picked billType the vendor's
+ *               default. Without it the vendor's default is never changed.
  *   folderLink  a Google Drive FOLDER link in place of `file`: the folder's
  *               files, named "<CSI> - <amount> - <what>.pdf", become ONE bill
  *               with a line per file, and one itemized PDF is attached. The
@@ -177,6 +179,7 @@ export async function POST(req: NextRequest) {
   // that was compared, so a re-upload can only overwrite the bill it was shown.
   const replaceDocId = String(form.get("replaceDocId") ?? "").trim();
   const typedBillType = String(form.get("billType") ?? "").trim();
+  const saveAsVendorDefault = /^(1|true|on|yes)$/i.test(String(form.get("saveAsVendorDefault") ?? "").trim());
 
   /* ---- the NO-INVOICE path ------------------------------------------------
      A phone order, a counter charge, a vendor who never sends anything: the
@@ -413,8 +416,8 @@ export async function POST(req: NextRequest) {
     const isSunset = isSunsetVendor(vendor);
     // Bill or Expense: the upload's pick, else the vendor's default. Sunset is
     // always a Bill (owner, 2026-11-18), and a Sunset credit is a JobTread
-    // Credit (appscript enforces the same). A pick that differs from the
-    // default becomes the new default, after the create.
+    // Credit (appscript enforces the same). A pick becomes the new default,
+    // after the create, only when the form sent saveAsVendorDefault.
     let sunsetCredit = isSunset && sunsetDocName(Number(extracted.Amount) || 0) === "Credit";
     let billType: BillType = "Bill";
     let vendorDefault: BillType | null = null;
@@ -619,6 +622,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // The Bill's own total: with the returns moved to the Credit, it is the
+    // purchases plus tax, not the invoice's combined net.
+    const billAmount = sunsetSplit?.mixed
+      ? Math.round((lines.reduce((s, l) => s + (Number(l.unitCost) || 0) * (Number(l.quantity) || 0), 0) + taxAmount) * 100) / 100
+      : Number(extracted.Amount) || 0;
+
     const codes = [...new Set(lines.map((l) => l.costCode).filter(Boolean))].join(", ");
     const billArgs = {
       jobId,
@@ -646,7 +655,7 @@ export async function POST(req: NextRequest) {
       vendor: vendor.name,
       vendorId: vendor.id,
       isSunset,
-      amount: Number(extracted.Amount) || 0,
+      amount: billAmount,
       tax: taxAmount,
       lineCount: lines.length,
       codedLines: lines.filter((l) => l.jobCostItemId).length,
@@ -683,7 +692,11 @@ export async function POST(req: NextRequest) {
        is the same document /api/bill/create-file makes after the fact — the
        office just gets it at capture time instead of having to notice the "No
        file" chip later. */
-    const session = noFile ? await auth().catch(() => null) : null;
+    const session = await auth().catch(() => null);
+    const actor = {
+      email: (session?.user?.email ?? "").trim().toLowerCase(),
+      role: (session?.user as { role?: string } | undefined)?.role ?? "",
+    };
     const madeFile = folder
       ? {
           bytes: buildItemizedPdf({
@@ -829,7 +842,12 @@ export async function POST(req: NextRequest) {
       // lines carry THIS job's budget leaves (and this job's sales-tax leaf), so
       // they must not land on another job's document.
       const sameJob = !prior.jobId || prior.jobId === jobId;
-      const replaceable = (status === "draft" || status === "pending") && !truncated && sameJob;
+      // A pending bill may already be in QuickBooks, and the QuickBooks lock
+      // freezes it. Fail closed: a lock check that errors counts as locked.
+      const lock = await qboLock(cfg, { docId: existing }).catch(() =>
+        NextResponse.json({ error: "Could not check whether this bill is in QuickBooks. Nothing was changed.", qboLocked: true }, { status: 502 }),
+      );
+      const replaceable = (status === "draft" || status === "pending") && !truncated && sameJob && !lock;
 
       if (!replaceDocId) {
         return NextResponse.json({
@@ -868,6 +886,7 @@ export async function POST(req: NextRequest) {
           { status: 409 },
         );
       }
+      if (lock) return lock;
       if (!replaceable) {
         const why = truncated
           ? `That bill carries 100 lines or more, past what this page can read, so a replace would ` +
@@ -893,7 +912,7 @@ export async function POST(req: NextRequest) {
         /^(application\/pdf|image\/)/i.test(f.type ?? "") || /\.(pdf|jpe?g|png)$/i.test(f.name ?? ""),
       );
 
-      const j = await openJournal("/api/add-bill");
+      const j = await openJournal("/api/add-bill", actor);
       await j.record([
         {
           action: "bill.lines.replace",
@@ -1027,7 +1046,12 @@ export async function POST(req: NextRequest) {
 
     // ---- 8. create the draft bill, then attach the file ---------------------
     const { id: docId } = await createVendorBill(cfg, billArgs);
-    if (vendorDefault && vendorDefault !== billType) {
+    if (
+      saveAsVendorDefault &&
+      !isSunset &&
+      (typedBillType === "Bill" || typedBillType === "Expense") &&
+      typedBillType !== vendorDefault
+    ) {
       try {
         await setVendorBillType(cfg, vendor.id, billType);
       } catch (e) {
@@ -1041,7 +1065,7 @@ export async function POST(req: NextRequest) {
     // The bill's own birth certificate: who captured it, from which vendor, for
     // how much, off which file. This is the row every later edit in the journal
     // hangs off.
-    const j = await openJournal("/api/add-bill");
+    const j = await openJournal("/api/add-bill", actor);
     await j.record([
       {
         action: "bill.create",

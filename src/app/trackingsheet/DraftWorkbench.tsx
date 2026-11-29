@@ -27,6 +27,7 @@ import {
 } from "@/components/ui";
 import {
   billLineMath,
+  codingOnly,
   descriptionForCode,
   recodeLog,
   round2,
@@ -45,6 +46,7 @@ import {
 import { SALES_TAX_LINE_NAME, splitSalesTax } from "@/lib/salesTax";
 import { postSplitBill } from "@/lib/splitBillClient";
 import { toast } from "@/components/Toast";
+import { useAccess } from "@/components/AccessProvider";
 import { useLineOps, type LineOps } from "./useLineOps";
 
 /**
@@ -218,6 +220,7 @@ export function useBillEditor(
 ): BillEditor {
   const hRef = useRef(handlers);
   hRef.current = handlers;
+  const canManage = useAccess().can("bill-manage"); // views.ts; a lead codes lines only
 
   const docId = sel?.docId ?? "";
   const jobId = sel?.jobId ?? "";
@@ -460,7 +463,7 @@ export function useBillEditor(
         const res = await fetch("/api/code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ changes: math.wholeBillChanges, docId, codingLog }),
+          body: JSON.stringify({ changes: canManage ? math.wholeBillChanges : math.wholeBillChanges.map(codingOnly), docId, codingLog }),
         });
         const json = await res.json();
         if (!res.ok) {
@@ -474,7 +477,7 @@ export function useBillEditor(
         failed = ((json.results ?? []) as { ok: boolean }[]).filter((r) => !r.ok).length;
       }
       // 2) The document-level sales tax rides along in the same Save.
-      if (taxChanged || needsTaxMigration) {
+      if (canManage && (taxChanged || needsTaxMigration)) {
         const res = await fetch("/api/bill-tax", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -538,7 +541,7 @@ export function useBillEditor(
     } finally {
       setSaving(false);
     }
-  }, [docId, jobId, draftKey, math, taxChanged, needsTaxMigration, taxView, lines, picked, budget, fetchInto, combinePending, lineOps]);
+  }, [docId, jobId, draftKey, math, taxChanged, needsTaxMigration, taxView, lines, picked, budget, fetchInto, combinePending, lineOps, canManage]);
 
   /** Re-read this bill from JobTread, keeping the staged edits on screen. */
   const reload = useCallback(async () => {
@@ -930,6 +933,7 @@ export function DraftCodingPanel({
   onBillMoved: (docId: string) => void;
 }) {
   const c = useCopy();
+  const canManage = useAccess().can("bill-manage");
   const {
     loading,
     error,
@@ -1333,6 +1337,7 @@ export function DraftCodingPanel({
     jobId,
     c,
     writes,
+    manage: canManage,
     codeOptions: budget,
     leafOf,
     codeOf,

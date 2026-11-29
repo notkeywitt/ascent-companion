@@ -143,6 +143,8 @@ export function JobMonthActions({
   actions: MonthActions;
 }) {
   const canReport = useAccess().can("labor-review");
+  // /api/document-access rides "bill-manage" (views.ts); a lead does not hold it.
+  const canManage = useAccess().can("bill-manage");
   const [accessOpen, setAccessOpen] = useState(false);
   const [sync, setSync] = useState<TrackingSyncState | undefined>(undefined);
   const target = actions.targetFor(jobId);
@@ -152,11 +154,13 @@ export function JobMonthActions({
 
   return (
     <div className="space-y-2 border-t border-line-soft pt-2">
-      <ActionRow run={access} detail={access?.note}>
-        <Button variant="secondary" size="sm" onClick={() => setAccessOpen(true)}>
-          Give Document Access
-        </Button>
-      </ActionRow>
+      {canManage && (
+        <ActionRow run={access} detail={access?.note}>
+          <Button variant="secondary" size="sm" onClick={() => setAccessOpen(true)}>
+            Give Document Access
+          </Button>
+        </ActionRow>
+      )}
 
       {/* Company-wide, like the workbench's copy: every job's labor goes in,
           so its stamp reads the same on every card. */}

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getTimeEntryOwner = vi.fn();
-const getTimeEntrySpan = vi.fn();
+const getTimeEntryJournalSnapshot = vi.fn();
 const after = vi.fn();
 
 vi.mock("next/server", async (orig) => ({
@@ -14,9 +14,9 @@ vi.mock("@/lib/jobtread", () => ({
   createTimeEntry: vi.fn(),
   updateTimeEntry: vi.fn(),
   deleteTimeEntry: vi.fn(),
-  getTimeEntryJournalSnapshot: vi.fn(),
+  getTimeEntryJournalSnapshot: (...a: unknown[]) => getTimeEntryJournalSnapshot(...a),
   getTimeEntryOwner: (...a: unknown[]) => getTimeEntryOwner(...a),
-  getTimeEntrySpan: (...a: unknown[]) => getTimeEntrySpan(...a),
+  getTimeEntrySpan: vi.fn(),
   orgLocalToJtIso: (s: string) => (s ? `${s}.000Z` : ""),
 }));
 vi.mock("@/lib/config", () => ({ getPaveConfig: () => ({}), hasGrant: () => true, writesEnabled: () => true }));
@@ -52,7 +52,7 @@ const open = { id: "te1", startedAt: "s", endedAt: null, minutes: 0, isApproved:
 beforeEach(() => {
   vi.clearAllMocks();
   getTimeEntryOwner.mockResolvedValue("ME");
-  getTimeEntrySpan.mockResolvedValue(open);
+  getTimeEntryJournalSnapshot.mockResolvedValue(open);
 });
 
 describe("clock out", () => {
@@ -70,16 +70,24 @@ describe("clock out", () => {
   });
 
   it("refuses an entry already clocked out, or approved", async () => {
-    getTimeEntrySpan.mockResolvedValue({ ...open, endedAt: "e" });
-    expect((await out()).status).toBe(409);
-    getTimeEntrySpan.mockResolvedValue({ ...open, isApproved: true });
+    getTimeEntryJournalSnapshot.mockResolvedValue({ ...open, isApproved: true });
     expect((await out()).status).toBe(409);
     expect(after).not.toHaveBeenCalled();
   });
 
+  it("answers a retry of an entry already clocked out without filing it twice", async () => {
+    getTimeEntryJournalSnapshot.mockResolvedValue({ ...open, endedAt: "e" });
+    const r = await out();
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ alreadyClosed: true });
+    expect(after).not.toHaveBeenCalled();
+  });
+
   it("refuses when the entry is gone or can't be read", async () => {
-    getTimeEntrySpan.mockResolvedValue(null);
+    getTimeEntryJournalSnapshot.mockResolvedValue(null);
+    getTimeEntryOwner.mockResolvedValue(null);
     expect((await out()).status).toBe(404);
+    getTimeEntryOwner.mockResolvedValue("ME");
     getTimeEntryOwner.mockRejectedValue(new Error("down"));
     expect((await out()).status).toBe(502);
     expect(after).not.toHaveBeenCalled();

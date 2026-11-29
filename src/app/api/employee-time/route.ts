@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 
 import { auth } from "@/auth";
+import { photoLimitError } from "@/lib/photoLimit";
 import {
   getOrgUsers,
   getOrgTimeEntryTypeNames,
@@ -283,6 +284,8 @@ export async function POST(req: NextRequest) {
   // phone is answered now; the Drive upload, the Sheet row and the JobTread
   // write finish on the server.
   const photos = (body.photos ?? []).filter((p) => p && p.base64);
+  const photoErr = photoLimitError(photos);
+  if (photoErr) return NextResponse.json({ ok: false, error: photoErr }, { status: 413 });
   after(async () => {
     // 1) RESERVE the durable record FIRST, keyed by clientKey. On a retry this
     //    returns the row already written (duplicate:true) instead of appending a

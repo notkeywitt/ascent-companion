@@ -31,7 +31,7 @@ const isStale = (err?: string) => /already in JobTread/i.test(err ?? "");
 // disambiguate). Pick the job from the PDF and assign — it pushes to JobTread
 // and re-files in Drive.
 export function NotInJobTread({ embedded = false }: { embedded?: boolean } = {}) {
-  const canUncaptured = useAccess().can("recode");
+  const canUncaptured = useAccess().can("bill-manage");
   const [items, setItems] = useState<NeedsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -276,7 +276,7 @@ export function NotInJobTread({ embedded = false }: { embedded?: boolean } = {})
       </div>
 
       {/* 3. NEVER PUSHED — captured on the sheet, never reached JobTread. Its
-          API (/api/uncaptured) rides the "recode" gate, so the section does. */}
+          API (/api/uncaptured) rides the "bill-manage" gate, so the section does. */}
       {canUncaptured && (
         <div className="mt-8">
           <UncapturedBills />

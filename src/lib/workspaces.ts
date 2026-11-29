@@ -207,6 +207,7 @@ export const BILLS_TABS: WorkspaceTab[] = [
   tab("bill-clone", "/bill-clone", "Bill Clones", "Re-file a vendor's month of Expenses as Bills"),
 ];
 export const OUTSIDE_WORKSPACES: Record<string, string> = {
+  "bill-manage": "/add-bill: the header's Add bill button and the Bills dashboard tab; the rest is write routes",
   email: "Tab on the Bills page and available in search",
   "accounts-payable": "Tab on the Bills page and available in search",
   payments: "Tab on the Bills page and available in search",

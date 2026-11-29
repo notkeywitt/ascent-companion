@@ -568,7 +568,7 @@ export const HELP: HelpSection[] = [
       {
         id: "add-bill",
         q: "How do I add a vendor bill?",
-        view: "recode",
+        view: "bill-manage",
         href: "/add-bill",
         keywords: ["add bill", "invoice", "photograph", "upload", "vendor bill", "log bill"],
         steps: [
@@ -678,7 +678,7 @@ export const HELP: HelpSection[] = [
       {
         id: "invoice-month",
         q: "How do I invoice a job for the month?",
-        view: "recode",
+        view: "bill-manage",
         href: "/trackingsheet",
         keywords: ["client invoice", "customer invoice", "stage", "month", "billing"],
         steps: [

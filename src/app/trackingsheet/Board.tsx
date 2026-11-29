@@ -521,6 +521,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const { can } = useAccess();
   const canTrack = can("tracking-sheet");
   const canApprove = can("bill-approve");
+  // Heavy bill writes (views.ts "bill-manage"); a lead codes lines only.
+  const canManage = can("bill-manage");
   // Admin-only: the tracking-sheet-vs-JobTread gap panel in the budget rail
   // reads /api/historical-cost, which carries the same view gate.
   const canSheetGap = can("historical-cost");
@@ -1301,6 +1303,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     jobId,
     c,
     writes: canWrite,
+    manage: canManage,
     codeOptions,
     leafOf,
     codeOf,
@@ -1489,6 +1492,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       setCombineMsg,
       setCombinePending,
       lineOps,
+      canManage,
       setRestoreMsg,
       draftKey,
       load,
@@ -2991,7 +2995,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           figure on this page (budget rail, "to be invoiced", coding queue)
           because none of it is in JobTread yet. Scoped to this job; the all-jobs
           view lists the rest. Renders nothing when the queue is empty. */}
-      {jobId && !loading && <UncapturedBills jobId={jobId} />}
+      {jobId && !loading && canManage && <UncapturedBills jobId={jobId} />}
 
       {data && !data.writesEnabled && (
         <p className="mb-4 text-[11px] text-warn">
@@ -3204,7 +3208,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           puts it after the workbench (`lg:order-1`); it is DOM-before the
           sticky action bar, which also claims `order-last`, so the bar stays
           the last thing in the column. */}
-      {jobId && !loading && (
+      {jobId && !loading && canManage && (
         <div className="order-last">
           <DepositCard jobId={jobId} recon={recon} writes={canWrite} />
         </div>

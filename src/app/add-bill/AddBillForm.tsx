@@ -155,6 +155,7 @@ export function AddBillForm({
   const [vendorId, setVendorId] = useState(""); // "" = let the extractor match
   const [singleLine, setSingleLine] = useState(false); // collapse to one cost item
   const [billType, setBillType] = useState(""); // "" = the vendor's default
+  const [saveDefault, setSaveDefault] = useState(false); // make billType the vendor's default
   const [needVendor, setNeedVendor] = useState(""); // 422 message when unmatched
   const [readVendor, setReadVendor] = useState(""); // the name the extractor read, to prefill a new vendor
   // The new-vendor form: null = closed. Creating goes through /api/vendor-create,
@@ -320,6 +321,7 @@ export function AddBillForm({
       if (vendorId) fd.set("vendorId", vendorId);
       if (singleLine || opts?.forceSingleLine) fd.set("singleLine", "1");
       if (billType) fd.set("billType", billType);
+      if (billType && saveDefault) fd.set("saveAsVendorDefault", "1");
       if (opts?.acceptTotals) fd.set("acceptTotals", "1");
       if (opts?.replaceDocId) fd.set("replaceDocId", opts.replaceDocId);
       const res = await fetch("/api/add-bill", { method: "POST", body: fd });
@@ -705,6 +707,17 @@ export function AddBillForm({
               <option value="Bill">Bill — paid later, on terms</option>
               <option value="Expense">Expense — already paid</option>
             </Select>
+            {billType && (
+              <label className="mt-2 flex items-start gap-2 text-sm">
+                <Checkbox
+                  checked={saveDefault}
+                  disabled={busy}
+                  onChange={(e) => setSaveDefault(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>Make this the vendor&apos;s default</span>
+              </label>
+            )}
           </div>
 
           <label className={`flex items-start gap-2 text-sm ${noFile || (!file && folderLink.trim()) ? "hidden" : ""}`}>

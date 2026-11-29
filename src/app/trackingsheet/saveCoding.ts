@@ -1,5 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { billLineMath, recodeLog, round2, type LineChange, type LineEdit, type RecodeEntry } from "@/lib/billLineMath";
+import { billLineMath, codingOnly, recodeLog, round2, type LineChange, type LineEdit, type RecodeEntry } from "@/lib/billLineMath";
 import { discardDraft, type TimeEntryEdit } from "@/lib/codingDraft";
 import { postCombine, type CombineRequest } from "@/lib/combineLines";
 import { toast } from "@/components/Toast";
@@ -28,6 +28,9 @@ export interface SaveCodingInput {
   setCombinePending: Setter<CombineRequest | null>;
   /** The staged delete / add / buyback / void ops (useLineOps.ts). */
   lineOps: LineOps;
+  /** The caller holds "bill-manage" (views.ts). Without it (a lead) Save
+      writes cost codes only (codingOnly): no name, quantity, cost, type or tax. */
+  canManage: boolean;
   setRestoreMsg: Setter<{ kept: number; dropped: number; savedAt: string } | null>;
   draftKey: string;
   load: (opts?: { preserveStaged?: boolean }) => Promise<void>;
@@ -67,6 +70,7 @@ export async function saveCoding(input: SaveCodingInput): Promise<void> {
     setCombineMsg,
     setCombinePending,
     lineOps,
+    canManage,
     setRestoreMsg,
     draftKey,
     load,
@@ -124,7 +128,7 @@ export async function saveCoding(input: SaveCodingInput): Promise<void> {
         const r = await fetch("/api/code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ docId, changes, codingLog }),
+          body: JSON.stringify({ docId, changes: canManage ? changes : changes.map(codingOnly), codingLog }),
         });
         const j = await r.json();
         // A partial save carries both `error` and per-line `results`; count the lines.
@@ -198,7 +202,7 @@ export async function saveCoding(input: SaveCodingInput): Promise<void> {
     // Bill/Expense type: one /api/bill-fields write per bill, the name AND
     // "Push as" together (and the vendor's default follows it).
     let typeOk = 0;
-    for (const [docId, t] of Object.entries(typeEdits)) {
+    for (const [docId, t] of canManage ? Object.entries(typeEdits) : []) {
       try {
         const r = await fetch("/api/bill-fields", {
           method: "POST",
@@ -239,7 +243,7 @@ export async function saveCoding(input: SaveCodingInput): Promise<void> {
       if (bill && bill.status === "draft" && ((bill.nonRecoverableTax ?? 0) > 0 || bill.recordsTax))
         taxWork.set(docId, billTax(bill));
     }
-    for (const [docId, amount] of taxWork) {
+    for (const [docId, amount] of canManage ? taxWork : new Map<string, number>()) {
       const bill = data.bills.find((b) => b.id === docId);
       if (!bill) continue;
       const amountChanged = amount !== round2(billTax(bill));
