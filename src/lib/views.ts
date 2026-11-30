@@ -282,6 +282,7 @@ export const VIEWS: ViewDef[] = [
   // Bills — the draft bills with the open one beside the list (2026-10-26,
   // owner). It reads /api/coding-queue, which stays on "recode" because the
   // bill page's pager reads it too, and /api/bill, which rides "recode" too.
+  { id: "bills-hub", label: "Bills Hub", group: "Financials", paths: ["/bills-hub"] },
   { id: "bills", label: "Bills", group: "Financials", paths: ["/bills"] },
   {
     id: "vendors",
