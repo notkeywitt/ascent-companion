@@ -168,6 +168,9 @@ export function buildPageMap() {
       seenFiles.add(file);
       const src = readFileSync(file, "utf8");
       scan(p.route, src, file);
+      // Which page template it draws, and whether it saves (Page Map → Templates).
+      if (!p.template) p.template = src.match(/<(\w+Template)\b/)?.[1];
+      if (/method:\s*["'](POST|PUT|PATCH|DELETE)["']/.test(src)) p.writes = true;
       if (depth >= 3) continue;
       for (const m of src.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
         const target = resolveImport(file, m[1]);

@@ -2,19 +2,23 @@
  "pages": [
   {
    "route": "/",
-   "file": "src/app/page.tsx"
+   "file": "src/app/page.tsx",
+   "writes": true
   },
   {
    "route": "/accounts-payable",
-   "file": "src/app/accounts-payable/page.tsx"
+   "file": "src/app/accounts-payable/page.tsx",
+   "writes": true
   },
   {
    "route": "/add-bill",
-   "file": "src/app/add-bill/page.tsx"
+   "file": "src/app/add-bill/page.tsx",
+   "writes": true
   },
   {
    "route": "/admin",
-   "file": "src/app/admin/page.tsx"
+   "file": "src/app/admin/page.tsx",
+   "writes": true
   },
   {
    "route": "/admin/activity",
@@ -22,7 +26,8 @@
   },
   {
    "route": "/admin/copy",
-   "file": "src/app/admin/copy/page.tsx"
+   "file": "src/app/admin/copy/page.tsx",
+   "writes": true
   },
   {
    "route": "/admin/skins",
@@ -34,11 +39,13 @@
   },
   {
    "route": "/ai-scripts",
-   "file": "src/app/ai-scripts/page.tsx"
+   "file": "src/app/ai-scripts/page.tsx",
+   "writes": true
   },
   {
    "route": "/amazon-import",
-   "file": "src/app/amazon-import/page.tsx"
+   "file": "src/app/amazon-import/page.tsx",
+   "writes": true
   },
   {
    "route": "/ar-aging",
@@ -78,7 +85,8 @@
   },
   {
    "route": "/ascentbot",
-   "file": "src/app/ascentbot/page.tsx"
+   "file": "src/app/ascentbot/page.tsx",
+   "writes": true
   },
   {
    "route": "/attention",
@@ -86,27 +94,33 @@
   },
   {
    "route": "/bill-clone",
-   "file": "src/app/bill-clone/page.tsx"
+   "file": "src/app/bill-clone/page.tsx",
+   "writes": true
   },
   {
    "route": "/bill-search",
-   "file": "src/app/bill-search/page.tsx"
+   "file": "src/app/bill-search/page.tsx",
+   "writes": true
   },
   {
    "route": "/bill/[docId]",
-   "file": "src/app/bill/[docId]/page.tsx"
+   "file": "src/app/bill/[docId]/page.tsx",
+   "writes": true
   },
   {
    "route": "/bills",
-   "file": "src/app/bills/page.tsx"
+   "file": "src/app/bills/page.tsx",
+   "writes": true
   },
   {
    "route": "/budget-import",
-   "file": "src/app/budget-import/page.tsx"
+   "file": "src/app/budget-import/page.tsx",
+   "writes": true
   },
   {
    "route": "/change-orders",
-   "file": "src/app/change-orders/page.tsx"
+   "file": "src/app/change-orders/page.tsx",
+   "writes": true
   },
   {
    "route": "/changelog",
@@ -114,7 +128,8 @@
   },
   {
    "route": "/chat",
-   "file": "src/app/chat/page.tsx"
+   "file": "src/app/chat/page.tsx",
+   "writes": true
   },
   {
    "route": "/client-budget",
@@ -122,27 +137,33 @@
   },
   {
    "route": "/clients",
-   "file": "src/app/clients/page.tsx"
+   "file": "src/app/clients/page.tsx",
+   "writes": true
   },
   {
    "route": "/deposit-tracker",
-   "file": "src/app/deposit-tracker/page.tsx"
+   "file": "src/app/deposit-tracker/page.tsx",
+   "writes": true
   },
   {
    "route": "/email",
-   "file": "src/app/email/page.tsx"
+   "file": "src/app/email/page.tsx",
+   "writes": true
   },
   {
    "route": "/employee-time",
-   "file": "src/app/employee-time/page.tsx"
+   "file": "src/app/employee-time/page.tsx",
+   "writes": true
   },
   {
    "route": "/employees",
-   "file": "src/app/employees/page.tsx"
+   "file": "src/app/employees/page.tsx",
+   "writes": true
   },
   {
    "route": "/expenditure-history",
-   "file": "src/app/expenditure-history/page.tsx"
+   "file": "src/app/expenditure-history/page.tsx",
+   "writes": true
   },
   {
    "route": "/handbook",
@@ -154,23 +175,29 @@
   },
   {
    "route": "/historical-cost",
-   "file": "src/app/historical-cost/page.tsx"
+   "file": "src/app/historical-cost/page.tsx",
+   "writes": true
   },
   {
    "route": "/house-manual",
-   "file": "src/app/house-manual/page.tsx"
+   "file": "src/app/house-manual/page.tsx",
+   "writes": true
   },
   {
    "route": "/invoice-review",
-   "file": "src/app/invoice-review/page.tsx"
+   "file": "src/app/invoice-review/page.tsx",
+   "writes": true
   },
   {
    "route": "/invoicing",
-   "file": "src/app/invoicing/page.tsx"
+   "file": "src/app/invoicing/page.tsx",
+   "template": "HubTemplate"
   },
   {
    "route": "/invoicing-summary",
-   "file": "src/app/invoicing-summary/page.tsx"
+   "file": "src/app/invoicing-summary/page.tsx",
+   "template": "QueuePageTemplate",
+   "writes": true
   },
   {
    "route": "/job-board",
@@ -186,7 +213,8 @@
   },
   {
    "route": "/jobs-hub",
-   "file": "src/app/jobs-hub/page.tsx"
+   "file": "src/app/jobs-hub/page.tsx",
+   "writes": true
   },
   {
    "route": "/jobs-hub/[...path]",
@@ -198,19 +226,23 @@
   },
   {
    "route": "/labor",
-   "file": "src/app/labor/page.tsx"
+   "file": "src/app/labor/page.tsx",
+   "writes": true
   },
   {
    "route": "/labor-rates",
-   "file": "src/app/labor-rates/page.tsx"
+   "file": "src/app/labor-rates/page.tsx",
+   "writes": true
   },
   {
    "route": "/leads",
-   "file": "src/app/leads/page.tsx"
+   "file": "src/app/leads/page.tsx",
+   "writes": true
   },
   {
    "route": "/leads/research/[id]",
-   "file": "src/app/leads/research/[id]/page.tsx"
+   "file": "src/app/leads/research/[id]/page.tsx",
+   "writes": true
   },
   {
    "route": "/login",
@@ -226,11 +258,13 @@
   },
   {
    "route": "/lswdd",
-   "file": "src/app/lswdd/page.tsx"
+   "file": "src/app/lswdd/page.tsx",
+   "writes": true
   },
   {
    "route": "/mileage-tracker",
-   "file": "src/app/mileage-tracker/page.tsx"
+   "file": "src/app/mileage-tracker/page.tsx",
+   "writes": true
   },
   {
    "route": "/notices",
@@ -238,23 +272,28 @@
   },
   {
    "route": "/office",
-   "file": "src/app/office/page.tsx"
+   "file": "src/app/office/page.tsx",
+   "writes": true
   },
   {
    "route": "/onboarding",
-   "file": "src/app/onboarding/page.tsx"
+   "file": "src/app/onboarding/page.tsx",
+   "writes": true
   },
   {
    "route": "/onboarding/office",
-   "file": "src/app/onboarding/office/page.tsx"
+   "file": "src/app/onboarding/office/page.tsx",
+   "writes": true
   },
   {
    "route": "/payments",
-   "file": "src/app/payments/page.tsx"
+   "file": "src/app/payments/page.tsx",
+   "writes": true
   },
   {
    "route": "/payroll",
-   "file": "src/app/payroll/page.tsx"
+   "file": "src/app/payroll/page.tsx",
+   "writes": true
   },
   {
    "route": "/privacy",
@@ -266,35 +305,43 @@
   },
   {
    "route": "/renewals",
-   "file": "src/app/renewals/page.tsx"
+   "file": "src/app/renewals/page.tsx",
+   "writes": true
   },
   {
    "route": "/requests",
-   "file": "src/app/requests/page.tsx"
+   "file": "src/app/requests/page.tsx",
+   "writes": true
   },
   {
    "route": "/requisitions",
-   "file": "src/app/requisitions/page.tsx"
+   "file": "src/app/requisitions/page.tsx",
+   "writes": true
   },
   {
    "route": "/roadmap",
-   "file": "src/app/roadmap/page.tsx"
+   "file": "src/app/roadmap/page.tsx",
+   "writes": true
   },
   {
    "route": "/safety-meeting",
-   "file": "src/app/safety-meeting/page.tsx"
+   "file": "src/app/safety-meeting/page.tsx",
+   "writes": true
   },
   {
    "route": "/schedule",
-   "file": "src/app/schedule/page.tsx"
+   "file": "src/app/schedule/page.tsx",
+   "writes": true
   },
   {
    "route": "/sops",
-   "file": "src/app/sops/page.tsx"
+   "file": "src/app/sops/page.tsx",
+   "writes": true
   },
   {
    "route": "/specs",
-   "file": "src/app/specs/page.tsx"
+   "file": "src/app/specs/page.tsx",
+   "writes": true
   },
   {
    "route": "/theme",
@@ -302,15 +349,18 @@
   },
   {
    "route": "/time-off",
-   "file": "src/app/time-off/page.tsx"
+   "file": "src/app/time-off/page.tsx",
+   "writes": true
   },
   {
    "route": "/tool-schedule",
-   "file": "src/app/tool-schedule/page.tsx"
+   "file": "src/app/tool-schedule/page.tsx",
+   "writes": true
   },
   {
    "route": "/tool-schedule/edit",
-   "file": "src/app/tool-schedule/edit/page.tsx"
+   "file": "src/app/tool-schedule/edit/page.tsx",
+   "writes": true
   },
   {
    "route": "/tool-tracker",
@@ -318,11 +368,14 @@
   },
   {
    "route": "/tools",
-   "file": "src/app/tools/page.tsx"
+   "file": "src/app/tools/page.tsx",
+   "template": "ListDetailTemplate",
+   "writes": true
   },
   {
    "route": "/trackingsheet",
-   "file": "src/app/trackingsheet/page.tsx"
+   "file": "src/app/trackingsheet/page.tsx",
+   "writes": true
   },
   {
    "route": "/unbilled",
@@ -330,11 +383,13 @@
   },
   {
    "route": "/vendor-mail/index",
-   "file": "src/app/vendor-mail/index/page.tsx"
+   "file": "src/app/vendor-mail/index/page.tsx",
+   "writes": true
   },
   {
    "route": "/vendors",
-   "file": "src/app/vendors/page.tsx"
+   "file": "src/app/vendors/page.tsx",
+   "writes": true
   },
   {
    "route": "/weekly-summary",
@@ -342,7 +397,8 @@
   },
   {
    "route": "/widget",
-   "file": "src/app/widget/page.tsx"
+   "file": "src/app/widget/page.tsx",
+   "writes": true
   }
  ],
  "redirects": [
