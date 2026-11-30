@@ -1,5 +1,17 @@
 [
  {
+  "sha": "f673c8e9",
+  "date": "2026-11-29T20:18:24-08:00",
+  "title": "reorder office and admin side menu",
+  "plain": "The side menu for office and admin now reads Home, Jobs, Labor, Bills, Invoicing, Customers, Vendors, Employees, Time, and Jobs has a plain house icon."
+ },
+ {
+  "sha": "bae29007",
+  "date": "2026-11-29T20:18:24-08:00",
+  "title": "office dashboard becomes the hub template, cards arrangeable",
+  "plain": "The Office Dashboard's cards can be shown, hidden and moved between columns with Arrange cards, saved for your account; the Invoicing hub now uses the same layout, with a Menu at the top left."
+ },
+ {
   "sha": "350aea1f",
   "date": "2026-11-29T18:23:16-08:00",
   "title": "page map groups pages by side menu and phone menu",
