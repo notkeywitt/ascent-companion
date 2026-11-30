@@ -1600,6 +1600,27 @@ export const vehicleFiles = sqliteTable("vehicle_files", {
 });
 
 /**
+ * SUPPLIES — what is on the shelf, and what is running low (src/lib/supplies.ts).
+ * One list, two areas: `shop` (the Tools group's Shop Supplies page) and
+ * `office` (the Office Dashboard's Office Supplies card). A row at or under its
+ * `reorderAt` reports to the warnings inbox; 0 means no warning.
+ * `requestedAt` is stamped when a requisition is filed for it and cleared once
+ * the count is back above the reorder level. Companion-only; not JobTread data.
+ */
+export const supplies = sqliteTable("supplies", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  area: text("area").notNull(), // "shop" | "office"
+  name: text("name").notNull(), // "Nitrile gloves (L)"
+  unit: text("unit").notNull().default(""), // "boxes"
+  onHand: real("on_hand").notNull().default(0),
+  reorderAt: real("reorder_at").notNull().default(0),
+  location: text("location").notNull().default(""), // "Shelf B"
+  requestedAt: text("requested_at").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(""),
+  updatedBy: text("updated_by").notNull().default(""),
+});
+
+/**
  * The PAGE GUIDES — per-element help an admin writes from inside the app.
  *
  * One row per page (`path` = the folded pathname, see src/lib/pageGuide.ts),

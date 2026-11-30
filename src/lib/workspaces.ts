@@ -140,11 +140,12 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "mywork",
     title: "My Work",
-    desc: "Your miles, tools, the tool schedule, requisitions and time off.",
+    desc: "Your miles, tools, the tool schedule, shop supplies, requisitions and time off.",
     tabs: [
       tab("mileage", "/mileage-tracker", "Miles", "Track your mileage"),
       tab("tools", "/tools", "Tools", "The tool tracker"),
       tab("tool-schedule", "/tool-schedule", "Tool Schedule", "Which tools each job needs, and when — conflicts and missing tools"),
+      tab("supplies", "/supplies", "Shop Supplies", "What's on the shop shelf, and what's running low"),
       tab("requisitions", "/requisitions", "Requisitions", "Request materials & supplies"),
       tab("time-off", "/time-off", "Time Off", "Request time off & see your balance"),
     ],

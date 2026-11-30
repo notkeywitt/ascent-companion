@@ -44,6 +44,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   "billing-month": "Billing month",
   "lswdd-pay": "LSWDD payment",
   notices: "Notices",
+  supplies: "Supplies running low",
 };
 
 const TONE: Record<string, BannerTone> = { error: "error", warning: "warning", info: "info" };

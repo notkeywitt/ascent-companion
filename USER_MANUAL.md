@@ -374,6 +374,25 @@ scanning its QR sticker, or register a brand-new tool.
 > The old "Tool Tracker" page is gone — that feature now lives on the Tools page. Any old
 > Tool Tracker bookmark just redirects here.
 
+### Shop Supplies — **My Work → Shop Supplies**
+
+A count of what is on the shop shelf: gloves, screws, tape, blades and the like. Every
+role can use it.
+
+- **Add supply:** a name, how many are **On hand**, the **Unit** (boxes, rolls, cans), a
+  **Reorder at** count and **Where it's kept**.
+- **− and +** beside each supply change its count at once. It never goes below zero.
+- A supply at or under its **Reorder at** count reads **Low** (or **Out** at zero), and
+  shows in **Needs attention** for the office. **Running low** shows only those. Leave
+  **Reorder at** at 0 for no warning.
+- Tap a supply's name to change it. A low supply has **Request more**, which files a
+  requisition (type Materials) the office sees on **Requisitions**. The row then reads
+  "Requested" with the date, until the count is back above **Reorder at**.
+- Only office and admin accounts can delete a supply.
+
+The **Office Supplies** card on the Office Dashboard is the same list for the office:
+paper, toner, stamps. Office and admin only.
+
 ---
 
 ## Safety & the field

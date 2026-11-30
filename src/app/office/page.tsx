@@ -27,6 +27,8 @@ import { jtJobUrl } from "@/lib/jtLinks";
 import { orgDay } from "@/lib/orgTime";
 import { shortDay } from "@/lib/timeEntryDates";
 import { listVehicles } from "@/lib/vehicles";
+import { listSupplies } from "@/lib/supplies";
+import { SuppliesList } from "@/components/SuppliesList";
 import { AscentDetails } from "./AscentDetails";
 import { Vehicles } from "./Vehicles";
 import { OfficeImages } from "./OfficeImages";
@@ -110,6 +112,16 @@ export default async function OfficePage({
           ),
         },
         {
+          id: "supplies",
+          title: "Office Supplies",
+          col: 1,
+          children: (
+            <Suspense fallback={<Loading label="Loading supplies…" />}>
+              <SuppliesSection />
+            </Suspense>
+          ),
+        },
+        {
           id: "bills",
           title: `${monthLabel(ym)} bills`,
           label: "This month's bills",
@@ -152,6 +164,15 @@ async function VehiclesSection() {
     return <Vehicles vehicles={await listVehicles()} />;
   } catch (e) {
     return <Banner tone="error">{e instanceof Error ? e.message : "Could not read vehicles."}</Banner>;
+  }
+}
+
+/** The office supplies, read from the companion database. */
+async function SuppliesSection() {
+  try {
+    return <SuppliesList area="office" endpoint="/api/office/supplies" initial={await listSupplies("office")} />;
+  } catch (e) {
+    return <Banner tone="error">{e instanceof Error ? e.message : "Could not read supplies."}</Banner>;
   }
 }
 

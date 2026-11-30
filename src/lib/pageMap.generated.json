@@ -344,6 +344,11 @@
    "writes": true
   },
   {
+   "route": "/supplies",
+   "file": "src/app/supplies/page.tsx",
+   "writes": true
+  },
+  {
    "route": "/theme",
    "file": "src/app/theme/page.tsx"
   },
@@ -514,7 +519,7 @@
   {
    "from": "/",
    "to": "/employee-time",
-   "kind": "link"
+   "kind": "redirect"
   },
   {
    "from": "/",
@@ -569,7 +574,7 @@
   {
    "from": "/",
    "to": "/onboarding",
-   "kind": "link"
+   "kind": "redirect"
   },
   {
    "from": "/",
@@ -1428,6 +1433,11 @@
   },
   {
    "from": "/requisitions",
+   "to": "/supplies",
+   "kind": "strip"
+  },
+  {
+   "from": "/requisitions",
    "to": "/tool-schedule",
    "kind": "strip"
   },
@@ -1482,6 +1492,21 @@
    "kind": "strip"
   },
   {
+   "from": "/supplies",
+   "to": "/requisitions",
+   "kind": "strip"
+  },
+  {
+   "from": "/supplies",
+   "to": "/tool-schedule",
+   "kind": "strip"
+  },
+  {
+   "from": "/supplies",
+   "to": "/tools",
+   "kind": "strip"
+  },
+  {
    "from": "/theme",
    "to": "/admin/copy",
    "kind": "strip"
@@ -1511,6 +1536,11 @@
   },
   {
    "from": "/tool-schedule",
+   "to": "/supplies",
+   "kind": "strip"
+  },
+  {
+   "from": "/tool-schedule",
    "to": "/tool-schedule/edit",
    "kind": "link",
    "q": [
@@ -1525,6 +1555,11 @@
   {
    "from": "/tools",
    "to": "/requisitions",
+   "kind": "strip"
+  },
+  {
+   "from": "/tools",
+   "to": "/supplies",
    "kind": "strip"
   },
   {
