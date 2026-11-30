@@ -109,6 +109,12 @@
    "writes": true
   },
   {
+   "route": "/bills-hub",
+   "file": "src/app/bills-hub/page.tsx",
+   "template": "HubTemplate",
+   "writes": true
+  },
+  {
    "route": "/budget-import",
    "file": "src/app/budget-import/page.tsx",
    "writes": true
@@ -472,11 +478,6 @@
  "links": [
   {
    "from": "/",
-   "to": "/accounts-payable",
-   "kind": "link"
-  },
-  {
-   "from": "/",
    "to": "/add-bill",
    "kind": "link"
   },
@@ -503,6 +504,11 @@
   {
    "from": "/",
    "to": "/bills",
+   "kind": "link"
+  },
+  {
+   "from": "/",
+   "to": "/bills-hub",
    "kind": "link"
   },
   {
@@ -843,6 +849,51 @@
   {
    "from": "/bill/[docId]",
    "to": "/unbilled",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/accounts-payable",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/amazon-import",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/bill-clone",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/bill/[docId]",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/bills",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/email",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/lswdd",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/payments",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/trackingsheet",
    "kind": "link"
   },
   {
@@ -1611,11 +1662,6 @@
   },
   {
    "from": "/widget",
-   "to": "/accounts-payable",
-   "kind": "link"
-  },
-  {
-   "from": "/widget",
    "to": "/invoice-review",
    "kind": "link"
   },
@@ -1653,15 +1699,15 @@
  "embeds": [
   {
    "from": "/",
+   "to": "/accounts-payable"
+  },
+  {
+   "from": "/",
    "to": "/add-bill"
   },
   {
    "from": "/",
    "to": "/art/flock"
-  },
-  {
-   "from": "/",
-   "to": "/bill/[docId]"
   },
   {
    "from": "/",
@@ -1766,6 +1812,10 @@
   {
    "from": "/bill/[docId]",
    "to": "/trackingsheet"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/accounts-payable"
   },
   {
    "from": "/bills",
@@ -1921,11 +1971,11 @@
   },
   {
    "from": "/widget",
-   "to": "/add-bill"
+   "to": "/accounts-payable"
   },
   {
    "from": "/widget",
-   "to": "/bill/[docId]"
+   "to": "/add-bill"
   },
   {
    "from": "/widget",

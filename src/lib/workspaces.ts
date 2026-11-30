@@ -108,8 +108,9 @@ export const WORKSPACES: Workspace[] = [
     title: "Bills",
     desc: "Bills to code, and bills arriving from the inbox, the mail and the monthly statements.",
     tabs: [
-      // The Bills hub (owner, 2026-11-27): one menu row. Inbox, Add bill and
-      // the statement pages are tabs on its tab row (BILLS_TABS).
+      // The hub leads (owner, 2026-11-30): the rail and the menu row open it.
+      tab("bills-hub", "/bills-hub", "Bills Hub", "What is waiting, unpaid bills, and every bill page"),
+      // Inbox, Add bill and the statement pages are tabs on the Bills tab row (BILLS_TABS).
       tab("bills", "/bills", "Bills", "Draft bills to code, with the open bill beside the list"),
     ],
   },
