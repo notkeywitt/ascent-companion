@@ -451,19 +451,21 @@ export const RAIL_OFF_VIEWS = new Set(["invoice-review", "invoicing-summary", "t
 const OWN_ENTRY_UNDER: Record<string, string> = { admin: "ai-scripts" };
 const RAIL_OFF_WORKSPACES = new Set(["mywork"]);
 
+// Reordered for the move to the page templates (owner, 2026-11-30): Home, Jobs,
+// then the three that become hubs (Labor, Bills, Invoicing), then Customers,
+// Vendors, Employees, Time; the rest as before.
 const DESK_TOP: BarSlot[] = [
   { kind: "today" },
-  { kind: "workspace", id: "close" },
-  { kind: "workspace", id: "employees" },
   { kind: "workspace", id: "clients" },
+  { kind: "tab", view: "labor" },
+  { kind: "workspace", id: "incoming" },
+  { kind: "workspace", id: "close" },
   // Customers on the rail (owner, 2026-11-11): the tab strip is gone, so this is
   // the way in to the leads board and the customer list.
   { kind: "tab", view: "leads" },
-  // Vendors under Jobs at the owner's ask (2026-10-26).
   { kind: "tab", view: "vendors" },
+  { kind: "workspace", id: "employees" },
   { kind: "workspace", id: "time" },
-  // Labor, the labor review across every job (owner, 2026-11-15).
-  { kind: "tab", view: "labor" },
   // Tools on the rail too (owner, 2026-10-29), as on the phone bar.
   { kind: "tab", view: "tools" },
   // Roadmap on the office rail (owner, 2026-11-17). App Feedback already has

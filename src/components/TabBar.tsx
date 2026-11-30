@@ -71,7 +71,7 @@ const IconBase = ({ children }: { children: React.ReactNode }) => (
   </svg>
 );
 
-/** A house — the Jobs page. */
+/** A house — Jobs (the rail entry and the Jobs page). */
 const HomeIcon = () => (
   <IconBase>
     <path d="M3 10.5 12 3l9 7.5" />
@@ -284,7 +284,7 @@ const ICONS: Record<string, () => React.ReactNode> = {
   incoming: InboxIcon,
   office: ComputerIcon,
   mywork: BriefcaseIcon,
-  clients: HalfHouseIcon,
+  clients: HomeIcon,
   people: BadgeIcon,
   employees: UserIcon,
   search: SearchIcon,

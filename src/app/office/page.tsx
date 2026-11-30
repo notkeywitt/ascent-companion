@@ -30,14 +30,18 @@ import { listVehicles } from "@/lib/vehicles";
 import { AscentDetails } from "./AscentDetails";
 import { Vehicles } from "./Vehicles";
 import { OfficeImages } from "./OfficeImages";
-import { MobileSection, OfficeSections } from "./MobileSection";
-import { OfficeFeeds } from "./OfficeFeeds";
+import { auth } from "@/auth";
+import { FindingsInbox } from "@/components/FindingsInbox";
+import { NoticesAdmin } from "@/components/NoticesAdmin";
+import { HubTemplate } from "@/components/templates";
+import { readHubLayout } from "@/lib/homeLayoutStore";
 import { CoiDot } from "@/components/CoiDot";
 
 /**
  * The Office dashboard — the "Office" overhead job in JobTread (job 007), read
  * live: its open to-dos, the billing month's bills on Office and Shop, its Files
- * tab as a folder browser. The other office pages are in the header menu.
+ * tab as a folder browser. Drawn by HubTemplate: the Menu card links the other
+ * Office pages, and each person arranges the cards (Arrange cards).
  *
  * Server component. The open folder is the `?folder=` param, so moving through
  * folders is plain navigation. Each JobTread read streams in its own <Suspense>.
@@ -51,6 +55,9 @@ import { CoiDot } from "@/components/CoiDot";
  */
 const DOCS_FOLDER = "Documents";
 
+/** The Office hub's menu. Written as routes so the Page Map's scan sees them. */
+const OFFICE_MENU = ["/renewals", "/roadmap", "/weekly-summary", "/sops", "/handbook"];
+
 export default async function OfficePage({
   searchParams,
 }: {
@@ -63,47 +70,69 @@ export default async function OfficePage({
   const { billingYear, billingMonthNum } = await currentBillingPeriod();
   const ym = `${billingYear}-${String(billingMonthNum).padStart(2, "0")}`;
 
-  return (
-    <main className="w-full max-w-[1600px] px-4 pad:px-7 pb-24 pt-6">
-      <PageHeader title="Office Dashboard" />
-
-      {!hasGrant() ? (
+  if (!hasGrant()) {
+    return (
+      <main className="w-full max-w-[1600px] px-4 pad:px-7 pb-24 pt-6">
+        <PageHeader title="Office Dashboard" />
         <Banner tone="error">JT_GRANT_KEY is not set. Add it to .env.local and restart.</Banner>
-      ) : (
-        <>
-          {/* Desktop: warnings | notices | details and bills | files. Phones stack. */}
-          <OfficeSections>
-            <OfficeFeeds />
+      </main>
+    );
+  }
 
-            <div className="contents min-w-0 lg:block">
-              <MobileSection id="details" title="Ascent Details">
-                <Suspense fallback={<Loading label="Loading details…" />}>
-                  <AscentDetailsSection />
-                </Suspense>
-              </MobileSection>
-
-              <MobileSection id="vehicles" title="Vehicles">
-                <Suspense fallback={<Loading label="Loading vehicles…" />}>
-                  <VehiclesSection />
-                </Suspense>
-              </MobileSection>
-
-              <MobileSection id="bills" title={`${monthLabel(ym)} bills`}>
-                <Suspense fallback={<Loading label="Loading bills…" />}>
-                  <Bills year={billingYear} month={billingMonthNum} />
-                </Suspense>
-              </MobileSection>
-            </div>
-
-            <MobileSection id="files" title="Files" trailing={<JtLink href={`${jobUrl}/files`} />} className="mb-6 lg:mb-0">
-              <Suspense key={folder} fallback={<Loading label="Loading files…" />}>
-                <Files folder={folder} />
-              </Suspense>
-            </MobileSection>
-          </OfficeSections>
-        </>
-      )}
-    </main>
+  const email = (await auth())?.user?.email ?? "";
+  return (
+    <HubTemplate
+      hub="office"
+      title="Office Dashboard"
+      menu={OFFICE_MENU}
+      saved={await readHubLayout("office", email)}
+      cards={[
+        { id: "attention", title: "Needs attention", col: 0, view: "attention", children: <FindingsInbox /> },
+        { id: "notices", title: "Notices", col: 1, view: "notices", children: <NoticesAdmin /> },
+        {
+          id: "details",
+          title: "Ascent Details",
+          col: 2,
+          children: (
+            <Suspense fallback={<Loading label="Loading details…" />}>
+              <AscentDetailsSection />
+            </Suspense>
+          ),
+        },
+        {
+          id: "vehicles",
+          title: "Vehicles",
+          col: 2,
+          children: (
+            <Suspense fallback={<Loading label="Loading vehicles…" />}>
+              <VehiclesSection />
+            </Suspense>
+          ),
+        },
+        {
+          id: "bills",
+          title: `${monthLabel(ym)} bills`,
+          label: "This month's bills",
+          col: 2,
+          children: (
+            <Suspense fallback={<Loading label="Loading bills…" />}>
+              <Bills year={billingYear} month={billingMonthNum} />
+            </Suspense>
+          ),
+        },
+        {
+          id: "files",
+          title: "Files",
+          col: 3,
+          trailing: <JtLink href={`${jobUrl}/files`} />,
+          children: (
+            <Suspense key={folder} fallback={<Loading label="Loading files…" />}>
+              <Files folder={folder} />
+            </Suspense>
+          ),
+        },
+      ]}
+    />
   );
 }
 

@@ -4,7 +4,8 @@
  * THE PAGE TEMPLATES (pilot, 2026-11-29). Five strict layouts every page picks
  * one of, so header, width, spacing and states stop varying page by page:
  *
- *   HubTemplate          a workspace's landing page: KPI strip + link-card grid
+ *   HubTemplate          a workspace's landing page: Menu card top left, then
+ *                        cards each person arranges (the Office Dashboard)
  *   QueuePageTemplate    a list to triage: back link, toolbar, list, states
  *   ListDetailTemplate   the main page type: a list on the left, the open record
  *                        beside it (a full screen with a Back link on a phone)
@@ -17,19 +18,32 @@
  */
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
+import { useAccess } from "@/components/AccessProvider";
 import { BackLink } from "@/components/BackLink";
+import { ReorderArrows } from "@/components/ReorderArrows";
+import { Sheet } from "@/components/Sheet";
+import { toast } from "@/components/Toast";
 import {
   Banner,
   Card,
   CardSkeletonList,
-  CountBadge,
   EmptyState,
+  IconButton,
+  ListCard,
+  ListRow,
   PageHeader,
   SectionHeading,
+  Segmented,
   SplitView,
+  Toggle,
 } from "@/components/ui";
+import { moveInColumn, moveToColumn, normalizeHubLayout, type HubLayout } from "@/lib/hubLayout";
+import { BILLS_TABS, EXTRA_LINKS, JOB_PAGES, WORKSPACES } from "@/lib/workspaces";
+
+/** Every page a hub menu can link to, with its name, line and gate. */
+const MENU_TABS = [...WORKSPACES.flatMap((w) => w.tabs), ...JOB_PAGES, ...BILLS_TABS, ...EXTRA_LINKS];
 
 /* ------------------------------------------------------------------ shared */
 
@@ -137,67 +151,175 @@ export function KpiStrip({ items }: { items: Kpi[] }) {
 /* ---------------------------------------------------------------- the hub */
 
 export interface HubCard {
-  href: string;
-  title: string;
-  /** One line, cut with an ellipsis. */
-  desc: string;
-  /** Optional mark; a monogram of the title draws when left off. */
-  icon?: ReactNode;
-  /** A live count of waiting items; 0 or undefined draws nothing. */
-  badge?: number;
+  /** Short, lowercase; it is what a saved arrangement names. */
+  id: string;
+  title: ReactNode;
+  /** The name in the Arrange list, when `title` is not plain text. */
+  label?: string;
+  /** The column it sits in until the person moves it, from 0. */
+  col: number;
+  /** Shown only to someone who holds this view. */
+  view?: string;
+  /** Beside the heading (a JobTread link, a count). */
+  trailing?: ReactNode;
+  /** The card draws its own frame and heading. */
+  bare?: boolean;
+  children: ReactNode;
 }
 
-export interface HubSection {
-  title: string;
-  cards: HubCard[];
-}
+const XL_COLS: Record<number, string> = { 3: "xl:grid-cols-3", 4: "xl:grid-cols-4" };
 
-function HubLink({ card }: { card: HubCard }) {
+/**
+ * A workspace's landing page, the Office Dashboard's shape (owner, 2026-11-29):
+ * a Menu card at the top left with links to the hub's pages, then cards of the
+ * hub's information that each person arranges for themselves (Arrange cards:
+ * show or hide, column, order; saved per account by POST /api/home/hub-layout).
+ *
+ * `menu` is the hub's links, written as routes in the page so the Page Map's
+ * scan sees them: the menu and the Page Map always match. A link shows only
+ * to someone who holds its page. `saved` is the person's arrangement, read on
+ * the server by `readHubLayout`.
+ *
+ * Phones stack the menu, then the cards column by column; each card folds.
+ */
+export function HubTemplate({
+  hub,
+  menu,
+  cards,
+  saved,
+  columns = 4,
+  ...header
+}: HeaderProps & { hub: string; menu: string[]; cards: HubCard[]; saved?: unknown; columns?: number }) {
+  const { can } = useAccess();
+  const [layout, setLayout] = useState(() =>
+    normalizeHubLayout(
+      saved,
+      Array.from({ length: columns }, (_, i) => cards.filter((c) => c.col === i).map((c) => c.id)),
+    ),
+  );
+  const [arranging, setArranging] = useState(false);
+  const byId = new Map(cards.filter((c) => !c.view || can(c.view)).map((c) => [c.id, c]));
+  const links = menu
+    .map((h) => MENU_TABS.find((t) => t.href === h))
+    .filter((t) => t !== undefined)
+    .filter((t) => can(t.view));
+
+  async function save(next: HubLayout) {
+    const prev = layout;
+    setLayout(next);
+    const r = await fetch("/api/home/hub-layout", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ hub, layout: next }),
+    }).catch(() => null);
+    if (!r?.ok) {
+      setLayout(prev);
+      toast("Could not save the layout", { tone: "error" });
+    }
+  }
+
   return (
-    <Link
-      href={card.href}
-      className="flex h-full min-h-[84px] items-center gap-3 rounded-card border border-line bg-white p-4 transition hover:border-neutral-400 dark:bg-ink-raised"
-    >
-      <span
-        aria-hidden
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-accent/15 text-sm font-bold text-accent dark:text-accent-soft"
-      >
-        {card.icon ?? card.title.slice(0, 1)}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{card.title}</span>
-        <span className="block truncate text-sm text-neutral-500">{card.desc}</span>
-      </span>
-      {card.badge ? <CountBadge n={card.badge} /> : null}
-    </Link>
+    <main className="w-full max-w-[1600px] space-y-5 px-4 pb-24 pt-6 pad:px-7">
+      <Header
+        {...header}
+        action={
+          <span className="flex items-center gap-2">
+            {header.action}
+            <IconButton label="Arrange cards" onClick={() => setArranging(true)} className="border border-line">
+              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+                <circle cx="16" cy="7" r="2" />
+                <circle cx="10" cy="17" r="2" />
+              </svg>
+            </IconButton>
+          </span>
+        }
+      />
+      <div className={`flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 ${XL_COLS[columns] ?? ""}`}>
+        {layout.cols.map((col, i) => (
+          <div key={i} className="contents min-w-0 lg:block lg:space-y-6">
+            {i === 0 && links.length > 0 && (
+              <section className="min-w-0">
+                <SectionHeading>Menu</SectionHeading>
+                <ListCard>
+                  {links.map((t) => (
+                    <ListRow key={t.href} href={t.href} label={t.label} desc={t.desc} />
+                  ))}
+                </ListCard>
+              </section>
+            )}
+            {col
+              .filter((id) => byId.has(id) && !layout.hidden.includes(id))
+              .map((id) => (
+                <HubCardSection key={id} card={byId.get(id)!} />
+              ))}
+          </div>
+        ))}
+      </div>
+      <Sheet open={arranging} onClose={() => setArranging(false)} title="Arrange cards">
+        <p className="mb-3 text-[12px] text-neutral-500">
+          Saved for your account. The Menu stays at the top left. A phone shows the cards one under another, column by
+          column.
+        </p>
+        <ul className="divide-y divide-line-soft">
+          {layout.cols.flatMap((col, ci) =>
+            col
+              .filter((id) => byId.has(id))
+              .map((id, i, shown) => {
+                const c = byId.get(id)!;
+                return (
+                  <li key={id} className="flex flex-wrap items-center gap-2 py-2">
+                    <Toggle
+                      checked={!layout.hidden.includes(id)}
+                      onChange={(on) =>
+                        void save({
+                          ...layout,
+                          hidden: on ? layout.hidden.filter((x) => x !== id) : [...layout.hidden, id],
+                        })
+                      }
+                      label={c.label ?? c.title}
+                      className="min-w-0 flex-1"
+                    />
+                    {columns > 1 && (
+                      <Segmented
+                        label="Column"
+                        value={String(ci)}
+                        onChange={(v) => void save(moveToColumn(layout, id, Number(v)))}
+                        options={layout.cols.map((_, n) => ({ value: String(n), label: String(n + 1) }))}
+                      />
+                    )}
+                    <ReorderArrows
+                      first={i === 0}
+                      last={i === shown.length - 1}
+                      onUp={() => void save(moveInColumn(layout, id, -1))}
+                      onDown={() => void save(moveInColumn(layout, id, 1))}
+                    />
+                  </li>
+                );
+              }),
+          )}
+        </ul>
+      </Sheet>
+    </main>
   );
 }
 
-/** A workspace's landing page. One column on a phone, two from `sm`, three from `lg`. */
-export function HubTemplate({
-  kpis = [],
-  sections,
-  ...header
-}: HeaderProps & { kpis?: Kpi[]; sections: HubSection[] }) {
+/** One hub card: a heading that folds the card on a phone, then its body. */
+function HubCardSection({ card }: { card: HubCard }) {
+  const [open, setOpen] = useState(true);
+  if (card.bare) return <section className="min-w-0">{card.children}</section>;
   return (
-    <Shell width="read">
-      <Header {...header} />
-      <KpiStrip items={kpis} />
-      {sections
-        .filter((s) => s.cards.length > 0)
-        .map((s) => (
-          <section key={s.title} className="space-y-2">
-            <SectionHeading>{s.title}</SectionHeading>
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {s.cards.map((c) => (
-                <li key={c.href}>
-                  <HubLink card={c} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-    </Shell>
+    <section className="min-w-0">
+      <div className="lg:hidden">
+        <SectionHeading trailing={card.trailing} open={open} onToggle={() => setOpen((o) => !o)}>
+          {card.title}
+        </SectionHeading>
+      </div>
+      <div className="hidden lg:block">
+        <SectionHeading trailing={card.trailing}>{card.title}</SectionHeading>
+      </div>
+      <div className={open ? "" : "hidden lg:block"}>{card.children}</div>
+    </section>
   );
 }
 
