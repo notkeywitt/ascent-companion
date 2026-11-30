@@ -1677,12 +1677,17 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     // normal case, on most rows) shouted as loudly as "needs review", none of
     // them meant anything at scrolling speed. A chip is spent below only on the
     // exceptions.
-    const meta: string[] = [];
+    const meta: React.ReactNode[] = [];
     if (b.status === "draft") meta.push("draft");
     else meta.push(b.invoiced ? "invoiced" : "uninvoiced");
     if (billPaidState(b) === "paid") meta.push("paid");
     else if (billPaidState(b) === "partial") meta.push("part paid");
-    if (b.reviewed) meta.push("✓ reviewed");
+    if (b.reviewed)
+      meta.push(
+        <span key="reviewed" className="font-semibold text-sky-700 dark:text-sky-300">
+          ✓ reviewed
+        </span>,
+      );
     else if (b.saved) meta.push("✓ saved");
 
     return (
