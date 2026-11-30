@@ -220,6 +220,31 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   // No month figures without Tracking Sheets: "" asks for none.
   const { jobs: monthJobs } = useMonthJobs(seesMoney ? ym : "", monthRefresh);
 
+  // Jobs whose every bill this month is marked Reviewed (Sunset's included, as
+  // are invoiced ones). A job with no bills gets no mark.
+  const [allReviewed, setAllReviewed] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!seesMoney || !ym) return;
+    let alive = true;
+    const [y, m] = ym.split("-");
+    fetch(`/api/trackingsheet/all-bills?year=${y}&month=${Number(m)}&includeInvoiced=1`)
+      .then((r) => r.json())
+      .then((d: { bills?: { jobId: string; reviewed?: boolean }[] }) => {
+        if (!alive || !d.bills) return;
+        const open = new Set<string>();
+        const seen = new Set<string>();
+        for (const b of d.bills) {
+          seen.add(b.jobId);
+          if (!b.reviewed) open.add(b.jobId);
+        }
+        setAllReviewed(new Set([...seen].filter((id) => !open.has(id))));
+      })
+      .catch(() => alive && setAllReviewed(new Set()));
+    return () => {
+      alive = false;
+    };
+  }, [seesMoney, ym, monthRefresh]);
+
   // Each client job's month: bills and labor, sales tax and warranty out.
   const ranked = useMemo(
     () =>
@@ -552,6 +577,16 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                             className={`flex w-full items-center gap-2 rounded-inner px-2 py-1 text-left text-[13px] hover:bg-line-soft ${j.id === selectedId ? "bg-accent/10 font-semibold shadow-[inset_3px_0_0_rgb(var(--accent))]" : j.id === hoverId ? "bg-line-soft" : ""}`}
                           >
                             <span className="min-w-0 flex-1 truncate">{jobLabel(j)}</span>
+                            {seesMoney && allReviewed.has(j.id) && (
+                              <span
+                                role="img"
+                                aria-label="All of this month's bills are reviewed"
+                                title="All of this month's bills are reviewed"
+                                className="shrink-0 text-[12px] font-bold text-sky-700 dark:text-sky-300"
+                              >
+                                ✓
+                              </span>
+                            )}
                             {seesMoney && (
                               <span className="shrink-0 text-[12px] font-normal tabular-nums text-neutral-500 dark:text-neutral-400">
                                 {r && r.bills + r.labor > 0 ? money0(r.bills + r.labor) : "—"}
