@@ -194,27 +194,53 @@ export async function POST(req: NextRequest) {
   // Who may ask, and what they may see, is the AscentBot page's list (botUsers.ts).
   // A failed read refuses: an unknown asker must never get the full tool set.
   const access = await quietly("reading the asker's access", getBotAccess(ask.email), null);
-  if (!access) return reply(NOT_ALLOWED);
-  if (!hasGrant()) return reply("I can't reach JobTread right now (JT_GRANT_KEY is not set).");
+
+  // Every ask is logged for the AscentBot page. The ones answered below by the
+  // AI save their own question (after the history is read); every other path
+  // saves it here, so a refusal or a slash command still shows up.
+  const typed = ask.kind === "command" ? `/${ask.commandId}${ask.arg ? ` ${ask.arg}` : ""}` : ask.text;
+  const logAsk = (jobId = "") =>
+    quietly("saving the question", saveTurn({ space: ask.space, thread: ask.thread, jobId, kind: "question", author: ask.name, text: typed }), undefined);
+  const refuse = async (text: string) => {
+    await logAsk();
+    return reply(text);
+  };
+
+  if (!access) return refuse(NOT_ALLOWED);
+  if (!hasGrant()) return refuse("I can't reach JobTread right now (JT_GRANT_KEY is not set).");
 
   try {
     const cfg = getPaveConfig();
     const linked = await quietly<SpaceJob | null>("reading the space's job", getSpaceJob(ask.space), null);
     if (ask.kind === "command") {
       // Every slash command answers in dollars.
+      await logAsk(linked?.jobId);
       if (!access.areas.includes("financials")) return reply("Those commands show money, and your access doesn't include financials. The office can help.");
       return reply(await runCommand(cfg, ask.commandId, ask.arg, linked));
     }
 
-    if (/^(help|\?)$/i.test(ask.text)) return reply(helpText());
+    if (/^(help|\?)$/i.test(ask.text)) {
+      await logAsk(linked?.jobId);
+      return reply(helpText());
+    }
     const star = goldStar(ask.text);
-    if (star) return reply(star);
+    if (star) {
+      await logAsk(linked?.jobId);
+      return reply(star);
+    }
     if (isStartOver(ask.text)) {
+      await logAsk(linked?.jobId);
       await quietly("starting over", startOver(ask.space, ask.thread, linked?.jobId ?? "", ask.name), undefined);
       return reply(START_OVER_REPLY);
     }
-    if (!process.env.ANTHROPIC_API_KEY) return reply("AI answers are off for now. Ask the office.");
-    if (await overMonthlyCap()) return reply("This month's AI budget for chat is used up. Ask the office.");
+    if (!process.env.ANTHROPIC_API_KEY) {
+      await logAsk(linked?.jobId);
+      return reply("AI answers are off for now. Ask the office.");
+    }
+    if (await overMonthlyCap()) {
+      await logAsk(linked?.jobId);
+      return reply("This month's AI budget for chat is used up. Ask the office.");
+    }
 
     // Read while the request is live: Google sign-ins below and the later answer use it.
     const oidc = vercelOidcToken(req.headers);
