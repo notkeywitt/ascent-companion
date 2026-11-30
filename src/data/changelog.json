@@ -1,5 +1,23 @@
 [
  {
+  "sha": "11203084",
+  "date": "2026-11-30T11:17:26-08:00",
+  "title": "customer and job name in the pinned jobs hub ribbon",
+  "plain": "The Jobs hub ribbon now shows the picked job's customer and job name under the date, so it stays in view as you scroll."
+ },
+ {
+  "sha": "ce2f282b",
+  "date": "2026-11-30T11:11:57-08:00",
+  "title": "reviewed mark on the bill list is blue",
+  "plain": "The ✓ reviewed mark on a job's bill list is now blue so reviewed bills stand out."
+ },
+ {
+  "sha": "de809e8e",
+  "date": "2026-11-30T11:09:16-08:00",
+  "title": "opening a bill no longer scrolls the page",
+  "plain": "Opening a bill on a job's tracking sheet no longer jumps the page to the top; the bill panel opens right where you are."
+ },
+ {
   "sha": "eec318ab",
   "date": "2026-11-30T16:03:22Z",
   "title": "shop supplies tab on tools and office supplies card on the office dashboard",
