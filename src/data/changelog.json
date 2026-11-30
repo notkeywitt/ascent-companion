@@ -1,5 +1,11 @@
 [
  {
+  "sha": "350aea1f",
+  "date": "2026-11-29T18:23:16-08:00",
+  "title": "page map groups pages by side menu and phone menu",
+  "plain": "The Page Map now groups pages the way people reach them: by each side-menu item on a computer, or by the bottom bar and menu on a phone, for whichever role you pick."
+ },
+ {
   "sha": "2727aba0",
   "date": "2026-11-29T17:41:43-08:00",
   "title": "stage 7 requisitions table, copy and check behind a flag",
