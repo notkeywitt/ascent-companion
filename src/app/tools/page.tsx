@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { LopezMap } from "@/components/LopezMap";
 import { ToolsTabs, toolsTitle } from "@/components/ToolsTabs";
-import { Banner, Button, Checkbox, Dialog, Label, Loading, PageHeader, inputCls, Select } from "@/components/ui";
+import { ListDetailTemplate } from "@/components/templates";
+import { Banner, Button, Card, Checkbox, Dialog, Label, Loading, SectionHeading, inputCls, Select } from "@/components/ui";
 import type { MapJob } from "@/lib/lopezMap";
 import { ToolLinks, putTrailer } from "./ToolLinks";
 import { BatchCard } from "./BatchCard";
@@ -1057,14 +1058,11 @@ export default function ToolsPage() {
   }
 
   return (
-    <main className="w-full max-w-4xl px-4 pad:px-7 pb-24 pt-6 xl:max-w-none">
-      {/* Desktop: the page in a left column, the Lopez map filling the right. */}
-      <div className="xl:grid xl:grid-cols-[minmax(0,46rem)_minmax(0,1fr)] xl:gap-8">
-      <div className="min-w-0">
-      <ToolsTabs current="tools" />
-      <PageHeader
+    <>
+      <ListDetailTemplate
+        tabs={<ToolsTabs current="tools" />}
         title={toolsTitle("tools")}
-        actions={
+        action={
           <>
             <Button
               variant="secondary"
@@ -1087,11 +1085,37 @@ export default function ToolsPage() {
             </Button>
           </>
         }
-        className="!mb-3"
-      />
+        loading={loading}
+        error={loadErr || undefined}
+        notices={
+          <>
+      {batchOpen && (
+        <BatchAdd
+          knownIds={knownIds}
+          sites={projects}
+          onClose={(n) => {
+            setBatchOpen(false);
+            setBatchKey((k) => k + 1);
+            if (n) setBatchDone(`${n} tool${n === 1 ? "" : "s"} captured.${crew ? "" : " Claude fills in the details later."}`);
+          }}
+        />
+      )}
+      {batchDone && (
+        <Banner tone="success" className="mb-4">
+          {batchDone}
+        </Banner>
+      )}
+      {!crew && <BatchCard reloadKey={batchKey} />}
 
-      {/* Controls */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {scanErr && (
+        <Banner tone="warning" className="mb-4">
+          {scanErr}
+        </Banner>
+      )}
+          </>
+        }
+        toolbar={
+          <div className="flex flex-wrap items-center gap-2">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -1123,38 +1147,200 @@ export default function ToolsPage() {
             </option>
           ))}
         </Select>
-      </div>
+          </div>
+        }
+        onClose={closeEdit}
+        backLabel="Back to the tools"
+        detailEmptyBare
+        detailEmpty={
+          !loading && !loadErr ? (
+        <aside className="sticky top-4 hidden h-[calc(100dvh-6rem)] flex-col lg:flex [&_figure]:min-h-0 [&_figure]:flex-1 [&_svg]:min-h-0 [&_svg]:flex-1">
+          <LopezMap
+            jobs={mapSites.sites}
+            selectedId={jobFilter}
+            onSelect={(id) => setJobFilter((cur) => (cur === id ? "All" : id))}
+            legend={false}
+            pad={6}
+            color="var(--viz-1)"
+            label="Map of Lopez Island with tool locations"
+          />
+          {mapSites.unassigned > 0 && (
+            <p className="mt-1 text-xs text-neutral-500">
+              {mapSites.unassigned} unassigned {mapSites.unassigned === 1 ? "tool" : "tools"}
+            </p>
+          )}
+        </aside>
+          ) : null
+        }
+        detail={
+          editing && form ? (
+            <Card className="space-y-4">
+              <SectionHeading>{editing.name || editing.id}</SectionHeading>
+              <p className="-mt-2 text-xs text-neutral-500">ID: {editing.id}</p>
 
-      {batchOpen && (
-        <BatchAdd
-          knownIds={knownIds}
-          sites={projects}
-          onClose={(n) => {
-            setBatchOpen(false);
-            setBatchKey((k) => k + 1);
-            if (n) setBatchDone(`${n} tool${n === 1 ? "" : "s"} captured.${crew ? "" : " Claude fills in the details later."}`);
-          }}
-        />
-      )}
-      {batchDone && (
-        <Banner tone="success" className="mb-4">
-          {batchDone}
-        </Banner>
-      )}
-      {!crew && <BatchCard reloadKey={batchKey} />}
+            <div className="mb-4">
+              <ToolIdField
+                id="edit-tool-id"
+                value={form.id}
+                onChange={(v) => setForm({ ...form, id: v })}
+                scanning={idScan === "edit"}
+                onScanStart={() => {
+                  setIdScanMsg("");
+                  setIdScan("edit");
+                }}
+                onScanCancel={() => setIdScan(null)}
+                onDetect={onIdScanned}
+                onScanError={(m) => {
+                  setIdScan(null);
+                  setIdScanMsg(m);
+                }}
+                msg={idScanMsg}
+              />
+              {form.id.trim() && form.id.trim() !== editing.id && (
+                <p className="mt-1 text-xs text-warn">
+                  Saving changes this tool&apos;s ID to “{form.id.trim()}”. The old sticker ({editing.id})
+                  stops finding it.
+                </p>
+              )}
+            </div>
 
-      {loadErr && (
-        <Banner tone="error" className="mb-4">
-          {loadErr}
-        </Banner>
-      )}
-      {scanErr && (
-        <Banner tone="warning" className="mb-4">
-          {scanErr}
-        </Banner>
-      )}
-      {loading && <Loading label="Loading tools…" />}
+            {/* Photo */}
+            <div className="mb-4 flex items-center gap-3">
+              <ToolPhoto
+                url={newPhoto || form.photoUrl}
+                width={240}
+                className="h-20 w-20 shrink-0 rounded-control border border-line"
+              />
+              <div>
+                <PhotoPicker hasPhoto={!!newPhoto} onPick={onPickPhoto} />
+                {newPhoto && (
+                  <p className="mt-1 text-xs text-neutral-500">New photo ready — saves on “Save”.</p>
+                )}
+              </div>
+            </div>
 
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {TEXT_FIELDS.map((f) =>
+                f.key === "serial" ? (
+                  <div key={f.key}>
+                    <Label>{f.label}</Label>
+                    <div className="flex gap-2">
+                      <input
+                        value={form.serial}
+                        onChange={(ev) => setForm({ ...form, serial: ev.target.value })}
+                        className={inputCls + " flex-1"}
+                      />
+                      <input
+                        ref={serialFileRef}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={onScanSerial}
+                        className="hidden"
+                      />
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => serialFileRef.current?.click()}
+                        disabled={serialOcrBusy}
+                        title="Scan the serial number with the camera"
+                      >
+                        {serialOcrBusy ? "Reading…" : "Scan"}
+                      </Button>
+                    </div>
+                    {serialOcrMsg && <p className="mt-1 text-xs text-neutral-500">{serialOcrMsg}</p>}
+                  </div>
+                ) : f.key === "condition" || f.key === "toolGroup" ? (
+                  <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
+                    <Label>{f.label}</Label>
+                    <OptionSelect
+                      value={form[f.key]}
+                      options={f.key === "condition" ? conditionOpts : toolGroupOpts}
+                      onChange={(v) => setForm({ ...form, [f.key]: v })}
+                    />
+                  </div>
+                ) : (
+                  <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
+                    <Label>{f.label}</Label>
+                    <input
+                      value={form[f.key]}
+                      onChange={(ev) => setForm({ ...form, [f.key]: ev.target.value })}
+                      className={inputCls}
+                    />
+                  </div>
+                ),
+              )}
+              <div className="sm:col-span-2">
+                <Label>Location (job site)</Label>
+                <Select
+                  value={form.location}
+                  onChange={(ev) => setForm({ ...form, location: ev.target.value })}
+                >
+                  <option value="">— Unassigned —</option>
+                  {/* Keep the current value selectable even if not in the project list. */}
+                  {form.location && !projects.some((p) => p.id === form.location) && (
+                    <option value={form.location}>{editing.locationLabel || form.location}</option>
+                  )}
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+
+            {saveErr && (
+              <Banner tone="error" className="mt-3">
+                {saveErr}
+              </Banner>
+            )}
+
+            <ToolLinks
+              tool={editing}
+              tools={tools}
+              loads={loads}
+              onLoadsChange={setLoads}
+              onMoved={(id, location, locationLabel) => {
+                setTools((all) => all.map((t) => (t.id === id ? { ...t, location, locationLabel } : t)));
+                if (id === editing.id) {
+                  setEditing({ ...editing, location, locationLabel });
+                  setForm({ ...form, location });
+                }
+              }}
+            />
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+            
+              {canDelete && (
+                <Button variant="danger" className="mr-auto" onClick={deleteTool} disabled={saving}>
+                  Delete
+                </Button>
+              )}
+              {!crew && (
+                <Button
+                  variant="secondary"
+                  disabled={saving || askBusy}
+                  title="Claude reads this tool's photo and fills in what is missing"
+                  onClick={() => {
+                    const id = editing.id;
+                    closeEdit();
+                    void askClaude([id]);
+                  }}
+                >
+                  Ask Claude
+                </Button>
+              )}
+              <Button variant="secondary" onClick={closeEdit} disabled={saving}>
+                Cancel
+              </Button>
+              <Button onClick={save} disabled={saving}>
+                {saving ? "Saving…" : "Save"}
+              </Button>
+              </div>
+            </Card>
+          ) : null
+        }
+      >
       {!loading && !loadErr && (
         <>
           <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500">
@@ -1238,7 +1424,8 @@ export default function ToolsPage() {
                       }}
                       className={
                         "flex min-h-[3.5rem] cursor-pointer items-center gap-3 px-3 py-2.5 transition hover:bg-neutral-50 active:bg-neutral-100 dark:hover:bg-white/5 dark:active:bg-white/10 " +
-                        (i > 0 ? "border-t border-line-soft/70" : "")
+                        (i > 0 ? "border-t border-line-soft/70 " : "") +
+                        (editing?.id === t.id ? "bg-neutral-100 dark:bg-white/10" : "")
                       }
                     >
                       {picking && (
@@ -1279,30 +1466,7 @@ export default function ToolsPage() {
           </div>
         </>
       )}
-      </div>
-
-      {/* Desktop only: the Lopez map of where the tools are, on the page
-          background. A dot picks that job site in the filter; picking it
-          again clears it. */}
-      {!loading && !loadErr && (
-        <aside className="sticky top-4 hidden h-[calc(100dvh-6rem)] flex-col xl:flex [&_figure]:min-h-0 [&_figure]:flex-1 [&_svg]:min-h-0 [&_svg]:flex-1">
-          <LopezMap
-            jobs={mapSites.sites}
-            selectedId={jobFilter}
-            onSelect={(id) => setJobFilter((cur) => (cur === id ? "All" : id))}
-            legend={false}
-            pad={6}
-            color="var(--viz-1)"
-            label="Map of Lopez Island with tool locations"
-          />
-          {mapSites.unassigned > 0 && (
-            <p className="mt-1 text-xs text-neutral-500">
-              {mapSites.unassigned} unassigned {mapSites.unassigned === 1 ? "tool" : "tools"}
-            </p>
-          )}
-        </aside>
-      )}
-      </div>
+      </ListDetailTemplate>
 
       {/* Scan camera overlay */}
       {scanning && (
@@ -1615,178 +1779,6 @@ export default function ToolsPage() {
         </Dialog>
       )}
 
-      {/* Edit modal */}
-      {editing && form && (
-        <Dialog
-          onClose={closeEdit}
-          busy={saving}
-          label={`Edit ${editing.name || editing.id}`}
-          title={editing.name || editing.id}
-          description={`ID: ${editing.id}`}
-          footer={
-            <>
-              {canDelete && (
-                <Button variant="danger" className="mr-auto" onClick={deleteTool} disabled={saving}>
-                  Delete
-                </Button>
-              )}
-              {!crew && (
-                <Button
-                  variant="secondary"
-                  disabled={saving || askBusy}
-                  title="Claude reads this tool's photo and fills in what is missing"
-                  onClick={() => {
-                    const id = editing.id;
-                    closeEdit();
-                    void askClaude([id]);
-                  }}
-                >
-                  Ask Claude
-                </Button>
-              )}
-              <Button variant="secondary" onClick={closeEdit} disabled={saving}>
-                Cancel
-              </Button>
-              <Button onClick={save} disabled={saving}>
-                {saving ? "Saving…" : "Save"}
-              </Button>
-            </>
-          }
-        >
-
-            <div className="mb-4">
-              <ToolIdField
-                id="edit-tool-id"
-                value={form.id}
-                onChange={(v) => setForm({ ...form, id: v })}
-                scanning={idScan === "edit"}
-                onScanStart={() => {
-                  setIdScanMsg("");
-                  setIdScan("edit");
-                }}
-                onScanCancel={() => setIdScan(null)}
-                onDetect={onIdScanned}
-                onScanError={(m) => {
-                  setIdScan(null);
-                  setIdScanMsg(m);
-                }}
-                msg={idScanMsg}
-              />
-              {form.id.trim() && form.id.trim() !== editing.id && (
-                <p className="mt-1 text-xs text-warn">
-                  Saving changes this tool&apos;s ID to “{form.id.trim()}”. The old sticker ({editing.id})
-                  stops finding it.
-                </p>
-              )}
-            </div>
-
-            {/* Photo */}
-            <div className="mb-4 flex items-center gap-3">
-              <ToolPhoto
-                url={newPhoto || form.photoUrl}
-                width={240}
-                className="h-20 w-20 shrink-0 rounded-control border border-line"
-              />
-              <div>
-                <PhotoPicker hasPhoto={!!newPhoto} onPick={onPickPhoto} />
-                {newPhoto && (
-                  <p className="mt-1 text-xs text-neutral-500">New photo ready — saves on “Save”.</p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {TEXT_FIELDS.map((f) =>
-                f.key === "serial" ? (
-                  <div key={f.key}>
-                    <Label>{f.label}</Label>
-                    <div className="flex gap-2">
-                      <input
-                        value={form.serial}
-                        onChange={(ev) => setForm({ ...form, serial: ev.target.value })}
-                        className={inputCls + " flex-1"}
-                      />
-                      <input
-                        ref={serialFileRef}
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={onScanSerial}
-                        className="hidden"
-                      />
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => serialFileRef.current?.click()}
-                        disabled={serialOcrBusy}
-                        title="Scan the serial number with the camera"
-                      >
-                        {serialOcrBusy ? "Reading…" : "Scan"}
-                      </Button>
-                    </div>
-                    {serialOcrMsg && <p className="mt-1 text-xs text-neutral-500">{serialOcrMsg}</p>}
-                  </div>
-                ) : f.key === "condition" || f.key === "toolGroup" ? (
-                  <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
-                    <Label>{f.label}</Label>
-                    <OptionSelect
-                      value={form[f.key]}
-                      options={f.key === "condition" ? conditionOpts : toolGroupOpts}
-                      onChange={(v) => setForm({ ...form, [f.key]: v })}
-                    />
-                  </div>
-                ) : (
-                  <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
-                    <Label>{f.label}</Label>
-                    <input
-                      value={form[f.key]}
-                      onChange={(ev) => setForm({ ...form, [f.key]: ev.target.value })}
-                      className={inputCls}
-                    />
-                  </div>
-                ),
-              )}
-              <div className="sm:col-span-2">
-                <Label>Location (job site)</Label>
-                <Select
-                  value={form.location}
-                  onChange={(ev) => setForm({ ...form, location: ev.target.value })}
-                >
-                  <option value="">— Unassigned —</option>
-                  {/* Keep the current value selectable even if not in the project list. */}
-                  {form.location && !projects.some((p) => p.id === form.location) && (
-                    <option value={form.location}>{editing.locationLabel || form.location}</option>
-                  )}
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-
-            {saveErr && (
-              <Banner tone="error" className="mt-3">
-                {saveErr}
-              </Banner>
-            )}
-
-            <ToolLinks
-              tool={editing}
-              tools={tools}
-              loads={loads}
-              onLoadsChange={setLoads}
-              onMoved={(id, location, locationLabel) => {
-                setTools((all) => all.map((t) => (t.id === id ? { ...t, location, locationLabel } : t)));
-                if (id === editing.id) {
-                  setEditing({ ...editing, location, locationLabel });
-                  setForm({ ...form, location });
-                }
-              }}
-            />
-        </Dialog>
-      )}
-    </main>
+    </>
   );
 }

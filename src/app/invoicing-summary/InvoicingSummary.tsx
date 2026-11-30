@@ -1,6 +1,6 @@
 "use client";
 
-import { InvoicingTabs } from "@/components/InvoicingTabs";
+import { QueuePageTemplate } from "@/components/templates";
 import { PackageEmailButton, PackageEmailNotes, PackageEmailResult, usePackageEmail } from "@/components/PackageEmail";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hubHref } from "@/lib/hubUrl";
@@ -10,12 +10,9 @@ import {
   Card,
   Chip,
   ChipScroller,
-  EmptyState,
   FilterChip,
   Input,
-  Loading,
   MetaLine,
-  PageHeader,
   SectionHeading,
   Select,
   StatementBlock,
@@ -271,19 +268,20 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
   const count = (f: Filter) => included.filter(FILTERS.find((x) => x.key === f)!.test).length;
 
   return (
-    <main className={embedYm ? "w-full" : "w-full px-4 pad:px-7 py-6"}>
-      {!embedYm && <InvoicingTabs ym={ym} />}
-      <PageHeader
-        title="Invoice Status"
-        description={
-          data
-            ? `${data.monthLabel} billing · goes out as ${data.invoiceMonthLabel}`
-            : "Every job billed this month: paid or open, emailed or not."
-        }
-        actions={
-          // Wrapped rather than sized: `inputCls` carries `w-full`, and Tailwind
-          // resolves two width utilities by stylesheet order, so a `w-44` on the
-          // Select itself would silently lose to it.
+    <QueuePageTemplate
+      bare={!!embedYm}
+      back={{ href: "/invoicing", label: "Invoicing" }}
+      title="Invoice Status"
+      action={
+        <button type="button" className={btn("ghost", "md")} disabled={loading} onClick={() => void load(ym, true)}>
+          Refresh figures
+        </button>
+      }
+      toolbar={
+        <>
+          {/* Wrapped rather than sized: `inputCls` carries `w-full`, and Tailwind
+              resolves two width utilities by stylesheet order, so a `w-44` on the
+              Select itself would silently lose to it. */}
           <div className="w-44 max-w-[50vw]">
             <Select
               aria-label="Billing month"
@@ -302,18 +300,29 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
               ))}
             </Select>
           </div>
-        }
-      />
-
-      {error && (
-        <Banner tone="error" className="mb-4">
-          {error}
-        </Banner>
-      )}
-
-      {loading && <Loading label="Reading the month…" />}
-
-      {!loading && data && (
+          {!loading && data && (
+            <ChipScroller>
+              {FILTERS.map((f) => (
+                <FilterChip key={f.key} on={filter === f.key} onClick={() => setFilter(f.key)}>
+                  {f.label}
+                  {f.key !== "all" && <span className="tabular-nums opacity-70">{count(f.key)}</span>}
+                </FilterChip>
+              ))}
+            </ChipScroller>
+          )}
+        </>
+      }
+      loading={loading}
+      error={error}
+      empty={
+        !loading && data && customers.length === 0
+          ? data.jobs.length === 0
+            ? `Nothing was billed in ${monthLabel(data.periodKey)}.`
+            : "No job matches this filter."
+          : null
+      }
+    >
+      {data && (
         <div className="space-y-5">
           {data.warnings.map((w) => (
             <Banner key={w} tone="warning">
@@ -341,23 +350,6 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
                 : `Every job here is invoiced.`)
             }
           />
-
-          <ChipScroller>
-            {FILTERS.map((f) => (
-              <FilterChip key={f.key} on={filter === f.key} onClick={() => setFilter(f.key)}>
-                {f.label}
-                {f.key !== "all" && <span className="tabular-nums opacity-70">{count(f.key)}</span>}
-              </FilterChip>
-            ))}
-          </ChipScroller>
-
-          {customers.length === 0 && (
-            <EmptyState>
-              {data.jobs.length === 0
-                ? `Nothing was billed in ${monthLabel(data.periodKey)}.`
-                : "No job matches this filter."}
-            </EmptyState>
-          )}
 
           {customers.map((cust) => (
             <section key={cust.name} className="space-y-2">
@@ -436,13 +428,10 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
             >
               {jc.batchRunning ? `Checking ${jc.finished} / ${jc.total}…` : "Check all jobs"}
             </button>
-            <button type="button" className={btn("ghost", "md")} onClick={() => void load(ym, true)}>
-              Refresh figures
-            </button>
           </StickyActionBar>
         </div>
       )}
-    </main>
+    </QueuePageTemplate>
   );
 }
 

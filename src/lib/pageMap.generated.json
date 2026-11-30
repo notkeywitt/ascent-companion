@@ -165,6 +165,10 @@
    "file": "src/app/invoice-review/page.tsx"
   },
   {
+   "route": "/invoicing",
+   "file": "src/app/invoicing/page.tsx"
+  },
+  {
    "route": "/invoicing-summary",
    "file": "src/app/invoicing-summary/page.tsx"
   },
@@ -1330,8 +1334,18 @@
   },
   {
    "from": "/invoicing-summary",
+   "to": "/invoicing",
+   "kind": "link"
+  },
+  {
+   "from": "/invoicing",
    "to": "/invoice-review",
-   "kind": "strip"
+   "kind": "link"
+  },
+  {
+   "from": "/invoicing",
+   "to": "/trackingsheet",
+   "kind": "link"
   },
   {
    "from": "/job-board",

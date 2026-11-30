@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
  * returns to the page the user came from; opened cold (a shared link, a new
  * tab) it goes to `href`, which also keeps open-in-new-tab useful.
  */
-export function BackLink({ href, className = "" }: { href: string; className?: string }) {
+export function BackLink({ href, label = "Back", className = "" }: { href: string; label?: string; className?: string }) {
   const router = useRouter();
   return (
     <Link
@@ -21,7 +21,7 @@ export function BackLink({ href, className = "" }: { href: string; className?: s
       }}
       className={`-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 dark:text-accent-soft ${className}`}
     >
-      ‹ Back
+      ‹ {label}
     </Link>
   );
 }
