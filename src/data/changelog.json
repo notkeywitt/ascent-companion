@@ -1,5 +1,11 @@
 [
  {
+  "sha": "eec318ab",
+  "date": "2026-11-30T16:03:22Z",
+  "title": "shop supplies tab on tools and office supplies card on the office dashboard",
+  "plain": "New Shop Supplies tab on Tools and an Office Supplies card on the Office Dashboard: keep a count with plus and minus buttons, see what is running low in Needs attention, and file a requisition for more in one tap."
+ },
+ {
   "sha": "59591173",
   "date": "2026-11-30T06:47:57Z",
   "title": "field home clock and trip buttons, opens on home, no jobtread links on jobs page",
