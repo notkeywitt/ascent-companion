@@ -1,5 +1,11 @@
 [
  {
+  "sha": "2727aba0",
+  "date": "2026-11-29T17:41:43-08:00",
+  "title": "stage 7 requisitions table, copy and check behind a flag",
+  "plain": "Requisitions can now be copied into the app's own database alongside the sheet, as the next step in moving off Google Sheets. Nothing changes on the page yet."
+ },
+ {
   "sha": "7a1b681c",
   "date": "2026-11-29T17:17:45-08:00",
   "title": "page map templates view with batched rollout plan",
