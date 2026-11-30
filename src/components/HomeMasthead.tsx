@@ -63,12 +63,16 @@ export function HomeMasthead({
   month,
   backdrop,
   title,
+  subtitle,
   pinned = false,
 }: {
   notices?: React.ReactNode;
   month?: MastheadMonth;
   backdrop?: React.ReactNode;
   title?: React.ReactNode;
+  /** A line under the date — the Jobs page's picked "Customer - Job", so it
+   *  stays in view in the pinned band as the page scrolls (owner, 2026-11-30). */
+  subtitle?: React.ReactNode;
   pinned?: boolean;
 } = {}) {
   const access = useAccess();
@@ -191,6 +195,11 @@ export function HomeMasthead({
             {title ?? dateLine}
           </h1>
         </div>
+        {subtitle && (
+          <p className="truncate text-[15px] font-semibold leading-tight text-accent pad:text-[17px]">
+            {subtitle}
+          </p>
+        )}
       </div>
 
       {notices && (
