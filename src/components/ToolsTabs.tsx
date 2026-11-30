@@ -6,6 +6,7 @@ import { Tabs } from "@/components/ui";
 const PAGES = [
   { view: "tools", href: "/tools", label: "Tools" },
   { view: "tool-schedule", href: "/tool-schedule", label: "Tool Schedule" },
+  { view: "supplies", href: "/supplies", label: "Shop Supplies" },
   { view: "requisitions", href: "/requisitions", label: "Requisitions" },
 ] as const;
 

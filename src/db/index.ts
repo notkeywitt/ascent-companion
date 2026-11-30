@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1i1s-10ner82";
+export const SCHEMA_FINGERPRINT = "1iha-1uc83n4";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1933,6 +1933,20 @@ async function applySchema() {
       updated_at TEXT NOT NULL,
       PRIMARY KEY (email, feature)
     )`,
+    // Shop and office supplies (src/lib/supplies.ts).
+    `CREATE TABLE IF NOT EXISTS supplies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      area TEXT NOT NULL,
+      name TEXT NOT NULL,
+      unit TEXT NOT NULL DEFAULT '',
+      on_hand REAL NOT NULL DEFAULT 0,
+      reorder_at REAL NOT NULL DEFAULT 0,
+      location TEXT NOT NULL DEFAULT '',
+      requested_at TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT ''
+    )`,
+    `CREATE INDEX IF NOT EXISTS supplies_area ON supplies (area)`,
   ]) {
     await getClient().execute(ddl);
   }

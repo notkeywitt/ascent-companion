@@ -22,6 +22,8 @@ import { recentMonthlyCheckRuns } from "@/lib/invoiceReview/investigations";
 import { reviewWindow } from "@/lib/invoiceReview/schedule";
 import { DEFAULT_SETTINGS as REVIEW_SETTINGS } from "@/lib/invoiceReview/settings";
 import { money } from "@/lib/money";
+import { lowSupplies } from "@/lib/supplies";
+import { lowFinding } from "@/lib/supplyRules";
 import { listTimeProblems } from "@/lib/timeSync";
 
 interface PullSource {
@@ -136,6 +138,11 @@ const PULL: PullSource[] = [
         },
       ];
     },
+  },
+  {
+    // Shop and office supplies at or under their reorder level (src/lib/supplies.ts).
+    source: "supplies",
+    load: async () => (await lowSupplies()).map(lowFinding),
   },
 ];
 

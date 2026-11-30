@@ -496,6 +496,41 @@ export const HELP: HelpSection[] = [
         ],
       },
       {
+        id: "shop-supplies",
+        q: "How do I keep count of shop supplies?",
+        view: "supplies",
+        href: "/supplies",
+        keywords: ["supplies", "shop supplies", "inventory", "stock", "consumables", "running low", "reorder", "count"],
+        steps: [
+          "Open **Shop Supplies**.",
+          "Tap **Add supply** and fill in the **Name**, **On hand**, **Unit**, **Reorder at** and **Where it's kept**.",
+          "Tap **Save**.",
+          "When you take some or put some back, tap **−** or **+** beside it.",
+        ],
+        notes: [
+          "A supply at or under its **Reorder at** count is marked **Low**, or **Out** at zero, and shows in Needs attention for the office.",
+          "Tap **Running low** to see only those.",
+          "Tap a supply's name to change it. A low supply has **Request more**, which files a requisition for the office.",
+          "The mark goes away once the count is back above **Reorder at**.",
+        ],
+      },
+      {
+        id: "office-supplies",
+        q: "How do I keep count of office supplies?",
+        view: "office",
+        href: "/office",
+        keywords: ["office supplies", "paper", "toner", "ink", "stamps", "inventory", "stock", "running low", "reorder"],
+        steps: [
+          "Open the **Office Dashboard** and find the **Office Supplies** card.",
+          "Tap **Add supply** and fill in the **Name**, **On hand**, **Unit**, **Reorder at** and **Where it's kept**.",
+          "Tap **Save**.",
+          "Tap **−** or **+** beside a supply to change its count.",
+        ],
+        notes: [
+          "It works the same way as **Shop Supplies**: a low supply shows in Needs attention, and **Request more** files a requisition.",
+        ],
+      },
+      {
         id: "requisition",
         q: "How do I ask the office to buy something?",
         view: "requisitions",

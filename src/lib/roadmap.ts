@@ -217,8 +217,9 @@ export const FEATURES: RoadmapFeature[] = [
     id: "supplies",
     title: "Supplies on the Tools page",
     cls: "field",
-    what: "A Supplies tab on Tools: name, unit, quantity on hand, reorder level, location, with plus and minus buttons. A supply under its reorder level shows in the warnings inbox and can open a requisition.",
+    what: "A Shop Supplies tab on Tools and an Office Supplies card on the Office Dashboard: name, unit, quantity on hand, reorder level, location, with plus and minus buttons. A supply at or under its reorder level shows in the warnings inbox and can open a requisition.",
     size: "M",
+    built: "2026-11-30",
   },
   {
     id: "invoice-pdf-amount",

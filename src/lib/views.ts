@@ -412,6 +412,9 @@ export const VIEWS: ViewDef[] = [
       "/api/tool-schedule/availability",
     ],
   },
+  // Shop Supplies (2026-11-30): the shop shelf's counts, every role. Office
+  // Supplies is the same list on the Office Dashboard, behind "office".
+  { id: "supplies", label: "Shop Supplies", group: "Field", paths: ["/supplies", "/api/supplies"] },
   { id: "rfis", label: "RFIs", group: "Field", paths: ["/rfis", "/api/rfis"] },
   // Time off — the accrual/balance page. Field employees get the self-service
   // view (own balance + request time off, via /api/time-off/me and POST/GET
@@ -724,6 +727,7 @@ const FIELD_VIEWS: string[] = [
   "employee-time",
   "tools",
   "tool-schedule",
+  "supplies",
   "requisitions",
   "punch-list",
   "time-off",
