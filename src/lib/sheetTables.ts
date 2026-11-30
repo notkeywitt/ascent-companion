@@ -1,11 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 
 import { db, ensureDb } from "@/db";
-import { mileageTrips, tools } from "@/db/schema";
+import { mileageTrips, requisitions, tools } from "@/db/schema";
 import { callAppsScriptOrThrow } from "@/lib/appsScript";
 
 /**
- * STAGE 7 — the Tools and Mileage tabs, copied into the companion DB.
+ * STAGE 7 — the Tools, Mileage and Requisitions tabs, copied into the companion DB.
  * Flip steps: the Stage 7 checklist in ARCHITECTURE_REVIEW.md.
  *
  * The sheet is still the record. Every write still goes to Apps Script first,
@@ -17,6 +17,7 @@ import { callAppsScriptOrThrow } from "@/lib/appsScript";
 const on = (name: string) => String(process.env[name] ?? "").trim().toLowerCase() === "true";
 export const toolsDbWrites = () => on("COMPANION_TOOLS_DB_WRITES");
 export const mileageDbWrites = () => on("COMPANION_MILEAGE_DB_WRITES");
+export const requisitionsDbWrites = () => on("COMPANION_REQUISITIONS_DB_WRITES");
 
 type SheetRow = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -171,4 +172,75 @@ export async function compareMileage(requesterEmail: string) {
     await db.select().from(mileageTrips),
     (x) => `${x.tripId}|${x.clientKey}`,
   );
+}
+
+/** A `listRequisitions` row ({header: value}) → a `requisitions` row. */
+export function reqRow(r: SheetRow, now = new Date().toISOString()) {
+  return {
+    reqId: s(r["ReqID"]),
+    date: s(r["Date"]),
+    requestedBy: s(r["Requested By"]),
+    requesterEmail: s(r["Requester Email"]).toLowerCase(),
+    status: s(r["Status"]),
+    row: JSON.stringify(r),
+    updatedAt: now,
+  };
+}
+
+async function sheetRequisitions(requesterEmail: string) {
+  const r = await callAppsScriptOrThrow<{ isOffice?: boolean; requisitions?: SheetRow[] }>(
+    { action: "listRequisitions", requesterEmail, status: "", job: "" },
+    { timeoutMs: 50_000 },
+  );
+  return { full: !!r.isOffice, rows: (r.requisitions ?? []).map((x) => reqRow(x)).filter((x) => x.reqId) };
+}
+
+/**
+ * Copy the requisitions `requesterEmail` may see into `requisitions`. Same
+ * shape as `syncMileage`: an office email gets every request, so that answer
+ * REPLACES the table (the backfill); anyone else's own requests are upserted.
+ * `logRequisition` does not answer with the row it wrote, so this read is how
+ * a new request reaches the DB.
+ */
+export async function syncRequisitions(requesterEmail: string): Promise<{ rows: number; full: boolean }> {
+  const { full, rows } = await sheetRequisitions(requesterEmail);
+  await ensureDb();
+  await db.transaction(async (tx) => {
+    if (full) await tx.delete(requisitions);
+    for (let i = 0; i < rows.length; i += 500) {
+      await tx
+        .insert(requisitions)
+        .values(rows.slice(i, i + 500))
+        .onConflictDoUpdate({
+          target: requisitions.reqId,
+          set: {
+            date: sql`excluded.date`,
+            requestedBy: sql`excluded.requested_by`,
+            requesterEmail: sql`excluded.requester_email`,
+            status: sql`excluded.status`,
+            row: sql`excluded.row`,
+            updatedAt: sql`excluded.updated_at`,
+          },
+        });
+    }
+  });
+  return { rows: rows.length, full };
+}
+
+/** After a successful requisition write. Does nothing with the flag off. Never throws. */
+export async function mirrorRequisitionWrite(requesterEmail: string): Promise<void> {
+  if (!requisitionsDbWrites()) return;
+  try {
+    await syncRequisitions(requesterEmail);
+  } catch (e) {
+    console.error("[stage7] requisitions DB write failed", e);
+  }
+}
+
+/** The sheet's requisitions against `requisitions`. Reads only. Needs an office email. */
+export async function compareRequisitions(requesterEmail: string) {
+  const { full, rows } = await sheetRequisitions(requesterEmail);
+  if (!full) throw new Error("The Requisitions sheet answered with one person's requests. Sign in with an office email.");
+  await ensureDb();
+  return diffRows(rows, await db.select().from(requisitions), (x) => x.reqId);
 }

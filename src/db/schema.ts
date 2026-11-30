@@ -2283,6 +2283,23 @@ export const mileageTrips = sqliteTable(
   (t) => [primaryKey({ columns: [t.tripId, t.clientKey] })],
 );
 
+/**
+ * STAGE 7 — requisitions, moving off the "Requisitions" tab. Same status as
+ * `mileage_trips`: written only when COMPANION_REQUISITIONS_DB_WRITES is
+ * "true", read by nothing yet. `row` is the whole sheet row as JSON ({header:
+ * value}, exactly what `listRequisitions` answers); the named columns are only
+ * what a read filters on.
+ */
+export const requisitions = sqliteTable("requisitions", {
+  reqId: text("req_id").primaryKey(),
+  date: text("date").notNull().default(""), // YYYY-MM-DD
+  requestedBy: text("requested_by").notNull().default(""),
+  requesterEmail: text("requester_email").notNull().default(""), // lowercased
+  status: text("status").notNull().default(""),
+  row: text("row").notNull().default("{}"),
+  updatedAt: text("updated_at").notNull().default(""),
+});
+
 /** One row per "Split bill" (/api/split-bill): the new bill, the bill it came
  *  from, and the original's total and line count at the split. Read by
  *  src/lib/splitCheck.ts to say whether the pieces still add up. */

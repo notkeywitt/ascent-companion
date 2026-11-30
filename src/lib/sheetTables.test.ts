@@ -8,8 +8,18 @@ const callAppsScriptOrThrow = vi.fn();
 vi.mock("@/lib/appsScript", () => ({ callAppsScriptOrThrow: (...a: unknown[]) => callAppsScriptOrThrow(...a) }));
 
 import { db, ensureDb } from "@/db";
-import { mileageTrips, tools } from "@/db/schema";
-import { compareTools, diffRows, mirrorMileageWrite, mirrorToolWrite, syncMileage, syncTools } from "./sheetTables";
+import { mileageTrips, requisitions, tools } from "@/db/schema";
+import {
+  compareRequisitions,
+  compareTools,
+  diffRows,
+  mirrorMileageWrite,
+  mirrorRequisitionWrite,
+  mirrorToolWrite,
+  syncMileage,
+  syncRequisitions,
+  syncTools,
+} from "./sheetTables";
 
 const drill = { id: "T-1", name: "Drill", type: "Power", location: "P1", locationLabel: "Smith - House", photoUrl: "x" };
 const trip = (id: string, key: string, miles: string) => ({ TripID: id, "Client Key": key, Date: "2026-11-03", Driver: "Sam", "Logged By": "Sam@x.com", Miles: miles });
@@ -21,6 +31,7 @@ beforeAll(async () => {
 afterEach(() => {
   delete process.env.COMPANION_TOOLS_DB_WRITES;
   delete process.env.COMPANION_MILEAGE_DB_WRITES;
+  delete process.env.COMPANION_REQUISITIONS_DB_WRITES;
   callAppsScriptOrThrow.mockReset();
 });
 
@@ -78,6 +89,27 @@ describe("stage 7 copy — mileage", () => {
     await expect(mirrorMileageWrite("sam@x.com")).resolves.toBeUndefined();
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+});
+
+describe("stage 7 copy — requisitions", () => {
+  const req = (id: string, status: string) => ({ ReqID: id, Date: "2026-11-03", "Requested By": "Sam", "Requester Email": "Sam@x.com", Status: status });
+
+  it("flag off does nothing; a lead's answer upserts; an office answer replaces and checks clean", async () => {
+    await mirrorRequisitionWrite("sam@x.com");
+    expect(callAppsScriptOrThrow).not.toHaveBeenCalled();
+
+    process.env.COMPANION_REQUISITIONS_DB_WRITES = "true";
+    callAppsScriptOrThrow.mockResolvedValue({ ok: true, isOffice: false, requisitions: [req("REQ-1", "Requested")] });
+    await mirrorRequisitionWrite("sam@x.com");
+    callAppsScriptOrThrow.mockResolvedValue({ ok: true, isOffice: false, requisitions: [req("REQ-1", "Ordered")] });
+    await mirrorRequisitionWrite("sam@x.com");
+    expect((await db.select().from(requisitions)).map((r) => [r.reqId, r.status, r.requesterEmail])).toEqual([["REQ-1", "Ordered", "sam@x.com"]]);
+    await expect(compareRequisitions("sam@x.com")).rejects.toThrow(/office email/);
+
+    callAppsScriptOrThrow.mockResolvedValue({ ok: true, isOffice: true, requisitions: [req("REQ-2", "Requested")] });
+    expect(await syncRequisitions("office@x.com")).toEqual({ rows: 1, full: true });
+    expect(await compareRequisitions("office@x.com")).toMatchObject({ sheet: 1, db: 1, missingFromDb: [], notOnSheet: [], changed: [] });
   });
 });
 
