@@ -1,5 +1,17 @@
 [
  {
+  "sha": "7a1b681c",
+  "date": "2026-11-29T17:17:45-08:00",
+  "title": "page map templates view with batched rollout plan",
+  "plain": "Admin's Page Map has a new Templates view: pick a standard layout for each page and copy a batched plan to hand to Claude."
+ },
+ {
+  "sha": "61e5e762",
+  "date": "2026-11-29T17:14:27-08:00",
+  "title": "add page templates, invoicing hub, list-and-detail tools page",
+  "plain": "New Invoicing hub page opens from the Invoicing menu row; Invoice Status and Tools use the new standard page layouts, and a tool now opens beside the list instead of in a pop-up."
+ },
+ {
   "sha": "6d9a9e0f",
   "date": "2026-11-29T14:44:29-08:00",
   "title": "screen saver flock runs a rolling 12 months",
