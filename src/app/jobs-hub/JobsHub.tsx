@@ -71,8 +71,10 @@ const InvoicingSummary = dynamic(() => import("@/app/invoicing-summary/Invoicing
  *
  * A caller without Tracking Sheets — field (owner, 2026-11-21: "No dollars")
  * — gets the page with no money: no month totals, rings, ribbon, month picker,
- * Tracking sheet or month actions, and no JobTread link. Each money read it
- * would make is gated at the route too (src/lib/views.ts), not just hidden.
+ * Tracking sheet or month actions, and no link out to JobTread — not the
+ * card's JT ↗, its schedule line or to-dos, nor a Schedule row (owner,
+ * 2026-11-30). Each money read it would make is gated at the route too
+ * (src/lib/views.ts), not just hidden.
  */
 
 type HubJob = MapJob & { customer?: string | null };
@@ -104,10 +106,12 @@ const caption =
   "text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400";
 
 export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
-  const { can } = useAccess();
+  const { can, role } = useAccess();
   const canTrackingSheet = can("recode");
   /** Every dollar on this page is a Tracking Sheets figure: no view, no money. */
   const seesMoney = canTrackingSheet;
+  /** No link out to JobTread anywhere on the page for a field user (owner, 2026-11-30). */
+  const jtLinks = seesMoney && role !== "field";
   const [jobs, setJobs] = useState<HubJob[] | null>(null);
   // The server page passes the billing month, so the month's figures fetch at
   // once instead of after a round trip that only learns it.
@@ -571,7 +575,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 <JobCard
                   c={details.get(selected.id)!}
                   nameLink={false}
-                  jtLink={seesMoney}
+                  jtLink={jtLinks}
                   onCustomer={can("clients") ? () => setCustomerOf(selected.id) : undefined}
                   // No buttons on the card: the month's actions are in the menu
                   // beside Save Changes (`jobActions`, owner 2026-11-14).
@@ -742,7 +746,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           </Suspense>
         ) : (
           /* Keyed so a new job starts its own fetch rather than showing the last one's. */
-          <JobOverview key={selected.id} jobId={selected.id} />
+          <JobOverview key={selected.id} jobId={selected.id} jtLinks={jtLinks} />
         )}
         </div>
       </div>

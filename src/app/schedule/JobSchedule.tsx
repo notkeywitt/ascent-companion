@@ -12,7 +12,7 @@ import { TaskDialog, useTaskLinks, type TaskPick } from "./TaskDialog";
  * Schedule tab and Home's job card). A role without the `schedule` view cannot
  * read the tasks; it gets the older phase chart instead of an error.
  */
-export function JobSchedule({ jobId }: { jobId: string }) {
+export function JobSchedule({ jobId, jtLinks = true }: { jobId: string; jtLinks?: boolean }) {
   const [pick, setPick] = useState<TaskPick | null>(null);
   const { links, refresh } = useTaskLinks();
   const [reload, setReload] = useState(0);
@@ -24,7 +24,7 @@ export function JobSchedule({ jobId }: { jobId: string }) {
         onPick={setPick}
         canMove
         reloadKey={reload}
-        fallback={<JobGantt jobId={jobId} />}
+        fallback={<JobGantt jobId={jobId} jtLinks={jtLinks} />}
       />
       {pick && (
         <TaskDialog

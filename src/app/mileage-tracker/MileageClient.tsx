@@ -411,6 +411,9 @@ export function MileageClient({
   // The open trip came back from the companion DB, not from this phone — the
   // driver started it somewhere else (or this browser was cleared).
   const [restoredElsewhere, setRestoredElsewhere] = useState(false);
+  // Both copies of the open trip have been read (the server's may still have
+  // lost to this phone's). The field Home's Stop trip waits for it.
+  const [restored, setRestored] = useState(false);
   // True once the driver has acted on this page, so a slow server restore can
   // never overwrite a trip they just started.
   const actedRef = useRef(false);
@@ -520,7 +523,7 @@ export function MileageClient({
       // The server copy only wins when it started later, so it always came from
       // somewhere other than this browser's current copy.
       setRestoredElsewhere(true);
-    })();
+    })().finally(() => setRestored(true));
   }, [applyTrip, initialDriver, initialJobs]);
 
   // The job sites, for the "near X" line on a trip under way. That line is the
@@ -928,6 +931,23 @@ export function MileageClient({
     if (phase === "idle" && !readLocalTrip()) void startTrip();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, driver]);
+
+  // The field Home's "Stop trip" lands here with ?end=1: end the open trip at
+  // once, the same as a tap on End. It waits for both copies of the trip to be
+  // read, so a trip started on another device is the one that ends. No open
+  // trip (or one already saving) just shows the page.
+  const endHandled = useRef(false);
+  useEffect(() => {
+    if (endHandled.current || !restored) return;
+    endHandled.current = true;
+    if (new URLSearchParams(window.location.search).get("end") !== "1") return;
+    setUrlParam("end", "");
+    if (phase === "active" && start) {
+      actedRef.current = true;
+      void endTrip();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored]);
 
   // "Add more miles" after a hand-entered save: a clean form, From back on the
   // last start. Purpose stays when a trip is under way — it is that trip's too.

@@ -48,7 +48,7 @@ const BlockLabel = ({ children }: { children: React.ReactNode }) => (
 );
 
 /** The schedule entry that covers today, or the next one to start. */
-function ScheduleNow({ c }: { c: JobsPageCard }) {
+function ScheduleNow({ c, jtLink }: { c: JobsPageCard; jtLink: boolean }) {
   const s = c.schedule;
   const lead = s ? (s.now[0] ?? s.next) : null;
   // The widest bar covering today is the Gantt phase the leaf sits under.
@@ -56,7 +56,9 @@ function ScheduleNow({ c }: { c: JobsPageCard }) {
   return (
     <div className="border-t border-line-soft pt-2">
       <BlockLabel>Schedule</BlockLabel>
-      {s ? (
+      {s && !jtLink ? (
+        <p className="text-[13px] font-semibold leading-snug">{scheduleHeadline(s)}</p>
+      ) : s ? (
         <a
           href={jtScheduleUrl(c.id)}
           target="_blank"
@@ -88,17 +90,21 @@ function PreconLine({ c }: { c: JobsPageCard }) {
   );
 }
 
-function ToDoLine({ t }: { t: JobToDo }) {
+function ToDoLine({ t, jtLink }: { t: JobToDo; jtLink: boolean }) {
   return (
     <li>
-      <a
-        href={jtToDoUrl(t.id)}
-        target="_blank"
-        rel="noreferrer"
-        className="line-clamp-2 text-[12px] font-medium leading-snug hover:text-accent dark:hover:text-accent-soft"
-      >
-        {t.name}
-      </a>
+      {jtLink ? (
+        <a
+          href={jtToDoUrl(t.id)}
+          target="_blank"
+          rel="noreferrer"
+          className="line-clamp-2 text-[12px] font-medium leading-snug hover:text-accent dark:hover:text-accent-soft"
+        >
+          {t.name}
+        </a>
+      ) : (
+        <p className="line-clamp-2 text-[12px] font-medium leading-snug">{t.name}</p>
+      )}
       <MetaLine
         items={[t.due ? `due ${shortDate(t.due)}` : null, t.assignees.join(", ") || null]}
       />
@@ -117,8 +123,10 @@ export function JobCard({
   nameLink = true,
   jtLink = true,
 }: {
-  /** False: no "JT ↗" link. JobTread's job page shows its budget (the Jobs
-   *  page for a field user, who sees no money — owner, 2026-11-21). */
+  /** False: no link out to JobTread on the card — no "JT ↗", and the
+   *  schedule line and to-dos are plain text. The Jobs page for a field user
+   *  (owner, 2026-11-21: JobTread's job page shows its budget; 2026-11-30: no
+   *  JobTread links for field anywhere on the page). */
   jtLink?: boolean;
   /** False: the name is plain text, not a link to the job's page (the Jobs
    *  page's card, which already is that page — owner, 2026-11-02). */
@@ -196,7 +204,7 @@ export function JobCard({
       {c.todos.length > 0 ? (
         <ul className="mt-0.5 space-y-1.5">
           {c.todos.map((t) => (
-            <ToDoLine key={t.id} t={t} />
+            <ToDoLine key={t.id} t={t} jtLink={jtLink} />
           ))}
         </ul>
       ) : (
@@ -208,7 +216,7 @@ export function JobCard({
   const details = (
     <>
       {address}
-      <ScheduleNow c={c} />
+      <ScheduleNow c={c} jtLink={jtLink} />
       <PreconLine c={c} />
       {todos}
     </>
@@ -268,7 +276,7 @@ export function JobCard({
         {customer}
         {address}
       </div>
-      <ScheduleNow c={c} />
+      <ScheduleNow c={c} jtLink={jtLink} />
       <PreconLine c={c} />
       {todos}
       {footer && (
