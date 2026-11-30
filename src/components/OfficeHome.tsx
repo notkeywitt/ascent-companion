@@ -24,7 +24,7 @@ import { useAccess } from "@/components/AccessProvider";
 import { AttentionList, useAttention } from "@/components/TodayQueue";
 import { HomeActions, useUsed } from "@/components/HomeActions";
 import { HubLeadsCard } from "@/components/HubLeadsCard";
-import { PaymentMark, liveTotals, useInvoicingSummary } from "@/app/invoicing-summary/summary";
+import { InvoicingWidget } from "@/app/invoicing-summary/InvoicingWidget";
 import { ItemForm, WeekAhead } from "@/components/WeekAhead";
 import { Dialog } from "@/components/Dialog";
 import type { MapJob } from "@/lib/lopezMap";
@@ -632,70 +632,6 @@ function CrewWidget() {
               ))}
             </ul>
           )}
-        </>
-      )}
-    </WidgetCard>
-  );
-}
-
-/* -------------------------------------------------------------- invoicing */
-
-/** The billing month's invoicing: totals, then each job's payment state. */
-function InvoicingWidget() {
-  const { data, loading, error, load } = useInvoicingSummary();
-  useEffect(() => {
-    void load("");
-  }, [load]);
-  const live = liveTotals(data?.jobs ?? []);
-  const jobs = [...live.included].sort(
-    (a, b) =>
-      a.customerLabel.localeCompare(b.customerLabel) || a.jobLabel.localeCompare(b.jobLabel),
-  );
-
-  return (
-    <WidgetCard
-      title={data ? `${data.monthLabel} invoicing` : "Monthly invoicing"}
-      trailing={
-        <Link
-          href="/invoicing-summary"
-          className="text-[11px] font-semibold text-accent hover:underline"
-        >
-          Invoice Status
-        </Link>
-      }
-    >
-      {error ? (
-        <p className="text-[12px] text-neutral-500">{error}</p>
-      ) : loading || !data ? (
-        <Skeleton className="h-32 w-full rounded-control" />
-      ) : (
-        <>
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-            <span className="text-[26px] font-bold tabular-nums tracking-tight">
-              {money0(live.total)}
-            </span>
-            <MetaLine
-              items={[
-                `${live.invoiced} of ${live.included.length} invoiced`,
-                `${money0(live.paid)} paid`,
-                `${money0(live.due)} due`,
-              ]}
-            />
-          </div>
-          <ul className="mt-2 grid gap-x-6 divide-y divide-line-soft">
-            {jobs.map((j) => (
-              <li key={j.jtJobId} className="flex items-baseline gap-3 py-1.5 text-[13px]">
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">{j.jobLabel}</span>
-                  <span className="text-neutral-500"> · {j.customerLabel}</span>
-                </span>
-                <span className="shrink-0 tabular-nums text-neutral-500">{money0(j.total)}</span>
-                <span className="w-28 shrink-0 text-right text-[12px]">
-                  <PaymentMark job={j} />
-                </span>
-              </li>
-            ))}
-          </ul>
         </>
       )}
     </WidgetCard>

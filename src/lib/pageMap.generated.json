@@ -187,7 +187,8 @@
   {
    "route": "/invoicing",
    "file": "src/app/invoicing/page.tsx",
-   "template": "HubTemplate"
+   "template": "HubTemplate",
+   "writes": true
   },
   {
    "route": "/invoicing-summary",
@@ -265,6 +266,7 @@
   {
    "route": "/office",
    "file": "src/app/office/page.tsx",
+   "template": "HubTemplate",
    "writes": true
   },
   {
@@ -521,11 +523,6 @@
   {
    "from": "/",
    "to": "/invoice-review",
-   "kind": "link"
-  },
-  {
-   "from": "/",
-   "to": "/invoicing-summary",
    "kind": "link"
   },
   {
@@ -1100,6 +1097,11 @@
   },
   {
    "from": "/invoicing",
+   "to": "/bill/[docId]",
+   "kind": "link"
+  },
+  {
+   "from": "/invoicing",
    "to": "/client-budget",
    "kind": "link"
   },
@@ -1295,7 +1297,37 @@
   },
   {
    "from": "/office",
+   "to": "/handbook",
+   "kind": "link"
+  },
+  {
+   "from": "/office",
    "to": "/invoice-review",
+   "kind": "link"
+  },
+  {
+   "from": "/office",
+   "to": "/renewals",
+   "kind": "link"
+  },
+  {
+   "from": "/office",
+   "to": "/roadmap",
+   "kind": "link"
+  },
+  {
+   "from": "/office",
+   "to": "/sops",
+   "kind": "link"
+  },
+  {
+   "from": "/office",
+   "to": "/trackingsheet",
+   "kind": "link"
+  },
+  {
+   "from": "/office",
+   "to": "/weekly-summary",
    "kind": "link"
   },
   {
@@ -1589,11 +1621,6 @@
   },
   {
    "from": "/widget",
-   "to": "/invoicing-summary",
-   "kind": "link"
-  },
-  {
-   "from": "/widget",
    "to": "/leads",
    "kind": "link"
   },
@@ -1767,6 +1794,10 @@
   {
    "from": "/invoicing-summary",
    "to": "/trackingsheet"
+  },
+  {
+   "from": "/invoicing",
+   "to": "/invoicing-summary"
   },
   {
    "from": "/job-board/[id]",
