@@ -1,5 +1,11 @@
 [
  {
+  "sha": "6c94a277",
+  "date": "2026-11-29T20:40:41-08:00",
+  "title": "bills hub on the hub layout",
+  "plain": "Bills now opens a Bills hub: a Menu of every bill page, what is waiting, and the unpaid bills, with cards you can arrange."
+ },
+ {
   "sha": "f673c8e9",
   "date": "2026-11-29T20:18:24-08:00",
   "title": "reorder office and admin side menu",
