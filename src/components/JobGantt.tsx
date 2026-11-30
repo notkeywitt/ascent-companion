@@ -66,10 +66,13 @@ const ZOOMS: readonly { value: GanttZoom; label: string }[] = [
 export function JobGantt({
   jobId,
   today = orgDay(new Date().toISOString()),
+  jtLinks = true,
 }: {
   jobId: string;
   /** Org-local "YYYY-MM-DD"; defaults to today in the JobTread org's zone. */
   today?: string;
+  /** False: a row is not a link to the phase in JobTread (field users — owner, 2026-11-30). */
+  jtLinks?: boolean;
 }) {
   const [data, setData] = useState<JobGanttData | null | undefined>(undefined);
   const [zoom, setZoom] = useState<GanttZoom>("month");
@@ -175,14 +178,13 @@ export function JobGantt({
             {data.bars.map((b) => {
               const { left, width } = barPct(data.start, data.end, b.start, b.end);
               const fill = Math.min(1, Math.max(0, b.progress ?? 0));
+              // A link to the phase in JobTread, or a plain row without one.
+              const Row = jtLinks ? "a" : "div";
+              const link = jtLinks
+                ? { href: jtScheduleUrl(jobId, b.id), target: "_blank", rel: "noopener noreferrer" }
+                : {};
               return (
-                <a
-                  key={b.id}
-                  href={jtScheduleUrl(jobId, b.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${ROW} py-[2px]`}
-                >
+                <Row key={b.id} {...link} className={`${ROW} py-[2px]`}>
                   <span
                     className={`${STICKY} truncate text-[12px] ${
                       b.depth > 0
@@ -218,7 +220,7 @@ export function JobGantt({
                       />
                     </div>
                   </div>
-                </a>
+                </Row>
               );
             })}
           </div>
@@ -226,8 +228,9 @@ export function JobGantt({
       </div>
 
       <p className="mt-1.5 text-[11px] text-neutral-400 dark:text-neutral-500">
-        Each bar is a JobTread schedule phase; the fill is its progress. The line is today. A row
-        opens that phase in JobTread. Week and Day widen the chart; swipe it sideways.
+        Each bar is a JobTread schedule phase; the fill is its progress. The line is today.
+        {jtLinks && " A row opens that phase in JobTread."} Week and Day widen the chart; swipe it
+        sideways.
       </p>
     </figure>
   );

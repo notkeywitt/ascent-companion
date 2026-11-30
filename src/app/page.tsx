@@ -15,12 +15,13 @@ import { HomeClient } from "./HomeClient";
  * This server half does two jobs the browser used to do after it had already
  * downloaded the page (Phase 2 of OVERHAUL_PLAN):
  *
- *   • A crew member opens this app to clock in, so FIELD and LEAD land on
- *     Employee Time (lead added 2026-09-30, owner). A new hire with paperwork
- *     still open lands on it instead. Only an app OPEN redirects: a menu or
- *     bar tap to Today is a client navigation (it carries the RSC header), so
- *     the lead's Today slot and the menu still reach this page. A refresh on
- *     Today lands on Time again.
+ *   • A LEAD opens this app to clock in, so they land on Employee Time (owner,
+ *     2026-09-30). FIELD lands on this Home, which carries its own Clock and
+ *     Trip buttons (owner, 2026-11-30). A field or lead new hire with
+ *     paperwork still open lands on Onboarding instead. Only an app OPEN
+ *     redirects: a menu or bar tap to Today is a client navigation (it carries
+ *     the RSC header), so the lead's Today slot and the menu still reach this
+ *     page. A lead's refresh on Today lands on Time again.
  *   • The billing month for the masthead, and the office Home's widget layout
  *     (home_layouts), so neither is a request from the browser.
  */
@@ -47,7 +48,8 @@ export default async function Page({
     const asksForPage = "jobId" in (await searchParams);
     if (appOpen && !asksForPage) {
       const email = (session?.user?.email ?? "").trim().toLowerCase();
-      redirect(email && (await onboardingOpen(email)) ? "/onboarding" : "/employee-time");
+      if (email && (await onboardingOpen(email))) redirect("/onboarding");
+      if (role === "lead") redirect("/employee-time");
     }
   }
 

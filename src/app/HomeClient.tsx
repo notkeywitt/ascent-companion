@@ -16,8 +16,8 @@ import type { HomeLayout } from "@/lib/homeWidgets";
 
 /**
  * The Assistant's front page — Today. The server half is page.tsx: it sends a
- * crew member on to Employee Time and passes in the billing month and the
- * person's widget layout.
+ * lead on to Employee Time and passes in the billing month and the person's
+ * widget layout.
  *
  * ADMIN and OFFICE get OfficeHome (OVERHAUL_PLAN Phase 4, 2026-11-13): one
  * "Needs attention" count, the This week widget, one to-do list, the phone's four
@@ -26,8 +26,9 @@ import type { HomeLayout } from "@/lib/homeWidgets";
  * stuck-vendor pop-up still finds you on any page), and the Jobs page's
  * map and list stay on /jobs-hub.
  *
- * FIELD gets FieldHome (map, radio, LopezRocks, notices, request box). LEAD
- * keeps the Home below, unchanged.
+ * FIELD gets FieldHome (map, Clock and Trip buttons, radio, LopezRocks,
+ * notices, request box), and opens the app on it. LEAD keeps the Home below,
+ * unchanged.
  */
 
 function Home({ month, layout }: { month: MastheadMonth; layout: HomeLayout }) {

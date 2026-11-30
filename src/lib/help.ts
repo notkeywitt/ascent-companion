@@ -204,6 +204,7 @@ export const HELP: HelpSection[] = [
           "To clock in for an earlier time, tap the day chip or the time chip.",
           "Your clock is in JobTread. You can clock out on a different phone.",
           "If a clock is already running, the app shows that clock. It does not start a second one.",
+          "Field crew: the **Clock in** button on **Home** opens Time. When you are on the clock it says **Clock out**.",
         ],
       },
       {
@@ -327,6 +328,7 @@ export const HELP: HelpSection[] = [
           "The app fills in the miles, the time and the two addresses.",
           "Allow location for the start and the end. The app cannot work without it.",
           "You can lock the phone between the two taps.",
+          "Field crew: **Start trip** on **Home** starts recording at once. While the trip runs it says **Stop trip**, which ends the trip.",
           "Tap **Add miles** for a trip you forgot.",
           "In **Add miles**, From and To take **Office**, **Shop**, **Sunset**, **Blossom**, **LVM**, **the dump**, a job name or an address.",
           "Tap **View logged miles** to read your history.",

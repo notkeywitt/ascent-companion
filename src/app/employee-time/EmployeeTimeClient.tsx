@@ -1428,6 +1428,34 @@ export function EmployeeTimeClient({
     ? fmtDuration(clockOutStart, clockOutEnd || nowLocalSeconds())
     : "";
 
+  /** Open the Clock out sheet: the docked Clock out pill, and the field Home's
+      Clock out button (?clock=out, below). */
+  function openClockOut() {
+    // Always open on "now"; an earlier stop is a deliberate edit.
+    setEndAt(nowLocal());
+    setEndTouched(false);
+    // The start opens on the clock's own time — correcting it is the
+    // deliberate edit here.
+    setOutStartAt((activeClock?.startedAt || nowLocal()).slice(0, 16));
+    setOutStartTouched(false);
+    setErr("");
+    openSheet("out");
+  }
+
+  // The field Home's Clock out button lands here with ?clock=out: once the
+  // fresh JobTread read has answered, open the Clock out sheet over the clock.
+  // A clock that turned out not to be running (or on a break) just shows the
+  // clock screen, whose button then says what to do.
+  const clockLinkHandled = useRef(false);
+  useEffect(() => {
+    if (clockLinkHandled.current || checkingClock || resolving) return;
+    clockLinkHandled.current = true;
+    if (new URLSearchParams(window.location.search).get("clock") !== "out") return;
+    setUrlParam("clock", "");
+    if (activeClock && !activeClock.breakStartedAt) openClockOut();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkingClock, resolving]);
+
   /** The server refused a second clock because JobTread already had one
       running (see lib/employeeClock.ts). That clock is the real one: show it. */
   function adoptRunning(e: OpenEntry) {
@@ -2622,17 +2650,7 @@ export function EmployeeTimeClient({
                 onBreakSince
                   ? endBreak
                   : running
-                    ? () => {
-                        // Always open on "now"; an earlier stop is a deliberate edit.
-                        setEndAt(nowLocal());
-                        setEndTouched(false);
-                        // The start opens on the clock's own time — correcting it
-                        // is the deliberate edit here.
-                        setOutStartAt((activeClock?.startedAt || nowLocal()).slice(0, 16));
-                        setOutStartTouched(false);
-                        setErr("");
-                        openSheet("out");
-                      }
+                    ? openClockOut
                     : clockIn
               }
               disabled={busy || resolving || checkingClock}

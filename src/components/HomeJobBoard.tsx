@@ -756,7 +756,8 @@ export function HomeJobBoard() {
  * name, budget line and schedule when the job is on the active board, then the
  * schedule chart and cost by division for any job.
  */
-export function JobOverview({ jobId }: { jobId: string }) {
+/** `jtLinks` false: no links out to JobTread (the Jobs page for a field user). */
+export function JobOverview({ jobId, jtLinks = true }: { jobId: string; jtLinks?: boolean }) {
   const [cards, setCards] = useState<JobBoardCard[] | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -780,7 +781,7 @@ export function JobOverview({ jobId }: { jobId: string }) {
       )}
       {/* The chart only: the job's cost by division is not on the Schedule tab (owner, 2026-11-21). */}
       <Card>
-        <JobSchedule jobId={jobId} />
+        <JobSchedule jobId={jobId} jtLinks={jtLinks} />
       </Card>
     </div>
   );
