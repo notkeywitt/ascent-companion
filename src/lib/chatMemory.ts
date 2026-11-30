@@ -206,3 +206,42 @@ export async function searchTeamChat(words: string, limit = 30): Promise<TeamCha
     at: r.at,
   }));
 }
+
+/** One question put to AscentBot, with the answer it gave when one was saved. */
+export interface AskedQuestion {
+  at: string;
+  author: string;
+  text: string;
+  space: string;
+  jobId: string;
+  answer: string;
+}
+
+/**
+ * The newest questions asked of the Google Chat bot, newest first, each paired
+ * with the answer that followed it in the same space (none for a slash command,
+ * a refusal or a spent budget, which reply without saving one).
+ */
+export async function recentQuestions(limit = 100): Promise<AskedQuestion[]> {
+  await ensureDb();
+  const rows = await db
+    .select()
+    .from(chatTurns)
+    .where(and(inArray(chatTurns.kind, ["question", "answer"]), ne(chatTurns.space, "")))
+    .orderBy(desc(chatTurns.id))
+    .limit(limit * 3);
+  const out: AskedQuestion[] = [];
+  // Newest first: an answer is seen before the question it belongs to.
+  const pending = new Map<string, string>();
+  for (const r of rows) {
+    if (r.space.startsWith("signal:")) continue;
+    if (r.kind === "answer") {
+      if (!pending.has(r.space)) pending.set(r.space, r.text);
+      continue;
+    }
+    out.push({ at: r.at, author: r.author, text: r.text, space: r.space, jobId: r.jobId, answer: pending.get(r.space) ?? "" });
+    pending.delete(r.space);
+    if (out.length >= limit) break;
+  }
+  return out;
+}

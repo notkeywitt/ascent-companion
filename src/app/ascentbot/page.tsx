@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/ui";
 
 import { AscentBotAccess } from "./AscentBotAccess";
+import { QuestionLog } from "./QuestionLog";
 import { SignalChats } from "./SignalChats";
 import { AdminTabs } from "@/app/admin/AdminTabs";
 
@@ -26,6 +27,7 @@ export default function AscentBotPage() {
       <div className="space-y-8 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-12 xl:space-y-0">
         <AscentBotAccess />
         <SignalChats />
+        <QuestionLog />
       </div>
     </main>
   );
