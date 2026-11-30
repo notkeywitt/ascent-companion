@@ -517,6 +517,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         backdrop={
           seesMoney ? <YearRibbon url="/api/jobs-hub/ribbon" focusId={selected?.id ?? null} /> : undefined
         }
+        subtitle={selected ? jobLabel(selected) : undefined}
         pinned
       />
       <div className="min-w-0 space-y-6">

@@ -986,12 +986,11 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     () => [...nonSunsetBills, ...sunsetBills],
     [nonSunsetBills, sunsetBills],
   );
-  // THE CARD PINS AT THE TOP OF THE WINDOW (owner, 2026-11-15). The coding
+  // THE CARD OPENS IN THE CURRENT WINDOW (owner, 2026-11-30). The coding
   // column is sticky from xl, so the open bill stays put while the list beside
-  // it scrolls with the page. Opening a bill or a time entry scrolls the page
-  // until the column meets its pin, so the card is on screen at once with the
-  // scan and the fields — unless the page is already past that point, where the
-  // pin already holds it. `stickyTop` clears the app header AND, on the Jobs
+  // it scrolls with the page. Opening a bill or a time entry never scrolls the
+  // page (it used to jump to the top); the pin holds the card once the page
+  // scrolls past it. `stickyTop` clears the app header AND, on the Jobs
   // Hub from `pad` up, the pinned job name; measured on open only.
   const [stickyTop, setStickyTop] = useState(0);
   const scrollToWorkbench = useCallback(() => {
@@ -999,8 +998,6 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     if (!col || !col.offsetParent) return 0;
     const top = chromeBottom() + 8;
     setStickyTop(top);
-    const gap = col.getBoundingClientRect().top - top;
-    if (gap > 1) window.scrollBy({ top: gap });
     return top;
   }, []);
   useLayoutEffect(() => {
@@ -1680,12 +1677,17 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     // normal case, on most rows) shouted as loudly as "needs review", none of
     // them meant anything at scrolling speed. A chip is spent below only on the
     // exceptions.
-    const meta: string[] = [];
+    const meta: React.ReactNode[] = [];
     if (b.status === "draft") meta.push("draft");
     else meta.push(b.invoiced ? "invoiced" : "uninvoiced");
     if (billPaidState(b) === "paid") meta.push("paid");
     else if (billPaidState(b) === "partial") meta.push("part paid");
-    if (b.reviewed) meta.push("✓ reviewed");
+    if (b.reviewed)
+      meta.push(
+        <span key="reviewed" className="font-semibold text-sky-700 dark:text-sky-300">
+          ✓ reviewed
+        </span>,
+      );
     else if (b.saved) meta.push("✓ saved");
 
     return (
