@@ -19,6 +19,8 @@ import {
   syncMileage,
   syncRequisitions,
   syncTools,
+  toolsBootstrapFromDb,
+  toolsDbReads,
 } from "./sheetTables";
 
 const drill = { id: "T-1", name: "Drill", type: "Power", location: "P1", locationLabel: "Smith - House", photoUrl: "x" };
@@ -110,6 +112,38 @@ describe("stage 7 copy — requisitions", () => {
     callAppsScriptOrThrow.mockResolvedValue({ ok: true, isOffice: true, requisitions: [req("REQ-2", "Requested")] });
     expect(await syncRequisitions("office@x.com")).toEqual({ rows: 1, full: true });
     expect(await compareRequisitions("office@x.com")).toMatchObject({ sheet: 1, db: 1, missingFromDb: [], notOnSheet: [], changed: [] });
+  });
+});
+
+describe("stage 7 read flip — tools", () => {
+  it("needs the copy flag too", () => {
+    process.env.COMPANION_TOOLS_DB_READS = "true";
+    expect(toolsDbReads()).toBe(false);
+    process.env.COMPANION_TOOLS_DB_WRITES = "true";
+    expect(toolsDbReads()).toBe(true);
+    delete process.env.COMPANION_TOOLS_DB_READS;
+  });
+
+  it("answers in Apps Script's toolsBootstrap shape", async () => {
+    await db.delete(tools);
+    await db.insert(tools).values([
+      { id: "T-2", name: "Saw", type: "Power", condition: "Worn", location: "P1", photoLink: "https://drive.google.com/file/d/abc_1/view" },
+      { id: "T-1", name: "Axe", type: "Hand", toolGroup: "Shop", location: "P9" },
+      { id: "T-3", name: "Bit", type: "Power" },
+    ]);
+    const b = await toolsBootstrapFromDb({
+      projects: [{ id: "P1", label: "Smith - House", lat: null, lng: null }],
+      conditions: ["Good", "worn"],
+      toolGroups: [],
+    });
+    expect(b.tools.map((t) => [t.id, t.locationLabel, t.photoUrl])).toEqual([
+      ["T-1", "P9", ""],
+      ["T-3", "", ""],
+      ["T-2", "Smith - House", "https://drive.google.com/thumbnail?id=abc_1&sz=w800"],
+    ]);
+    expect(b.tools[0]).not.toHaveProperty("updatedAt");
+    expect(b.conditions).toEqual(["Good", "worn"]);
+    expect(b.toolGroups).toEqual(["Shop"]);
   });
 });
 
