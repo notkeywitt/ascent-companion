@@ -123,7 +123,7 @@ export function buildPageMap() {
   const embeds = new Set();
   const RANK = { link: 0, push: 1, redirect: 2, strip: 3 };
   // A tab row that joins separate routes: each tab looks like a tab but opens its own page.
-  const STRIP = /(PageTabs|JobTabs|ToolsTabs|InvoicingTabs)\.tsx$/;
+  const STRIP = /(PageTabs|JobTabs|ToolsTabs|InvoicingTabs|HubTabs)\.tsx$/;
   const add = (from, to, kind, q) => {
     if (from === to) return;
     const k = from + ">" + to;
@@ -136,7 +136,8 @@ export function buildPageMap() {
     if (STRIP.test(file)) {
       // A strip file can hold several tab sets (PageTabs does). Only the set that
       // holds this page is its strip.
-      for (const blk of src.matchAll(/=\s*(?:\w+\s*)?\[([\s\S]*?)\n\];?/g)) {
+      // A set is `X = [ … ];` or, inside an object (HubTabs' HUBS), `name: [ … ],`.
+      for (const blk of src.matchAll(/(?:=\s*(?:\w+\s*)?|^\s+\w+:\s*)\[([\s\S]*?)\n\s*\][;,]?/gm)) {
         const routes = new Set();
         for (const m of blk[1].matchAll(/href:\s*["'`](\/[^"'`?]*)/g)) {
           const r = resolveRoute(m[1]);

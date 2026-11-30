@@ -12,9 +12,10 @@ import { WORKSPACES } from "@/lib/workspaces";
  * the drafts queue (Tracking Sheets' gate) and open invoice findings (the
  * Needs Attention gate). A count the reader cannot see is not fetched.
  */
-const SECTIONS: { title: string; views: string[] }[] = [
-  { title: "Close the month", views: ["recode", "invoice-review", "invoicing-summary"] },
-  { title: "Send and collect", views: ["client-budget", "ar-aging", "deposit-tracker"] },
+// Written as routes, not view ids, so the Page Map's scan sees the hub's links.
+const SECTIONS: { title: string; hrefs: string[] }[] = [
+  { title: "Close the month", hrefs: ["/trackingsheet", "/invoice-review", "/invoicing-summary"] },
+  { title: "Send and collect", hrefs: ["/client-budget", "/ar-aging", "/deposit-tracker"] },
 ];
 
 const allTabs = WORKSPACES.flatMap((w) => w.tabs);
@@ -68,10 +69,10 @@ export function InvoicingHub() {
       kpis={kpis}
       sections={SECTIONS.map((s) => ({
         title: s.title,
-        cards: s.views
-          .filter(can)
-          .map((v) => allTabs.find((t) => t.view === v))
+        cards: s.hrefs
+          .map((h) => allTabs.find((t) => t.href === h))
           .filter((t) => t !== undefined)
+          .filter((t) => can(t.view))
           .map((t): HubCard => ({
             href: t.href,
             title: t.label,

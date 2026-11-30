@@ -5,150 +5,58 @@ import { useEffect, useMemo, useState } from "react";
 import { Banner, Card, FilterChip, Input, SectionLabel, Segmented } from "@/components/ui";
 import { PageFlow } from "./PageFlow";
 import { PageTemplatesPanel } from "./PageTemplatesPanel";
-import raw from "@/lib/pageMap.generated.json";
-import { ROLE_VIEWS, ROLES, VIEWS, viewIdForPath, type Role } from "@/lib/views";
-import {
-  BARS,
-  BILLS_TABS,
-  EXTRA_LINKS,
-  JOB_PAGES,
-  OUTSIDE_WORKSPACES,
-  WORKSPACES,
-  type WorkspaceTab,
-} from "@/lib/workspaces";
+import { ROLES, type Role } from "@/lib/views";
+import { NO_MENU_CHANGE, type RoleMenu } from "@/lib/workspaces";
+import { MAP, OUTSIDE, build, type Device, type Link, type Row } from "./pageMapModel";
+
+export type { Row } from "./pageMapModel";
 
 /**
- * Admin → Page Map. Every page, coloured by its workspace, with how a person
- * gets into it and where it leads.
+ * Admin → Page Map. Every page, grouped the way a person meets it: under the
+ * side-menu entry (railFor, with the role's saved Side Menu edits) whose page
+ * leads to it, following links and tab rows inside pages (owner, 2026-11-29:
+ * the map must match what the user sees, not the code's workspace groups).
  *
- * Live (always current): workspace, view gate, roles, bar slots, menu rows —
- * read from workspaces.ts and views.ts. Scanned (current at each build, see
+ * Live (always current): side menu, view gate, roles, bar slots — read from
+ * workspaces.ts and views.ts. Scanned (current at each build, see
  * scripts/gen-page-map.mjs): the links between pages, the pages one page draws
  * inside itself, and the redirects.
  */
 
-interface Link {
-  from: string;
-  to: string;
-  kind: "link" | "push" | "redirect" | "strip";
-  q?: string[];
-}
-const MAP = raw as {
-  pages: { route: string; file: string }[];
-  redirects: { from: string; to: string }[];
-  links: Link[];
-  embeds: { from: string; to: string }[];
-};
 
-
-/** Plain names for pages that have no menu row and share a gate with other pages. */
-const PAGE_NAMES: Record<string, string> = {
-  "/add-bill": "Add Bill",
-  "/admin/activity": "Activity Log",
-  "/art/cloud": "Art: Cloud",
-  "/art/fingerprints": "Art: Fingerprints",
-  "/art/flock": "Art: Flock",
-  "/art/river": "Art: River",
-  "/art/rose": "Art: Rose",
-  "/art/weave": "Art: Weave",
-  "/art/words": "Art: Words",
-  "/bill/[docId]": "Bill Detail",
-  "/job-board/[id]": "Job Board Detail",
-  "/jobs-hub/[...path]": "Jobs Hub Subpage",
-  "/leads/research/[id]": "Property Research",
-  "/login": "Sign In",
-  "/privacy": "Privacy Policy",
-  "/widget": "Widget",
-};
 
 const ROLE_LETTER: Record<Role, string> = { admin: "A", office: "O", lead: "L", field: "F" };
 const ROLE_NAME: Record<Role, string> = { admin: "Admin", office: "Office", lead: "Lead", field: "Field" };
-const OUTSIDE = "outside";
 
 /** Eight chart colours, then they repeat; the name is always written beside the colour. */
 const hue = (i: number) => (i < 0 ? "var(--viz-other)" : `var(--viz-${(i % 8) + 1})`);
 
-export interface Row {
-  route: string;
-  label: string;
-  ws: string; // workspace id or OUTSIDE
-  wsTitle: string;
-  view: string | null;
-  roles: Role[];
-  menu: boolean;
-  bars: Role[];
-  searchOnly: string; // why it is on no menu
-  out: Link[];
-  inn: Link[];
-  embedsOut: string[];
-  embedsIn: string[];
-  redirectsIn: string[];
-  views30: number | null;
-}
-
-function build(): { rows: Row[]; wsIndex: Map<string, number> } {
-  const wsIndex = new Map<string, number>(WORKSPACES.map((w, i) => [w.id, i]));
-  const tabByHref = new Map<string, { tab: WorkspaceTab; ws: string; wsTitle: string }>();
-  for (const w of WORKSPACES) for (const t of w.tabs) tabByHref.set(t.href, { tab: t, ws: w.id, wsTitle: w.title });
-  const otherTab = new Map<string, WorkspaceTab>();
-  for (const t of [...JOB_PAGES, ...BILLS_TABS, ...EXTRA_LINKS]) otherTab.set(t.href, t);
-  const viewTab = new Map<string, { tab: WorkspaceTab; ws: string; wsTitle: string }>();
-  for (const w of WORKSPACES) for (const t of w.tabs) if (!viewTab.has(t.view)) viewTab.set(t.view, { tab: t, ws: w.id, wsTitle: w.title });
-
-  const rows: Row[] = MAP.pages.map((p) => {
-    const view = viewIdForPath(p.route.replace(/\[[^\]]+\]/g, "x"));
-    const own = tabByHref.get(p.route);
-    const viaView = view ? viewTab.get(view) : undefined;
-    const placed = own ?? viaView;
-    const label =
-      PAGE_NAMES[p.route] ??
-      own?.tab.label ??
-      otherTab.get(p.route)?.label ??
-      VIEWS.find((v) => v.id === view)?.label ??
-      (p.route === "/" ? "Home" : p.route);
-    const roles = view ? ROLES.filter((r) => ROLE_VIEWS[r].includes(view)) : ROLES;
-    const bars = ROLES.filter((r) =>
-      BARS[r].some((s) => (s.kind === "today" ? p.route === "/" : s.kind === "tab" && s.view === view)),
-    );
-    return {
-      route: p.route,
-      label,
-      ws: placed ? placed.ws : OUTSIDE,
-      wsTitle: placed ? placed.wsTitle : p.route === "/" ? "Home" : "Not in a menu",
-      view,
-      roles,
-      menu: !!own,
-      bars,
-      searchOnly: view ? OUTSIDE_WORKSPACES[view] ?? "" : "",
-      out: MAP.links.filter((l) => l.from === p.route),
-      inn: MAP.links.filter((l) => l.to === p.route),
-      embedsOut: MAP.embeds.filter((e) => e.from === p.route).map((e) => e.to),
-      embedsIn: MAP.embeds.filter((e) => e.to === p.route).map((e) => e.from),
-      redirectsIn: MAP.redirects.filter((r) => r.to.split("?")[0] === p.route).map((r) => r.from),
-      views30: null,
-    };
-  });
-  // Pages that share a gate share its label. A page with no menu row of its
-  // own that repeats a label shows its route instead, so every node reads apart.
-  const used = new Map<string, number>();
-  for (const r of rows) used.set(r.label, (used.get(r.label) ?? 0) + 1);
-  for (const r of rows) {
-    if ((used.get(r.label) ?? 0) > 1 && !tabByHref.has(r.route)) r.label = r.route;
-  }
-  return { rows, wsIndex };
-}
 
 const noWay = (r: Row) => !r.menu && r.bars.length === 0 && r.inn.length === 0 && r.embedsIn.length === 0;
 
 export function PageMapPanel() {
-  const { rows: base, wsIndex } = useMemo(build, []);
+  const [role, setRole] = useState<Role | null>(null);
+  const [menus, setMenus] = useState<Partial<Record<Role, RoleMenu>>>({});
+  // No role picked: the admin's side menu, the one that lists every page.
+  const seen: Role = role ?? "admin";
+  const [device, setDevice] = useState<Device>("computer");
+  const { rows: base, wsIndex, entries } = useMemo(
+    () => build(seen, menus[seen] ?? NO_MENU_CHANGE, device),
+    [seen, menus, device],
+  );
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [q, setQ] = useState("");
   const [wsOn, setWsOn] = useState<string | null>(null);
-  const [role, setRole] = useState<Role | null>(null);
   const [lens, setLens] = useState<"" | "noway">("");
   const [sel, setSel] = useState<string | null>(null);
   const [mode, setMode] = useState<"flow" | "cards" | "templates">("flow");
+
+  useEffect(() => {
+    fetch("/api/team/menu")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j?.roleMenus && setMenus(j.roleMenus))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -185,18 +93,22 @@ export function PageMapPanel() {
       (!needle || (r.label + " " + r.route).toLowerCase().includes(needle))
     );
   };
+  // The flow chart draws Home as its root, so Home is not one of its branches.
   const wsList = useMemo(
-    () => WORKSPACES.map((w, i) => ({ id: w.id, title: w.title, color: hue(i) })),
-    [],
+    () => entries.map((e, i) => ({ id: e.id, title: e.title, color: hue(i) })).filter((e) => e.id !== "today"),
+    [entries],
+  );
+  const groupList = useMemo(
+    () => [...entries.map((e) => ({ id: e.id, title: e.title })), { id: OUTSIDE, title: "Search only" }],
+    [entries],
   );
   const groups = useMemo(() => {
     const keep = (r: Row) => (!wsOn || r.ws === wsOn) && keepNoWs(r);
-    const order = [...WORKSPACES.map((w) => ({ id: w.id, title: w.title })), { id: OUTSIDE, title: "Not in the main menu (linked from other pages)" }];
-    return order
-      .map((g) => ({ ...g, rows: rows.filter((r) => (r.ws === g.id || (g.id === OUTSIDE && r.ws === OUTSIDE)) && keep(r)) }))
+    return groupList
+      .map((g) => ({ ...g, rows: rows.filter((r) => r.ws === g.id && keep(r)) }))
       .filter((g) => g.rows.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, q, wsOn, role, lens]);
+  }, [rows, groupList, q, wsOn, role, lens]);
 
   const picked = sel ? byRoute.get(sel) : undefined;
   const flagged = rows.filter(noWay).length;
@@ -209,15 +121,19 @@ export function PageMapPanel() {
   return (
     <div>
       <Banner tone="info">
-        {rows.length} pages. Colors match the menu section each page belongs to. Click a page to see how to get there and what it links to.
-        Menu sections and permissions are live. Links between pages were scanned during the last update.
+        {rows.length} pages, grouped as {ROLE_NAME[seen]} sees the app{" "}
+        {device === "phone"
+          ? "on a phone: each bottom-bar button and ☰ menu row"
+          : "on a computer or iPad: each side-menu entry"}
+        , then the pages reached from it by links and tab rows. Pick a role below to see theirs. Click a page to see how to
+        get there and what it links to. Links between pages were scanned during the last update.
       </Banner>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <FilterChip on={wsOn === null && !lens} onClick={() => { setWsOn(null); setLens(""); }}>
           All
         </FilterChip>
-        {[...WORKSPACES.map((w) => ({ id: w.id, title: w.title })), { id: OUTSIDE, title: "Not in menu" }].map((w) => (
+        {groupList.map((w) => (
           <FilterChip key={w.id} on={wsOn === w.id} onClick={() => setWsOn(wsOn === w.id ? null : w.id)}>
             <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: hue(w.id === OUTSIDE ? -1 : wsIndex.get(w.id) ?? -1) }} />
             {w.title}
@@ -236,7 +152,16 @@ export function PageMapPanel() {
         <Input placeholder="Find a page" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-[14rem]" />
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Device"
+          value={device}
+          onChange={setDevice}
+          options={[
+            { value: "computer", label: "Computer" },
+            { value: "phone", label: "Phone" },
+          ]}
+        />
         <Segmented
           label="View"
           value={mode}
@@ -276,7 +201,7 @@ export function PageMapPanel() {
         <div className="mt-4">
           <PageTemplatesPanel
             rows={rows}
-            groups={[...WORKSPACES.map((w) => ({ id: w.id, title: w.title })), { id: OUTSIDE, title: "On no menu" }]}
+            groups={groupList}
           />
         </div>
       )}
