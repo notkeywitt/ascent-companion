@@ -1,5 +1,11 @@
 [
  {
+  "sha": "59591173",
+  "date": "2026-11-30T06:47:57Z",
+  "title": "field home clock and trip buttons, opens on home, no jobtread links on jobs page",
+  "plain": "Field crew now open the app on Home, which has Clock in/Clock out and Start trip/Stop trip buttons, and the Jobs page no longer shows them links into JobTread."
+ },
+ {
   "sha": "0b8e22ae",
   "date": "2026-11-29T22:27:21-08:00",
   "title": "tools read from the database behind a switch, off",
