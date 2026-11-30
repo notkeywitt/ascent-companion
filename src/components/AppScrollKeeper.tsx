@@ -29,6 +29,36 @@ let shownPath: string | null = null;
 let lastY = 0; // the offset at the last scroll event, i.e. before a navigation
 let poppedTo: string | null = null; // where the last back or forward went
 let listening = false;
+// Where the app last moved the address by itself (history.replaceState or
+// pushState from page code: an open bill, a picked job, a filter). That is the
+// same page, not a new one, so it must not scroll to the top (owner,
+// 2026-11-30: opening a bill on the Jobs hub jumped the installed app to the
+// top, because the bill's address is a longer path).
+let quietTo: string | null = null;
+let patched = false;
+
+function keyOfUrl(url: string | URL): string {
+  const u = new URL(url, window.location.href);
+  const q = new URLSearchParams(u.search).toString();
+  return q ? `${u.pathname}?${q}` : u.pathname;
+}
+
+/** Note every address change the app makes itself. Next.js's own
+ *  navigations carry `__NA` / `_N` in their state and are left alone. */
+function patchHistory() {
+  if (patched) return;
+  patched = true;
+  for (const name of ["replaceState", "pushState"] as const) {
+    const orig = window.history[name];
+    window.history[name] = function (this: History, data: unknown, unused: string, url?: string | URL | null) {
+      const internal = !!data && typeof data === "object" && ("__NA" in data || "_N" in data);
+      // Not cleared on Next's own calls: right after the app's, Next tidies
+      // the same address with one of its own, before the effect below reads it.
+      if (!internal && url != null) quietTo = keyOfUrl(url);
+      return orig.call(this, data, unused, url);
+    };
+  }
+}
 
 function keyOfLocation(): string {
   const q = new URLSearchParams(window.location.search).toString();
@@ -79,6 +109,7 @@ export function AppScrollKeeper() {
   useEffect(() => {
     const shell = document.getElementById(APP_SCROLL_ID);
     if (shell) listen(shell);
+    patchHistory();
   }, []);
 
   // The installed app's WINDOW must stay at 0 — html and body are the screen
@@ -122,6 +153,10 @@ export function AppScrollKeeper() {
     const newPage = shownPath !== pathname;
     shownKey = key;
     shownPath = pathname;
+    // The page moved its own address: stay where you are.
+    const quiet = quietTo !== null && quietTo === keyOfLocation();
+    quietTo = null;
+    if (quiet) return;
     if (!appScrollsInShell()) return;
     const shell = appScroller();
 
