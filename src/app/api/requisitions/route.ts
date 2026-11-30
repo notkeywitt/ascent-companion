@@ -1,7 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 
 import { auth } from "@/auth";
 import { callAppsScript } from "@/lib/appsScript";
+import { mirrorRequisitionWrite, requisitionsDbWrites } from "@/lib/sheetTables";
+
+// Stage 7 copy, off by default (lib/sheetTables.ts). After the reply, because
+// it re-reads the sheet: `logRequisition` does not answer with the row it wrote.
+function copyToDb(data: unknown, requesterEmail: string) {
+  if (!requisitionsDbWrites() || (data as { ok?: boolean } | null)?.ok === false) return;
+  after(() => mirrorRequisitionWrite(requesterEmail));
+}
 
 // Proxy to the Apps Script web app's requisition actions. A field lead submits a
 // request for the office to buy/approve something for their job; Apps Script
@@ -70,6 +78,7 @@ export async function POST(req: NextRequest) {
     clientKey: body.clientKey ?? "",
   });
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
+  copyToDb(result.data, requesterEmail);
   return NextResponse.json(result.data, { status: 200 });
 }
 
@@ -93,5 +102,6 @@ export async function PATCH(req: NextRequest) {
     ...(Object.prototype.hasOwnProperty.call(body, "officeNotes") ? { officeNotes: body.officeNotes } : {}),
   });
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
+  copyToDb(result.data, requesterEmail);
   return NextResponse.json(result.data, { status: 200 });
 }

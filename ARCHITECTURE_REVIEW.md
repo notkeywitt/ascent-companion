@@ -417,9 +417,14 @@ once and eyeball the range → commit.
   **Tools and Mileage: phases 1–3 built 2026-11-10, both flags off** (table, backfill,
   dual-write, sheet-against-table check; how to run them: the `sheetTables.ts` row in
   `docs/CODEBASE_DIRS.md`).
-  - [ ] **Owner:** set `COMPANION_TOOLS_DB_WRITES=true` in Vercel, open the Tools
-        backfill URL once, then open the check URL a few times over a week. It must
-        read clean.
+  - [x] `COMPANION_TOOLS_DB_WRITES` and `COMPANION_MILEAGE_DB_WRITES` set `true` in
+        Vercel production, 2026-11-29.
+  - [ ] **Owner:** open the Tools and Mileage backfill URLs once, then the check URLs
+        a few times over a week. They must read clean.
+  - [ ] **Requisitions** — phases 1–3 built 2026-11-29, flag
+        `COMPANION_REQUISITIONS_DB_WRITES` off. Same shape as Mileage: `logRequisition`
+        does not answer with its row, so each write re-reads the signer's requests.
+        Backfill and check need an email on `REQ_OFFICE_EMAILS`.
   - [ ] **Tools read flip** (about 1 day, for review). `GET /api/tools`,
         `GET /api/tool-tracker`, `getSheetTools` (`toolScheduleStore.ts`) and the chat
         tool `find_tools` read `tools` behind a second flag, `COMPANION_TOOLS_DB_READS`.

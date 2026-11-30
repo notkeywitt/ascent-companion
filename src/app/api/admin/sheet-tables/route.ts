@@ -1,7 +1,7 @@
 /**
  * Admin → Stage 7 backfill and check (ARCHITECTURE_REVIEW.md, Stage 7).
  *
- *   GET ?dataset=tools|mileage            → the sheet against the DB table:
+ *   GET ?dataset=tools|mileage|requisitions → the sheet against the DB table:
  *        { ok, dataset, sheet, db, missingFromDb, notOnSheet, changed }
  *   GET ?dataset=tools|mileage&backfill=1 → copy the sheet into the table,
  *        then answer with the same check.
@@ -19,7 +19,14 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth, envAllowed } from "@/auth";
-import { compareMileage, compareTools, syncMileage, syncTools } from "@/lib/sheetTables";
+import {
+  compareMileage,
+  compareRequisitions,
+  compareTools,
+  syncMileage,
+  syncRequisitions,
+  syncTools,
+} from "@/lib/sheetTables";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -44,7 +51,14 @@ export async function GET(req: NextRequest) {
       await syncMileage(email);
       return NextResponse.json({ ok: true, dataset, ...(await compareMileage(email)) });
     }
-    return NextResponse.json({ error: "dataset must be tools or mileage." }, { status: 400 });
+    if (dataset === "requisitions") {
+      // Same order as mileage: the check refuses a non-office answer before anything is written.
+      const before = await compareRequisitions(email);
+      if (!backfill) return NextResponse.json({ ok: true, dataset, ...before });
+      await syncRequisitions(email);
+      return NextResponse.json({ ok: true, dataset, ...(await compareRequisitions(email)) });
+    }
+    return NextResponse.json({ error: "dataset must be tools, mileage or requisitions." }, { status: 400 });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 });
   }
