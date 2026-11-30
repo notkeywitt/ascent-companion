@@ -476,6 +476,7 @@ export function SplitView({
   empty = "Pick one from the list to see it here.",
   backLabel = "Back",
   cols = "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+  bareEmpty = false,
 }: {
   list: React.ReactNode;
   /** The open record's panel, or null when none is open. */
@@ -486,6 +487,8 @@ export function SplitView({
   backLabel?: string;
   /** A literal Tailwind class, so the build sees it. */
   cols?: string;
+  /** Draw `empty` as given, with no dashed box (a map, an illustration). */
+  bareEmpty?: boolean;
 }) {
   const open = detail != null;
   return (
@@ -505,6 +508,8 @@ export function SplitView({
             </button>
             {detail}
           </div>
+        ) : bareEmpty ? (
+          empty
         ) : (
           <EmptyState>{empty}</EmptyState>
         )}

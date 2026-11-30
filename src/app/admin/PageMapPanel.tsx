@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Banner, Card, FilterChip, Input, SectionLabel, Segmented } from "@/components/ui";
 import { PageFlow } from "./PageFlow";
+import { PageTemplatesPanel } from "./PageTemplatesPanel";
 import raw from "@/lib/pageMap.generated.json";
 import { ROLE_VIEWS, ROLES, VIEWS, viewIdForPath, type Role } from "@/lib/views";
 import {
@@ -147,7 +148,7 @@ export function PageMapPanel() {
   const [role, setRole] = useState<Role | null>(null);
   const [lens, setLens] = useState<"" | "noway">("");
   const [sel, setSel] = useState<string | null>(null);
-  const [mode, setMode] = useState<"flow" | "cards">("flow");
+  const [mode, setMode] = useState<"flow" | "cards" | "templates">("flow");
 
   useEffect(() => {
     let live = true;
@@ -243,6 +244,7 @@ export function PageMapPanel() {
           options={[
             { value: "flow", label: "Flow chart" },
             { value: "cards", label: "Cards" },
+            { value: "templates", label: "Templates" },
           ]}
         />
       </div>
@@ -267,6 +269,15 @@ export function PageMapPanel() {
               <Detail r={picked} colorOf={colorOf} nameOf={nameOf} jump={jump} />
             </Card>
           )}
+        </div>
+      )}
+
+      {mode === "templates" && (
+        <div className="mt-4">
+          <PageTemplatesPanel
+            rows={rows}
+            groups={[...WORKSPACES.map((w) => ({ id: w.id, title: w.title })), { id: OUTSIDE, title: "On no menu" }]}
+          />
         </div>
       )}
 

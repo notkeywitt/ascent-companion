@@ -206,6 +206,9 @@ export const VIEWS: ViewDef[] = [
     // /api/backup-fix is the Fix sheet's "move this stray backup PDF".
     paths: ["/invoicing-summary", "/api/invoicing-summary", "/api/invoice-review/job", "/api/invoice-review/ok", "/api/backup-fix"],
   },
+  // The Invoicing hub (page-template pilot, 2026-11-29). Navigation only: its
+  // counts read /api/coding-queue and /api/findings under their own gates.
+  { id: "invoicing", label: "Invoicing Hub", group: "Financials", paths: ["/invoicing"] },
   // The queue of bills flagged "Needs review" — billing corrections the app
   // can't make (paid / invoiced / QuickBooks-pushed bills). Office+admin. The
   // /api/bill-review route rides "recode", not this view: every surface that
