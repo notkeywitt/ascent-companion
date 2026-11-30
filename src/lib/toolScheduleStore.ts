@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { db, ensureDb } from "@/db";
 import { taskToolNeeds, taskToolRules, toolHolds, toolJobExcludes, toolKinds, toolTrailerItems } from "@/db/schema";
 import { callAppsScriptOrThrow } from "@/lib/appsScript";
+import { dbToolsBootstrap, toolsDbReads } from "@/lib/sheetTables";
 import {
   parseTarget,
   ruleKey,
@@ -259,7 +260,9 @@ interface ToolsBootstrap {
  */
 const readSheetTools = unstable_cache(
   async () => {
-    const b = await callAppsScriptOrThrow<ToolsBootstrap>({ action: "toolsBootstrap" }, { timeoutMs: 50_000 });
+    const b: ToolsBootstrap = toolsDbReads()
+      ? await dbToolsBootstrap()
+      : await callAppsScriptOrThrow<ToolsBootstrap>({ action: "toolsBootstrap" }, { timeoutMs: 50_000 });
     return (b.tools ?? []).map(
       (t): SheetTool => ({
         id: String(t.id ?? ""),

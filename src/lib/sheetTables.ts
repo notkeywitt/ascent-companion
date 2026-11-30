@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
 
 import { db, ensureDb } from "@/db";
 import { mileageTrips, requisitions, tools } from "@/db/schema";
@@ -18,6 +19,11 @@ const on = (name: string) => String(process.env[name] ?? "").trim().toLowerCase(
 export const toolsDbWrites = () => on("COMPANION_TOOLS_DB_WRITES");
 export const mileageDbWrites = () => on("COMPANION_MILEAGE_DB_WRITES");
 export const requisitionsDbWrites = () => on("COMPANION_REQUISITIONS_DB_WRITES");
+/**
+ * Tools pages, the tool schedule and the chat read `tools` instead of the sheet.
+ * Writes are unchanged. Needs the copy flag too: reads without the copy would go stale.
+ */
+export const toolsDbReads = () => on("COMPANION_TOOLS_DB_READS") && toolsDbWrites();
 
 type SheetRow = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -172,6 +178,76 @@ export async function compareMileage(requesterEmail: string) {
     await db.select().from(mileageTrips),
     (x) => `${x.tripId}|${x.clientKey}`,
   );
+}
+
+/**
+ * STAGE 7 read flip for Tools. The parts of Apps Script's `toolsBootstrap` that
+ * are not tool data: the job-site list and the Condition / Tool group options.
+ */
+export interface ToolOptions {
+  projects: { id: string; label: string; lat: number | null; lng: number | null }[];
+  conditions: string[];
+  toolGroups: string[];
+}
+
+/** Apps Script `_toolDisplayUrl`: a Drive share URL → a thumbnail an <img> can load. */
+export function toolPhotoUrl(link: string): string {
+  const v = link.trim();
+  if (!v) return "";
+  const id = v.match(/\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? v.match(/[?&]id=([A-Za-z0-9_-]+)/)?.[1];
+  if (id) return `https://drive.google.com/thumbnail?id=${id}&sz=w800`;
+  return /^https?:\/\//i.test(v) ? v : "";
+}
+
+/**
+ * `tools` in the shape Apps Script's `toolsBootstrap` answers: each tool with
+ * its `locationLabel` and `photoUrl`, sorted by type then name, and each option
+ * list with any value a tool uses but the list lacks added to the end.
+ */
+export async function toolsBootstrapFromDb(opts: ToolOptions) {
+  await ensureDb();
+  const label = new Map(opts.projects.map((p) => [p.id, p.label]));
+  const list = (await db.select().from(tools))
+    .map(({ updatedAt: _u, ...t }) => ({
+      ...t,
+      locationLabel: t.location ? (label.get(t.location) ?? t.location) : "",
+      photoUrl: toolPhotoUrl(t.photoLink),
+    }))
+    .sort((a, b) => `${a.type} ${a.name}`.localeCompare(`${b.type} ${b.name}`));
+  const merge = (base: string[], key: "condition" | "toolGroup") => {
+    const out = [...base];
+    const seen = new Set(out.map((v) => v.toLowerCase()));
+    for (const v of [...new Set(list.map((t) => t[key].trim()).filter(Boolean))].sort()) {
+      if (!seen.has(v.toLowerCase())) (seen.add(v.toLowerCase()), out.push(v));
+    }
+    return out;
+  };
+  return {
+    ok: true as const,
+    tools: list,
+    projects: opts.projects,
+    conditions: merge(opts.conditions, "condition"),
+    toolGroups: merge(opts.toolGroups, "toolGroup"),
+  };
+}
+
+/**
+ * The job sites and option lists still come from the sheet. They change rarely
+ * (the Projects tab moves only with the hourly mirror), so an hour-long cache.
+ * Tag `tool-options`; `?refresh=1` on /api/tools drops it.
+ */
+const readToolOptions = unstable_cache(
+  async (): Promise<ToolOptions> => {
+    const b = await callAppsScriptOrThrow<Partial<ToolOptions>>({ action: "toolsBootstrap" }, { timeoutMs: 50_000 });
+    return { projects: b.projects ?? [], conditions: b.conditions ?? [], toolGroups: b.toolGroups ?? [] };
+  },
+  ["stage7-tool-options"],
+  { revalidate: 3600, tags: ["tool-options"] },
+);
+
+/** What every tool reader calls when `toolsDbReads()` is on. */
+export async function dbToolsBootstrap() {
+  return toolsBootstrapFromDb(await readToolOptions());
 }
 
 /** A `listRequisitions` row ({header: value}) → a `requisitions` row. */

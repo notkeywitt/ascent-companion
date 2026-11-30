@@ -425,7 +425,12 @@ once and eyeball the range → commit.
         `COMPANION_REQUISITIONS_DB_WRITES` off. Same shape as Mileage: `logRequisition`
         does not answer with its row, so each write re-reads the signer's requests.
         Backfill and check need an email on `REQ_OFFICE_EMAILS`.
-  - [ ] **Tools read flip** (about 1 day, for review). `GET /api/tools`,
+  - [ ] **Tools read flip — built 2026-11-29, `COMPANION_TOOLS_DB_READS` off.** Reads
+        only: writes stay sheet first, then the awaited DB copy, so a read after a
+        write already sees it. The flag does nothing unless the copy flag is on too.
+        To flip: set it `true` after a week of clean checks; to undo, remove it. After
+        the flip a hand edit in the sheet no longer shows in the app.
+        Original plan, for the writes step still to come: `GET /api/tools`,
         `GET /api/tool-tracker`, `getSheetTools` (`toolScheduleStore.ts`) and the chat
         tool `find_tools` read `tools` behind a second flag, `COMPANION_TOOLS_DB_READS`.
         `photoUrl` comes from `photoLink`. The job-site list and the Condition / Tool

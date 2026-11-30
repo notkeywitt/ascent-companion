@@ -64,6 +64,7 @@ import { readFile } from "@/lib/fileReader";
 import { orgDay } from "@/lib/orgTime";
 import { DIGEST_SETTINGS } from "@/lib/digest/settings";
 import type { SpecList } from "@/lib/specList";
+import { dbToolsBootstrap, toolsDbReads } from "@/lib/sheetTables";
 import { db, ensureDb } from "@/db";
 import { specLists } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
@@ -951,7 +952,9 @@ export const CHAT_TOOLS: ChatTool[] = [
       additionalProperties: false,
     },
     handler: async (_cfg, input) => {
-      const r = await callAppsScriptOrThrow<{ tools?: Record<string, string>[] }>({ action: "listTools" }, SEARCH_OPTS);
+      const r: { tools?: Record<string, string>[] } = toolsDbReads()
+        ? await dbToolsBootstrap()
+        : await callAppsScriptOrThrow<{ tools?: Record<string, string>[] }>({ action: "listTools" }, SEARCH_OPTS);
       const words = wordsOf(input);
       const s = (t: Record<string, string>, k: string) => String(t[k] ?? "").trim();
       const tools = (r.tools ?? []).filter((t) =>

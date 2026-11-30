@@ -3,7 +3,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 
 import { auth } from "@/auth";
 import { callAppsScript, callAppsScriptOrThrow } from "@/lib/appsScript";
-import { mirrorToolWrite } from "@/lib/sheetTables";
+import { dbToolsBootstrap, mirrorToolWrite, toolsDbReads } from "@/lib/sheetTables";
 import { moveLoadWith } from "@/lib/toolTrailers";
 
 // Stay just under this route's maxDuration (60s) so a stall returns a readable
@@ -69,6 +69,10 @@ const getCachedBootstrap = unstable_cache(readBootstrap, ["api-tools-bootstrap"]
 export async function GET(req: NextRequest) {
   const forceFresh = req.nextUrl.searchParams.get("refresh") === "1";
   try {
+    if (toolsDbReads()) {
+      if (forceFresh) revalidateTag("tool-options");
+      return NextResponse.json(shape(await dbToolsBootstrap()), { status: 200 });
+    }
     if (forceFresh) {
       const fresh = await readBootstrap();
       revalidateTag(TOOLS_TAG); // so every other reader agrees with what we just read

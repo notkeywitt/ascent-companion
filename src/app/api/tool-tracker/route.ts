@@ -3,7 +3,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 
 import { auth } from "@/auth";
 import { callAppsScript } from "@/lib/appsScript";
-import { mirrorToolWrite } from "@/lib/sheetTables";
+import { dbToolsBootstrap, mirrorToolWrite, toolsDbReads } from "@/lib/sheetTables";
 import { moveLoadWith } from "@/lib/toolTrailers";
 
 // Proxy to the Apps Script web app's tool-tracker actions. Apps Script holds the
@@ -24,6 +24,14 @@ import { moveLoadWith } from "@/lib/toolTrailers";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (toolsDbReads()) {
+    try {
+      const b = await dbToolsBootstrap();
+      return NextResponse.json({ ok: true, tools: b.tools, projects: b.projects }, { status: 200 });
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : "Could not load tools." }, { status: 502 });
+    }
+  }
   // One combined Apps Script action instead of two separate POSTs — half the network
   // round-trips + cold-starts for the page bootstrap. Apps Script caches both halves.
   const res = await callAppsScript({ action: "toolsBootstrap" });
