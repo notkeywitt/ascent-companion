@@ -1,5 +1,11 @@
 [
  {
+  "sha": "730b9520",
+  "date": "2026-11-30T05:17:10Z",
+  "title": "log every ascentbot question and show them on the ascentbot page",
+  "plain": "AscentBot now logs every question asked in Google Chat, and the AscentBot page lists them with the answers."
+ },
+ {
   "sha": "6c94a277",
   "date": "2026-11-29T20:40:41-08:00",
   "title": "bills hub on the hub layout",
