@@ -121,6 +121,33 @@ export function pickTrip(local: ActiveTrip | null, server: ActiveTrip | null): A
   return Date.parse(server.startTime) > Date.parse(local.startTime) ? server : local;
 }
 
+/**
+ * A trip still open this long ends on its own (owner, 2026-12-01). The miles it
+ * logs are a best guess, so the trip's purpose starts with an asterisk and the
+ * office checks it.
+ */
+export const AUTO_END_MINUTES = 60;
+export const AUTO_END_MARK = "*";
+export const AUTO_END_NOTE = `${AUTO_END_MARK} Ended automatically after 1 hour`;
+
+/** Milliseconds until a trip started at `startTime` ends on its own (0 = now). */
+export function msUntilAutoEnd(startTime: string, now = Date.now()): number {
+  const t = Date.parse(startTime);
+  if (!Number.isFinite(t)) return Number.POSITIVE_INFINITY;
+  return Math.max(0, t + AUTO_END_MINUTES * 60_000 - now);
+}
+
+/** The purpose saved for a trip that ended on its own. */
+export function autoEndPurpose(purpose: string): string {
+  const p = purpose.trim();
+  return p ? `${AUTO_END_NOTE} — ${p}` : AUTO_END_NOTE;
+}
+
+/** True for a logged trip that ended on its own (its purpose carries the mark). */
+export function wasAutoEnded(purpose: string | undefined): boolean {
+  return (purpose ?? "").trim().startsWith(AUTO_END_MARK);
+}
+
 /** True when a restored trip is old enough that the driver probably forgot it. */
 export function isStale(startTime: string, now = Date.now()): boolean {
   const t = Date.parse(startTime);

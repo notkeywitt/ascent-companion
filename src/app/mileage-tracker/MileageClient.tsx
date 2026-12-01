@@ -10,14 +10,18 @@ import type { MapJob } from "@/lib/lopezMap";
 import type { MapMark, MapPick } from "@/components/LopezMap";
 import type { KnownPlacePoint } from "@/lib/knownPlacePoints";
 import {
+  AUTO_END_MINUTES,
+  autoEndPurpose,
   clearLocalTrip,
   clearServerTrip,
   downsample,
   fetchServerTrip,
   isStale,
+  msUntilAutoEnd,
   pickTrip,
   pushTrip,
   readLocalTrip,
+  wasAutoEnded,
   writeLocalTrip,
   type ActiveTrip,
   type TripPoint,
@@ -789,21 +793,43 @@ export function MileageClient({
     setPhase("active");
   }
 
-  async function endTrip() {
+  // `auto`: the trip has been open an hour and ends on its own. If the app was
+  // closed at the hour, the last point it recorded away from the start is the
+  // end (the phone may have driven on since); otherwise a fresh fix, falling
+  // back to that point. Its purpose gets the asterisk so the office checks it.
+  async function endTrip(opts: { auto?: boolean } = {}) {
     if (!start) return;
+    const auto = !!opts.auto;
     setErr("");
     setBusy(true);
     try {
-      const pos = await getTripFix();
-      const endTime = new Date().toISOString();
-      // Ended where it began, and never moved: Google would return 0 miles.
-      // Ask for the destination instead of saving an empty trip.
-      const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       const home = { lat: start.startLat, lng: start.startLng };
-      const stayed =
-        haversineKm(home, here) < TRAIL_MIN_GAP_KM &&
-        [...waypoints, ...trail].every((p) => haversineKm(home, p) < TRAIL_MIN_GAP_KM);
+      const recorded = [...waypoints, ...trail]
+        .filter((p) => haversineKm(home, p) >= TRAIL_MIN_GAP_KM)
+        .sort((a, b) => a.time.localeCompare(b.time));
+      const lastPoint = recorded[recorded.length - 1];
+      const lateMs = Date.now() - (Date.parse(start.startTime) + AUTO_END_MINUTES * 60_000);
+      let here: { lat: number; lng: number };
+      let endTime = new Date().toISOString();
+      if (auto && lastPoint && lateMs > 5 * 60_000) {
+        here = { lat: lastPoint.lat, lng: lastPoint.lng };
+        endTime = lastPoint.time || endTime;
+      } else {
+        try {
+          const pos = await getTripFix();
+          here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        } catch (e) {
+          if (!auto || !lastPoint) throw e;
+          here = { lat: lastPoint.lat, lng: lastPoint.lng };
+          endTime = lastPoint.time || endTime;
+        }
+      }
+      // Ended where it began, and never moved: Google would return 0 miles.
+      // Ask for the destination instead of saving an empty trip. A trip ending
+      // on its own that never moved stays open for the driver to end.
+      const stayed = haversineKm(home, here) < TRAIL_MIN_GAP_KM && recorded.length === 0;
       if (stayed) {
+        if (auto) return;
         setLoopDest("");
         setLoopErr("");
         setLoopEnd(here);
@@ -819,8 +845,8 @@ export function MileageClient({
         startLat: start.startLat,
         startLng: start.startLng,
         startTime: start.startTime,
-        endLat: pos.coords.latitude,
-        endLng: pos.coords.longitude,
+        endLat: here.lat,
+        endLng: here.lng,
         endTime,
         waypoints: routePoints,
         stopPoints: waypoints.map((w) => ({ lat: w.lat, lng: w.lng })), // marked stops → Via
@@ -828,7 +854,7 @@ export function MileageClient({
         driver,
         jobId,
         jobLabel,
-        purpose: purpose.trim(),
+        purpose: auto ? autoEndPurpose(purpose) : purpose.trim(),
         clientKey: tripKey,
       });
     } catch (e) {
@@ -948,6 +974,34 @@ export function MileageClient({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restored]);
+
+  // A trip open an hour ends on its own: at the hour if the page is on screen,
+  // else as soon as it is opened or comes back on screen. Once per trip.
+  const endTripRef = useRef(endTrip);
+  useEffect(() => {
+    endTripRef.current = endTrip;
+  });
+  const autoEnded = useRef("");
+  useEffect(() => {
+    if (phase !== "active" || !start || !restored) return;
+    const due = () => msUntilAutoEnd(start.startTime);
+    if (!Number.isFinite(due())) return;
+    const fire = () => {
+      if (autoEnded.current === tripKey || busy || loopEnd) return;
+      autoEnded.current = tripKey;
+      actedRef.current = true;
+      void endTripRef.current({ auto: true });
+    };
+    const id = setTimeout(fire, due());
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && due() === 0) fire();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [phase, start, restored, tripKey, busy, loopEnd]);
 
   // "Add more miles" after a hand-entered save: a clean form, From back on the
   // last start. Purpose stays when a trip is under way — it is that trip's too.
@@ -1788,12 +1842,16 @@ export function MileageClient({
 
           <button
             type="button"
-            onClick={endTrip}
+            onClick={() => void endTrip()}
             disabled={busy}
             className="w-full rounded-sheet bg-accent px-4 py-6 text-lg font-bold text-accent-fg shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy && !addingStop ? "Saving trip…" : "End trip"}
           </button>
+          <p className="text-center text-xs text-neutral-500">
+            A trip still open after an hour ends on its own. Its miles are marked with * so the office
+            can check them.
+          </p>
 
           {loopEnd && (
             <Dialog
@@ -2333,7 +2391,13 @@ function TripRow({
           </div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-sm font-bold tabular-nums">{t["Miles"] || "—"} mi</div>
+          <div className="text-sm font-bold tabular-nums">
+            {t["Miles"] || "—"}
+            {wasAutoEnded(t["Purpose"]) ? "*" : ""} mi
+          </div>
+          {wasAutoEnded(t["Purpose"]) && (
+            <div className="text-[10px] uppercase tracking-wide text-neutral-400">ended on its own</div>
+          )}
           {stops > 0 && (
             <div className="text-[10px] text-neutral-400">
               {stops} stop{stops === 1 ? "" : "s"}

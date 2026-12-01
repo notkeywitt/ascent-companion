@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { isStale, parseTrip, pickTrip, type ActiveTrip } from "./mileageTrip";
+import {
+  autoEndPurpose,
+  isStale,
+  msUntilAutoEnd,
+  parseTrip,
+  pickTrip,
+  wasAutoEnded,
+  type ActiveTrip,
+} from "./mileageTrip";
 
 const base = {
   tripKey: "k1",
@@ -73,5 +81,19 @@ describe("isStale", () => {
 
   it("says no to an unreadable time", () => {
     expect(isStale("", now)).toBe(false);
+  });
+});
+
+describe("auto end", () => {
+  const start = "2026-09-08T15:00:00.000Z";
+  it("counts down to one hour after the start", () => {
+    expect(msUntilAutoEnd(start, Date.parse("2026-09-08T15:20:00.000Z"))).toBe(40 * 60_000);
+    expect(msUntilAutoEnd(start, Date.parse("2026-09-08T17:00:00.000Z"))).toBe(0);
+  });
+  it("marks the purpose with an asterisk and keeps the driver's words", () => {
+    expect(autoEndPurpose("")).toBe("* Ended automatically after 1 hour");
+    expect(autoEndPurpose(" lumber ")).toBe("* Ended automatically after 1 hour — lumber");
+    expect(wasAutoEnded(autoEndPurpose("x"))).toBe(true);
+    expect(wasAutoEnded("lumber")).toBe(false);
   });
 });
