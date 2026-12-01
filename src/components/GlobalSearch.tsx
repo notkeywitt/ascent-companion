@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -100,6 +101,7 @@ export function GlobalSearch() {
   // PHONE: the box is an icon until tapped, then a field over the header row.
   // From `pad` the box is always out and this changes nothing.
   const [expanded, setExpanded] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   // The vendor and job lists load the first time the box opens, not with every
   // page: most page views never search (OVERHAUL_PLAN Phase 4, request count).
   const [wanted, setWanted] = useState(false);
@@ -334,7 +336,12 @@ export function GlobalSearch() {
         <button
           type="button"
           aria-label="Search"
-          onClick={() => setExpanded(true)}
+          onClick={() => {
+            // Show the field and focus it in the same tap: a phone only raises
+            // its keyboard for a focus made inside the tap itself.
+            flushSync(() => setExpanded(true));
+            inputRef.current?.focus();
+          }}
           className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-neutral-600 transition active:bg-accent/10 dark:text-neutral-300 pad:hidden"
         >
           <SearchIcon className="h-5 w-5" />
@@ -356,8 +363,8 @@ export function GlobalSearch() {
             <SearchIcon className="h-4 w-4" />
           </span>
           <input
+            ref={inputRef}
             type="search"
-            autoFocus={expanded}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
