@@ -1,5 +1,11 @@
 [
  {
+  "sha": "cb3d2c7a",
+  "date": "2026-12-01T13:14:14-08:00",
+  "title": "email time entries button in the labor page tools card",
+  "plain": "The Labor page's Tools card now has an Email time entries button that drafts the half month's time entries CSV to Casey, Ty and Sara."
+ },
+ {
   "sha": "439aa46d",
   "date": "2026-12-01T12:16:31-08:00",
   "title": "labor page stops showing the cost code loader on every card when grouped by employee or code",
