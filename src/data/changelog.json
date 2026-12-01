@@ -1,5 +1,23 @@
 [
  {
+  "sha": "5e5c8daf",
+  "date": "2026-12-01T22:56:07Z",
+  "title": "a job's notes show the selected billing month, with an all months switch",
+  "plain": "On the Jobs page, a job's notes now show the billing month you picked, with a switch to see every month."
+ },
+ {
+  "sha": "780641a8",
+  "date": "2026-12-01T22:56:07Z",
+  "title": "phone search icon opens the keyboard in the search field",
+  "plain": "Tapping the search icon on a phone now puts the cursor in the search box and brings up the keyboard."
+ },
+ {
+  "sha": "20025815",
+  "date": "2026-12-01T22:56:07Z",
+  "title": "trips end on their own after an hour, miles marked with an asterisk",
+  "plain": "A mileage trip left open for an hour now ends on its own, and its miles show with an asterisk so the office can check them."
+ },
+ {
   "sha": "cb3d2c7a",
   "date": "2026-12-01T13:14:14-08:00",
   "title": "email time entries button in the labor page tools card",
