@@ -36,6 +36,7 @@ import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
 import { laborOptions, type TimeEntryRow } from "@/app/trackingsheet/TimeCodingCard";
 import { TimeFilterStrip, TimeGroupSwitch, useTimeFilters } from "@/components/TimeEntryList";
 import { LaborImport } from "@/app/labor-import/LaborImport";
+import { TimeEntriesEmailButton } from "@/app/employee-time/TimeEntriesEmailButton";
 import { EntryPanel } from "./EntryPanel";
 import { rateChanges, type RateChange } from "@/lib/laborRateMatch";
 import { hoursLabel } from "@/app/trackingsheet/boardMath";
@@ -261,6 +262,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const [openId, setOpenId] = useState("");
   const [adding, setAdding] = useState("");
   const [importing, setImporting] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   // Check pay rates: the first press fills `changes` (rows highlight), the second assigns them.
   const [changes, setChanges] = useState<Map<string, RateChange> | null>(null);
   const [checking, setChecking] = useState(false);
@@ -527,6 +529,14 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
           <Button size="xs" variant="secondary" onClick={() => setImporting(true)}>
             Import labor
           </Button>
+          <Button
+            size="xs"
+            variant="secondary"
+            onClick={() => setEmailing(true)}
+            title="Email the half month's time entries (JobTread's CSV, every employee) to Casey, Ty and Sara as a Gmail draft"
+          >
+            Email time entries
+          </Button>
           <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
         </Card>
         {!belowXl &&
@@ -542,6 +552,19 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       {belowXl && entryPanel && (
         <Dialog label="Edit time entry" bare onClose={() => setOpenId("")}>
           {entryPanel}
+        </Dialog>
+      )}
+      {emailing && (
+        <Dialog label="Email time entries" title="Email time entries" size="md" onClose={() => setEmailing(false)}>
+          <p className="mb-3 text-sm text-neutral-600">
+            Uses the half month that starts on {from}. It saves a draft in Gmail for Casey, Ty and Sara. Nothing is sent
+            until you send it.
+          </p>
+          <TimeEntriesEmailButton
+            key={`${from.slice(0, 7)}-${Number(from.slice(8)) <= 15 ? "a" : "b"}`}
+            ym={from.slice(0, 7)}
+            half={Number(from.slice(8)) <= 15 ? "a" : "b"}
+          />
         </Dialog>
       )}
       {importing && (
