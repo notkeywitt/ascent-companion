@@ -132,13 +132,13 @@ export function AppHeader() {
         {access.can("bill-manage") && (
           <Link
             href={addHref}
-            aria-label="Add bill"
+            aria-label="Add a bill or estimate"
             className={btn("outline", "md", "relative ml-auto shrink-0 whitespace-nowrap")}
           >
             {/* The words cost the search box a third of its width on a phone;
                 the plus alone carries it there. Outline, not a fill: a solid
                 button was the brightest thing on every screen in dark. */}
-            ＋<span className="hidden sm:inline"> Add bill</span>
+            ＋<span className="hidden sm:inline"> Add doc</span>
             <LinkPendingOverlay spinnerClassName="h-4 w-4" />
           </Link>
         )}

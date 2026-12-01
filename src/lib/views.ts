@@ -111,6 +111,8 @@ export const VIEWS: ViewDef[] = [
       // Add Bill: the page and its write.
       "/add-bill",
       "/api/add-bill",
+      // Add Document's Estimate side: a vendor quote as a draft Bid Request.
+      "/api/add-estimate",
       // Line structure: add, delete, merge, Shop buyback, split.
       "/api/add-line",
       "/api/delete-line",

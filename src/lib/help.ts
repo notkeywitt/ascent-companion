@@ -616,8 +616,8 @@ export const HELP: HelpSection[] = [
           "Tap **Log Bill**.",
         ],
         notes: [
-          "On a computer the button says **＋ Add bill**.",
-          "You can also open **Bills** and tap **Add bill**.",
+          "On a computer the button says **＋ Add doc**.",
+          "You can also open **Bills** and tap **Add doc**.",
           "A PDF or a photo up to 15 MB is permitted.",
           "The app reads the invoice, codes the lines, and makes a draft bill in JobTread.",
           "The app takes the billing month from the upload date, not from the invoice.",
@@ -628,6 +628,28 @@ export const HELP: HelpSection[] = [
         ],
         warn: [
           "Check the job before you tap **Log Bill**. The bill goes on the job you selected.",
+        ],
+      },
+      {
+        id: "add-estimate",
+        q: "How do I add a vendor estimate?",
+        view: "bill-manage",
+        href: "/add-bill",
+        keywords: ["estimate", "quote", "proposal", "bid", "bid request", "vendor estimate"],
+        steps: [
+          "Tap **＋ Add doc** at the top of the screen.",
+          "Tap **Estimate** at the top of the form.",
+          "Select the job.",
+          "Select the estimate file.",
+          "Tap **Add Estimate**.",
+        ],
+        notes: [
+          "The app reads the estimate, codes the lines to the budget, and makes a draft Bid Request in JobTread.",
+          "An estimate is not a cost. It does not go into the billing month or QuickBooks.",
+          "The same estimate twice does not make a second one.",
+        ],
+        warn: [
+          "Check the job before you tap **Add Estimate**. The estimate goes on the job you selected.",
         ],
       },
       {

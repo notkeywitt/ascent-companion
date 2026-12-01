@@ -338,37 +338,7 @@ export async function createVendorBill(
   cfg: PaveConfig,
   args: CreateVendorBillArgs,
 ): Promise<{ id: string }> {
-  const lineItems = args.lines.map((l) => {
-    const li: Record<string, unknown> = {
-      _type: "costItem",
-      name: l.name.substring(0, 250),
-      description: l.description ?? "",
-      unitCost: l.unitCost,
-      quantity: l.quantity,
-      isTaxable: l.isTaxable,
-    };
-    if (l.jobCostItemId) li.jobCostItemId = l.jobCostItemId;
-    if (l.costCode) {
-      li.customFieldValues = [{ customFieldId: CF_COST_CODES, value: l.costCode }];
-    }
-    return li;
-  });
-
-  // Sales tax as its own line, last, so the material lines keep their order.
-  const taxAmount = Math.round((Number(args.taxAmount) || 0) * 100) / 100;
-  if (taxAmount > 0) {
-    const taxLine: Record<string, unknown> = {
-      _type: "costItem",
-      name: SALES_TAX_LINE_NAME,
-      description: SALES_TAX_CSI,
-      unitCost: taxAmount,
-      quantity: 1,
-      isTaxable: false,
-      customFieldValues: [{ customFieldId: CF_COST_CODES, value: SALES_TAX_CSI }],
-    };
-    if (args.salesTaxJobCostItemId) taxLine.jobCostItemId = args.salesTaxJobCostItemId;
-    lineItems.push(taxLine);
-  }
+  const lineItems = documentLineItems(args.lines, args.taxAmount, args.salesTaxJobCostItemId);
 
   const docArgs: Record<string, unknown> = {
     type: "vendorBill",
@@ -409,6 +379,97 @@ export async function createVendorBill(
   const id = r?.createDocument?.createdDocument?.id;
   if (!id) throw new Error("createDocument returned no document id.");
   return { id };
+}
+
+/**
+ * WRITE — a vendor's estimate (quote, proposal) as a DRAFT Bid Request
+ * (createDocument type:bidRequest). JobTread has no vendor-estimate type; the
+ * owner chose Bid Request (2026-11-30). Lines are built exactly as a bill's,
+ * coded to the job's budget, so the quote lines up against it.
+ *
+ * Kept out of the money: `includeInBudget: false`, and no QuickBooks fields.
+ * Nothing in either repo reads bidRequest documents (reports, reconciles and
+ * the appscript mirror all filter on vendorBill), so this does not race the
+ * mirror. A draft until someone approves it in JobTread.
+ */
+export async function createVendorEstimate(
+  cfg: PaveConfig,
+  args: Pick<
+    CreateVendorBillArgs,
+    | "jobId"
+    | "accountId"
+    | "vendorName"
+    | "subject"
+    | "externalId"
+    | "issueDate"
+    | "taxAmount"
+    | "salesTaxJobCostItemId"
+    | "jobLocationName"
+    | "jobLocationAddress"
+    | "lines"
+  >,
+): Promise<{ id: string }> {
+  const docArgs: Record<string, unknown> = {
+    type: "bidRequest",
+    jobId: args.jobId,
+    accountId: args.accountId,
+    name: "Estimate",
+    subject: args.subject,
+    externalId: args.externalId,
+    issueDate: args.issueDate,
+    fromName: "Ascent Building Co",
+    toName: args.vendorName,
+    taxRate: 0,
+    nonRecoverableTax: 0,
+    lineItems: documentLineItems(args.lines, args.taxAmount, args.salesTaxJobCostItemId),
+    includeInBudget: false,
+  };
+  if (args.jobLocationName) docArgs.jobLocationName = args.jobLocationName;
+  if (args.jobLocationAddress) docArgs.jobLocationAddress = args.jobLocationAddress;
+  const r = await pave(cfg, { createDocument: { $: docArgs, createdDocument: { id: {} } } });
+  const id = r?.createDocument?.createdDocument?.id;
+  if (!id) throw new Error("createDocument returned no document id.");
+  return { id };
+}
+
+/** A vendor document's cost lines, plus sales tax as its own 88 80 00 line. */
+function documentLineItems(
+  lines: NewBillLine[],
+  taxAmountRaw: number,
+  salesTaxJobCostItemId?: string,
+): Record<string, unknown>[] {
+  const lineItems = lines.map((l) => {
+    const li: Record<string, unknown> = {
+      _type: "costItem",
+      name: l.name.substring(0, 250),
+      description: l.description ?? "",
+      unitCost: l.unitCost,
+      quantity: l.quantity,
+      isTaxable: l.isTaxable,
+    };
+    if (l.jobCostItemId) li.jobCostItemId = l.jobCostItemId;
+    if (l.costCode) {
+      li.customFieldValues = [{ customFieldId: CF_COST_CODES, value: l.costCode }];
+    }
+    return li;
+  });
+
+  // Sales tax as its own line, last, so the material lines keep their order.
+  const taxAmount = Math.round((Number(taxAmountRaw) || 0) * 100) / 100;
+  if (taxAmount > 0) {
+    const taxLine: Record<string, unknown> = {
+      _type: "costItem",
+      name: SALES_TAX_LINE_NAME,
+      description: SALES_TAX_CSI,
+      unitCost: taxAmount,
+      quantity: 1,
+      isTaxable: false,
+      customFieldValues: [{ customFieldId: CF_COST_CODES, value: SALES_TAX_CSI }],
+    };
+    if (salesTaxJobCostItemId) taxLine.jobCostItemId = salesTaxJobCostItemId;
+    lineItems.push(taxLine);
+  }
+  return lineItems;
 }
 
 /**

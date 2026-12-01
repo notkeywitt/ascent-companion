@@ -6,7 +6,7 @@ import { BillPopup } from "@/app/trackingsheet/BillPopup";
 import { useRouter, useSearchParams } from "next/navigation";
 import { JobPicker } from "@/components/JobPicker";
 import { confirmLeaveIfDirty, useUnsavedChanges } from "@/lib/useUnsavedChanges";
-import { Banner, Button, Card, Checkbox, FileDrop, Input, Label, PageHeader, Select, btn } from "@/components/ui";
+import { Banner, Button, Card, Checkbox, FileDrop, Input, Label, PageHeader, Segmented, Select, btn } from "@/components/ui";
 import { money } from "@/lib/money";
 import { hubHref } from "@/lib/hubUrl";
 
@@ -36,6 +36,8 @@ interface AddBillResult {
   /** The existing bill's lines were replaced with this upload's. */
   replaced?: boolean;
   docId?: string;
+  /** An estimate's link into JobTread (it has no bill page here). */
+  jtUrl?: string;
   fileAttached?: boolean;
   message?: string;
   vendor?: string;
@@ -146,6 +148,10 @@ export function AddBillForm({
   // The new bill opens in a popup here, so the result (and Add another) stays
   // on screen — leaving for /bill and coming Back used to land on a blank form.
   const [reviewOpen, setReviewOpen] = useState(false);
+  /** Which document this is. An estimate (a vendor's quote) goes to
+   *  /api/add-estimate and lands as a draft Bid Request in JobTread. */
+  const [kind, setKind] = useState<"bill" | "estimate">("bill");
+  const isEstimate = kind === "estimate";
 
   const [file, setFile] = useState<File | null>(null);
   // Idempotency key — generated ONCE per chosen file so a retry of the same
@@ -324,7 +330,7 @@ export function AddBillForm({
       if (billType && saveDefault) fd.set("saveAsVendorDefault", "1");
       if (opts?.acceptTotals) fd.set("acceptTotals", "1");
       if (opts?.replaceDocId) fd.set("replaceDocId", opts.replaceDocId);
-      const res = await fetch("/api/add-bill", { method: "POST", body: fd });
+      const res = await fetch(isEstimate ? "/api/add-estimate" : "/api/add-bill", { method: "POST", body: fd });
       const json = await res.json();
       if (res.status === 422 && json.vendorUnresolved) {
         setReadVendor(String(json.extractedVendor ?? "").replace(/\s*NEW VENDOR\s*$/i, "").trim());
@@ -476,9 +482,11 @@ export function AddBillForm({
       }
     >
       <PageHeader
-        title="Add Bill"
+        title="Add Document"
         description={
-          noFile
+          isEstimate
+            ? "A vendor's estimate or quote. Claude reads it and it lands as a draft Bid Request on the job, coded to the budget."
+            : noFile
             ? "No invoice to upload — type what the charge was and it lands as a draft vendor bill, filed with an Ascent record in place of the missing document."
             : undefined
         }
@@ -496,7 +504,7 @@ export function AddBillForm({
               if (window.history.length > 1) router.back();
               else router.push(jobId ? hubHref(jobId) : "/");
             }}
-            title="Close without logging a bill"
+            title="Close without adding anything"
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 text-sm font-semibold text-neutral-500 transition hover:text-accent dark:text-neutral-400"
           >
             <span aria-hidden className="text-lg leading-none">
@@ -509,6 +517,25 @@ export function AddBillForm({
 
       {!done && (
         <section className="space-y-4">
+          <Segmented
+            label="Kind of document"
+            fill
+            size="md"
+            value={kind}
+            options={[
+              { value: "bill", label: "Bill" },
+              { value: "estimate", label: "Estimate" },
+            ]}
+            onChange={(k) => {
+              if (busy) return;
+              setKind(k);
+              setNoFile(false);
+              setFolderLink("");
+              setError("");
+              setResult(null);
+              setMismatch(null);
+            }}
+          />
           <div>
             <Label>Job</Label>
             <JobPicker
@@ -569,12 +596,12 @@ export function AddBillForm({
             </div>
           ) : (
             <div>
-              <Label>Invoice</Label>
+              <Label>{isEstimate ? "Estimate" : "Invoice"}</Label>
               <FileDrop
                 // Remounts when the file clears, so the zone forgets the old name.
                 key={file ? "picked" : "empty"}
                 ref={fileRef}
-                label="Choose the invoice"
+                label={isEstimate ? "Choose the estimate" : "Choose the invoice"}
                 hint={file?.name || "PDF or photo"}
                 accept="application/pdf,image/*"
                 disabled={busy}
@@ -583,7 +610,7 @@ export function AddBillForm({
               {file && previewUrl && !mismatch && !error && (
                 <BillPreview file={file} url={previewUrl} className="mt-2 h-64" />
               )}
-              {!file && (
+              {!file && !isEstimate && (
                 <div className="mt-3">
                   <Label htmlFor="ab-folder">Or a Drive folder of invoices</Label>
                   <Input
@@ -607,7 +634,7 @@ export function AddBillForm({
 
           {/* The switch between the two ways a bill arrives. Under the input it
               replaces, because it is the answer to "I have nothing to upload". */}
-          <label className="flex items-start gap-2 text-sm">
+          <label className={`flex items-start gap-2 text-sm ${isEstimate ? "hidden" : ""}`}>
             <Checkbox
               checked={noFile}
               disabled={busy}
@@ -631,7 +658,9 @@ export function AddBillForm({
             </Label>
             <Select value={vendorId} disabled={busy} onChange={(e) => setVendorId(e.target.value)}>
               <option value="">
-                {noFile || folderLink.trim() ? "Pick the vendor…" : "Match the vendor from the invoice"}
+                {noFile || folderLink.trim()
+                  ? "Pick the vendor…"
+                  : `Match the vendor from the ${isEstimate ? "estimate" : "invoice"}`}
               </option>
               {vendors.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -700,7 +729,7 @@ export function AddBillForm({
             {vendorNote && <p className="mt-1 text-xs text-neutral-500">{vendorNote}</p>}
           </div>
 
-          <div>
+          <div className={isEstimate ? "hidden" : ""}>
             <Label>Type</Label>
             <Select value={billType} disabled={busy} onChange={(e) => setBillType(e.target.value)}>
               <option value="">The vendor&apos;s default</option>
@@ -752,9 +781,11 @@ export function AddBillForm({
                 : !file && folderLink.trim()
                   ? "Reading the folder…"
                   : "Extracting with Claude…"
-              : noFile
-                ? "Log Bill — no invoice"
-                : "Log Bill"}
+              : isEstimate
+                ? "Add Estimate"
+                : noFile
+                  ? "Log Bill — no invoice"
+                  : "Log Bill"}
           </Button>
 
           {(error || mismatch) && file && previewUrl ? (
@@ -785,7 +816,9 @@ export function AddBillForm({
             {result.replaced
               ? "Original bill updated"
               : result.wrote
-                ? "Draft bill created"
+                ? isEstimate
+                  ? "Draft estimate created"
+                  : "Draft bill created"
                 : result.duplicateChanged
                   ? "Already saved, but with a different total"
                   : result.alreadyExisted
@@ -821,7 +854,7 @@ export function AddBillForm({
             <dt className="text-neutral-500">Vendor</dt>
             <dd className="text-right font-medium">{result.vendor ?? "—"}</dd>
             <dt className="text-neutral-500">Type</dt>
-            <dd className="text-right">{result.billType ?? "Bill"}</dd>
+            <dd className="text-right">{isEstimate ? "Estimate (Bid Request)" : (result.billType ?? "Bill")}</dd>
             <dt className="text-neutral-500">Amount</dt>
             <dd className="text-right font-medium">{money(result.amount)}</dd>
             <dt className="text-neutral-500">Tax</dt>
@@ -830,13 +863,17 @@ export function AddBillForm({
             <dd className="text-right">
               {result.codedLines}/{result.lineCount}
             </dd>
-            <dt className="text-neutral-500">Billing month</dt>
-            <dd className="text-right">
-              {result.billingMonth ? `${MONTHS[result.billingMonth - 1]} ${result.billingYear}` : "—"}
-            </dd>
+            {!isEstimate && (
+              <>
+                <dt className="text-neutral-500">Billing month</dt>
+                <dd className="text-right">
+                  {result.billingMonth ? `${MONTHS[result.billingMonth - 1]} ${result.billingYear}` : "—"}
+                </dd>
+              </>
+            )}
             <dt className="text-neutral-500">Issue date</dt>
             <dd className="text-right">{result.issueDate ?? "—"}</dd>
-            <dt className="text-neutral-500">Bill #</dt>
+            <dt className="text-neutral-500">{isEstimate ? "Estimate #" : "Bill #"}</dt>
             <dd className="text-right font-mono text-xs">{result.externalId}</dd>
           </dl>
 
@@ -879,7 +916,17 @@ export function AddBillForm({
           )}
 
           <div className="mt-2 flex gap-2">
-            {result.docId && (
+            {result.jtUrl && (
+              <a
+                href={result.jtUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={btn("primary", "md", "flex-1")}
+              >
+                Open in JobTread
+              </a>
+            )}
+            {result.docId && !result.jtUrl && (
               <button
                 type="button"
                 onClick={() => setReviewOpen(true)}

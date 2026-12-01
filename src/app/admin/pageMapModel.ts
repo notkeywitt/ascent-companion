@@ -39,7 +39,7 @@ export const MAP = raw as {
 
 /** Plain names for pages that have no menu row and share a gate with other pages. */
 const PAGE_NAMES: Record<string, string> = {
-  "/add-bill": "Add Bill",
+  "/add-bill": "Add Document",
   "/admin/activity": "Activity Log",
   "/art/cloud": "Art: Cloud",
   "/art/fingerprints": "Art: Fingerprints",
