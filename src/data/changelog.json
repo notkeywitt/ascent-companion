@@ -1,5 +1,11 @@
 [
  {
+  "sha": "439aa46d",
+  "date": "2026-12-01T12:16:31-08:00",
+  "title": "labor page stops showing the cost code loader on every card when grouped by employee or code",
+  "plain": "The Labor page no longer shows \"Loading the job's cost codes\" on every card when the list is grouped by employee or cost code."
+ },
+ {
   "sha": "f68f0d65",
   "date": "2026-12-01T12:06:07-08:00",
   "title": "sunset statements account jobs dialog",
