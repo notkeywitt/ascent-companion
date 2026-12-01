@@ -20,6 +20,7 @@ import {
  *
  *   GET  ?jobId=            → { notes }   one job's notes, newest first
  *   GET  ?ym=               → { notes }   one billing month's notes, every job
+ *   GET  ?jobId=&ym=        → { notes }   one job's notes in one billing month
  *   GET  (neither)          → { notes }   the 200 newest
  *   GET  ?docId=            → { notes }   the notes linked to one bill
  *   GET  ?history=<noteId>  → { edits }   that note's edit history, oldest first
@@ -140,7 +141,9 @@ export async function GET(req: NextRequest) {
   const base = docId
     ? like(jobNotes.bills, `%"docId":"${docId}"%`)
     : jobId
-      ? eq(jobNotes.jobId, jobId)
+      ? ym
+        ? and(eq(jobNotes.jobId, jobId), eq(jobNotes.billingYm, ym))
+        : eq(jobNotes.jobId, jobId)
       : ym
       ? eq(jobNotes.billingYm, ym)
       : undefined;
