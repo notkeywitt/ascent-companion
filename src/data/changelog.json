@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ee2dbef3",
+  "date": "2026-11-30T19:47:02-08:00",
+  "title": "notes panel floating add button, bill above note, no involves field",
+  "plain": "Notes on the Jobs page: Add note now floats at the bottom right, each note shows its bill above the text, the New note form no longer asks who it involves, and the empty gap above Notes is gone."
+ },
+ {
   "sha": "3d287936",
   "date": "2026-11-30T11:37:24-08:00",
   "title": "blue check on jobs hub list when every bill this month is reviewed",
