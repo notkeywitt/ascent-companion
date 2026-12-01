@@ -7,6 +7,7 @@ import { JtLink } from "@/components/JtLink";
 import { SunsetDuplicateScan } from "@/components/SunsetDuplicateScan";
 import { SunsetLinkPicker, type LinkTarget } from "@/components/SunsetLinkPicker";
 import { SunsetStatementBills } from "@/components/SunsetStatementBills";
+import { SunsetJobRules } from "@/components/SunsetJobRules";
 import { StatementShell } from "@/components/StatementShell";
 import { Banner, Button, CardSkeletonList, EmptyState, Notice, Spinner } from "@/components/ui";
 import { BillPopup } from "@/app/trackingsheet/BillPopup";
@@ -342,6 +343,7 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
   // so reading the statement never costs the cards. Below xl, View PDF opens a tab.
   const wide = useIsWide();
   const [pdfFor, setPdfFor] = useState("");
+  const [rulesOpen, setRulesOpen] = useState(false);
   // The bill a reconcile invoice opened, coded in a popup over this page. `list`
   // is the warning list it came from, so Prev/Next walks it without closing.
   const [popup, setPopup] = useState<{ list: Selection[]; hrefs: string[]; i: number } | null>(null);
@@ -669,6 +671,16 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
         className="min-w-0"
         title="Sunset Statements"
         description="Pay a statement and reconcile its invoices."
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            title="Pick the job each Sunset account bills to"
+            onClick={() => setRulesOpen(true)}
+          >
+            Account jobs
+          </Button>
+        }
         summary={[
           { label: "Statements", value: visible.length },
           { label: "Unpaid", value: visible.filter((r) => r.status !== "paid").length, warn: visible.some((r) => r.status !== "paid") },
@@ -677,6 +689,10 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
       >
 
       <BankRow />
+
+      {rulesOpen && (
+        <SunsetJobRules onClose={() => setRulesOpen(false)} accountNames={items.map((s) => s.accountName)} />
+      )}
 
       <SunsetDuplicateScan />
 
