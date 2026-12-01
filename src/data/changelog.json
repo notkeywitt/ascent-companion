@@ -1,5 +1,17 @@
 [
  {
+  "sha": "a0b9d581",
+  "date": "2026-12-01T15:09:34Z",
+  "title": "lock in ratchet baseline",
+  "plain": "Housekeeping for the menu drawer change."
+ },
+ {
+  "sha": "ecad4bf3",
+  "date": "2026-12-01T15:08:43Z",
+  "title": "phone drawer top row matches the bar, page list matches the desktop side rail",
+  "plain": "On admin and office phones, the open menu drawer now starts with the same icons as the closed bar, followed by the same page list as the desktop side rail, with no sub pages."
+ },
+ {
   "sha": "449375d6",
   "date": "2026-11-30T19:48:15-08:00",
   "title": "add doc button with a bill / estimate switch, vendor estimates land as draft bid requests",
