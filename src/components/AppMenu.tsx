@@ -22,6 +22,7 @@ import {
   WORKSPACES,
   locate,
   reachableTabs,
+  type BarItem,
   type WorkspaceTab,
 } from "@/lib/workspaces";
 
@@ -104,12 +105,16 @@ export function AppMenu({
   pages = false,
   themeOnly = false,
   top,
+  railPages,
   open: openProp,
   onOpenChange,
 }: {
   qs?: string;
   /** Phone drawer: icon rows (the rail's items) shown first, above the lists. */
   top?: React.ReactNode;
+  /** Admin and office phone drawer: the page list is the desktop rail's, in its
+   *  order, one row per item, no sub pages (owner, 2026-12-01). */
+  railPages?: BarItem[];
   /** Controlled by the phone bar's drawer: no trigger button is drawn. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -287,10 +292,23 @@ export function AppMenu({
               Tap a page to put it on the bottom bar, in the last slot. This device only.
             </p>
           )}
-          {!pinning && (!account || pages) && top}
-          {!pinning && !account && <ListCard>{row(TODAY)}</ListCard>}
+          {!pinning && (!account || pages || railPages) && top}
+          {!pinning && railPages && (
+            <ListCard>
+              {railPages.map((t) => (
+                <ListRow
+                  key={t.key}
+                  href={t.href + qs}
+                  label={t.label}
+                  className={here === t.workspace || pathname === t.href ? "bg-accent/5" : ""}
+                />
+              ))}
+            </ListCard>
+          )}
+          {!pinning && !account && !railPages && <ListCard>{row(TODAY)}</ListCard>}
 
           {!account &&
+            (pinning || !railPages) &&
             workspaces.map((w) =>
               MENU_SINGLE_WORKSPACES.has(w.id) ? (
                 <ListCard key={w.id}>
@@ -313,7 +331,7 @@ export function AppMenu({
               ),
             )}
 
-          {account && pages && !pinning && (
+          {account && pages && !railPages && !pinning && (
             <div className="space-y-1.5">
               <SectionLabel>Pages</SectionLabel>
               <ListCard>
