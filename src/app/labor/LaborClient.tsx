@@ -486,7 +486,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                 leaves={leaves[jid]}
                 openId={openId}
                 changes={changes}
-                adding={adding === jid}
+                adding={!!jid && adding === jid}
                 approving={approving}
                 onOpen={(e) => {
                   setOpenId(e.id);
