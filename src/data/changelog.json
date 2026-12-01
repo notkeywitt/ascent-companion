@@ -1,5 +1,11 @@
 [
  {
+  "sha": "f68f0d65",
+  "date": "2026-12-01T12:06:07-08:00",
+  "title": "sunset statements account jobs dialog",
+  "plain": "Sunset Statements has an Account jobs button: pick the job each Sunset account bills to, and that account's new invoices go straight to that job instead of waiting in Stuck."
+ },
+ {
   "sha": "a0b9d581",
   "date": "2026-12-01T15:09:34Z",
   "title": "lock in ratchet baseline",
