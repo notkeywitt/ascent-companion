@@ -663,7 +663,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                         ym={ym}
                         jobs={noteJobs}
                         onOpenBill={openBill}
-                        className="min-h-72 pad:h-full pad:min-h-0 pad:min-w-[320px] pad:flex-1 pad:pt-10"
+                        className="min-h-72 pad:h-full pad:min-h-0 pad:min-w-[320px] pad:flex-1"
                       />
                     </div>
                   ) : (

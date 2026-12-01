@@ -178,12 +178,6 @@ export function NotesPanel({
     void load();
   }, [load]);
 
-  // Names already used, offered as you type "Involves".
-  const knownNames = useMemo(
-    () => [...new Set((notes ?? []).flatMap((n) => n.involves))].sort((a, b) => a.localeCompare(b)),
-    [notes],
-  );
-
   const replace = (n: Note) => {
     setNotes((cur) => (cur ?? []).map((x) => (x.id === n.id ? n : x)));
   };
@@ -199,9 +193,7 @@ export function NotesPanel({
   const heading = jobId ? (jobLabel ?? "This job") : monthLabel(ym);
 
   return (
-    <div className={`flex min-h-0 min-w-0 flex-col gap-2 ${className}`}>
-      {/* The button sits beside the title, not at the panel's right edge: the
-          Jobs page lays its month picker over the card's top right corner. */}
+    <div className={`relative flex min-h-0 min-w-0 flex-col gap-2 ${className}`}>
       <div ref={headRef} className="flex shrink-0 items-center gap-3">
         <div className="min-w-0 truncate">
           <span className={caption}>Notes</span>
@@ -209,22 +201,9 @@ export function NotesPanel({
             <span className="ml-2 text-[12px] text-neutral-500 dark:text-neutral-400">{heading}</span>
           )}
         </div>
-        {!adding && (
-          <Button
-            size="xs"
-            variant="outline"
-            className="shrink-0"
-            onClick={() => {
-              setAddBills([]);
-              setAdding(true);
-            }}
-          >
-            Add note
-          </Button>
-        )}
       </div>
 
-      <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto">
+      <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pb-10">
         {error && <Banner tone="error">{error}</Banner>}
 
         {adding && (
@@ -240,7 +219,6 @@ export function NotesPanel({
               bills: addBills,
             }}
             jobs={jobId ? [] : jobs}
-            knownNames={knownNames}
             submitLabel="Save note"
             onCancel={() => setAdding(false)}
             onSubmit={async (f) => {
@@ -275,7 +253,6 @@ export function NotesPanel({
                 editing={editingId === n.id}
                 flash={flashId === n.id}
                 jobs={jobs}
-                knownNames={knownNames}
                 onEdit={() => setEditingId(n.id)}
                 onDone={() => setEditingId(null)}
                 onChanged={replace}
@@ -299,7 +276,6 @@ export function NotesPanel({
                     editing={editingId === n.id}
                     flash={flashId === n.id}
                     jobs={jobs}
-                    knownNames={knownNames}
                     onEdit={() => setEditingId(n.id)}
                     onDone={() => setEditingId(null)}
                     onChanged={replace}
@@ -312,6 +288,21 @@ export function NotesPanel({
           ))
         )}
       </div>
+
+      {/* Floats over the foot of the notes, so it is always in reach. */}
+      {!adding && (
+        <Button
+          size="xs"
+          variant="outline"
+          className="absolute bottom-1 right-1 z-10 bg-white shadow-md dark:bg-ink-raised"
+          onClick={() => {
+            setAddBills([]);
+            setAdding(true);
+          }}
+        >
+          Add note
+        </Button>
+      )}
     </div>
   );
 }
@@ -324,7 +315,6 @@ function NoteRow({
   editing,
   flash,
   jobs,
-  knownNames,
   onEdit,
   onDone,
   onChanged,
@@ -338,7 +328,6 @@ function NoteRow({
   /** Lit for a moment after a bill row's Note link points here. */
   flash?: boolean;
   jobs: NoteJob[];
-  knownNames: string[];
   onEdit: () => void;
   onDone: () => void;
   /** The note changed under the editor: show its new text, keep the form open. */
@@ -353,7 +342,6 @@ function NoteRow({
         <NoteForm
           initial={note}
           jobs={jobs}
-          knownNames={knownNames}
           submitLabel="Save changes"
           onCancel={onDone}
           onSubmit={async (f) => {
@@ -380,9 +368,8 @@ function NoteRow({
       id={`note-${note.id}`}
       className={`group py-2 transition-colors duration-700 ${flash ? "bg-accent/10" : ""}`}
     >
-      <p className="whitespace-pre-wrap break-words text-[13px] leading-snug">{note.body}</p>
       {note.bills.length > 0 && (
-        <div className="mt-1 flex flex-col items-start gap-1.5">
+        <div className="flex flex-col items-start gap-1.5">
           {note.bills.map((b) => (
             <a
               key={b.docId}
@@ -403,6 +390,7 @@ function NoteRow({
           ))}
         </div>
       )}
+      <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-snug">{note.body}</p>
       <div className="mt-1 flex items-start justify-between gap-2">
         <MetaLine
           items={[
@@ -508,7 +496,6 @@ function show(k: keyof NoteFields, f: NoteFields): string {
 function NoteForm({
   initial,
   jobs,
-  knownNames,
   submitLabel,
   onCancel,
   onSubmit,
@@ -516,7 +503,6 @@ function NoteForm({
   initial: NoteFields;
   /** Empty = the job is fixed (a job is picked); else the writer may choose. */
   jobs: NoteJob[];
-  knownNames: string[];
   submitLabel: string;
   onCancel: () => void;
   /** Returns an error message, or "" when saved. */
@@ -528,10 +514,8 @@ function NoteForm({
   const [billingYm, setBillingYm] = useState(initial.billingYm);
   // The billing month follows the date until the writer sets it themselves.
   const [ymTouched, setYmTouched] = useState(false);
-  const [involves, setInvolves] = useState<string[]>(initial.involves);
   const [bills, setBills] = useState<NoteBill[]>(initial.bills ?? []);
   const canLinkBills = useAccess().can("recode");
-  const [draftName, setDraftName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -544,21 +528,7 @@ function NoteForm({
         );
   }, [billingYm]);
 
-  const addName = (raw: string) => {
-    const names = raw
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (names.length === 0) return;
-    setInvolves((cur) => {
-      const have = new Set(cur.map((c) => c.toLowerCase()));
-      return [...cur, ...names.filter((n) => !have.has(n.toLowerCase()))];
-    });
-    setDraftName("");
-  };
-
   const submit = async () => {
-    const names = draftName.trim() ? [...involves, draftName.trim()] : involves;
     setBusy(true);
     setError("");
     const job = jobs.find((j) => j.id === jobId);
@@ -568,14 +538,13 @@ function NoteForm({
       jobLabel: job?.label ?? (jobId === initial.jobId ? initial.jobLabel : ""),
       noteDate,
       billingYm,
-      involves: names,
+      involves: initial.involves,
       bills,
     });
     setBusy(false);
     if (msg) setError(msg);
   };
 
-  const listId = `note-names-${initial.jobId || "all"}`;
   return (
     <div className="space-y-2 rounded-control border border-line bg-white p-3 dark:bg-ink-raised">
       <div
@@ -652,43 +621,6 @@ function NoteForm({
           </Select>
         </label>
       )}
-      <div>
-        <span className={caption}>Involves</span>
-        {involves.length > 0 && (
-          <div className="mb-1 flex flex-wrap gap-1.5">
-            {involves.map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setInvolves((cur) => cur.filter((c) => c !== n))}
-                title="Remove"
-                className="rounded-pill border border-line px-2.5 py-0.5 text-[12px] hover:border-danger hover:text-danger"
-              >
-                {n} ×
-              </button>
-            ))}
-          </div>
-        )}
-        <Input
-          list={listId}
-          value={draftName}
-          onChange={(e) => setDraftName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") {
-              e.preventDefault();
-              addName(draftName);
-            }
-          }}
-          onBlur={() => addName(draftName)}
-          placeholder="Type a name, press Enter"
-          aria-label="Involves"
-        />
-        <datalist id={listId}>
-          {knownNames.map((n) => (
-            <option key={n} value={n} />
-          ))}
-        </datalist>
-      </div>
       {/* Bills carry their cost: the picker is a Tracking Sheets read (field has none). */}
       {canLinkBills && <BillPicker jobId={jobId} ym={billingYm} bills={bills} onChange={setBills} />}
       {error && <Banner tone="error">{error}</Banner>}
