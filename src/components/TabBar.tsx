@@ -14,10 +14,8 @@ import { castKloi, toggleKloi, useKloi } from "@/lib/kloi";
 import { AppMenu } from "@/components/AppMenu";
 import { carryJobAndMonth } from "@/lib/urlParam";
 import { confirmLeaveIfDirty } from "@/lib/useUnsavedChanges";
-import { HUBS } from "@/components/HubTabs";
 import {
   BAR_PIN_EVENT,
-  BILLS_TABS,
   BAR_PIN_KEY,
   MENU_SINGLE_WORKSPACES,
   WORKSPACES,
@@ -316,32 +314,6 @@ const ICONS: Record<string, () => React.ReactNode> = {
   lopezrocks: MapPinIcon,
 };
 
-/** The drawer's hub row, for admin and office (owner, 2026-11-28): one icon
- *  per hub, each shown to someone who holds its first page's view. Jobs is
- *  left out: it is already a bar slot. `routes` light the icon. */
-const HUB_ROW: { key: string; label: string; href: string; view: string; routes: string[] }[] = [
-  {
-    key: "incoming",
-    label: "Bills",
-    href: "/bills-hub",
-    view: "bills-hub",
-    routes: ["/bills-hub", "/bills", ...BILLS_TABS.map((t) => t.href), "/add-bill"],
-  },
-  { key: "people", label: "People", href: "/employees", view: "employees", routes: HUBS.people.map((t) => t.href) },
-  { key: "search", label: "Find", href: "/bill-search", view: "bill-search", routes: HUBS.find.map((t) => t.href) },
-  {
-    key: "admin",
-    label: "Admin",
-    href: "/admin",
-    view: "admin",
-    routes: HUBS.admin.flatMap((t: { href: string; also?: string[] }) => [t.href, ...(t.also ?? [])]),
-  },
-];
-
-/** Where the drawer's second icon row is kept (per device), and its first picks. */
-const DRAWER_ROW_KEY = "bar.drawerRow";
-const DRAWER_DEFAULT = ["leads", "vendors", "labor", "time-off", "roadmap"];
-
 export function TabBar() {
   const kloi = useKloi();
   const pathname = usePathname();
@@ -366,25 +338,6 @@ export function TabBar() {
     return () => window.removeEventListener(BAR_PIN_EVENT, read);
   }, []);
 
-  // The drawer's second icon row: five page ids this device chose (owner, request 42).
-  const [mine, setMine] = useState<string[]>([]);
-  const [editing, setEditing] = useState(false);
-  useEffect(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem(DRAWER_ROW_KEY) ?? "[]");
-      if (Array.isArray(v)) setMine(v.filter((x) => typeof x === "string"));
-    } catch {
-      /* storage blocked or bad JSON — the default row */
-    }
-  }, []);
-  const pick = (i: number, view: string) => {
-    const next = drawerRow.slice();
-    next[i] = view;
-    setMine(next);
-    try {
-      localStorage.setItem(DRAWER_ROW_KEY, JSON.stringify(next));
-    } catch {}
-  };
   // The drawer. It closes on any navigation, a back swipe included.
   const [open, setOpen] = useState(false);
   // The rail can slide away for a full-width page (owner, 2026-11-01). The
@@ -449,21 +402,6 @@ export function TabBar() {
   if (items.length < 2) return null;
   const active = activeBarKey(items, pathname);
   const railActive = activeBarKey(rail, pathname);
-  // The drawer's icon row: five pages the role may open. Saved picks win; a
-  // page the role cannot open is dropped; Customers and sensible pages fill the rest.
-  const options = WORKSPACES.flatMap((w) => reachableTabs(w, access.can)).filter(
-    (t, i, a) => a.findIndex((x) => x.view === t.view) === i,
-  );
-  const chosen = mine.filter((v, i) => options.some((o) => o.view === v) && mine.indexOf(v) === i);
-  const fill = [...DRAWER_DEFAULT, ...options.map((o) => o.view)].filter(
-    (v) => options.some((o) => o.view === v) && !items.some((b) => b.view === v && !b.workspace),
-  );
-  const drawerRow = [...chosen, ...fill.filter((v) => !chosen.includes(v))].slice(0, 5);
-  const drawerIcons: BarItem[] = drawerRow.map((v) => {
-    const t = options.find((o) => o.view === v)!;
-    return { key: t.view, label: t.label, href: t.href, view: t.view, covers: [t.href] };
-  });
-
   // Carry the selected job across, so hopping to a page from a job keeps it.
   const jobId = (search.get("jobId") ?? "").trim();
   const qs = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
@@ -564,103 +502,48 @@ export function TabBar() {
       {/* The drawer: the ☰ menu, opened by a swipe up on the bar. Phone only. */}
       <div className="pad:hidden">
         {(() => {
-          // Icon rows styled like the home row. They live in the sheet, so they
-          // are hidden while the drawer is closed.
-          // The hub row (admin and office): one tap to each hub.
-          const hubs =
-            access.role === "admin" || access.role === "office"
-              ? HUB_ROW.filter((h) => access.can(h.view))
-              : [];
-          const hubRow =
-            hubs.length > 0 ? (
-              <nav aria-label="Hubs" className="grid grid-cols-5 border-b border-line pb-1">
-                {hubs.map((h) => {
-                  const on = h.routes.includes(pathname);
-                  const Icon = ICONS[h.key] ?? PinIcon;
-                  return (
-                    <Link
-                      key={h.key}
-                      href={h.href + qs}
-                      aria-current={on ? "page" : undefined}
-                      onClick={guard}
-                      className={`relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] font-semibold leading-tight transition active:bg-black/5 dark:active:bg-white/10 ${
-                        on
-                          ? "text-neutral-900 dark:text-white"
-                          : "text-neutral-500 hover:text-neutral-900 dark:text-white/60 dark:hover:text-white"
-                      }`}
-                    >
-                      <Icon />
-                      {h.label}
-                      <LinkPendingOverlay spinnerClassName="h-5 w-5" />
-                    </Link>
-                  );
-                })}
-              </nav>
-            ) : null;
-          const icons =
-            drawerIcons.length > 0 ? (
-              <div>
-              <div className="grid grid-cols-5">
-                {drawerIcons.map((t, i) => {
-                  if (editing)
-                    return (
-                      <select
-                        key={i}
-                        aria-label={`Slot ${i + 1}`}
-                        value={t.view}
-                        onChange={(e) => pick(i, e.target.value)}
-                        className="h-14 min-w-0 rounded-card bg-transparent px-0.5 text-center text-[11px] font-semibold"
-                      >
-                        {options.map((o) => (
-                          <option key={o.view} value={o.view}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    );
-                  const on = t.key === railActive;
-                  const Icon = ICONS[t.key] ?? PinIcon;
-                  return (
-                    <Link
-                      key={t.key}
-                      href={t.href + qs}
-                      aria-current={on ? "page" : undefined}
-                      onClick={guard}
-                      className={`relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] font-semibold leading-tight transition active:bg-black/5 dark:active:bg-white/10 ${
-                        on
-                          ? "text-neutral-900 dark:text-white"
-                          : "text-neutral-500 hover:text-neutral-900 dark:text-white/60 dark:hover:text-white"
-                      }`}
-                    >
-                      <Icon />
-                      {labelOf(t)}
-                      <LinkPendingOverlay spinnerClassName="h-5 w-5" />
-                    </Link>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditing((e) => !e)}
-                className="mx-auto block px-2 py-1 text-[11px] font-semibold text-neutral-500 dark:text-white/60"
-              >
-                {editing ? "Done" : "Edit icons"}
-              </button>
-              </div>
-            ) : null;
-          const top =
-            hubRow || icons ? (
-              <div className="space-y-1">
-                {hubRow}
-                {icons}
-              </div>
-            ) : null;
+          // The drawer's top row is the closed bar, item for item (owner,
+          // 2026-12-01), and the page list under it is the desktop rail's.
+          const top = (
+            <nav
+              aria-label="Bar"
+              className="grid border-b border-line pb-1"
+              style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+            >
+              {items.map((t) => {
+                const on = t.key === active;
+                const Icon = ICONS[t.key] ?? PinIcon;
+                return (
+                  <Link
+                    key={t.key}
+                    href={t.href + qs}
+                    aria-current={on ? "page" : undefined}
+                    onClick={guard}
+                    className={`relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] font-semibold leading-tight transition active:bg-black/5 dark:active:bg-white/10 ${
+                      on
+                        ? "text-neutral-900 dark:text-white"
+                        : "text-neutral-500 hover:text-neutral-900 dark:text-white/60 dark:hover:text-white"
+                    }`}
+                  >
+                    <span
+                      aria-hidden
+                      className={`h-0.5 w-4 shrink-0 rounded-pill ${on ? "bg-current" : "bg-transparent"}`}
+                    />
+                    <Icon />
+                    {labelOf(t)}
+                    <LinkPendingOverlay spinnerClassName="h-5 w-5" />
+                  </Link>
+                );
+              })}
+            </nav>
+          );
+          const railPages = rail.map((t) => ({ ...t, label: labelOf(t) }));
           if (access.role === "field")
             return <AppMenu themeOnly open={open} onOpenChange={setOpen} />;
           return access.role === "office" ? (
-            <AppMenu account pages qs={qs} top={top} open={open} onOpenChange={setOpen} />
+            <AppMenu account qs={qs} top={top} railPages={railPages} open={open} onOpenChange={setOpen} />
           ) : (
-            <AppMenu qs={qs} top={top} open={open} onOpenChange={setOpen} />
+            <AppMenu qs={qs} top={top} railPages={railPages} open={open} onOpenChange={setOpen} />
           );
         })()}
       </div>
