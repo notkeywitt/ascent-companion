@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 
 import { AllBills, type PickedBill } from "@/app/trackingsheet/AllBills";
 import { useAccess } from "@/components/AccessProvider";
-import { Banner, Button, Dialog, Input, Loading, MetaLine, Select, Textarea } from "@/components/ui";
+import { Banner, Button, Dialog, Input, Loading, MetaLine, Segmented, Select, Textarea } from "@/components/ui";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import {
   billingYmForDate,
@@ -27,7 +27,8 @@ import { ORG_TZ } from "@/lib/orgTime";
  * One component, many areas. An area says WHAT to show and the panel does the
  * rest: list, add, edit in place, history. Today's area is the Jobs page.
  *
- *   jobId set    → only that job's notes, newest first
+ *   jobId set    → only that job's notes, newest first: the billing month
+ *                  `ym` picked on the page, or all of them (a switch)
  *   jobId null   → the notes of billing month `ym`, every job, with each
  *                  note's job named
  *
@@ -111,13 +112,17 @@ export function NotesPanel({
   /** The picked job, or null for the all-jobs view. */
   jobId: string | null;
   jobLabel?: string;
-  /** The billing month the all-jobs view shows. */
+  /** The billing month on the page: the all-jobs view shows it, and a job's
+   *  notes start on it (owner, 2026-12-01). */
   ym: string;
   /** Jobs a new note can be tagged with while no job is picked. */
   jobs: NoteJob[];
   className?: string;
 }) {
   const [notes, setNotes] = useState<Note[] | null>(null);
+  /** A job's notes: the page's billing month, or every month. */
+  const [span, setSpan] = useState<"month" | "all">("month");
+  const monthOnly = !!jobId && !!ym && span === "month";
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
   /** The header row: the add form floats from its foot. */
@@ -156,7 +161,11 @@ export function NotesPanel({
   }, [request, notes]);
 
   const load = useCallback(async () => {
-    const qs = jobId ? `jobId=${encodeURIComponent(jobId)}` : ym ? `ym=${encodeURIComponent(ym)}` : "";
+    const qs = jobId
+      ? `jobId=${encodeURIComponent(jobId)}${monthOnly ? `&ym=${encodeURIComponent(ym)}` : ""}`
+      : ym
+        ? `ym=${encodeURIComponent(ym)}`
+        : "";
     if (!jobId && !ym) return;
     try {
       const r = await fetch(`/api/notes?${qs}`, { cache: "no-store" });
@@ -168,7 +177,7 @@ export function NotesPanel({
       setError(e instanceof Error ? e.message : "Could not load notes.");
       setNotes((cur) => cur ?? []);
     }
-  }, [jobId, ym]);
+  }, [jobId, ym, monthOnly]);
 
   // A new job or month is a new list: clear first so the last one never shows.
   useEffect(() => {
@@ -183,7 +192,7 @@ export function NotesPanel({
   };
   // A save can move a note out of this list (another job, another month).
   const saved = (n: Note) => {
-    const stays = jobId ? n.jobId === jobId : n.billingYm === ym;
+    const stays = jobId ? n.jobId === jobId && (!monthOnly || n.billingYm === ym) : n.billingYm === ym;
     setNotes((cur) =>
       stays ? (cur ?? []).map((x) => (x.id === n.id ? n : x)) : (cur ?? []).filter((x) => x.id !== n.id),
     );
@@ -201,6 +210,18 @@ export function NotesPanel({
             <span className="ml-2 text-[12px] text-neutral-500 dark:text-neutral-400">{heading}</span>
           )}
         </div>
+        {jobId && ym && (
+          <Segmented
+            label="Which notes to show"
+            className="ml-auto"
+            value={span}
+            onChange={setSpan}
+            options={[
+              { value: "month", label: monthLabel(ym) },
+              { value: "all", label: "All months" },
+            ]}
+          />
+        )}
       </div>
 
       <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pb-10">
@@ -214,7 +235,7 @@ export function NotesPanel({
               jobId: jobId ?? "",
               jobLabel: jobId ? (jobLabel ?? "") : "",
               noteDate: todayYmd(),
-              billingYm: !jobId && ym ? ym : billingYmForDate(todayYmd()),
+              billingYm: (!jobId || monthOnly) && ym ? ym : billingYmForDate(todayYmd()),
               involves: [],
               bills: addBills,
             }}
@@ -241,7 +262,11 @@ export function NotesPanel({
           <Loading />
         ) : notes.length === 0 && !adding ? (
           <p className="py-4 text-center text-[13px] text-neutral-500">
-            {jobId ? "No notes on this job yet." : "No notes in this billing month yet."}
+            {monthOnly
+              ? `No notes on this job in ${monthLabel(ym)}.`
+              : jobId
+                ? "No notes on this job yet."
+                : "No notes in this billing month yet."}
           </p>
         ) : jobId ? (
           <ul className="divide-y divide-line-soft">
