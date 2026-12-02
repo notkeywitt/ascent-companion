@@ -216,7 +216,9 @@ export function LaborRatesMap() {
     <section className="mb-8 w-full">
       <h2 className="mb-1 text-base font-bold">Labor Rates Map</h2>
       <p className="mb-3 text-xs text-neutral-500">
-        What each job pays per hour for each cost code an employee can clock in under (Labor, Allowance). Labor › Check pay rates assigns these to time entries.
+        What each job pays per hour for each cost code an employee can clock in under (Labor, Allowance). On clock-in, the
+        time page picks the employee&apos;s pay type at this rate. Labor › Check pay rates fixes entries already logged,
+        and adds a pay type named for the rate (like &ldquo;Labor $85&rdquo;) to anyone who doesn&apos;t have one.
       </p>
       {jobs && jobs.some((j) => SHEET_RATES[j.id]) && (
         <div className="mb-3 flex flex-wrap items-center gap-3">

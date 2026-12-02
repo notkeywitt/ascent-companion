@@ -7,7 +7,7 @@ import { getPaveConfig, hasGrant } from "@/lib/config";
 import { getOrgTimeEntryTypeNames, getOrgUsers } from "@/lib/jobtread";
 import { readAppJtUserIds, readJtUserLink } from "@/lib/jtUserLink";
 import { rosterForRole } from "@/lib/payRates";
-import { listCostCodeDefaults, listPayTypeRules } from "@/lib/payTypeRules";
+import { listClockPayTypeRules, listCostCodeDefaults } from "@/lib/payTypeRules";
 import { LaborClient } from "./LaborClient";
 
 export const metadata = { title: "Labor" };
@@ -31,7 +31,7 @@ export default async function LaborPage() {
       getOrgUsers(cfg).catch(() => []),
       getOrgTimeEntryTypeNames(cfg).catch(() => [] as string[]),
       readAppJtUserIds(),
-      myId ? listPayTypeRules(myId).catch(() => []) : [],
+      myId ? listClockPayTypeRules(myId).catch(() => []) : [],
       myId ? listCostCodeDefaults(myId).catch(() => []) : [],
     ]);
     calendar = { users: rosterForRole(users, role), appUserIds, myId, jobs, orgTypes, payRules, codeDefaults };

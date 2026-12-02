@@ -7,6 +7,10 @@ import { and, asc, eq } from "drizzle-orm";
 
 import { db, ensureDb } from "@/db";
 import { costCodeDefaults, payTypeRules } from "@/db/schema";
+import { getPaveConfig, hasGrant } from "@/lib/config";
+import { getOrgUsers } from "@/lib/jobtread";
+import { listCodeRates } from "@/lib/laborCodeRates";
+import { mapRules } from "@/lib/laborRateMatch";
 import type { CostCodeDefault, PayTypeRule } from "@/lib/payTypeMatch";
 
 const toRule = (r: typeof payTypeRules.$inferSelect): PayTypeRule => ({
@@ -27,6 +31,26 @@ export async function listPayTypeRules(jtUserId?: string): Promise<PayTypeRule[]
     .where(jtUserId ? eq(payTypeRules.jtUserId, jtUserId) : undefined)
     .orderBy(asc(payTypeRules.jobName), asc(payTypeRules.costCode));
   return rows.map(toRule);
+}
+
+/**
+ * The rules the time clock files by, for one employee: their own rules, then
+ * the Labor Rates Map's (each job + code whose map rate they hold a pay type
+ * at). In that order `matchPayType` picks the person's rule for the code, then
+ * the map, then the person's rule for the whole job. When their pay types
+ * can't be read, only their own rules.
+ */
+export async function listClockPayTypeRules(jtUserId: string): Promise<PayTypeRule[]> {
+  const [own, map, types] = await Promise.all([
+    listPayTypeRules(jtUserId),
+    listCodeRates().catch(() => []),
+    hasGrant()
+      ? getOrgUsers(getPaveConfig())
+          .then((users) => users.find((u) => u.id === jtUserId)?.types)
+          .catch(() => undefined)
+      : undefined,
+  ]);
+  return types ? [...own, ...mapRules(map, jtUserId, types)] : own;
 }
 
 /** Add a rule, or replace the pay type on the one already there for that set. */

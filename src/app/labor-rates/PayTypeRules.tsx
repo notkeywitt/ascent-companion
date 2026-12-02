@@ -15,7 +15,9 @@ import type { CostCodeDefault, PayTypeRule } from "@/lib/payTypeMatch";
  * DEFAULT PAY TYPES — employee + job + cost code → pay type. The time page
  * reads this table: when an employee picks a job and cost code, the pay type
  * follows it, on the clock, Log a range and Split View alike. "Any cost code"
- * covers the whole job; a rule for one code beats it.
+ * covers the whole job; a rule for one code beats it. The Labor Rates Map sits
+ * between the two: the employee's pay type at the map rate beats an "Any cost
+ * code" rule, and a rule for that one code beats the map (lib/payTypeRules).
  *
  * DB only (/api/labor-rates/rules). Nothing here writes to JobTread — the pay
  * type itself must already be on the employee (Employees & their rates, below).
@@ -157,6 +159,10 @@ export function PayTypeRules({ members }: { members: Member[] }) {
   return (
     <section className="mb-8">
       <h2 className="mb-1 text-sm font-bold uppercase tracking-wide text-neutral-500">Time page defaults</h2>
+      <p className="mb-2 text-xs text-neutral-500">
+        On clock-in, the time page already picks the employee&apos;s pay type at the Labor Rates Map rate. Add one here
+        only for cost codes the map has no rate for, or to override the map on one cost code for one person.
+      </p>
       {err && (
         <Banner tone="error" className="mb-3">
           {err}
