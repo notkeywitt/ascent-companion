@@ -4,7 +4,15 @@
 // This is the one live check of that write.
 //
 // Reads the bill, writes the pair, reads it back, then restores the name it found.
-// Run: node scripts/probe-record-tax.mjs [docId]
+//
+// DRY RUN BY DEFAULT (QBO_MONEY_AUDIT 2.15, 2026-12-02): it reads and prints,
+// and writes nothing unless `--write` is passed. It always refuses a bill that
+// is in QuickBooks (qboId set) or past draft — the same rule as the app's
+// QuickBooks lock — so it can never change a bill the books already hold.
+//
+// Run: node scripts/probe-record-tax.mjs [docId]            (dry run)
+//      node scripts/probe-record-tax.mjs [docId] --write    (writes)
+//      node scripts/probe-record-tax.mjs [docId] --restore  (writes the name back)
 import fs from "node:fs";
 
 const env = Object.fromEntries(
@@ -19,7 +27,8 @@ const env = Object.fromEntries(
 );
 const grantKey = env.JT_GRANT_KEY;
 const DOC_ID = process.argv[2] || "22PdwYuQV3VB";
-const RESTORE = process.argv[3] === "--restore";
+const RESTORE = process.argv.includes("--restore");
+const WRITE = process.argv.includes("--write") || RESTORE;
 
 async function pave(query) {
   const res = await fetch("https://api.jobtread.com/pave", {
@@ -45,6 +54,7 @@ const sel = {
   number: {},
   status: {},
   cost: {},
+  qboId: {},
   nonRecoverableTax: {},
   nonRecoverableTaxName: {},
 };
@@ -52,6 +62,24 @@ const read = async () => (await pave({ document: { $: { id: DOC_ID }, ...sel } }
 
 const before = await read();
 console.log("BEFORE ", before);
+
+// The QuickBooks lock, same rule as src/lib/qboLock.ts, plus drafts only.
+if (!before?.id) {
+  console.log(`\nREFUSED: document ${DOC_ID} could not be read. Nothing was written.`);
+  process.exit(1);
+}
+if (before.qboId) {
+  console.log(`\nREFUSED: ${DOC_ID} is in QuickBooks (${before.qboId}). Nothing was written. Use a draft test bill.`);
+  process.exit(1);
+}
+if (before.status !== "draft") {
+  console.log(`\nREFUSED: ${DOC_ID} is "${before.status}", not a draft. Nothing was written. Use a draft test bill.`);
+  process.exit(1);
+}
+if (!WRITE) {
+  console.log("\nDRY RUN: nothing was written. Pass --write to run the probe on this draft.");
+  process.exit(0);
+}
 
 if (RESTORE) {
   await pave({

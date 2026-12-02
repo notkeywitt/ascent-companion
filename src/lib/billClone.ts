@@ -10,12 +10,13 @@
  * mirror keys on externalId, so two live bills must never share one.
  */
 
+import { externalIdWithSuffix } from "@/lib/externalId";
+
 export const CLONE_SUFFIX = "-B";
 
 /** The externalId a clone of this document carries. Inside JobTread's 32. */
 export function cloneExternalId(original: { id: string; externalId?: string | null }): string {
-  const base = (original.externalId ?? "").trim() || original.id;
-  return `${base.slice(0, 32 - CLONE_SUFFIX.length)}${CLONE_SUFFIX}`;
+  return externalIdWithSuffix((original.externalId ?? "").trim() || original.id, CLONE_SUFFIX);
 }
 
 export const isCloneExternalId = (externalId?: string | null) =>

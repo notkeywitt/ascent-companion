@@ -1,6 +1,6 @@
 import {
   attachFileToDocument,
-  createLine,
+  BILL_LINE_IS_TAXABLE,
   createVendorBill,
   deleteLine,
   getJobHeaderInfo,
@@ -8,15 +8,18 @@ import {
   pave,
   type PaveConfig,
 } from "@/lib/jobtread";
+import { EXTERNAL_ID_MAX } from "@/lib/externalId";
+import type { JournalEventInput } from "@/lib/financialJournal";
 
 /**
  * SPLIT A DRAFT BILL IN TWO (owner, 2026-11-02): the lines the office picks move
  * to a new draft bill on the same job, with the same vendor, dates and terms,
  * and a copy of the original's PDF.
  *
- * Built only from writes this app already makes — createVendorBill, createLine,
- * deleteLine and attachFileToDocument — in the order buybackLine uses: every
- * line lands on the new bill BEFORE any line comes off the original, so a
+ * Built only from writes this app already makes — createVendorBill (with every
+ * moved line in the one create), deleteLine and attachFileToDocument — in the
+ * order buybackLine uses: every line lands on the new bill BEFORE any line comes
+ * off the original, so a
  * failure part-way shows a cost twice (easy to see) rather than losing it.
  *
  * The new bill's invoice number is the original's with "-2" (then "-3", …):
@@ -49,11 +52,14 @@ export interface SplitResult {
   /** Files copied to the new bill, and any that could not be. */
   filesCopied: number;
   fileErrors: string[];
+  /** Lines that could not be removed from the original, as a message; "" when none. */
+  leftover: string;
 }
 
-/** The next free "<ext>-N" on this job, from 2. */
+/** The next free "<ext>-N" on this job, from 2. The base leaves room for "-99"
+ *  inside the 32-character cap, so every part of one split shares one base. */
 async function nextExternalId(cfg: PaveConfig, jobId: string, ext: string): Promise<string> {
-  const base = (ext || "SPLIT").slice(0, 28);
+  const base = (ext || "SPLIT").trim().slice(0, EXTERNAL_ID_MAX - 4);
   const r = await pave(cfg, {
     job: {
       $: { id: jobId },
@@ -70,7 +76,30 @@ async function nextExternalId(cfg: PaveConfig, jobId: string, ext: string): Prom
   throw new Error("This bill has been split too many times.");
 }
 
-export async function splitBill(cfg: PaveConfig, docId: string, lineIds: string[]): Promise<SplitResult> {
+/** The journal rows a split writes as it goes (src/lib/financialJournal.ts). */
+export interface SplitJournal {
+  record(events: JournalEventInput[]): Promise<void>;
+}
+
+/**
+ * The lines still on the original after a split's deletes, as a message the
+ * office acts on. "" when every delete took. Pure.
+ */
+export function leftoverLinesMessage(failed: { line: SplitLine; error: string }[], newDocId: string): string {
+  if (!failed.length) return "";
+  const names = failed.map((f) => `"${f.line.name || f.line.id}"`).join(", ");
+  return (
+    `The new bill (${newDocId}) holds every moved line, but ${failed.length} line(s) could not be removed from the ` +
+    `original: ${names}. They now count on both bills — delete them from the original bill by hand.`
+  );
+}
+
+export async function splitBill(
+  cfg: PaveConfig,
+  docId: string,
+  lineIds: string[],
+  opts: { journal?: SplitJournal } = {},
+): Promise<SplitResult> {
   const r = await pave(cfg, {
     document: {
       $: { id: docId },
@@ -147,22 +176,77 @@ export async function splitBill(cfg: PaveConfig, docId: string, lineIds: string[
     jobLocationAddress: head.address || undefined,
     pushToQuickBooks: !d.qboIsIgnored,
     billType: isExpenseDoc(d) ? "Expense" : "Bill",
-    lines: [],
-  });
-
-  // Every line onto the new bill first…
-  for (const l of moved) {
-    await createLine(cfg, newDocId, {
-      name: l.name,
-      quantity: l.quantity,
-      unitCost: l.unitCost,
+    // Every moved line in the ONE create (QBO_MONEY_AUDIT 2.12): a timeout can
+    // no longer leave an empty new bill, or one holding only some of the lines.
+    lines: moved.map((l) => ({
+      name: l.name || "Line item",
       description: l.description,
+      unitCost: l.unitCost,
+      quantity: l.quantity,
+      isTaxable: BILL_LINE_IS_TAXABLE,
       jobCostItemId: l.jobCostItemId || undefined,
       costCode: l.costCode || undefined,
-    });
+    })),
+  });
+
+  // Journal BEFORE deleting: the record of each line exists even if the
+  // function is cut off half way through the deletes.
+  await opts.journal?.record([
+    {
+      action: "bill.create",
+      entity: "bill",
+      entityId: newDocId,
+      docId: newDocId,
+      jobId,
+      field: "",
+      after: { externalId, splitFrom: docId, lines: moved.length },
+      beforeSource: "none",
+      amount: moved.reduce((s, l) => s + l.cost, 0),
+      meta: { source: "split-bill" },
+    },
+    ...moved.map((l) => ({
+      action: "bill.split",
+      entity: "line",
+      entityId: l.id,
+      docId,
+      jobId,
+      field: "",
+      before: { docId, ...l },
+      after: { docId: newDocId, externalId },
+      beforeSource: "read" as const,
+      amount: l.cost,
+      meta: { newDocId },
+    })),
+  ]);
+
+  // …then off the original. A failed delete is reported, never swallowed.
+  const failed: { line: SplitLine; error: string }[] = [];
+  for (const l of moved) {
+    try {
+      await deleteLine(cfg, l.id);
+    } catch (e) {
+      failed.push({ line: l, error: e instanceof Error ? e.message : String(e) });
+    }
   }
-  // …then off the original.
-  for (const l of moved) await deleteLine(cfg, l.id);
+  if (failed.length) {
+    await opts.journal?.record(
+      failed.map((f) => ({
+        action: "line.delete",
+        entity: "line",
+        entityId: f.line.id,
+        docId,
+        jobId,
+        field: "",
+        before: { docId, ...f.line },
+        after: "deleted",
+        beforeSource: "read" as const,
+        amount: f.line.cost,
+        outcome: "error" as const,
+        error: f.error,
+        meta: { newDocId, step: "split: remove the moved line from the original" },
+      })),
+    );
+  }
 
   // The invoice PDF on both, so each bill keeps its backup. Best-effort: a file
   // that will not copy leaves the split done and says so.
@@ -182,5 +266,14 @@ export async function splitBill(cfg: PaveConfig, docId: string, lineIds: string[
   }
 
   const originalTotal = all.reduce((s, l) => s + l.cost, 0);
-  return { newDocId, externalId, moved, originalTotal, originalLineCount: all.length, filesCopied, fileErrors };
+  return {
+    newDocId,
+    externalId,
+    moved,
+    originalTotal,
+    originalLineCount: all.length,
+    filesCopied,
+    fileErrors,
+    leftover: leftoverLinesMessage(failed, newDocId),
+  };
 }

@@ -1,7 +1,9 @@
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOfficeOrAdmin } from "@/lib/officeOnly";
-import { callAppsScriptResponse } from "@/lib/appsScript";
+import { callAppsScript, callAppsScriptResponse } from "@/lib/appsScript";
+import { appsScriptWriteEvent } from "@/lib/billJournal";
+import { openJournal } from "@/lib/financialJournal";
 import { writesEnabled } from "@/lib/config";
 import { writesOffResponse } from "@/lib/writesOff";
 
@@ -119,5 +121,21 @@ export async function POST(req: NextRequest) {
     payload.dateReceived = dateReceived;
   }
 
-  return callAppsScriptResponse(payload, { timeoutMs: PUSH_TIMEOUT_MS });
+  // Journalled (QBO_MONEY_AUDIT 2.9): the push creates a JobTread bill.
+  const journal = await openJournal("/api/uncaptured");
+  const res = await callAppsScript<{ ok?: boolean; docId?: string; amount?: number }>(payload, { timeoutMs: PUSH_TIMEOUT_MS });
+  await journal.record([
+    appsScriptWriteEvent({
+      action: "bill.create",
+      entityId: res.data?.docId ?? "",
+      docId: res.data?.docId ?? "",
+      jobId: String(payload.jobId ?? ""),
+      after: { expId, source: "Not in JobTread" },
+      amount: typeof res.data?.amount === "number" ? res.data.amount : null,
+      result: res,
+      meta: { expId, linesReplaced: Array.isArray(payload.lines) },
+    }),
+  ]);
+  if (res.error) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json(res.data, { status: 200 });
 }

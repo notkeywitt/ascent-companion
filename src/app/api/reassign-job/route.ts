@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOfficeOrAdmin } from "@/lib/officeOnly";
-import { clearJobCostCaches } from "@/lib/jobtread";
+import { clearJobCostCaches, getBillJournalSnapshot } from "@/lib/jobtread";
+import { appsScriptWriteEvent } from "@/lib/billJournal";
+import { openJournal } from "@/lib/financialJournal";
 import { callAppsScript } from "@/lib/appsScript";
 import { getPaveConfig, writesEnabled } from "@/lib/config";
 import { writesOffResponse } from "@/lib/writesOff";
@@ -42,12 +44,36 @@ export async function POST(req: NextRequest) {
 
   // This DELETES the bill and recreates it on the new job, so a bill already in
   // QuickBooks must not pass — see src/lib/qboLock.ts.
-  const locked = await qboLock(getPaveConfig(), { docId });
+  const cfg = getPaveConfig();
+  const locked = await qboLock(cfg, { docId });
   if (locked) return locked;
+
+  // Journalled (QBO_MONEY_AUDIT 2.9): the old bill's job and amount before,
+  // the new job and new bill after, success or failure.
+  const journal = await openJournal("/api/reassign-job");
+  const prior = await getBillJournalSnapshot(cfg, docId);
 
   // Not callAppsScriptResponse: the cache clear below has to happen between the
   // call and the reply. Delete+recreate is a write, so this is never retried.
-  const res = await callAppsScript({ action: "reassignJob", docId, jobId }, { timeoutMs: 110_000 });
+  const res = await callAppsScript<{ ok?: boolean; newDocId?: string }>(
+    { action: "reassignJob", docId, jobId },
+    { timeoutMs: 110_000 },
+  );
+  await journal.record([
+    appsScriptWriteEvent({
+      action: "bill.move",
+      entityId: docId,
+      docId,
+      jobId: prior?.jobId ?? "",
+      field: "jobId",
+      before: prior?.jobId,
+      beforeSource: prior ? "read" : "none",
+      after: jobId,
+      amount: prior?.cost ?? null,
+      result: res,
+      meta: { newDocId: res.data?.newDocId ?? "" },
+    }),
+  ]);
   if (res.error) return NextResponse.json({ error: res.error }, { status: res.status });
 
   // The bill was delete+recreated on another job, so both jobs' cached

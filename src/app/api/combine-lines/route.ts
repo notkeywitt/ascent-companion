@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
     })),
   ];
   try {
-    const { keptId, deleted } = await combineLines(cfg, {
+    const { keptId, deleted, failedDeletes } = await combineLines(cfg, {
       docId,
       keepId,
       deleteIds,
@@ -98,8 +98,20 @@ export async function POST(req: NextRequest) {
       description: body.description,
     });
     clearJobCostCaches(); // merging lines re-spreads cost across codes
-    await j.record(combineEvents());
-    return NextResponse.json({ previewed: false, wrote: true, keptId, deleted });
+    const failedById = new Map(failedDeletes.map((f) => [f.id, f.error]));
+    await j.record(
+      combineEvents().map((ev) =>
+        ev.action === "line.delete" && failedById.has(ev.entityId)
+          ? { ...ev, outcome: "error" as const, error: failedById.get(ev.entityId) }
+          : ev,
+      ),
+    );
+    // A line that would not delete still counts next to the combined total.
+    const warning = failedDeletes.length
+      ? `Combined, but ${failedDeletes.length} of ${deleteIds.length} merged line(s) could not be removed, so they ` +
+        `count twice next to the combined line. Delete them by hand: ${failedDeletes.map((f) => f.id).join(", ")}.`
+      : undefined;
+    return NextResponse.json({ previewed: false, wrote: true, keptId, deleted, failedDeletes, warning });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error";
     await j.record(

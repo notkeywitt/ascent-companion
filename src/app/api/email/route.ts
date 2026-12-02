@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callAppsScriptResponse } from "@/lib/appsScript";
+import { callAppsScript, callAppsScriptResponse } from "@/lib/appsScript";
+import { appsScriptWriteEvent } from "@/lib/billJournal";
+import { openJournal } from "@/lib/financialJournal";
 import { writesEnabled } from "@/lib/config";
 import { writesOffResponse } from "@/lib/writesOff";
 
@@ -57,5 +59,30 @@ export async function POST(req: NextRequest) {
 
   // logInvoice runs Claude inline in Apps Script (~15-45s); stay just under this
   // route's maxDuration (120s). listProjects/listEmails retry automatically.
-  return callAppsScriptResponse(body, { timeoutMs: 110_000 });
+  if (action !== "logInvoice") return callAppsScriptResponse(body, { timeoutMs: 110_000 });
+
+  // Journalled (QBO_MONEY_AUDIT 2.9): logging an invoice creates a JobTread bill.
+  const journal = await openJournal("/api/email");
+  const res = await callAppsScript<{
+    ok?: boolean;
+    kind?: string;
+    expId?: string;
+    results?: { index?: number; ok?: boolean; expId?: string; kind?: string; message?: string }[];
+  }>(body, { timeoutMs: 110_000 });
+  const messageId = String(body.messageId ?? "");
+  const rows = Array.isArray(res.data?.results) ? res.data!.results! : [res.data ?? {}];
+  await journal.record(
+    rows
+      .filter((r) => r.kind !== "already_processed" && r.kind !== "already_logged")
+      .map((r) =>
+        appsScriptWriteEvent({
+          action: "bill.create",
+          after: { expId: r.expId ?? "", kind: r.kind ?? "", source: "Log invoice from email" },
+          result: { error: res.error, data: r },
+          meta: { messageId, expId: r.expId ?? "", attachment: (r as { index?: number }).index },
+        }),
+      ),
+  );
+  if (res.error) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json(res.data, { status: 200 });
 }

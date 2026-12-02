@@ -87,6 +87,52 @@ describe("sendInvoiceDraft", () => {
   });
 });
 
+describe("sendInvoiceDraft — delete the failed draft first (Batch 2)", () => {
+  it("deletes it through Apps Script and writes nothing else to JobTread", async () => {
+    refRows = [ref("B1", "NEW")];
+    const j = journal();
+    const del = vi.fn(async () => ({ ok: true }));
+    await expect(sendInvoiceDraft(cfg, "JOB1", plan, { journal: j as never, deleteDraft: del })).rejects.toThrow(
+      /was deleted \(it never reached QuickBooks\), so nothing is left behind/,
+    );
+    expect(del).toHaveBeenCalledWith("NEW");
+    expect(calls.some((q) => "updateDocument" in q)).toBe(false);
+    expect(j.rows.map((r) => r.action)).toEqual(["invoice.create", "invoice.delete"]);
+    expect(j.rows[1]).toMatchObject({ outcome: "ok", after: "deleted", amount: 1234.5 });
+  });
+
+  it("falls back to don't push, never a void, when the delete is refused", async () => {
+    refRows = [ref("B1", "NEW")];
+    const j = journal();
+    const del = vi.fn(async () => ({ ok: false, error: "it was not created in the last 30 minutes" }));
+    await expect(sendInvoiceDraft(cfg, "JOB1", plan, { journal: j as never, deleteDraft: del })).rejects.toThrow(
+      /Deleting it failed \(it was not created in the last 30 minutes\).*not to push to QuickBooks/s,
+    );
+    const updates = calls.filter((q) => "updateDocument" in q) as { updateDocument: { $: Record<string, unknown> } }[];
+    expect(updates.map((u) => u.updateDocument.$)).toEqual([{ id: "NEW", qboIsIgnored: true }]);
+    expect(j.rows.map((r) => [r.action, r.outcome ?? "ok"])).toEqual([
+      ["invoice.create", "ok"],
+      ["invoice.delete", "error"],
+      ["invoice.fields.set", "ok"],
+    ]);
+  });
+
+  it("treats a delete that throws as failed", async () => {
+    refRows = [];
+    const del = vi.fn(async () => {
+      throw new Error("Apps Script timed out");
+    });
+    await expect(sendInvoiceDraft(cfg, "JOB1", plan, { deleteDraft: del })).rejects.toThrow(/Apps Script timed out/);
+  });
+
+  it("does not call the delete when every reference took", async () => {
+    refRows = [ref("B1", "NEW"), ref("B2", "NEW"), ref("T1", "NEW")];
+    const del = vi.fn(async () => ({ ok: true }));
+    await sendInvoiceDraft(cfg, "JOB1", plan, { deleteDraft: del });
+    expect(del).not.toHaveBeenCalled();
+  });
+});
+
 describe("pure helpers", () => {
   it("missingInvoiceRefs lists what the new draft does not reference", () => {
     const after = new Map([

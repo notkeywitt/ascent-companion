@@ -93,6 +93,8 @@ export async function POST(req: NextRequest) {
       attempted: status,
       run: () => setBillStatus(cfg, docId, status),
       after: (saved) => saved,
+      // Leaving draft is what sends a bill to QuickBooks: journal whether it did.
+      qboEffect: true,
     });
     // approved/pending bills count toward cost-to-complete; drafts don't — so any
     // status change moves the job's actuals.

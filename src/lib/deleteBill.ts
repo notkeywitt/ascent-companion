@@ -17,7 +17,7 @@ import { callAppsScript } from "@/lib/appsScript";
 import { finishDelete, recordDeleteError, saveSnapshotBeforeDelete } from "@/lib/billDeletions";
 import { deletionLabel, snapshotFromDetail, summaryOf } from "@/lib/billDeletionRules";
 import { openJournal } from "@/lib/financialJournal";
-import { clearJobCostCaches, getBillDetail, type PaveConfig } from "@/lib/jobtread";
+import { clearJobCostCaches, getBillDetailForArchive, type PaveConfig } from "@/lib/jobtread";
 
 type DeleteResult = { ok?: boolean; error?: string; url?: string; alreadyGone?: boolean };
 
@@ -41,9 +41,10 @@ export async function deleteBillKeepingHistory(args: {
   let jobId = "";
   let amount: number | null = null;
   try {
-    const detail = await getBillDetail(cfg, docId);
+    // Every line and file, the QuickBooks id, and whether the copy is whole.
+    const { detail, qboId, lineCount, fileCount } = await getBillDetailForArchive(cfg, docId);
     if (!detail.header?.id) return { ok: false, error: "JobTread did not return this bill. Nothing was deleted.", status: 404 };
-    const snapshot = snapshotFromDetail(detail, docId);
+    const snapshot = snapshotFromDetail(detail, docId, { qboId, lineCount, fileCount });
     const summary = summaryOf(snapshot);
     label = deletionLabel(summary);
     jobId = snapshot.jobId;

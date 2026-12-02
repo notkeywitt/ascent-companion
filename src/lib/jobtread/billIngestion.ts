@@ -3,6 +3,7 @@
 
 import { isSalesTaxLine, SALES_TAX_LINE_NAME, SALES_TAX_CSI } from "@/lib/salesTax";
 import { cachedRef, clearJobCostCaches, pageAll, pageEach, pave, type PaveConfig } from "./core";
+import { externalIdWithSuffix } from "@/lib/externalId";
 import { _getJobBudgetUncached, type BudgetItem, getJobBudget, setBillTax } from "./codingQueue";
 import { getJobs } from "./jobCostDetail";
 import { createLine, deleteLine } from "./homeJobBoard";
@@ -138,7 +139,7 @@ export function splitSunsetLines<T>(
 }
 
 /** The externalId of a split invoice's Credit: "<invoice #>-CR", inside JT's 32. */
-export const sunsetCreditExternalId = (externalId: string) => `${externalId.trim().slice(0, 29)}-CR`;
+export const sunsetCreditExternalId = (externalId: string) => externalIdWithSuffix(externalId, "-CR");
 
 /**
  * WRITE — create a split invoice's Credit: a draft Sunset document named
@@ -614,24 +615,65 @@ export async function getLastAmazonBillMonth(cfg: PaveConfig): Promise<string> {
 }
 
 /**
- * Idempotency check (port of findExistingBillByExternalId): does the vendor
- * account already have a document with this externalId? Pages the account's
- * documents and matches client-side — server-side `where` on externalId 400s.
- * Returns the existing doc id, null when absent, or throws on API failure so
- * the caller can refuse to create (fail CLOSED, never duplicate).
+ * THE DUPLICATE RULE — one rule in both repos (QBO_MONEY_AUDIT 2.8, 2026-12-02).
+ * Appscript `_jtDuplicateBlocks` (JobTread.js) is the same rule; keep them in
+ * lockstep.
+ *
+ * A document with the same vendor and externalId blocks a new capture unless it
+ * is VOIDED (denied) AND never reached QuickBooks. A voided copy with a
+ * QuickBooks id is still in QuickBooks, so capturing the invoice again would
+ * put it there twice — it blocks, and the capture goes to review. A voided
+ * copy without one, like a deleted draft, leaves no trace in the books. Pure.
  */
-export async function findBillByExternalId(
+export function duplicateBlocks(doc: { status?: string | null; qboId?: string | number | null }): boolean {
+  if (String(doc.status ?? "") !== "denied") return true;
+  return String(doc.qboId ?? "").trim() !== "";
+}
+
+export interface ExternalIdMatch {
+  id: string;
+  status: string;
+  qboId: string;
+}
+
+/**
+ * Of the documents carrying the wanted externalId, the one that blocks a new
+ * capture: a live one first (it may be adopted), else a voided one still in
+ * QuickBooks. Null when none blocks. Pure.
+ */
+export function pickDuplicateMatch(matches: ExternalIdMatch[]): ExternalIdMatch | null {
+  const blocking = matches.filter(duplicateBlocks);
+  return blocking.find((m) => m.status !== "denied") ?? blocking[0] ?? null;
+}
+
+/** A blocking match that is voided but still in QuickBooks — the review case. */
+export function isVoidedInQuickBooks(m: ExternalIdMatch | null): boolean {
+  return Boolean(m && m.status === "denied" && m.qboId);
+}
+
+/**
+ * Idempotency check (port of findExistingBillByExternalId): the document on this
+ * vendor account that blocks a new capture with this externalId
+ * (`pickDuplicateMatch`). Pages the account's documents and matches
+ * client-side — server-side `where` on externalId 400s on the account
+ * connection. Null when nothing blocks; throws on API failure so the caller can
+ * refuse to create (fail CLOSED, never duplicate).
+ *
+ * The scan stops at the first LIVE match. A voided one still in QuickBooks is
+ * remembered and the scan goes on, in case a live copy follows.
+ */
+export async function findBillMatchByExternalId(
   cfg: PaveConfig,
   accountId: string,
   externalId: string,
-): Promise<string | null> {
+): Promise<ExternalIdMatch | null> {
   const target = externalId.trim();
   if (!target) return null;
-  let hit: string | null = null;
+  const matches: ExternalIdMatch[] = [];
   // 1000 pages is a deliberately high ceiling, not an expectation: a WRONG "not
   // found" here makes the caller create a duplicate bill, so running out of
   // pages must throw rather than answer no.
-  await pageEach<any>(
+  await pageEach<{ id: string; externalId?: string | null; status?: string | null; qboId?: string | number | null }>(
     cfg,
     {
       label: "account.documents (externalId lookup)",
@@ -640,27 +682,36 @@ export async function findBillByExternalId(
       query: (args) => ({
         account: {
           $: { id: accountId },
-          documents: { $: args, nextPage: {}, nodes: { id: {}, externalId: {} } },
+          documents: { $: args, nextPage: {}, nodes: { id: {}, externalId: {}, status: {}, qboId: {} } },
         },
       }),
       pick: (r) => r?.account?.documents,
     },
     (rows) => {
       for (const n of rows) {
-        if (String(n.externalId ?? "").trim() === target) {
-          hit = n.id;
-          return "stop";
-        }
+        if (String(n.externalId ?? "").trim() !== target) continue;
+        const m = { id: n.id, status: String(n.status ?? ""), qboId: n.qboId ? String(n.qboId) : "" };
+        matches.push(m);
+        if (m.status !== "denied") return "stop";
       }
       if (rows.length === 0) return "stop"; // an empty page ends the scan
     },
   );
-  return hit;
+  return pickDuplicateMatch(matches);
+}
+
+/** The blocking document's id (see `findBillMatchByExternalId`), or null. */
+export async function findBillByExternalId(
+  cfg: PaveConfig,
+  accountId: string,
+  externalId: string,
+): Promise<string | null> {
+  return (await findBillMatchByExternalId(cfg, accountId, externalId))?.id ?? null;
 }
 
 /**
  * Bulk idempotency lookup: of the given externalIds, which already exist as
- * documents on this vendor account? One paginated pass over the account's
+ * documents on this vendor account (by `duplicateBlocks`)? One paginated pass over the account's
  * documents, matched client-side (server-side `where` on externalId 400s) —
  * far cheaper than calling findBillByExternalId once per id. Stops early once
  * every wanted id is accounted for. Returns the SUBSET that exist. Used by the
@@ -684,7 +735,7 @@ export async function findExistingExternalIds(
       query: (args) => ({
         account: {
           $: { id: accountId },
-          documents: { $: args, nextPage: {}, nodes: { id: {}, externalId: {} } },
+          documents: { $: args, nextPage: {}, nodes: { id: {}, externalId: {}, status: {}, qboId: {} } },
         },
       }),
       pick: (r) => r?.account?.documents,
@@ -692,7 +743,8 @@ export async function findExistingExternalIds(
     (rows) => {
       for (const n of rows) {
         const ext = String(n.externalId ?? "").trim();
-        if (ext && want.has(ext)) found.add(ext);
+        // The duplicate rule: a voided copy that never reached QuickBooks does not count.
+        if (ext && want.has(ext) && duplicateBlocks(n)) found.add(ext);
       }
       // Every wanted id accounted for, or an empty page — either ends the scan.
       if (rows.length === 0 || found.size === want.size) return "stop";

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buybackLine, clearJobCostCaches } from "@/lib/jobtread";
+import { buybackLine, clearJobCostCaches, getBillJournalSnapshot } from "@/lib/jobtread";
+import { openJournal } from "@/lib/financialJournal";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { qboLock } from "@/lib/qboLock";
 
@@ -55,12 +56,26 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const cfg = getPaveConfig();
+  // The SOURCE bill is the one being changed (a line comes off it), so the
+  // line must sit on it, and it must not be in QuickBooks — src/lib/qboLock.ts.
+  const locked = await qboLock(cfg, { docId: sourceDocId, costItemIds: [costItemId] });
+  if (locked) return locked;
+  // Journalled (QBO_MONEY_AUDIT 2.9): which line moved, to which Shop bill.
+  const journal = await openJournal("/api/buyback");
+  const prior = await getBillJournalSnapshot(cfg, sourceDocId);
+  const base = {
+    action: "line.buyback",
+    entity: "line",
+    entityId: costItemId,
+    docId: sourceDocId,
+    jobId: prior?.jobId ?? "",
+    field: "",
+    before: { docId: sourceDocId, name, unitCost: body.unitCost },
+    beforeSource: "client" as const,
+    amount: body.unitCost,
+  };
   try {
-    const cfg = getPaveConfig();
-    // The SOURCE bill is the one being changed (a line comes off it), so the
-    // line must sit on it, and it must not be in QuickBooks — src/lib/qboLock.ts.
-    const locked = await qboLock(cfg, { docId: sourceDocId, costItemIds: [costItemId] });
-    if (locked) return locked;
     const { shopDocId, created } = await buybackLine(cfg, {
       sourceDocId,
       costItemId,
@@ -68,12 +83,12 @@ export async function POST(req: NextRequest) {
       unitCost: body.unitCost,
       description: body.description,
     });
+    await journal.record([{ ...base, after: { shopDocId, createdShopBill: created } }]);
     clearJobCostCaches(); // moves a line's cost off one job's actuals and onto Shop's
     return NextResponse.json({ previewed: false, wrote: true, shopDocId, created });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 502 },
-    );
+    const message = e instanceof Error ? e.message : "Unknown error";
+    await journal.record([{ ...base, after: "Shop bill", outcome: "error", error: message }]);
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }

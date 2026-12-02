@@ -34,6 +34,20 @@ export interface BillSnapshot {
   subject: string;
   lines: { name: string; description: string; quantity: number; unitCost: number; cost: number; costCode: string }[];
   files: string[];
+  /** The QuickBooks id read just before the delete ("" = never in QuickBooks).
+   *  Absent on copies saved before 2026-12-02 (QBO_MONEY_AUDIT 2.12). */
+  qboId?: string;
+  /** False when JobTread holds more lines or files than this copy kept, or the
+   *  counts could not be read (QBO_MONEY_AUDIT 2.13). Absent before 2026-12-02. */
+  complete?: boolean;
+}
+
+/** What the archive read adds to a bill's detail: the QuickBooks id and the
+ *  true line and file counts (null when they could not be read). */
+export interface SnapshotExtras {
+  qboId?: string;
+  lineCount?: number | null;
+  fileCount?: number | null;
 }
 
 /** One row of `bill_deletions`, as the page and the bill card read it. */
@@ -132,9 +146,20 @@ const str = (v: unknown) => (v == null ? "" : String(v));
  * signs them and they expire, so the history keeps the names, and the Drive
  * PDF's own link rides on the row (`pdfUrl`).
  */
-export function snapshotFromDetail(d: DetailForSnapshot, docId: string): BillSnapshot {
+export function snapshotFromDetail(d: DetailForSnapshot, docId: string, extras?: SnapshotExtras): BillSnapshot {
   const h = d.header ?? {};
+  const archive = extras
+    ? {
+        qboId: str(extras.qboId),
+        complete:
+          typeof extras.lineCount === "number" &&
+          typeof extras.fileCount === "number" &&
+          (d.lines ?? []).length >= extras.lineCount &&
+          (d.files ?? []).length >= extras.fileCount,
+      }
+    : {};
   return {
+    ...archive,
     id: str(h.id) || docId,
     vendor: str(h.vendorName || h.fromName),
     jobId: str(d.jobId),

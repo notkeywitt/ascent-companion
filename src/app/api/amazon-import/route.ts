@@ -14,6 +14,7 @@ import { salesTaxAmount } from "@/lib/billing";
 import { SALES_TAX_CSI } from "@/lib/salesTax";
 import { orderExternalId } from "@/lib/amazonImport";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
+import { openJournal, type JournalEventInput } from "@/lib/financialJournal";
 import { kickJtSync } from "@/lib/appsScript";
 
 /**
@@ -285,6 +286,26 @@ export async function POST(req: NextRequest) {
         message: e instanceof Error ? e.message : "createDocument failed.",
       });
     }
+  }
+
+  // Journalled (QBO_MONEY_AUDIT 2.9): one row per bill created or failed.
+  if (!preview) {
+    const ext = new Map(orders.map((o) => [String(o.orderId ?? "").trim(), String(o.jobId ?? "").trim()]));
+    const events: JournalEventInput[] = results
+      .filter((r) => r.status === "created" || r.status === "failed")
+      .map((r) => ({
+        action: "bill.create",
+        entity: "bill",
+        entityId: r.docId ?? "",
+        docId: r.docId ?? "",
+        jobId: ext.get(r.orderId) ?? "",
+        field: "",
+        after: { orderId: r.orderId, vendor: vendorName, source: "Amazon import" },
+        amount: r.amount,
+        outcome: r.status === "created" ? ("ok" as const) : ("error" as const),
+        error: r.status === "failed" ? r.message : undefined,
+      }));
+    if (events.length) await (await openJournal("/api/amazon-import")).record(events);
   }
 
   // Nudge the Apps Script full sync once so the new bills mirror into the sheet +

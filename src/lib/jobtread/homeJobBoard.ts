@@ -1318,7 +1318,7 @@ export async function combineLines(
     jobCostItemId?: string;
     description?: string;
   },
-): Promise<{ keptId: string; deleted: number }> {
+): Promise<{ keptId: string; deleted: number; failedDeletes: { id: string; error: string }[] }> {
   const { docId, keepId, deleteIds } = args;
   const name = (args.name || "Line item").substring(0, 250);
   const unitCost = Math.round(args.extendedCost * 100) / 100;
@@ -1356,15 +1356,18 @@ export async function combineLines(
     /* the line exists; don't fail the combine over the re-assert */
   }
 
-  // 4) Delete the folded-in lines.
+  // 4) Delete the folded-in lines. A failed delete is REPORTED, never swallowed
+  //    (QBO_MONEY_AUDIT 2.12): the kept line already holds the sum, so a line
+  //    left behind counts twice until someone removes it.
   let deleted = 0;
+  const failedDeletes: { id: string; error: string }[] = [];
   for (const id of deleteIds) {
     try {
       await pave(cfg, { deleteCostItem: { $: { id } } });
       deleted++;
-    } catch {
-      /* keep going; report how many actually deleted */
+    } catch (e) {
+      failedDeletes.push({ id, error: e instanceof Error ? e.message : String(e) });
     }
   }
-  return { keptId: keepId, deleted };
+  return { keptId: keepId, deleted, failedDeletes };
 }

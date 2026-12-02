@@ -14,7 +14,7 @@
     "src/lib/invoiceReview/evidence.ts": 7,
     "src/lib/jobtread/artCloud.ts": 1,
     "src/lib/jobtread/billClone.ts": 7,
-    "src/lib/jobtread/billIngestion.ts": 6,
+    "src/lib/jobtread/billIngestion.ts": 5,
     "src/lib/jobtread/changeOrders.ts": 4,
     "src/lib/jobtread/clientBudget.ts": 1,
     "src/lib/jobtread/clientInvoiceDetail.ts": 3,

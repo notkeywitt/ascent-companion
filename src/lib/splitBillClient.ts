@@ -23,9 +23,11 @@ export async function postSplitBill(
         : j.filesCopied > 0
           ? " PDF copied."
           : "";
+    // A line that would not come off the original counts on both bills: say so.
+    const leftover = j.warning ? ` ${j.warning}` : "";
     return {
-      ok: true,
-      text: `Split: ${n} line${n === 1 ? "" : "s"} moved to new draft bill ${j.externalId}.${pdf}`,
+      ok: !j.warning,
+      text: `Split: ${n} line${n === 1 ? "" : "s"} moved to new draft bill ${j.externalId}.${pdf}${leftover}`,
       newDocId: j.newDocId,
     };
   } catch (e) {

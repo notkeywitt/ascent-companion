@@ -4,7 +4,7 @@ import {
   clearJobCostCaches,
   createSunsetCredit,
   deleteLine,
-  findBillByExternalId,
+  findBillMatchByExternalId,
   getBillDetail,
   getBillJournalSnapshot,
   getDraftSunsetBills,
@@ -92,7 +92,16 @@ async function splitReturnsOff(
   returns: BillLine[],
 ): Promise<{ creditDocId: string; warning?: string }> {
   const sourceExt = (detail.header.externalId ?? "").trim() || docId;
-  let creditDocId = (await findBillByExternalId(cfg, accountId, sunsetCreditExternalId(sourceExt))) ?? "";
+  const creditMatch = await findBillMatchByExternalId(cfg, accountId, sunsetCreditExternalId(sourceExt));
+  // A voided "-CR" credit still in QuickBooks cannot take these returns, and a
+  // second credit would put them in QuickBooks twice (QBO_MONEY_AUDIT 2.8).
+  if (creditMatch && creditMatch.status === "denied") {
+    throw new Error(
+      `The return credit for this invoice was voided but is still in QuickBooks (${creditMatch.qboId}). ` +
+        `Nothing was changed. Ask the bookkeeper how to handle these returns.`,
+    );
+  }
+  let creditDocId = creditMatch?.id ?? "";
   let warning: string | undefined;
 
   if (!creditDocId) {

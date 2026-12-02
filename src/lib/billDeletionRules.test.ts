@@ -109,3 +109,29 @@ describe("snapshotFromDetail", () => {
     expect(deletionLabel(summaryOf(s))).toBe("Unknown vendor · Bill");
   });
 });
+
+describe("snapshotFromDetail — the archive facts (QBO_MONEY_AUDIT 2.12, 2.13)", () => {
+  const detail = {
+    header: { id: "D", cost: 10 },
+    lines: [{ name: "a", cost: 10 }],
+    files: [{ name: "invoice.pdf" }],
+    jobId: "J",
+  };
+  it("records the QuickBooks id and a whole copy", () => {
+    const s = snapshotFromDetail(detail, "D", { qboId: "", lineCount: 1, fileCount: 1 });
+    expect(s.qboId).toBe("");
+    expect(s.complete).toBe(true);
+  });
+  it("marks a copy that kept fewer lines or files than JobTread holds", () => {
+    expect(snapshotFromDetail(detail, "D", { lineCount: 150, fileCount: 1 }).complete).toBe(false);
+    expect(snapshotFromDetail(detail, "D", { lineCount: 1, fileCount: 25 }).complete).toBe(false);
+  });
+  it("never assumes a copy is whole when the counts could not be read", () => {
+    expect(snapshotFromDetail(detail, "D", { lineCount: null, fileCount: null }).complete).toBe(false);
+  });
+  it("leaves the old shape alone when no archive facts are given", () => {
+    const s = snapshotFromDetail(detail, "D");
+    expect("qboId" in s).toBe(false);
+    expect("complete" in s).toBe(false);
+  });
+});
