@@ -85,8 +85,10 @@ schema change. If an item needs one, build the rest and report what is missing.
 Desktop pages get a real wide layout, not a stretched phone layout.
 
 Finish: npm run typecheck && npm test. Fix failures. Then stage your files by
-name and commit: "companion: <what this group did>" with the Co-Authored-By
-trailer. Report: branch name, commit sha, files changed, each item done / partly
+name and commit: git commit -m "companion: <what this group did>"
+--trailer "Change-log: <one plain sentence the office will notice>"
+--trailer "Co-Authored-By: <model in use> <noreply@anthropic.com>".
+A commit without the Change-log line is refused. Report: branch name, commit sha, files changed, each item done / partly
 done / not done with one line why.
 ```
 
@@ -136,10 +138,11 @@ address. Ship when the owner says "ship it", or at once when the list itself
 said to ship:
 
 ```
-npm run ship -- "companion: batch — <short list of what changed>"
+npm run ship
 ```
 
-The worktree holds only merge commits, so nothing needs staging. One ship, one
+The worktree holds only merge commits, so nothing needs staging. Each group's
+commit already carries its Change-log line. One ship, one
 deploy. Use `--now` only when the owner asked to push through.
 
 `ship` only queues. Before you tell the owner it is live, check that it landed:

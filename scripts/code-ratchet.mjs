@@ -45,7 +45,11 @@ export const METRICS = {
   tintedBox: "a hand-tinted warning box (bg-amber-50, bg-red-50, …) — use Notice or Banner",
   darkBorderNeutral600: "dark:border-neutral-600 — use border-line-strong",
   bigFile: `a file over ${BIG_FILE_LINES} lines — split it, do not add a new one`,
+  extraGlobalSearch: "a second <GlobalSearch> — the header holds the one search box; add a kind of answer to it instead",
 };
+
+/** The one place the search box is shown. */
+const SEARCH_HOME = "src/components/AppHeader.tsx";
 
 const TINTED = /\bbg-(?:amber|red|yellow|orange|rose)-(?:50|100)\b/g;
 const DARK_BORDER_600 = /\bdark:border-neutral-600\b/g;
@@ -94,6 +98,10 @@ export function measureText(file, text) {
     if (!primitive && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName)) {
       if (node.tagName.text === "button") counts.rawButton++;
       if (node.tagName.text === "input") counts.rawInput++;
+    }
+
+    if (file !== SEARCH_HOME && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName) && node.tagName.text === "GlobalSearch") {
+      counts.extraGlobalSearch++;
     }
 
     if (file !== "src/lib/config.ts" && isProcessEnv(node)) {

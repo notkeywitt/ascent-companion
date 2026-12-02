@@ -43,6 +43,6 @@ queued=$(git for-each-ref --format='  %(refname:strip=3)' refs/remotes/origin/re
 
 echo "last on main:"
 git log --no-merges -n 6 --format='  %h %ad %s' --date=short origin/main 2>/dev/null
-echo "to ship: npm run ship -- \"companion: <message>\" (queues the branch; the lander deploys it)"
+echo "to ship: npm run ship -- --by \"<model in use>\" \"<message>\" \"<plain sentence>\" <file> <file>... (commits, checks and queues; the lander deploys it)"
 echo "</release-queue>"
 exit 0

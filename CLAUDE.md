@@ -12,7 +12,7 @@ JobTread↔Sheet↔Drive mirror).
 |---|---|
 | touch `src/` | the task table in `CODEBASE_MAP.md`. It is not auto-loaded. Do not guess where a file lives. If it does not name the file: `docs/CODEBASE_DIRS.md` |
 | write UI | "Rules for writing UI" in `THEME.md`. Only that section, unless the task is a palette |
-| compose or change a Pave query | `PAVE_GOTCHAS.md`, then only the `JT_API_REFERENCE.md` section you need (`PAVE_GOTCHAS.md` says how) |
+| compose or change a Pave query | `PAVE_GOTCHAS.md` (paging, the 413 rule), then only the `JT_API_REFERENCE.md` section you need (`PAVE_GOTCHAS.md` says how) |
 | refactor, or ask "should we rewrite X" | `ARCHITECTURE_REVIEW.md`. Do not re-open its closed decisions. Tick its checklist as stages land |
 | change how views reach JobTread | `FRONTEND_ARCHITECTURE.md` |
 
@@ -59,74 +59,53 @@ construction office team, not developers.
 ## Shipping
 
 **`main` is production.** Only the lander (a GitHub Action that merges the
-release queue, verifies and deploys it) pushes `main`. Never push `main`. Never
-bypass the pre-push hook with `--no-verify`.
+release queue, verifies and deploys it) pushes `main`.
 
 Work in a worktree (a private copy of the repo folder) when the session-start
 hook says so. A cloud session on a `claude/*` branch is already isolated.
 
-**Ship when a change is done.** Do not wait to be asked.
+**Ship when a change is done.** Do not wait to be asked. Name each file this
+change touched; leave edits you did not make, and name those files to the owner.
 
 ```
-git add <each file this change touched>
-git commit -m "companion: <message>" \
-  --trailer "Change-log: <one plain sentence>" \
-  --trailer "Co-Authored-By: <model in use> <noreply@anthropic.com>"
-npm run ship
+npm run ship -- --by "<model in use>" "<short lowercase message>" "<one plain sentence>" <file> <file>…
 ```
 
-`ship` does not add a `Co-Authored-By:` trailer. Commit yourself, as above, so
-each trailer is its own argument. Then run `npm run ship` with no arguments: it
-queues what is committed. (`ship -- "<message>" "<sentence>"` also works, but it
-can add only the `Change-log:` trailer.)
+`ship` writes the commit (`companion:` prefix, `Change-log:` and
+`Co-Authored-By:` lines), runs every check and queues the branch. The sentence
+shows in Admin's Change Log: write what the office will notice, with no code
+words. Tell the owner one line: what is queued for production. Do not show git
+output. When a check fails, fix what it names; never work around it.
 
-The `Change-log:` line shows in Admin's Change Log. Write what the office will
-notice, with no code words.
-
-`ship` checks for binary-looking text files, runs typecheck and tests, refreshes
-the Gemini audit copy (`~/Desktop/gemini-code`, via `scripts/gemini-pack.sh`),
-and queues the branch as `ready/<name>`. Tell the owner one line:
-what is queued for production. Do not show git output.
-
-- Stage only the files this change touched, by name. Never `git add -A` or
-  `git commit -a`. Leave edits you did not make, and name those files.
 - `--now` (express deploy, ahead of the batch) only when the owner says "push
-  through". Commit as above, then: `npm run ship -- --now`. With staged files
-  it also takes the message and sentence:
-  `npm run ship -- --now "companion: <message>" "<one plain sentence>"`.
-- Commit message: short, lowercase, imperative, prefixed `companion:`.
-- **The code ratchet** (`src/lib/codeRatchet.test.ts`) fails when a retired
-  habit grows: `any`, raw `<button>`/`<input>`, `process.env` outside
-  `config.ts`, a local money formatter, a hand-tinted warning box, a new file
-  over 1,500 lines. Fix what it names. When it says a count went DOWN, run
-  `npm run ratchet` and stage `src/lib/codeRatchet.baseline.json`. Never raise
-  a count to make it pass.
-- Never force-push `main`. Never rewrite history on `main`.
+  through".
+- When the code ratchet says a count went DOWN, run `npm run ratchet` and name
+  `src/lib/codeRatchet.baseline.json` in the ship. Never raise a count.
 - A branch the lander cannot land moves to `stuck/<name>`. The session-start
   hook lists stuck branches and prints the fix.
 - To look at a change: `npm run dev`. On the owner's phone: commit, then
-  `npm run preview` (JobTread writes off). The preview uses the production
-  companion database: do not preview an `applySchema` change unless asked.
+  `npm run preview` (JobTread writes off, production companion database).
 - One task per session. Default model is Sonnet. If you are on Sonnet and the
   task is a design decision, schema change, the lander, or a "Stop and ask"
   change, stop and ask the owner to switch to Opus before starting.
 
 ## Stop and ask
 
-Get the owner's ok before you change any of these. Do not ship them on your own.
+Get the owner's ok before you change any of these:
 
-- `src/auth.ts`, `src/middleware.ts` (who can do what)
-- `src/lib/config.ts` (the write gates)
-- `src/lib/paveGateway.ts` (decides what counts as a write, so a write is never retried)
-- Any JobTread write path, including a new one. New pages are read-first.
-- A new inline Fix on a warnings-inbox row (`src/components/findingFix.ts`).
+- who can do what (`src/auth.ts`, `src/middleware.ts`)
+- the write gates (`src/lib/config.ts`) and what counts as a write (`src/lib/paveGateway.ts`)
+- any JobTread write path, including a new one. New pages are read-first.
+- a new inline Fix on a warnings-inbox row (`src/components/findingFix.ts`)
+
+Claude Code asks the owner before it edits these files, and `ship` refuses them
+(and any new `writesEnabled()` call) until the owner says yes. Then ship with
+`--approved`.
 
 **`COMPANION_WRITES_ENABLED` is armed in production.** Coding saves, bill
 creation, invoicing, time entries and leave posting write to the live JobTread
 org. You cannot see Vercel env vars from here: the `false` in `.env.example` is
 a local default. Never tell the owner writes are off.
-
-Do not read `HANDOFF.md` unless the owner asks.
 
 ## Stack
 
@@ -139,57 +118,32 @@ Do not read `HANDOFF.md` unless the owner asks.
 - DB (`src/db`): companion-only data (time-off, tools, requisitions). Not
   JobTread data.
 - **One nav list, one search box.** Every page sits in `WORKSPACES`
-  (`src/lib/workspaces.ts`), which feeds the menu, the bar and search. Search is
-  `src/components/GlobalSearch.tsx`. Add a kind of answer there; never a second
-  search field.
+  (`src/lib/workspaces.ts`). Search is `src/components/GlobalSearch.tsx`: add a
+  kind of answer there, never a second search field.
 
 ## How to build a new page
 
-1. **Read JobTread through a purpose-built route.** Add the read under
-   `src/lib/jobtread/` (page with `pageAll`/`pageEach`), re-export it from
-   `src/lib/jobtread.ts`, and call it from `src/app/api/<name>/route.ts`. A value
-   two parts read at load time goes in `jobtread/core.ts`. Worked example:
-   `src/app/jobs/`. There is no generic gateway; do not add one back.
-2. **Server page → client component.** `page.tsx` renders a `"use client"`
-   component that fetches the route (`jobs/page.tsx` → `JobsBrowser.tsx`).
-3. **Gate it.** Add a `VIEW` in `src/lib/views.ts` (a new id defaults to
-   office+admin). List every API route the page calls in its `paths`. A route
-   on no view gets a 403, and `apiGate.test.ts` fails. Add a tab in
-   `src/lib/workspaces.ts`.
+Worked example: `src/app/jobs/` (`page.tsx` → `JobsBrowser.tsx`). Match it and
+`src/app/unbilled`.
+
+1. **Read-first, server-only JobTread.** Add the read under `src/lib/jobtread/`
+   (paged with `pageAll`/`pageEach`), re-export it from `src/lib/jobtread.ts`,
+   and call it from `src/app/api/<name>/route.ts`. The browser only fetches that
+   route. There is no generic gateway; do not add one back.
+2. **Server page → client component** that fetches the route.
+3. **Gate it.** Add a `VIEW` in `src/lib/views.ts` listing every API route the
+   page calls in its `paths`, and a tab in `src/lib/workspaces.ts`.
 4. **Build on `ui.tsx` primitives.** Mobile-first (`max-w-2xl`, thumb-sized
-   targets), theme-aware. Match `src/app/jobs`, `src/app/unbilled`.
-5. **Ship.** Run `npm run build` first when you add a page or a route.
+   targets), theme-aware.
 
 ## JobTread rules
 
-- The browser never composes a Pave query. The grant key (`JT_GRANT_KEY`) is
-  server-only. Never call `https://api.jobtread.com/pave` from client code.
 - Writes go through `writesEnabled()` (`src/lib/config.ts`).
-- Never hand-write a page loop. Use `pageAll` / `pageEach`.
-- Never nest a heavy connection (`customFieldValues`, `costItems`) in a paged
-  one. Fetch it in a second phase.
 - **JobTread is the source of truth.** The appscript hourly loop mirrors it to
   the Sheet and Drive. Do not add a write path that races the mirror.
-
-## Only admin deletes a bill, and only one not in QuickBooks
-
-Owner, 2026-12-01. Voiding a draft walks it through `pending`, and JobTread
-pushes it to QuickBooks in that instant, so voided drafts landed in QuickBooks.
-
-- **Office and lead mark** a bill for deletion (`/api/bill-deletions`). **Admin
-  deletes** it (`/api/delete-bill`, Bills → Deletions). Both check the ROLE.
-- A delete saves the whole bill to `bill_deletions` first, then calls appscript
-  `deleteBill` (`_jtDeleteDocument`). All steps: `src/lib/deleteBill.ts`.
-- A bill in QuickBooks is never deleted here (the QuickBooks lock). The
-  bookkeeper deletes it in QuickBooks; JobTread then voids it.
-- A move to another job or vendor deletes the old draft (appscript
-  `_jtRetireDocument`). A submitted bill not in QuickBooks is still voided
-  (`/api/bill-void`, admin, refuses a draft).
-- Never add `deleteDocument`, `deletePayment` or `deleteDocumentPayment` to a
-  route. The one delete lives in appscript `_jtDeleteDocument`.
-
-Deleting one bill **line** is allowed (`/api/delete-line`). Any path that
-removes a line keeps the `getLineJournalSnapshot` record of it.
+- **Only admin deletes a bill, and only one not in QuickBooks.** The rules and
+  why are at the top of `src/lib/deleteBill.ts`. Read them before touching any
+  delete, void or move.
 
 ## When a task needs the Apps Script repo
 
@@ -205,14 +159,12 @@ ingestion. `CODEBASE_MAP.md` names the file.
 
 ## Docs
 
-- No new `.md` at the repo root. Put the fact in the doc that owns the topic.
-- A plan or audit goes in `docs/plans/`, with a status line under its title
-  (`Status: draft | agreed | in progress | done — YYYY-MM-DD`). A test enforces it.
-- When a plan is done, move its still-true rules to the owning doc, then delete it.
-  Open work goes to the `ARCHITECTURE_REVIEW.md` checklist (code) or
-  `src/lib/roadmap.ts` (features, shown on `/roadmap`). Code comments that
-  cite a deleted plan (`OVERHAUL_PLAN`, `CONSOLIDATION_PLAN`, …) are history.
-  To read one: `git log --oneline -1 -- docs/plans/<NAME>.md` names the commit
-  that deleted it; `git show <commit>^:docs/plans/<NAME>.md` prints it.
+- A plan or audit goes in `docs/plans/`. When it is done, move its still-true
+  rules to the doc that owns the topic, then delete it. Open work goes to the
+  `ARCHITECTURE_REVIEW.md` checklist (code) or `src/lib/roadmap.ts` (features,
+  shown on `/roadmap`).
+- Code comments that cite a deleted plan (`OVERHAUL_PLAN`, …) are history:
+  `git log --oneline -1 -- docs/plans/<NAME>.md` names the commit that deleted
+  it; `git show <commit>^:docs/plans/<NAME>.md` prints it.
 - Keep a code comment that records a live API probe, with its date. Delete one
   that says what the code used to be; git holds that.

@@ -46,9 +46,9 @@ One group at a time, push-through first:
 1. Start a worktree from `origin/main` for the group (Agent tool with
    `isolation: "worktree"`, or `git worktree add`).
 2. Make the change. Follow `CLAUDE.md` and, for UI, `THEME.md`.
-3. Stage the changed files by name. Ship:
-   - a normal group: `npm run ship -- "companion: <message>"`
-   - a PUSH THROUGH group: `npm run ship -- --now "companion: <message>"`
+3. Ship, naming each changed file:
+   - a normal group: `npm run ship -- --by "<model in use>" "<message>" "<one plain sentence>" <file> <file>…`
+   - a PUSH THROUGH group: the same with `--now` first.
 4. Write the result on each request in the group:
    `node scripts/queue/agent.mjs result <id> "<one or two sentences: what changed, where to see it>"`
 

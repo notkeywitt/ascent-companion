@@ -14,8 +14,8 @@ argument-hint: "<the change>"
 3. Make the change. Shortest diff that works.
 4. Run `npm run typecheck`.
 5. Tell the owner to look: `npm run dev` prints the address.
-6. When the owner says to ship: stage the changed files by name, then
-   `npm run ship -- "companion: <message>"`.
+6. When the owner says to ship:
+   `npm run ship -- --by "<model in use>" "<message>" "<one plain sentence>" <file> <file>…`.
 
 Stop and say so when the change turns out to need more than two files, a new
 route, a schema change, or a file on the "Stop and ask" list. That is a normal

@@ -11,7 +11,23 @@
  *   3. mark the row deleted and journal it ("bill.delete").
  *
  * Why not a void: voiding a draft walks it through "pending", and JobTread
- * pushes it to QuickBooks in that instant (owner, 2026-12-01).
+ * pushes it to QuickBooks in that instant, so voided drafts landed in
+ * QuickBooks (owner, 2026-12-01).
+ *
+ * THE RULES (moved here from CLAUDE.md, owner 2026-12-01):
+ *   - Office and lead MARK a bill for deletion (/api/bill-deletions). Only
+ *     ADMIN deletes it (/api/delete-bill, Bills → Deletions). Both check the
+ *     ROLE, not the view.
+ *   - A bill in QuickBooks is never deleted here (the QuickBooks lock). The
+ *     bookkeeper deletes it in QuickBooks; JobTread then voids it.
+ *   - A move to another job or vendor deletes the old draft (appscript
+ *     `_jtRetireDocument`). A submitted bill not in QuickBooks is still voided
+ *     (/api/bill-void, admin only, refuses a draft).
+ *   - No route names `deleteDocument`, `deletePayment` or
+ *     `deleteDocumentPayment`. The one delete is appscript `_jtDeleteDocument`
+ *     (src/lib/jobtreadBoundary.test.ts and paveGateway.ts enforce it).
+ *   - Deleting one bill LINE is allowed (/api/delete-line). Any path that
+ *     removes a line keeps its `getLineJournalSnapshot` record.
  */
 import { callAppsScript } from "@/lib/appsScript";
 import { finishDelete, recordDeleteError, saveSnapshotBeforeDelete } from "@/lib/billDeletions";
