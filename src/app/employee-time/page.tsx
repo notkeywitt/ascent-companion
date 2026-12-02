@@ -7,7 +7,7 @@ import { findMemberByEmail, getOrgTimeEntryTypeNames, getOrgUsers } from "@/lib/
 import { readAppJtUserIds, readJtUserLink } from "@/lib/jtUserLink";
 import { readLastUsed, readOpenClock, type LastUsed, type OpenClock } from "@/lib/employeeClock";
 import { rosterForRole } from "@/lib/payRates";
-import { listCostCodeDefaults, listPayTypeRules } from "@/lib/payTypeRules";
+import { listClockPayTypeRules, listCostCodeDefaults } from "@/lib/payTypeRules";
 import { EmployeeTimeClient } from "./EmployeeTimeClient";
 
 /**
@@ -86,8 +86,8 @@ export default async function EmployeeTimePage() {
     cfg && jtUserId ? readLastUsed(jtUserId).catch(() => null as LastUsed | null) : null,
     // Split View lists only people who use this app, not the whole JT roster.
     canCompare ? readAppJtUserIds() : ([] as string[]),
-    // The office's job + cost code → pay type table, so the first pick is right.
-    jtUserId ? listPayTypeRules(jtUserId).catch(() => []) : [],
+    // The office's job + cost code → pay type table and the Labor Rates Map, so the first pick is right.
+    jtUserId ? listClockPayTypeRules(jtUserId).catch(() => []) : [],
     // ...and the cost code each job starts on.
     jtUserId ? listCostCodeDefaults(jtUserId).catch(() => []) : [],
   ]);

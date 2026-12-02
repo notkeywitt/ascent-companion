@@ -600,7 +600,7 @@ the copy keeps its rows. Never drop without the copy step.
 
 `schema.ts` tables: `allowed_users`, `role_access`, `role_menu`, `usage_events`,
 `saved_bills`, `feature_requests`, `flagged_time_entries`,
-`labor_rate_catalog`, `labor_rate_groups`, `leads`, `lead_activities`,
+`labor_rate_catalog`, `labor_rate_groups` (both retired 2026-12-02: rows kept, nothing reads them), `leads`, `lead_activities`,
 `lead_settings` (ONE row — the org's amber/red quiet thresholds; no row means
 the defaults in `lib/leadBoard.ts`),
 `billing_month_setting` (ONE row — the billing month every non-Sunset bill files

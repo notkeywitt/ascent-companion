@@ -265,10 +265,26 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const [emailing, setEmailing] = useState(false);
   // Check pay rates: the first press fills `changes` (rows highlight), the second assigns them.
   const [changes, setChanges] = useState<Map<string, RateChange> | null>(null);
+  // JobTread membership id by user id, from the check's employee list (adding a pay type needs it).
+  const [membershipOf, setMembershipOf] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState(false);
   const [approving, setApproving] = useState("");
   useEffect(() => setChanges(null), [entries]);
   const assignable = [...(changes ?? [])].filter(([, c]) => c.type);
+  const userOfEntry = useMemo(() => new Map(shown.map((e) => [e.id, e.userId])), [shown]);
+  // The pay types the second press adds: name → { rate, the employees who get it }.
+  const toAdd = useMemo(() => {
+    const out = new Map<string, { rate: number; userIds: Set<string> }>();
+    for (const [id, c] of changes ?? []) {
+      const userId = userOfEntry.get(id);
+      if (!c.add || !c.type || !userId) continue;
+      const a = out.get(c.type) ?? { rate: c.rate, userIds: new Set<string>() };
+      a.userIds.add(userId);
+      out.set(c.type, a);
+    }
+    return out;
+  }, [changes, userOfEntry]);
+  const addCount = [...toAdd.values()].reduce((n, a) => n + a.userIds.size, 0);
 
   async function checkRates() {
     setChecking(true);
@@ -279,14 +295,41 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
           fetch("/api/labor-rates/members", { cache: "no-store" }).then((r) => r.json()),
         ]);
         if (m.error || p.error) return toast(m.error || p.error, { tone: "error" });
+        const members: { userId: string; membershipId: string }[] = p.members ?? [];
+        setMembershipOf(Object.fromEntries(members.map((x) => [x.userId, x.membershipId])));
         const found = rateChanges(shown, m.rates, p.members ?? []);
         setChanges(found);
         if (found.size === 0) toast("Every entry already has its map rate.");
         return;
       }
       if (!writes) return toast("Writes are off, so rates are not sent to JobTread.", { tone: "error" });
+      // First add the pay types employees lack, one call per new pay type. The
+      // route reads each person's current list and adds to it, so none is lost.
+      const userOf = Object.fromEntries(Object.entries(membershipOf).map(([u, mId]) => [mId, u]));
+      const failed = new Set<string>(); // "userId|pay type" that could not be added
+      let added = 0;
+      for (const [name, a] of toAdd) {
+        const ids = [...a.userIds].map((u) => membershipOf[u]).filter(Boolean);
+        for (const u of a.userIds) if (!membershipOf[u]) failed.add(`${u}|${name}`);
+        if (!ids.length) continue;
+        const r = await fetch("/api/labor-rates/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "applyRate", membershipIds: ids, rate: { name, hourlyRate: a.rate } }),
+        });
+        const b = await r.json();
+        if (b.error || b.previewed) return toast(b.error || b.message, { tone: "error" });
+        for (const res of (b.results ?? []) as { membershipId: string; ok: boolean; error?: string }[]) {
+          if (res.ok) added++;
+          else {
+            failed.add(`${userOf[res.membershipId]}|${name}`);
+            toast(res.error || `Could not add ${name}.`, { tone: "error" });
+          }
+        }
+      }
       let done = 0;
       for (const [id, c] of assignable) {
+        if (c.add && failed.has(`${userOfEntry.get(id)}|${c.type}`)) continue;
         const r = await fetch("/api/time-entry", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -299,7 +342,13 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
         }
         done++;
       }
-      if (done) toast(`Assigned ${done} ${done === 1 ? "rate" : "rates"} in JobTread.`);
+      const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+      if (done || added)
+        toast(
+          added
+            ? `Added ${plural(added, "pay type")} and assigned ${plural(done, "rate")} in JobTread.`
+            : `Assigned ${plural(done, "rate")} in JobTread.`,
+        );
       reload();
     } finally {
       setChecking(false);
@@ -524,7 +573,11 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
             </Button>
           )}
           <Button size="xs" variant="secondary" onClick={() => void checkRates()} disabled={!entries || checking}>
-            {checking ? "Working…" : changes && changes.size ? `Assign ${assignable.length} rates` : "Check pay rates"}
+            {checking
+              ? "Working…"
+              : changes && changes.size
+                ? `Assign ${assignable.length} rates${addCount ? `, add ${addCount} pay ${addCount === 1 ? "type" : "types"}` : ""}`
+                : "Check pay rates"}
           </Button>
           <Button size="xs" variant="secondary" onClick={() => setImporting(true)}>
             Import labor
@@ -870,7 +923,9 @@ function EntryRow({
         {e.hourlyRate ? ` @ ${money(e.hourlyRate)}/h` : ""}
         {change && (
           <b className="block text-warn">
-            {change.type ? `→ ${change.type} @ ${money(change.rate)}/h` : `→ ${money(change.rate)}/h: no pay type at that rate`}
+            {change.type
+              ? `→ ${change.type} @ ${money(change.rate)}/h${change.add ? " (new pay type)" : ""}`
+              : `→ ${money(change.rate)}/h: ${change.why ?? "no pay type at that rate"}`}
           </b>
         )}
       </span>

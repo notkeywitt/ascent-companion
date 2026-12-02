@@ -507,9 +507,10 @@ export const VIEWS: ViewDef[] = [
     group: "Office",
     paths: ["/vendor-mail", "/api/vendor-mail"],
   },
-  // Per-project labor-rate catalog + apply-to-employees. The API prefix gates all
-  // /api/labor-rates/* routes (catalog CRUD, member list, and the JobTread write)
-  // so a non-office user can't read or edit pay rates via the routes directly.
+  // Pay Rates: the Labor Rates Map, time page defaults, and each employee's pay
+  // types. The API prefix gates all /api/labor-rates/* routes (the map, the
+  // rules, the member list, and the JobTread write) so a non-office user can't
+  // read or edit pay rates via the routes directly.
   {
     id: "labor-rates",
     label: "Pay Rates",

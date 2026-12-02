@@ -390,6 +390,11 @@ export const usageEvents = sqliteTable("usage_events", {
 export type UsageEvent = typeof usageEvents.$inferSelect;
 
 /**
+ * RETIRED 2026-12-02, with labor_rate_catalog below: nothing reads or writes
+ * either table. The Labor Rates Map (labor_rates_map) sets each job's rates, and
+ * the Labor page adds a pay type at the map rate when an employee lacks one.
+ * The rows stay so nothing is lost; drop both with `copyThenDrop` if wanted.
+ *
  * Labor-rate GROUPS — a group is usually a project ("Berger Bunkhouse", "Ferron").
  * A group's name is prepended to each of its rates when pushed to JobTread, so a
  * rate "Regular Pay" in group "Berger Bunkhouse" becomes the JobTread pay type

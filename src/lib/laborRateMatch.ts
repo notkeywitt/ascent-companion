@@ -4,6 +4,8 @@
  * different type is a mismatch; a job + code pair with no map row is
  * unmapped, and its types in use are offered as map rows.
  */
+import { money, money0 } from "@/lib/money";
+import { defaultPayType, type PayTypeRule } from "@/lib/payTypeMatch";
 
 export interface JobCodeRate {
   jobId: string;
@@ -48,27 +50,108 @@ export interface CodeRate {
 export interface RateChange {
   /** The map's rate for the entry's job + code. */
   rate: number;
-  /** The employee's pay type at that rate, or null when they hold none. */
+  /** The pay type to assign: one the employee holds at that rate, or one the app adds. null = none (see `why`). */
   type: string | null;
+  /** True when `type` is new: the app adds it to the employee in JobTread before assigning it. */
+  add: boolean;
+  /** Why there is no pay type to assign. */
+  why?: string;
+}
+
+/** JobTread's limit on pay types per employee. */
+export const MAX_PAY_TYPES = 20;
+
+const sameRate = (a: number | undefined, b: number) => a !== undefined && Math.abs(a - b) < 0.005;
+
+/**
+ * A leave pay type (Paid Time Off, Sick Pay, …). The map is about hours worked,
+ * so it never picks one of these, and never re-rates an entry filed on one.
+ */
+export const isLeaveType = (name: string) => /\b(time off|pto|sick|vacation|holiday)\b/i.test(name);
+
+/** The name of the pay type the app adds for a map rate: "Labor $85", "Labor $85.50". */
+export function mapPayTypeName(rate: number): string {
+  return `Labor ${Math.abs(rate - Math.round(rate)) < 0.005 ? money0(rate) : money(rate)}`;
+}
+
+/**
+ * The employee's pay type at a dollar rate: their default (Regular Pay) when
+ * it is at that rate, else the first one that is. null = they hold none.
+ */
+export function typeAtRate(types: { name: string; hourlyRate?: number }[], rate: number): string | null {
+  const at = types.filter((t) => sameRate(t.hourlyRate, rate) && !isLeaveType(t.name));
+  if (!at.length) return null;
+  const def = defaultPayType(types.map((t) => t.name));
+  return (at.find((t) => t.name === def) ?? at[0]).name;
 }
 
 /**
  * The entries the Labor Rates Map would re-rate, by entry id. An entry's rate
- * is its pay type's, so the fix is the employee's pay type whose hourly rate
- * equals the map's (first held wins). `type` null = no such pay type to assign.
+ * is its pay type's, so the fix is the employee's pay type at the map's rate.
+ * When they hold none, the fix adds one named for the rate ("Labor $85"),
+ * unless that name is already theirs at another rate, their pay types can't be
+ * read, or they are at JobTread's limit of 20. Leave entries are left alone.
  */
 export function rateChanges(
-  entries: { id: string; userId: string; jobId: string; code: string; hourlyRate: number }[],
+  entries: { id: string; userId: string; jobId: string; code: string; hourlyRate: number; type?: string }[],
   map: CodeRate[],
-  members: { userId: string; types: { name: string; hourlyRate: number }[] }[],
+  members: { userId: string; types: { name: string; hourlyRate: number }[]; ratesReadable?: boolean }[],
 ): Map<string, RateChange> {
   const by = new Map(map.map((r) => [`${r.jobId}|${r.costCode}`, r.hourlyRate]));
+  const adding = new Map<string, Set<string>>(); // userId → names this check adds
   const out = new Map<string, RateChange>();
   for (const e of entries) {
     const rate = by.get(`${e.jobId}|${e.code}`);
-    if (rate === undefined || Math.abs(e.hourlyRate - rate) < 0.005) continue;
-    const type = members.find((m) => m.userId === e.userId)?.types.find((t) => Math.abs(t.hourlyRate - rate) < 0.005);
-    out.set(e.id, { rate, type: type?.name ?? null });
+    if (rate === undefined || sameRate(e.hourlyRate, rate) || isLeaveType(e.type ?? "")) continue;
+    const m = members.find((x) => x.userId === e.userId);
+    const held = m ? typeAtRate(m.types, rate) : null;
+    if (held) {
+      out.set(e.id, { rate, type: held, add: false });
+      continue;
+    }
+    if (!m || m.ratesReadable === false) {
+      out.set(e.id, { rate, type: null, add: false, why: "this employee's pay types can't be read" });
+      continue;
+    }
+    const name = mapPayTypeName(rate);
+    const taken = m.types.find((t) => t.name.trim().toLowerCase() === name.toLowerCase());
+    if (taken) {
+      out.set(e.id, {
+        rate,
+        type: null,
+        add: false,
+        why: `already has ${taken.name} at ${money(taken.hourlyRate)}/h, fix it on Pay Rates`,
+      });
+      continue;
+    }
+    const mine = adding.get(m.userId) ?? new Set<string>();
+    if (!mine.has(name) && m.types.length + mine.size >= MAX_PAY_TYPES) {
+      out.set(e.id, { rate, type: null, add: false, why: `already has ${MAX_PAY_TYPES} pay types, JobTread's limit` });
+      continue;
+    }
+    mine.add(name);
+    adding.set(m.userId, mine);
+    out.set(e.id, { rate, type: name, add: true });
+  }
+  return out;
+}
+
+/**
+ * The Labor Rates Map as one employee's pay-type rules, for the time clock:
+ * each job + code whose map rate they hold a pay type at. The caller lists
+ * these AFTER the office's own rules, so `matchPayType` picks, most specific
+ * first: the person's rule for that code, then the map, then the person's
+ * rule for the whole job, then Regular Pay.
+ */
+export function mapRules(
+  map: CodeRate[],
+  jtUserId: string,
+  types: { name: string; hourlyRate?: number }[],
+): PayTypeRule[] {
+  const out: PayTypeRule[] = [];
+  for (const r of map) {
+    const payType = typeAtRate(types, r.hourlyRate);
+    if (payType) out.push({ id: 0, jtUserId, jobId: r.jobId, jobName: "", costCode: r.costCode, payType });
   }
   return out;
 }

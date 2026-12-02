@@ -1119,8 +1119,10 @@ export function EmployeeTimeClient({
 
   /* ── PAY TYPE FROM THE RULES ──────────────────────────────────────────────
      The office's table on /labor-rates says which pay type this person gets on
-     a job and cost code. A combination the table knows files that pay type;
-     everything else files Regular Pay. */
+     a job and cost code, and the Labor Rates Map adds their pay type at each
+     job + code's map rate (lib/payTypeRules listClockPayTypeRules). A
+     combination either knows files that pay type; everything else files
+     Regular Pay. */
   const [payRules, setPayRules] = useState<PayTypeRule[]>(initialPayRules);
   const [codeDefaults, setCodeDefaults] = useState<CostCodeDefault[]>(initialCodeDefaults);
   useEffect(() => {
