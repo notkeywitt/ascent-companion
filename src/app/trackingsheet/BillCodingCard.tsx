@@ -1,5 +1,6 @@
 "use client";
 
+import { APPROVE_SEND } from "@/lib/approveCopy";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -1183,10 +1184,9 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                     {bill.reviewed ? "✓ Reviewed" : "Mark reviewed"}
                   </Button>
                   {/* Approve this ONE bill — the single-bill case of the closing
-                row's "Approve Draft Bills", same write and same gate. The label
-                says "this bill" so the two read as one action at two scales
-                rather than two unrelated approvals. Only a draft has a status to
-                leave. */}
+                row's "Approve & send to QuickBooks", same write, same gate and
+                the same words (src/lib/approveCopy.ts): approving is what sends a
+                bill to QuickBooks. Only a draft has a status to leave. */}
                   {approveBill && bill.status === "draft" && (
                     <Button
                       variant="secondary"
@@ -1195,7 +1195,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                       disabled={Boolean(approvingBill) || Boolean(approveBlocked)}
                       title={approveBlocked ?? undefined}
                     >
-                      {approvingBill ? "Approving…" : "Approve this bill"}
+                      {approvingBill ? "Approving…" : APPROVE_SEND}
                     </Button>
                   )}
                 </div>

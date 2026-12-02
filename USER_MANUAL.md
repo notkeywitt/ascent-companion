@@ -325,8 +325,8 @@ to the coding queue.
 
 Pick the job and the billing month on Tracking Sheets. The **Summary** view is the
 client's billing summary (with **Group by CSI** and **Print / Save PDF**). At the
-bottom, **Check this job** runs the pre-send checks, **Approve Draft Bills** approves
-what is left, and **Create Invoice in JobTread ↗** opens JobTread's invoice builder,
+bottom, **Check this job** runs the pre-send checks, **Approve & send to QuickBooks**
+approves what is left (approving is what sends each bill to QuickBooks), and **Create Invoice in JobTread ↗** opens JobTread's invoice builder,
 which pulls exactly the uninvoiced bills and time. Date it the last day of the month,
 review, and send.
 

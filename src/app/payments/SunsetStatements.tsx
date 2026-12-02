@@ -1,5 +1,6 @@
 "use client";
 
+import { APPROVE_SEND_NOTE, approveSendLabel, approveSendTitle } from "@/lib/approveCopy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { CopyButton } from "@/components/CopyButton";
@@ -628,7 +629,7 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
     const drafts = monthDrafts;
     if (!drafts.length || approving) return;
     const label = monthKeyLabel(activeMonth);
-    if (!window.confirm(`Approve ${drafts.length} draft statement bill${drafts.length === 1 ? "" : "s"} for ${label} in JobTread? Approving locks each bill's lines.`)) return;
+    if (!window.confirm(`${approveSendTitle(drafts.length, "draft statement bill")} (${label}) Approving locks each bill's lines. ${APPROVE_SEND_NOTE}`)) return;
     setApproveMsg(null);
     const failures: string[] = [];
     let previewed = false;
@@ -769,10 +770,10 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
                   size="sm"
                   variant="secondary"
                   disabled={!!approving || monthDrafts.length === 0}
-                  title="Approve every draft statement bill of this month on the Office job"
+                  title="Approve every draft statement bill of this month on the Office job and send them to QuickBooks"
                   onClick={approveAll}
                 >
-                  {approving ? `Approving ${approving}…` : `Approve all (${monthDrafts.length})`}
+                  {approving ? `Approving ${approving}…` : approveSendLabel(monthDrafts.length)}
                 </Button>
               )}
               <Button

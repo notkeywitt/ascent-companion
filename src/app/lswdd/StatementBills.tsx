@@ -1,5 +1,6 @@
 "use client";
 
+import { approveSendLabel } from "@/lib/approveCopy";
 import { useCallback, useEffect, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import {
@@ -152,7 +153,7 @@ export function StatementBills({ reloadKey }: { reloadKey: number }) {
         </span>
         {canApprove && drafts.length > 0 && (
           <Button onClick={approveAll} disabled={busy}>
-            {busy ? "Approving…" : `Approve All (${drafts.length})`}
+            {busy ? "Approving…" : approveSendLabel(drafts.length)}
           </Button>
         )}
       </div>
