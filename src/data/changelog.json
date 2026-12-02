@@ -1,5 +1,17 @@
 [
  {
+  "sha": "6b21801e",
+  "date": "2026-12-02T03:01:08Z",
+  "title": "retire the rate catalog; the labor rates map adds missing pay types and sets the clock-in pay type",
+  "plain": "Pay Rates no longer has the rate catalog; Labor's Check pay rates now adds a missing pay rate to an employee before assigning it, and clock-in picks each job's mapped rate on its own."
+ },
+ {
+  "sha": "6d47e404",
+  "date": "2026-12-02T03:00:47Z",
+  "title": "add the QuickBooks money audit (read-only findings)",
+  "plain": "Added an audit of every place the app or the back end can change QuickBooks money, with live examples and the bookkeeper's checklist. Nothing in the app changed."
+ },
+ {
   "sha": "1ac9e0c0",
   "date": "2026-12-02T00:17:50Z",
   "title": "only admin deletes a bill; office and lead mark for deletion",
