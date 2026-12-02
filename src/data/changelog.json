@@ -1,5 +1,35 @@
 [
  {
+  "sha": "9dfd9c89",
+  "date": "2026-12-02T03:48:08Z",
+  "title": "mark quickbooks audit batch 1 findings done",
+  "plain": "The QuickBooks money audit now shows which of its fixes are done."
+ },
+ {
+  "sha": "b0a0ae7e",
+  "date": "2026-12-02T03:46:34Z",
+  "title": "a buyback line lands only on an open draft shop bill",
+  "plain": "Buy back now refuses when the Shop bill for that invoice is already approved, voided or in QuickBooks, instead of adding the line to it."
+ },
+ {
+  "sha": "fe204a6c",
+  "date": "2026-12-02T03:46:34Z",
+  "title": "the preview's writes switch now stops the apps script write routes",
+  "plain": "On the phone preview, moving a bill, changing its vendor, pushing a stuck bill, logging an email invoice, Needs project, historical cost, Actions and the full sync no longer change live JobTread."
+ },
+ {
+  "sha": "574506a9",
+  "date": "2026-12-02T03:46:34Z",
+  "title": "a failed draft invoice is set don't-push and left as a draft, never voided",
+  "plain": "If Create draft invoice goes wrong, the new draft is no longer voided (which sent it to QuickBooks); it is set not to push to QuickBooks and left for the office to delete in JobTread, and both steps are recorded in the Financial Journal."
+ },
+ {
+  "sha": "782464e2",
+  "date": "2026-12-02T03:46:34Z",
+  "title": "only an admin, with a confirm, can send a finished document to quickbooks",
+  "plain": "Turning Push to QuickBooks back on for a bill or invoice that has already left draft now needs an admin, who confirms the document and its exact amount; the money check no longer tells the office to do it, and skips historical-cost and opening-balance documents."
+ },
+ {
   "sha": "6b21801e",
   "date": "2026-12-02T03:01:08Z",
   "title": "retire the rate catalog; the labor rates map adds missing pay types and sets the clock-in pay type",
