@@ -61,15 +61,16 @@ Batch 1 was shipped on 2026-12-02: Apps Script merged to `main` (`01605bc`),
 the app queued as `ready/qbo-audit-fixes-batch-1-lndwfi`.
 
 Batch 2, "visibility, consistency and edge cases", is on the same branch,
-2026-12-02. Same checks; nothing written live. Not yet shipped.
+2026-12-02. Same checks; nothing written live. Shipped 2026-12-02: Apps Script
+merged to `main` (`c5fe53a`), the app queued with the same `ready/` branch.
 
 | Finding | What changed | Commit |
 |---|---|---|
 | 2.3 (owner, Batch 2) | A failed "Create draft invoice" is DELETED through a new Apps Script action, `deleteDraftInvoice` (a fresh, unpaid, never-in-QuickBooks draft client invoice on that job only), so it no longer blocks the retry. If the delete is refused, it falls back to "don't push" and left as a draft. | companion `5439a87`, appscript `c8a85bf` |
 | 2.9 | Status, "don't push" and void writes journal "QuickBooks: sent (id) / not sent (as of the change)". Journals added to move, change vendor, buyback, change orders, Amazon import, Not in JobTread, Log invoice from email and Needs project (Create draft invoice was done in Batch 1). | companion `63f18ba` |
 | 2.8 | One duplicate rule in both repos: a voided bill with a QuickBooks id blocks a re-capture and goes to review; one without does not. Every externalId suffix uses one 32-character rule in both repos, and Apps Script caps every number. The Sunset statement match reads a `-B` clone as its invoice and folds `-2`…`-99` parts into it. | companion `3298296`, appscript `cb72288`, `568d269` |
-| 2.7 (two of three parts) | A move or vendor change re-checks the bill's status and QuickBooks id inside the script lock, then copies the bill's current lines from JobTread before recreating it. **Create-first is waiting on the owner** (see 2.7). | appscript `1300c37` |
-| 2.12 | Split bill creates the new bill with every line in one call and journals before deleting; Split and Combine report a line that would not delete. The sheet-to-JobTread update marks the row "Pending Update" until it finishes. The deletion copy keeps the QuickBooks id. **Historical cost create-first is waiting on the owner** (same question as 2.7). | companion `464446d`, `457b698`, appscript `5691df8` |
+| 2.7 | A move or vendor change re-checks the bill's status and QuickBooks id inside the script lock, then copies the bill's current lines from JobTread before recreating it. Create-first was declined by the owner; delete-first stays (see 2.7). | appscript `1300c37` |
+| 2.12 | Split bill creates the new bill with every line in one call and journals before deleting; Split and Combine report a line that would not delete. The sheet-to-JobTread update marks the row "Pending Update" until it finishes. The deletion copy keeps the QuickBooks id. Historical cost keeps delete-first, by the same decision as 2.7. | companion `464446d`, `457b698`, appscript `5691df8` |
 | 2.13 | Bill tax, the void's payments and the post-create line ids read every page. The deletion copy keeps every line and file and says when it is incomplete. | companion `457b698`, appscript `fce0097` |
 | 2.15 | The three 2099 probes create with "don't push" and clean up by delete. The round-2 mechanics probe is retired behind a switch and refuses anything but an open draft. The record-tax probe is a dry run by default and refuses a bill in QuickBooks or past draft. | appscript `5691df8`, companion `a4e5f54` |
 
@@ -442,10 +443,19 @@ Batch 2, "visibility, consistency and edge cases", is on the same branch,
   before recreating. **Stop and ask** (`JobTread.js`, WebApp).
 - **Partly done 2026-12-02** (appscript `1300c37`): the status re-read inside
   the lock, and the live lines (a one-bill JobTread-to-sheet refresh before the
-  recreate). **Create-first is on hold for the owner:** JobTread refuses a
+  recreate).
+- **Create-first: not done, by decision (owner, 2026-12-02).** JobTread refuses a
   second live bill with the same vendor and invoice number, so a move on the
-  same vendor would need a temporary number, then the delete, then a rename —
-  a sequence never probed live.
+  same vendor would need a temporary number, then the delete, then a rename — a
+  sequence never probed live, with its own failure (a bill left under the
+  temporary number, the sheet losing track of it). Moves and vendor changes
+  keep delete-first. The trade-off: a move only ever touches a DRAFT that has
+  never reached QuickBooks, so there is no QuickBooks risk; if the recreate
+  fails, the bill is missing from JobTread until it is re-pushed, and the sheet
+  row (with lines just copied from JobTread) holds everything needed to do that.
+  The same decision covers the historical-cost import (2.12): its bill is a
+  "don't push" draft, and a failed create leaves the job's historical cost at $0
+  until the import is run again.
 
 ### 2.8 The two repos disagree on what a voided bill means for duplicates
 
