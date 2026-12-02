@@ -4,7 +4,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAccess } from "@/components/AccessProvider";
 import { Banner, Button, Card, Chip, Input, Loading, Select, tableCls, type ChipTone } from "@/components/ui";
-import { canReclone, type ClonePair, type CloneDoc, type StatementLine, type StatementVerdict } from "@/lib/billClone";
+import {
+  canReclone,
+  qboDeleteList,
+  qboDeleteText,
+  type ClonePair,
+  type CloneDoc,
+  type StatementLine,
+  type StatementVerdict,
+} from "@/lib/billClone";
+import { CopyButton } from "@/components/CopyButton";
 import { money } from "@/lib/money";
 
 // BILL CLONES — re-file one vendor's month of Expenses as Bills. Four steps,
@@ -119,6 +128,7 @@ export function BillClones() {
     load();
   }, [load]);
 
+  const deleteList = useMemo(() => qboDeleteList(data?.pairs ?? []), [data]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const p of data?.pairs ?? []) c[p.stage] = (c[p.stage] ?? 0) + 1;
@@ -352,6 +362,45 @@ export function BillClones() {
               </tbody>
             </table>
           </Card>
+
+          {/* The originals QuickBooks still holds (QBO_MONEY_AUDIT 2.10). Voiding
+              here does not remove QuickBooks' copy, so the bookkeeper deletes
+              each one there; until then QuickBooks counts the cost twice. */}
+          {deleteList.length > 0 && (
+            <Card>
+              <div className="mb-1 flex items-center justify-between gap-3">
+                <div className="text-sm font-semibold text-warn">Delete these in QuickBooks ({deleteList.length})</div>
+                <CopyButton value={qboDeleteText(deleteList)} label="Copy list" />
+              </div>
+              <p className="mb-2 text-xs text-neutral-500">
+                Each old Expense was voided here, but QuickBooks still has it next to its new Bill. Delete the
+                QuickBooks id on the left; keep the one on the right. The app cannot see a QuickBooks delete, so
+                tick them off in QuickBooks.
+              </p>
+              <table className={tableCls.root}>
+                <thead>
+                  <tr>
+                    <th className={tableCls.th}>Delete in QuickBooks</th>
+                    <th className={tableCls.th}>Invoice #</th>
+                    <th className={tableCls.th}>Date</th>
+                    <th className={`${tableCls.th} text-right`}>Amount</th>
+                    <th className={tableCls.th}>Keep</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deleteList.map((r) => (
+                    <tr key={r.docId}>
+                      <td className={`${tableCls.td} font-semibold tabular-nums`}>{r.qboId}</td>
+                      <td className={tableCls.td}>{r.number}</td>
+                      <td className={`${tableCls.td} tabular-nums`}>{r.issueDate}</td>
+                      <td className={`${tableCls.td} text-right tabular-nums`}>{money(r.amount)}</td>
+                      <td className={`${tableCls.td} tabular-nums text-neutral-500`}>{r.copyQboId}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
 
           {data.extraClones.length > 0 && (
             <Card>
