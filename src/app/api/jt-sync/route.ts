@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAppsScriptResponse } from "@/lib/appsScript";
+import { writesEnabled } from "@/lib/config";
+import { writesOffResponse } from "@/lib/writesOff";
 
 // Proxy to the Apps Script full-sync web app (runFullJtSync): kicks the entire
 // hourly JT→sheets/Drive sync flow immediately. The route sits behind the
@@ -21,6 +23,9 @@ export async function POST(req: NextRequest) {
   } catch {
     // empty body is fine — default to queued mode
   }
+
+  // The preview's switch stops the full-sync kick here.
+  if (!writesEnabled()) return writesOffResponse();
 
   // No action field — the bare payload is the full-sync kick, which writes, so
   // it is never retried.

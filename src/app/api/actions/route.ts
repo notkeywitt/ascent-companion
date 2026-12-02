@@ -1,6 +1,8 @@
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/appsScript";
+import { writesEnabled } from "@/lib/config";
+import { writesOffResponse } from "@/lib/writesOff";
 
 // Proxy to the Apps Script web app's task registry — the back-end for the
 // Assistant's Actions page. Reuses the same web-app deployment + shared secret
@@ -43,6 +45,9 @@ export async function POST(req: NextRequest) {
 
   // Runs an arbitrary Apps Script job on demand — minutes, not seconds. Stay
   // just under this route's maxDuration (300s).
+  // The tasks include email scans that create JobTread bills: the preview's
+  // switch stops every run here. The list (GET) still works.
+  if (!writesEnabled()) return writesOffResponse();
   const r = await callAppsScript({ action: "runTask", task }, { timeoutMs: 280_000 });
   if (r.error) return NextResponse.json({ error: r.error }, { status: r.status });
   // Any task here can resolve an unmatched vendor (the vendor sync links or adds

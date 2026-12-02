@@ -2,6 +2,7 @@
 // file: jobtread.ts re-exports the public names of every part.
 
 import { COMPANY_TZ, billingMonthEnd } from "@/lib/billing";
+import type { JournalEventInput } from "@/lib/financialJournal";
 import { pageAll, pave, type PaveConfig } from "./core";
 import type { UninvoicedBills } from "./invoiceStaging";
 import { getUninvoicedBills } from "./sunsetStatements";
@@ -247,7 +248,7 @@ export function buildInvoiceDraft(src: InvoiceDraftSource): InvoiceDraftPlan {
   };
 }
 
-type RefNode = { id: string; type: string; status: string };
+export type RefNode = { id: string; type: string; status: string };
 
 /** The customer invoices each bill and time entry is on, by id. */
 async function readInvoiceRefs(
@@ -358,44 +359,134 @@ export async function prepareInvoiceDraft(
   if (drafts.size) {
     throw new Error(
       `This job already has a draft invoice holding some of these bills or time entries (${Array.from(drafts).join(", ")}). ` +
-        "Open it in JobTread, or void it, before creating another.",
+        "Open it in JobTread, or delete it there (a draft never reached QuickBooks), before creating another.",
     );
   }
   return plan;
 }
 
 /**
+ * The journal rows the draft write produces. Kept to the minimum shape of
+ * `Journal.record` (src/lib/financialJournal.ts) so this file needs no DB.
+ */
+export interface InvoiceDraftJournal {
+  record(events: JournalEventInput[]): Promise<void>;
+}
+
+/** Bill and time-entry ids the new draft `id` does NOT reference. */
+export function missingInvoiceRefs(
+  plan: Pick<InvoiceDraftPlan, "billIds" | "timeEntryIds">,
+  after: Map<string, RefNode[]>,
+  id: string,
+): string[] {
+  return [...plan.billIds, ...plan.timeEntryIds].filter((x) => !(after.get(x) ?? []).some((n) => n.id === id));
+}
+
+/** The message the office reads when a new draft is left behind. Pure. */
+export function strandedDraftMessage(args: {
+  why: string;
+  url: string;
+  ignoredSet: boolean;
+  ignoreError?: string;
+}): string {
+  const head = `${args.why} The draft was NOT voided: voiding a draft sends it to QuickBooks.`;
+  return args.ignoredSet
+    ? `${head} It was set not to push to QuickBooks and left as a draft. Delete it in JobTread, then create the invoice again: ${args.url}`
+    : `${head} Setting it not to push to QuickBooks failed (${args.ignoreError ?? "unknown error"}). ` +
+        `It is still a draft, so nothing has gone to QuickBooks. Delete it in JobTread before anyone sends it: ${args.url}`;
+}
+
+/**
  * WRITE — create the draft, then re-read every bill and time entry it
  * references. JobTread drops a reference it will not take without an error, and
- * a cost whose reference did not set would be billed again next month, so a
- * draft missing any is voided (pending, then denied — never deleted).
+ * a cost whose reference did not set would be billed again next month.
+ *
+ * A draft missing any reference is NEVER walked through pending to void it:
+ * leaving draft is what sends a document to QuickBooks (QBO_MONEY_AUDIT 2.3).
+ * The app may not delete a document (CLAUDE.md: the one delete lives in
+ * appscript `_jtDeleteDocument`), so the draft is set "don't push to
+ * QuickBooks" — proven to keep a document out of QuickBooks while it is still
+ * draft — read back, and left for the office to delete in JobTread. The create
+ * and the clean-up are both journalled.
  */
 export async function sendInvoiceDraft(
   cfg: PaveConfig,
   jobId: string,
   plan: InvoiceDraftPlan,
+  opts: { journal?: InvoiceDraftJournal } = {},
 ): Promise<{ id: string; url: string; price: number }> {
-  const r = await pave(cfg, { createDocument: { $: plan.input, createdDocument: { id: {} } } });
-  const id: string | undefined = r?.createDocument?.createdDocument?.id;
-  if (!id) throw new Error("JobTread created no invoice.");
-  const url = `https://app.jobtread.com/jobs/${jobId}/documents/${id}`;
-
-  const after = await readInvoiceRefs(cfg, jobId, plan.billIds, plan.timeEntryIds);
-  const missing = [...plan.billIds, ...plan.timeEntryIds].filter((x) => !(after.get(x) ?? []).some((n) => n.id === id));
-  if (missing.length) {
-    try {
-      for (const status of ["pending", "denied"]) {
-        await pave(cfg, { updateDocument: { $: { id, status }, document: { $: { id }, id: {} } } });
-      }
-    } catch (e) {
-      throw new Error(
-        `The draft invoice did not take ${missing.length} reference(s) (${missing.join(", ")}), and voiding it failed: ` +
-          `${e instanceof Error ? e.message : e}. Void it by hand: ${url}`,
-      );
-    }
-    throw new Error(
-      `The draft invoice did not take ${missing.length} reference(s) (${missing.join(", ")}), so it was voided. Create it in JobTread instead.`,
-    );
+  const journal = opts.journal;
+  const base = { entity: "invoice", jobId };
+  let id: string | undefined;
+  try {
+    const r = await pave(cfg, { createDocument: { $: plan.input, createdDocument: { id: {} } } });
+    id = r?.createDocument?.createdDocument?.id;
+  } catch (e) {
+    // Never retried (a write). It may still have landed — say so.
+    const message = e instanceof Error ? e.message : String(e);
+    await journal?.record([
+      { ...base, action: "invoice.create", field: "", after: { price: plan.price }, amount: plan.price, outcome: "error", error: message },
+    ]);
+    throw new Error(`Creating the draft invoice failed: ${message}. Check JobTread for a new draft before you try again.`);
   }
-  return { id, url, price: plan.price };
+  if (!id) {
+    await journal?.record([
+      { ...base, action: "invoice.create", field: "", after: { price: plan.price }, amount: plan.price, outcome: "error", error: "no id returned" },
+    ]);
+    throw new Error("JobTread created no invoice.");
+  }
+  const url = `https://app.jobtread.com/jobs/${jobId}/documents/${id}`;
+  await journal?.record([
+    {
+      ...base,
+      action: "invoice.create",
+      entityId: id,
+      docId: id,
+      field: "",
+      after: { status: "draft", price: plan.price, bills: plan.billIds.length, timeEntries: plan.timeEntryIds.length },
+      amount: plan.price,
+      meta: { url },
+    },
+  ]);
+
+  let why = "";
+  try {
+    const after = await readInvoiceRefs(cfg, jobId, plan.billIds, plan.timeEntryIds);
+    const missing = missingInvoiceRefs(plan, after, id);
+    if (missing.length) {
+      why = `The draft invoice did not take ${missing.length} reference(s) (${missing.join(", ")}).`;
+    }
+  } catch (e) {
+    why = `The draft invoice was created, but its references could not be checked (${e instanceof Error ? e.message : e}).`;
+  }
+  if (!why) return { id, url, price: plan.price };
+
+  // Keep it out of QuickBooks, never walk it. Read back to be sure it stuck.
+  let ignoredSet = false;
+  let ignoreError: string | undefined;
+  try {
+    const r = await pave(cfg, {
+      updateDocument: { $: { id, qboIsIgnored: true }, document: { $: { id }, id: {}, status: {}, qboIsIgnored: {} } },
+    });
+    const d = r?.updateDocument?.document;
+    ignoredSet = d?.qboIsIgnored === true && (d?.status ?? "draft") === "draft";
+    if (!ignoredSet) ignoreError = `JobTread reads it back as ${d?.status ?? "?"}, don't push ${String(d?.qboIsIgnored)}`;
+  } catch (e) {
+    ignoreError = e instanceof Error ? e.message : String(e);
+  }
+  await journal?.record([
+    {
+      ...base,
+      action: "invoice.fields.set",
+      entityId: id,
+      docId: id,
+      field: "qboIsIgnored",
+      beforeSource: "none",
+      after: true,
+      outcome: ignoredSet ? "ok" : "error",
+      error: ignoredSet ? undefined : ignoreError,
+      meta: { reason: why, url, cleanup: "left as draft for the office to delete" },
+    },
+  ]);
+  throw new Error(strandedDraftMessage({ why, url, ignoredSet, ignoreError }));
 }

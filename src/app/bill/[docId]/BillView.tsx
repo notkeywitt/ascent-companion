@@ -41,6 +41,8 @@ import {
 } from "@/lib/codingDraft";
 import { isTaxRecoverable, SALES_TAX_LINE_NAME, splitSalesTax } from "@/lib/salesTax";
 import { money } from "@/lib/money";
+import type { QboPushConfirm } from "@/lib/qboPushGuard";
+import { QboPushConfirmDialog } from "@/components/QboPushConfirm";
 import { postSplitBill } from "@/lib/splitBillClient";
 import { hubHref } from "@/lib/hubUrl";
 import { useAccess } from "@/components/AccessProvider";
@@ -645,25 +647,44 @@ export function BillView({
 
   // Optimistically patch a bill header flag (name = Bill/Expense, qboIsIgnored =
   // Push-to-QB), persist via /api/bill-fields, then re-read JT's truth.
-  async function patchBill(fields: {
-    name?: string;
-    qboIsIgnored?: boolean;
-    qboDocumentType?: string;
-  }) {
+  //
+  // Turning Push to QuickBooks ON for a bill that has left draft sends it to
+  // QuickBooks at once, so the server answers 409 `needsQboPushConfirm` and an
+  // admin must confirm the bill and its amount (src/lib/qboPushGuard.ts).
+  async function patchBill(
+    fields: {
+      name?: string;
+      qboIsIgnored?: boolean;
+      qboDocumentType?: string;
+    },
+    confirmQboPushAmount?: number,
+  ) {
     setHeader((h) => (h ? { ...h, ...fields } : h)); // optimistic
     try {
       const r = await fetch("/api/bill-fields", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docId, ...fields }),
+        body: JSON.stringify({ docId, ...fields, confirmQboPushAmount }),
       });
       const j = await r.json().catch(() => ({}));
-      if (j.error || j.vendorWarning) setSaveMsg(String(j.error || j.vendorWarning));
+      if (j.needsQboPushConfirm) setPushConfirm(j.needsQboPushConfirm as QboPushConfirm);
+      else if (j.error || j.vendorWarning) setSaveMsg(String(j.error || j.vendorWarning));
     } catch {
       /* optimistic; the reload below reflects the true state */
     }
     await reloadHeader();
     reloadJtWindow(); // refresh JobTread's view of the change
+  }
+  const [pushConfirm, setPushConfirm] = useState<QboPushConfirm | null>(null);
+  const [pushSending, setPushSending] = useState(false);
+  async function sendConfirmedPush(amount: number) {
+    setPushSending(true);
+    try {
+      setPushConfirm(null);
+      await patchBill({ qboIsIgnored: false }, amount);
+    } finally {
+      setPushSending(false);
+    }
   }
 
   // Either field can say Expense — "Push as Expense" may be set in JobTread alone.
@@ -1683,8 +1704,19 @@ export function BillView({
           </Banner>
         )}
 
+        {/* An admin confirms before a finished bill is sent to QuickBooks. */}
+        {pushConfirm && (
+          <QboPushConfirmDialog
+            confirm={pushConfirm}
+            busy={pushSending}
+            onCancel={() => setPushConfirm(null)}
+            onSend={sendConfirmedPush}
+          />
+        )}
+
         {/* Push-to-QB toggle hidden 2026-07-18 per request. Kept commented (with its
-            patchBill/pushToQb handlers) for easy restore. */}
+            patchBill/pushToQb handlers) for easy restore. Restored, a Yes on a bill
+            that has left draft opens the admin confirm above. */}
         {/*
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
           <div className="flex items-center gap-2">

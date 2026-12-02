@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAppsScriptResponse } from "@/lib/appsScript";
+import { writesEnabled } from "@/lib/config";
+import { writesOffResponse } from "@/lib/writesOff";
 
 // Proxy to the Apps Script web app's Assistant email actions — the back-end for
 // the Gmail add-on's "Log Invoice" card, now driven from the assistant. Reuses
@@ -48,6 +50,10 @@ export async function POST(req: NextRequest) {
   if (!ALLOWED.has(action)) {
     return NextResponse.json({ error: `Unsupported action: ${action || "(none)"}` }, { status: 400 });
   }
+
+  // logInvoice creates a JobTread bill: the preview's switch stops it here.
+  // The others read mail or change only Gmail labels.
+  if (action === "logInvoice" && !writesEnabled()) return writesOffResponse();
 
   // logInvoice runs Claude inline in Apps Script (~15-45s); stay just under this
   // route's maxDuration (120s). listProjects/listEmails retry automatically.

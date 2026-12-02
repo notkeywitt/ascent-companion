@@ -32,6 +32,7 @@ export {
   getBillDetail,
   getBillJournalSnapshot,
   setBillFields,
+  getQboPushTarget,
   getBillFiles,
   getJobFiles,
   getJobPlans,

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAppsScriptResponse } from "@/lib/appsScript";
+import { writesEnabled } from "@/lib/config";
+import { writesOffResponse } from "@/lib/writesOff";
 
 // Proxy the Needs-Project review queue to the Apps Script doPost router. These are
 // ingested bills held for a JOB decision (Status "Needs Review", no Project ID,
@@ -40,6 +42,8 @@ export async function POST(req: NextRequest) {
   if (!jobId) {
     return NextResponse.json({ error: "jobId is required." }, { status: 400 });
   }
+  // Resolving pushes the bill to JobTread: the preview's switch stops it here.
+  if (!writesEnabled()) return writesOffResponse();
   // The push + PDF re-file takes longer than the 25s default. Giving up early
   // told the page "failed" while the push landed anyway, so the card stuck.
   return callAppsScriptResponse(

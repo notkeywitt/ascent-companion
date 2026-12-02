@@ -46,7 +46,18 @@
  * Overhead jobs (Office, Shop) are NOT skipped here, unlike the invoicing
  * checks: their cost is never billed to a client but it absolutely belongs in
  * the books.
+ *
+ * ── NEVER "UN-TICK IT" ON A FINISHED BILL (QBO_MONEY_AUDIT 2.1, 2026-12-02) ──
+ * Turning Push to QuickBooks back on for a bill that has left draft sends it
+ * to QuickBooks at once — and QuickBooks often has the cost already (bank
+ * feed). So the advice depends on the status: a draft may turn it back on
+ * before approval; a finished bill goes to the bookkeeper first, and only an
+ * admin can then turn it on. Historical-cost and opening-balance documents
+ * (`isHistoricalCostDoc`) are kept out of QuickBooks on purpose and are not
+ * reported at all.
  */
+import { isHistoricalCostDoc } from "@/lib/qboPushGuard";
+
 import { defineJobCheck } from "../checkTypes";
 import { findingKey, money, type Finding } from "../types";
 
@@ -89,7 +100,20 @@ export const qboPushCheck = defineJobCheck<QboPushConfig>({
 
       // ── The flag ──────────────────────────────────────────────────────────
       // `null` is "could not read", which is not evidence of anything.
+      // A historical-cost or opening-balance document is out on purpose.
+      if (
+        bill.qboIsIgnored === true &&
+        isHistoricalCostDoc({
+          accountId: bill.accountId,
+          vendor: bill.vendor,
+          externalId: bill.externalId,
+          name: bill.docName,
+        })
+      ) {
+        continue;
+      }
       if (bill.qboIsIgnored === true) {
+        const isDraft = bill.status === "draft";
         out.push({
           ...jobBits,
           key: findingKey("qbo-not-pushed", job.jobId, bill.id),
@@ -103,7 +127,11 @@ export const qboPushCheck = defineJobCheck<QboPushConfig>({
             (bill.invoiced
               ? `The client HAS been invoiced for it, so the revenue is recorded and this cost is not.`
               : `Nothing has gone to the client yet, so fixing it now costs nothing.`) +
-            ` Un-tick it on the bill unless it is excluded on purpose.`,
+            (isDraft
+              ? ` Turn Push to QuickBooks back on before you approve it, unless it is excluded on purpose.`
+              : ` It has already left draft, so turning Push to QuickBooks on now would send it to ` +
+                `QuickBooks at once. Ask the bookkeeper first whether QuickBooks already has this ` +
+                `cost (for example from the bank feed). Only an admin can turn it on.`),
           amount: bill.cost,
           sourceLink: `/bill/${encodeURIComponent(bill.id)}`,
           target: { kind: "bill", billId: bill.id },

@@ -14,6 +14,12 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 
+/** The signed-in person's role ("admin", "office", "lead", "field"), or "". */
+export async function sessionRole(): Promise<string> {
+  const session = await auth();
+  return ((session?.user as { role?: string } | undefined)?.role ?? "").trim();
+}
+
 export async function requireOfficeOrAdmin(): Promise<NextResponse | null> {
   const session = await auth();
   const role = ((session?.user as { role?: string } | undefined)?.role ?? "").trim();

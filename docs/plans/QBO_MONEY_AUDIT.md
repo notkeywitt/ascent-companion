@@ -1,6 +1,6 @@
 # QBO_MONEY_AUDIT.md — where our code can change QuickBooks money
 
-Status: draft — 2026-12-01
+Status: in progress — 2026-12-02
 
 On 2026-12-01 we found that voiding a draft bill sent it to QuickBooks. This
 audit looks for every other place in the same family, in both repos
@@ -39,6 +39,23 @@ Two kinds of finding are kept apart:
 7. **Good news:** no draft carries a QuickBooks id, nothing marked "don't push"
    has reached QuickBooks, and setting "don't push" before a status change is
    proven to keep a document out of QuickBooks.
+
+## Progress (fixes)
+
+Batch 1, "stop the bleeding", landed on branch
+`claude/qbo-audit-fixes-batch-1-lndwfi` in both repos on 2026-12-02. Verified
+with unit tests, typecheck, lint and the Apps Script checks only — nothing was
+written to JobTread, QuickBooks, the sheets or Drive. Not yet deployed.
+
+| Finding | What changed | Commit |
+|---|---|---|
+| 2.1 | Turning "don't push" off on a document past draft needs an admin and a confirm naming the document and its exact amount (server refuses otherwise). The money check no longer says "un-tick it" on a finished bill and skips historical-cost and opening-balance documents. | companion `782464e` |
+| 2.3 | A failed "Create draft invoice" is set "don't push" and left as a draft for the office to delete. It is never walked to void. The create and the clean-up are journalled. | companion `574506a` |
+| 2.11 | The preview's writes switch now stops all eight Apps Script write routes. | companion `fe204a6` |
+| 2.12 (buyback slice) | A buyback line lands only on a draft Shop bill with no QuickBooks id. | companion `b0a0ae7` |
+| 2.2, 2.14 | Adoption and the sheet-to-JobTread update path touch only a draft with no QuickBooks id (no re-dating, no "don't push" overwrite past draft). | appscript `b3bc080` |
+| 2.4 | Apps Script retries reads only; a write is sent once. | appscript `b3bc080` |
+| 2.5 | The void refuses a draft unless "don't push" is on, never rolls back, has no "via approved" route, decides before touching payments, and logs QuickBooks-linked payments. A move never walks such a draft. | appscript `b3bc080` |
 
 ## What JobTread can and cannot tell us
 
@@ -260,6 +277,13 @@ Two kinds of finding are kept apart:
   unless an admin confirms in a dialog that names the amount. Have the check
   skip historical-cost and opening-balance documents. **Stop and ask** (JobTread
   write path).
+- **Done 2026-12-02** (companion `782464e`). The server refuses office and
+  lead, and asks an admin to confirm; the confirm carries the amount back and
+  is refused if it changed. Note: the bill page's switch has been hidden since
+  2026-07-18 and the Tracking Sheet only shows the setting, so today no screen
+  sends this write; the dialog is ready on the bill page if the switch returns.
+  `syncExpenditureUpdateToJobTread` no longer re-sends "don't push" past draft
+  (appscript `b3bc080`).
 
 ### 2.2 Apps Script can overwrite a bill that is already in QuickBooks
 
@@ -280,6 +304,11 @@ Two kinds of finding are kept apart:
 - **Likelihood:** medium.
 - **Fix:** adopt drafts only; send a non-draft match to review. Refuse the
   update path when `qboId` is set. **Stop and ask** (`JobTread.js` write path).
+- **Done 2026-12-02** (appscript `b3bc080`). A non-draft or QuickBooks match is
+  flagged Push Failed with the reason and is not linked or overwritten. The
+  update path is refused (Update Failed) for any bill past draft or with a
+  QuickBooks id. Because the check runs inside the script lock, it also closes
+  the move race in 2.7 (a bill approved after the app's draft check).
 
 ### 2.3 A failed "Create draft invoice" sends the client invoice to QuickBooks
 
@@ -297,6 +326,12 @@ Two kinds of finding are kept apart:
 - **Fix:** delete the new draft (it never reached QuickBooks), or set "don't
   push" on it before any status change (proven to work). Journal the create and
   the clean-up. **Stop and ask** (JobTread write path).
+- **Done 2026-12-02** (companion `574506a`). The app may not delete a document
+  (the one delete is appscript `_jtDeleteDocument`), so the draft is set "don't
+  push", read back, and left as a draft with a message to delete it in
+  JobTread. Setting "don't push" on an existing client invoice uses the same
+  write as on a bill but has not been probed on an invoice; if it fails, the
+  draft is still left untouched and the office is told.
 
 ### 2.4 Apps Script resends JobTread writes after a timeout
 
@@ -314,6 +349,8 @@ Two kinds of finding are kept apart:
 - **Likelihood:** low per call, real across the hourly volume.
 - **Fix:** detect writes (as `src/lib/paveGateway.ts:findMutations` does) and
   never retry one; retry reads only. **Stop and ask** (`JobTread.js`).
+- **Done 2026-12-02** (appscript `b3bc080`). `_jtMutationNames` uses the same
+  verb list; `_jtFetchAll` never resends a write either.
 
 ### 2.5 The void itself still walks drafts, and can leave a pushed bill half-done
 
@@ -343,6 +380,12 @@ Two kinds of finding are kept apart:
   Drop the "via approved" route. Check the status change is possible before
   removing payments. Write QuickBooks-linked payments to the Audit Log.
   **Stop and ask** (`JobTread.js`).
+- **Done 2026-12-02** (appscript `b3bc080`). A finished bill now goes straight
+  to denied (the "via pending" stepping stone is gone too). JobTread has no
+  dry run of a status change, so "possible" is a pre-flight on the known rules;
+  if the status change still fails after payments came off, the Audit Log lists
+  each payment to re-apply. The three 2099 probes now leave their test draft in
+  place instead of walking it (their clean-up is Batch 2, 2.15).
 
 ### 2.6 Re-coding a bill that is already in QuickBooks
 
@@ -451,6 +494,9 @@ Two kinds of finding are kept apart:
   `/api/jt-sync`.
 - **Proof:** code path only.
 - **Fix:** add the writes switch to each route. **Stop and ask** (write paths).
+- **Done 2026-12-02** (companion `fe204a6`). Gated: the JobTread-writing
+  actions of each route (Gmail-label and sheet-only actions still run).
+  Historical cost runs as a dry run when writes are off.
 
 ### 2.12 Multi-step writes a timeout can leave half done
 
@@ -474,6 +520,9 @@ Two kinds of finding are kept apart:
   error. The bill is then gone while the history says "error". No money moves.
 - **Fix:** create with all lines in one call, journal before deleting, lock the
   buyback target, report failed deletes. Write paths, so **Stop and ask**.
+- **Buyback target lock done 2026-12-02** (companion `b0a0ae7`): the line lands
+  only on a draft Shop bill with no QuickBooks id; anything else refuses before
+  a write. The rest of 2.12 is Batch 2.
 
 ### 2.13 Read limits feeding a write
 
@@ -494,6 +543,8 @@ Two kinds of finding are kept apart:
 - A Sunset bill's date is the day it arrived, not its billing month: a ticket
   that arrives 1–10 December for November work is dated December.
 - **Fix:** re-date drafts only (part of 2.2).
+- **Done 2026-12-02** (appscript `b3bc080`) for the re-date; the Sunset
+  arrival-date point stays open.
 
 ### 2.15 Test scripts that write real data
 
