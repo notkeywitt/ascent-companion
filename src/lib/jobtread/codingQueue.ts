@@ -313,6 +313,75 @@ export async function getBillDetail(cfg: PaveConfig, docId: string): Promise<Bil
 }
 
 /**
+ * A bill's detail for the DELETION HISTORY (QBO_MONEY_AUDIT 2.12, 2.13): every
+ * line and every file, not the first 100 and 20 the bill page reads, plus the
+ * QuickBooks id and the true counts, so the saved copy can say whether it is
+ * whole. Reads only.
+ */
+export async function getBillDetailForArchive(
+  cfg: PaveConfig,
+  docId: string,
+): Promise<{ detail: BillDetail; qboId: string; lineCount: number | null; fileCount: number | null }> {
+  const detail = await getBillDetail(cfg, docId);
+  let qboId = "";
+  let lineCount: number | null = null;
+  let fileCount: number | null = null;
+  try {
+    const r = await pave<{
+      document?: { qboId?: string | number | null; costItems?: { count?: number }; files?: { count?: number } } | null;
+    }>(cfg, { document: { $: { id: docId }, id: {}, qboId: {}, costItems: { count: {} }, files: { count: {} } } });
+    qboId = r?.document?.qboId ? String(r.document.qboId) : "";
+    lineCount = typeof r?.document?.costItems?.count === "number" ? r.document.costItems.count : null;
+    fileCount = typeof r?.document?.files?.count === "number" ? r.document.files.count : null;
+  } catch {
+    /* counts unknown: the copy is marked incomplete, never assumed whole */
+  }
+  if (lineCount !== null && lineCount > detail.lines.length) {
+    try {
+      detail.lines = await pageAll<BillLine>(cfg, {
+        label: "document.costItems (deletion history)",
+        query: (args) => ({
+          document: {
+            $: { id: docId },
+            costItems: {
+              $: args,
+              nextPage: {},
+              nodes: {
+                id: {},
+                name: {},
+                description: {},
+                cost: {},
+                quantity: {},
+                unitCost: {},
+                costCode: { number: {}, name: {} },
+                jobCostItem: { id: {} },
+              },
+            },
+          },
+        }),
+        pick: (r) => r?.document?.costItems,
+      });
+    } catch {
+      /* keep the first 100; the copy is marked incomplete */
+    }
+  }
+  if (fileCount !== null && fileCount > detail.files.length) {
+    try {
+      detail.files = await pageAll<BillFile>(cfg, {
+        label: "document.files (deletion history)",
+        query: (args) => ({
+          document: { $: { id: docId }, files: { $: args, nextPage: {}, nodes: { id: {}, name: {}, type: {}, url: {} } } },
+        }),
+        pick: (r) => r?.document?.files,
+      });
+    } catch {
+      /* keep the first 20; the copy is marked incomplete */
+    }
+  }
+  return { detail, qboId, lineCount, fileCount };
+}
+
+/**
  * The bill header fields the FINANCIAL JOURNAL records, and nothing else.
  *
  * Deliberately not `getBillDetail`: that pulls 100 cost items and every attached
@@ -762,14 +831,26 @@ export async function setBillTax(
       id: {},
       nonRecoverableTax: {},
       nonRecoverableTaxName: {},
-      costItems: {
-        $: { size: 100 },
-        nodes: { id: {}, name: {}, description: {}, cost: {}, costCode: { number: {} } },
-      },
     },
   });
   const doc = read?.document ?? {};
-  const existing: BillLine[] = doc.costItems?.nodes ?? [];
+  // EVERY line, paged (QBO_MONEY_AUDIT 2.13): on a bill past 100 lines a single
+  // page could miss the tax line, and a second one would be added — double tax.
+  // A failed page throws, so no write runs on a partial read.
+  const existing = await pageAll<BillLine>(cfg, {
+    label: "document.costItems (sales tax line)",
+    query: (args) => ({
+      document: {
+        $: { id: docId },
+        costItems: {
+          $: args,
+          nextPage: {},
+          nodes: { id: {}, name: {}, description: {}, cost: {}, costCode: { number: {} } },
+        },
+      },
+    }),
+    pick: (r) => r?.document?.costItems,
+  });
   const taxLine = existing.find((l) => isSalesTaxLine(l)) ?? null;
 
   if (amount > 0) {
