@@ -3,6 +3,7 @@ import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { prepareInvoiceDraft, sendInvoiceDraft } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { parseBillingYm } from "@/lib/billing";
+import { openJournal } from "@/lib/financialJournal";
 
 // "Create draft invoice" on Tracking Sheets: the month's client invoice as a
 // DRAFT in JobTread, built from the same data as the invoice preview. The
@@ -36,7 +37,9 @@ export async function POST(req: NextRequest) {
     if (!writesEnabled()) {
       return NextResponse.json({ previewed: true, wrote: false, price: plan.price, input: plan.input });
     }
-    const made = await sendInvoiceDraft(cfg, jobId, plan);
+    // The create and any clean-up are journalled (QBO_MONEY_AUDIT 2.3).
+    const journal = await openJournal("/api/invoice-draft");
+    const made = await sendInvoiceDraft(cfg, jobId, plan, { journal });
     return NextResponse.json({ wrote: true, ...made });
   } catch (e) {
     return NextResponse.json(

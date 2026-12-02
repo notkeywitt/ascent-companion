@@ -1,0 +1,103 @@
+/**
+ * "Create draft invoice" when JobTread drops a reference (QBO_MONEY_AUDIT 2.3).
+ *
+ * The old clean-up walked the new client invoice draft → pending → denied, and
+ * leaving draft is the moment JobTread sends a document to QuickBooks. These
+ * tests pin that no status is ever written: the draft is set "don't push",
+ * left as a draft, and both the create and the clean-up are journalled.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const calls: Record<string, unknown>[] = [];
+let refRows: { id: string; referencedDocuments: { nodes: { id: string; type: string; status: string }[] } }[] = [];
+let updateAnswer: Record<string, unknown> | Error = { updateDocument: { document: { id: "NEW", status: "draft", qboIsIgnored: true } } };
+
+vi.mock("./core", () => ({
+  pave: vi.fn(async (_cfg: unknown, q: Record<string, unknown>) => {
+    calls.push(q);
+    if ("createDocument" in q) return { createDocument: { createdDocument: { id: "NEW" } } };
+    if ("updateDocument" in q) {
+      if (updateAnswer instanceof Error) throw updateAnswer;
+      return updateAnswer;
+    }
+    return {};
+  }),
+  pageAll: vi.fn(async (_cfg: unknown, opts: { label: string }) =>
+    opts.label.includes("documents") ? refRows.filter((r) => r.id.startsWith("B")) : refRows.filter((r) => r.id.startsWith("T")),
+  ),
+}));
+vi.mock("./sunsetStatements", () => ({ getUninvoicedBills: vi.fn() }));
+
+import { missingInvoiceRefs, sendInvoiceDraft, strandedDraftMessage, type InvoiceDraftPlan } from "./invoiceDraft";
+
+const cfg = { grantKey: "k", orgId: "o" } as never;
+const plan: InvoiceDraftPlan = { input: { type: "customerInvoice" }, billIds: ["B1", "B2"], timeEntryIds: ["T1"], price: 1234.5 };
+const ref = (id: string, inv: string) => ({ id, referencedDocuments: { nodes: [{ id: inv, type: "customerInvoice", status: "draft" }] } });
+
+function journal() {
+  const rows: Record<string, unknown>[] = [];
+  return { rows, record: async (ev: Record<string, unknown>[]) => void rows.push(...ev) };
+}
+
+beforeEach(() => {
+  calls.length = 0;
+  refRows = [];
+  updateAnswer = { updateDocument: { document: { id: "NEW", status: "draft", qboIsIgnored: true } } };
+});
+
+describe("sendInvoiceDraft", () => {
+  it("returns the draft and journals the create when every reference took", async () => {
+    refRows = [ref("B1", "NEW"), ref("B2", "NEW"), ref("T1", "NEW")];
+    const j = journal();
+    const made = await sendInvoiceDraft(cfg, "JOB1", plan, { journal: j as never });
+    expect(made).toMatchObject({ id: "NEW", price: 1234.5 });
+    expect(calls.some((q) => "updateDocument" in q)).toBe(false);
+    expect(j.rows).toHaveLength(1);
+    expect(j.rows[0]).toMatchObject({ action: "invoice.create", entityId: "NEW", amount: 1234.5, jobId: "JOB1" });
+  });
+
+  it("never writes a status on a draft missing a reference — sets don't push instead", async () => {
+    refRows = [ref("B1", "NEW"), ref("T1", "NEW")]; // B2 dropped
+    const j = journal();
+    await expect(sendInvoiceDraft(cfg, "JOB1", plan, { journal: j as never })).rejects.toThrow(/NOT voided.*not to push to QuickBooks/s);
+    const updates = calls.filter((q) => "updateDocument" in q) as { updateDocument: { $: Record<string, unknown> } }[];
+    expect(updates).toHaveLength(1);
+    expect(updates[0].updateDocument.$).toEqual({ id: "NEW", qboIsIgnored: true });
+    expect(updates.some((u) => "status" in u.updateDocument.$)).toBe(false);
+    expect(j.rows.map((r) => r.action)).toEqual(["invoice.create", "invoice.fields.set"]);
+    expect(j.rows[1]).toMatchObject({ field: "qboIsIgnored", after: true, outcome: "ok" });
+  });
+
+  it("still never walks it when setting don't push fails, and says so", async () => {
+    refRows = [ref("B1", "NEW")];
+    updateAnswer = new Error("HTTP 400");
+    const j = journal();
+    await expect(sendInvoiceDraft(cfg, "JOB1", plan, { journal: j as never })).rejects.toThrow(/still a draft, so nothing has gone to QuickBooks/);
+    const updates = calls.filter((q) => "updateDocument" in q) as { updateDocument: { $: Record<string, unknown> } }[];
+    expect(updates.every((u) => !("status" in u.updateDocument.$))).toBe(true);
+    expect(j.rows[1]).toMatchObject({ outcome: "error", error: "HTTP 400" });
+  });
+
+  it("treats a read-back that did not stick as a failure", async () => {
+    refRows = [];
+    updateAnswer = { updateDocument: { document: { id: "NEW", status: "draft", qboIsIgnored: false } } };
+    const j = journal();
+    await expect(sendInvoiceDraft(cfg, "JOB1", plan, { journal: j as never })).rejects.toThrow(/failed/);
+    expect(j.rows[1]).toMatchObject({ outcome: "error" });
+  });
+});
+
+describe("pure helpers", () => {
+  it("missingInvoiceRefs lists what the new draft does not reference", () => {
+    const after = new Map([
+      ["B1", [{ id: "NEW", type: "customerInvoice", status: "draft" }]],
+      ["B2", [{ id: "OLD", type: "customerInvoice", status: "pending" }]],
+    ]);
+    expect(missingInvoiceRefs(plan, after, "NEW")).toEqual(["B2", "T1"]);
+  });
+  it("strandedDraftMessage never claims a void", () => {
+    const m = strandedDraftMessage({ why: "x.", url: "u", ignoredSet: true });
+    expect(m).toContain("NOT voided");
+    expect(m).toContain("Delete it in JobTread");
+  });
+});
