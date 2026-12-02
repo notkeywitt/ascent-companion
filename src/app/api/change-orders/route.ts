@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { createChangeOrder, getChangeOrderForm, getChangeOrderLog } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { buildCoInput, type CoInput } from "@/lib/changeOrders";
+import { openJournal } from "@/lib/financialJournal";
 
 // Change orders (src/lib/changeOrders.ts). Gated by the "change-orders" view.
 //
@@ -57,7 +58,20 @@ export async function POST(req: NextRequest) {
     const form = await getChangeOrderForm(cfg, input.jobId);
     const doc = buildCoInput(input, form.header);
     if (!writesEnabled()) return NextResponse.json({ wrote: false, previewed: true, input: doc });
-    return NextResponse.json({ wrote: true, ...(await createChangeOrder(cfg, doc)) });
+    // Journalled (QBO_MONEY_AUDIT 2.9): a new draft change order on the job.
+    const journal = await openJournal("/api/change-orders");
+    const base = { action: "order.create", entity: "document", jobId: input.jobId, field: "" };
+    try {
+      const made = await createChangeOrder(cfg, doc);
+      await journal.record([
+        { ...base, entityId: made.id, docId: made.id, after: { number: made.number, title: input.title, status: "draft" }, amount: made.price },
+      ]);
+      return NextResponse.json({ wrote: true, ...made });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Unknown error";
+      await journal.record([{ ...base, after: { title: input.title }, outcome: "error", error: message }]);
+      throw e;
+    }
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Unknown error" }, { status: 502 });
   }

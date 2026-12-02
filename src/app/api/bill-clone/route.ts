@@ -182,6 +182,7 @@ async function voidDoc(cfg: Cfg, route: string, docId: string) {
       return res.data;
     },
     after: () => "denied",
+    qboEffect: true,
   });
 }
 
@@ -294,6 +295,7 @@ export async function POST(req: NextRequest) {
           attempted: "pending",
           run: () => setBillStatus(cfg, clone.id, "pending"),
           after: (saved) => saved,
+          qboEffect: true,
         });
       } else {
         const clone = p.clone!;

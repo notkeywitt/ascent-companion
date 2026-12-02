@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOfficeOrAdmin } from "@/lib/officeOnly";
-import { clearJobCostCaches } from "@/lib/jobtread";
+import { clearJobCostCaches, getBillJournalSnapshot } from "@/lib/jobtread";
+import { appsScriptWriteEvent } from "@/lib/billJournal";
+import { openJournal } from "@/lib/financialJournal";
 import { callAppsScript } from "@/lib/appsScript";
 import { getPaveConfig, writesEnabled } from "@/lib/config";
 import { writesOffResponse } from "@/lib/writesOff";
@@ -38,11 +40,35 @@ export async function POST(req: NextRequest) {
   if (!writesEnabled()) return writesOffResponse();
 
   // The delete+recreate must not touch a bill already in QuickBooks.
-  const locked = await qboLock(getPaveConfig(), { docId });
+  const cfg = getPaveConfig();
+  const locked = await qboLock(cfg, { docId });
   if (locked) return locked;
 
+  // Journalled (QBO_MONEY_AUDIT 2.9): the old vendor before, the new vendor
+  // and new bill after, success or failure.
+  const journal = await openJournal("/api/change-vendor");
+  const prior = await getBillJournalSnapshot(cfg, docId);
+
   // A write: never retried.
-  const res = await callAppsScript({ action: "changeVendor", docId, accountId }, { timeoutMs: 110_000 });
+  const res = await callAppsScript<{ ok?: boolean; newDocId?: string; vendor?: string }>(
+    { action: "changeVendor", docId, accountId },
+    { timeoutMs: 110_000 },
+  );
+  await journal.record([
+    appsScriptWriteEvent({
+      action: "bill.vendor.change",
+      entityId: docId,
+      docId,
+      jobId: prior?.jobId ?? "",
+      field: "vendor",
+      before: prior?.accountName ?? prior?.accountId,
+      beforeSource: prior ? "read" : "none",
+      after: res.data?.vendor || accountId,
+      amount: prior?.cost ?? null,
+      result: res,
+      meta: { newDocId: res.data?.newDocId ?? "", accountId },
+    }),
+  ]);
   if (res.error) return NextResponse.json({ error: res.error }, { status: res.status });
 
   clearJobCostCaches();

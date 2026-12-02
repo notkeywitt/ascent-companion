@@ -11,6 +11,7 @@ import {
 import { setVendorBillType } from "@/lib/clientDirectory";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { diffFields, openJournal } from "@/lib/financialJournal";
+import { readQboText, recordQboEffect } from "@/lib/billJournal";
 import { qboLock } from "@/lib/qboLock";
 import { sessionRole } from "@/lib/officeOnly";
 import { qboPushOnVerdict, turnsPushOn } from "@/lib/qboPushGuard";
@@ -94,6 +95,9 @@ export async function POST(req: NextRequest) {
   }
   const j = await openJournal("/api/bill-fields");
   const prior = await getBillJournalSnapshot(cfg, docId);
+  // "Don't push" decides whether the bill reaches QuickBooks: journal the effect.
+  const touchesQbo = typeof fields.qboIsIgnored === "boolean";
+  const qboBefore = touchesQbo ? await readQboText(cfg, docId) : null;
   // Already pushing that way: leave "Push as" alone, so re-saving the name
   // never overwrites the paid-from account someone chose in JobTread.
   if (prior && (prior.qboDocumentType ?? "bill") === fields.qboDocumentType) delete fields.qboDocumentType;
@@ -117,6 +121,15 @@ export async function POST(req: NextRequest) {
       pushOnChecked: pushOn,
     });
     await j.record(diffFields(prior ?? undefined, { ...saved }, base));
+    if (touchesQbo) {
+      await recordQboEffect(j, cfg, {
+        docId,
+        jobId: prior?.jobId ?? "",
+        trigger: "bill.fields.set",
+        before: qboBefore,
+        amount: prior?.cost ?? null,
+      });
+    }
     // The vendor's default follows the last assignment. A failure here leaves the
     // bill right and only the default stale, so it warns rather than fails.
     let vendorWarning = "";

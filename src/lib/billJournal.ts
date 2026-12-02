@@ -18,7 +18,8 @@
  *   unchanged, so each route's own error response is untouched.
  */
 import { getBillJournalSnapshot, type PaveConfig } from "@/lib/jobtread";
-import { openJournal, type JournalEventInput } from "@/lib/financialJournal";
+import { openJournal, type Journal, type JournalEventInput } from "@/lib/financialJournal";
+import { readQboState } from "@/lib/qboLock";
 
 type BillSnapshot = NonNullable<Awaited<ReturnType<typeof getBillJournalSnapshot>>>;
 
@@ -55,9 +56,16 @@ export async function journalBillWrite<T>(args: {
   run: () => Promise<T>;
   /** The saved value, read back off the write's own result. */
   after: (result: T) => unknown;
+  /**
+   * The write can send the document to QuickBooks (a status change, a void,
+   * "don't push"). Reads the QuickBooks id before and after, and adds a
+   * "QuickBooks: sent / not sent" row (QBO_MONEY_AUDIT 2.9).
+   */
+  qboEffect?: boolean;
 }): Promise<T> {
   const j = await openJournal(args.route);
   const prior = await getBillJournalSnapshot(args.cfg, args.docId);
+  const qboBefore = args.qboEffect ? await readQboText(args.cfg, args.docId) : null;
   const base: Omit<JournalEventInput, "after" | "outcome" | "error"> = {
     action: args.action,
     entity: "bill",
@@ -72,6 +80,15 @@ export async function journalBillWrite<T>(args: {
   try {
     const result = await args.run();
     await j.record([{ ...base, after: args.after(result) }]);
+    if (args.qboEffect) {
+      await recordQboEffect(j, args.cfg, {
+        docId: args.docId,
+        jobId: base.jobId ?? "",
+        trigger: args.action,
+        before: qboBefore,
+        amount: args.amount ?? prior?.cost ?? null,
+      });
+    }
     return result;
   } catch (e) {
     await j.record([
@@ -84,4 +101,109 @@ export async function journalBillWrite<T>(args: {
     ]);
     throw e;
   }
+}
+
+// ── "QuickBooks: sent / not sent" (QBO_MONEY_AUDIT 2.9) ─────────────────────
+//
+// The journal recorded the JobTread field a write set, never whether the
+// document then went to QuickBooks — the 2026-12-01 incident showed only
+// "bill.void → denied". JobTread fills `qboId` when it sends a document and
+// writes no event, so the id read back after the write is the only trace.
+//
+// It is read straight after the write. If JobTread sends a moment later, the
+// row says "not sent (as of the change)" rather than claim more than it saw.
+
+/** How a QuickBooks id reads in the journal. Pure. */
+export function qboStateText(qboId: string | null | undefined, unknown = false): string {
+  if (unknown) return "unknown (could not read)";
+  const id = String(qboId ?? "").trim();
+  return id ? `sent (${id})` : "not sent";
+}
+
+/** The journal row for a write's QuickBooks effect. Pure. */
+export function qboEffectEvent(args: {
+  docId: string;
+  jobId: string;
+  trigger: string;
+  before: string | null;
+  after: string;
+  amount?: number | null;
+  entity?: string;
+}): JournalEventInput {
+  const after = args.after === "not sent" ? "not sent (as of the change)" : args.after;
+  return {
+    action: "qbo.effect",
+    entity: args.entity ?? "bill",
+    entityId: args.docId,
+    docId: args.docId,
+    jobId: args.jobId,
+    field: "QuickBooks",
+    before: args.before ?? undefined,
+    beforeSource: args.before == null ? "none" : "read",
+    after,
+    amount: args.amount ?? null,
+    meta: { trigger: args.trigger, newlySent: args.before === "not sent" && args.after.startsWith("sent") },
+  };
+}
+
+/** Read a document's QuickBooks state as journal text. */
+export async function readQboText(cfg: PaveConfig, docId: string): Promise<string> {
+  const s = await readQboState(cfg, { docId });
+  return qboStateText(s.qboId, s.unknown);
+}
+
+/** Read the QuickBooks id back after a write and record the row. Never throws. */
+export async function recordQboEffect(
+  j: Pick<Journal, "record">,
+  cfg: PaveConfig,
+  args: { docId: string; jobId: string; trigger: string; before: string | null; amount?: number | null; entity?: string },
+): Promise<void> {
+  try {
+    const after = await readQboText(cfg, args.docId);
+    await j.record([qboEffectEvent({ ...args, after })]);
+  } catch {
+    /* the journal never breaks a write */
+  }
+}
+
+// ── Journals for the money routes that had none (QBO_MONEY_AUDIT 2.9) ───────
+
+/**
+ * One journal row for a write that runs through Apps Script (a move, a vendor
+ * change, a push that creates a bill). Apps Script answers `{ ok, error, … }`
+ * with HTTP 200 either way, so the outcome is read from both the call and the
+ * body. Pure.
+ */
+export function appsScriptWriteEvent(args: {
+  action: string;
+  entity?: string;
+  entityId?: string;
+  docId?: string;
+  jobId?: string;
+  field?: string;
+  before?: unknown;
+  beforeSource?: "read" | "client" | "none";
+  after: unknown;
+  amount?: number | null;
+  result: { error?: string; data?: unknown };
+  meta?: Record<string, unknown>;
+}): JournalEventInput {
+  const body = (args.result.data ?? {}) as { ok?: boolean; error?: unknown };
+  const failed = Boolean(args.result.error) || body.ok === false;
+  const error = args.result.error || (body.ok === false ? String(body.error ?? "Apps Script reported an error.") : "");
+  return {
+    action: args.action,
+    entity: args.entity ?? "bill",
+    entityId: args.entityId ?? "",
+    docId: args.docId ?? "",
+    jobId: args.jobId ?? "",
+    field: args.field ?? "",
+    before: args.before,
+    beforeSource: args.beforeSource ?? (args.before === undefined ? "none" : "read"),
+    after: args.after,
+    amount: args.amount ?? null,
+    outcome: failed ? "error" : "ok",
+    error: failed ? error : undefined,
+    meta: args.meta,
+  };
 }

@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
         return res.data;
       },
       after: () => "denied",
+      qboEffect: true,
     });
     clearJobCostCaches();
     return NextResponse.json(data);
