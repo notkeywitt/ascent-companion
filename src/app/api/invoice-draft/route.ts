@@ -4,6 +4,7 @@ import { prepareInvoiceDraft, sendInvoiceDraft } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { parseBillingYm } from "@/lib/billing";
 import { openJournal } from "@/lib/financialJournal";
+import { callAppsScript } from "@/lib/appsScript";
 
 // "Create draft invoice" on Tracking Sheets: the month's client invoice as a
 // DRAFT in JobTread, built from the same data as the invoice preview. The
@@ -39,7 +40,20 @@ export async function POST(req: NextRequest) {
     }
     // The create and any clean-up are journalled (QBO_MONEY_AUDIT 2.3).
     const journal = await openJournal("/api/invoice-draft");
-    const made = await sendInvoiceDraft(cfg, jobId, plan, { journal });
+    const made = await sendInvoiceDraft(cfg, jobId, plan, {
+      journal,
+      // A failed draft is deleted through Apps Script — the one delete path
+      // (CLAUDE.md). It refuses anything but a fresh, unpaid draft client
+      // invoice on this job. A write: never retried.
+      deleteDraft: async (id) => {
+        const res = await callAppsScript<{ ok?: boolean; error?: string }>(
+          { action: "deleteDraftInvoice", docId: id, jobId, confirm: true },
+          { timeoutMs: 60_000 },
+        );
+        if (res.error) return { ok: false, error: res.error };
+        return { ok: res.data?.ok === true, error: res.data?.error };
+      },
+    });
     return NextResponse.json({ wrote: true, ...made });
   } catch (e) {
     return NextResponse.json(

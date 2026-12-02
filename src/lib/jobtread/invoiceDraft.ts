@@ -382,14 +382,23 @@ export function missingInvoiceRefs(
   return [...plan.billIds, ...plan.timeEntryIds].filter((x) => !(after.get(x) ?? []).some((n) => n.id === id));
 }
 
+/** The message when the failed draft was deleted, so nothing is left behind. Pure. */
+export function deletedDraftMessage(why: string): string {
+  return `${why} The new draft was deleted (it never reached QuickBooks), so nothing is left behind. Try again, or create the invoice in JobTread.`;
+}
+
 /** The message the office reads when a new draft is left behind. Pure. */
 export function strandedDraftMessage(args: {
   why: string;
   url: string;
   ignoredSet: boolean;
   ignoreError?: string;
+  /** Why the delete through Apps Script did not happen, when it was tried. */
+  deleteError?: string;
 }): string {
-  const head = `${args.why} The draft was NOT voided: voiding a draft sends it to QuickBooks.`;
+  const head =
+    `${args.why} The draft was NOT voided: voiding a draft sends it to QuickBooks.` +
+    (args.deleteError ? ` Deleting it failed (${args.deleteError}).` : "");
   return args.ignoredSet
     ? `${head} It was set not to push to QuickBooks and left as a draft. Delete it in JobTread, then create the invoice again: ${args.url}`
     : `${head} Setting it not to push to QuickBooks failed (${args.ignoreError ?? "unknown error"}). ` +
@@ -403,17 +412,22 @@ export function strandedDraftMessage(args: {
  *
  * A draft missing any reference is NEVER walked through pending to void it:
  * leaving draft is what sends a document to QuickBooks (QBO_MONEY_AUDIT 2.3).
- * The app may not delete a document (CLAUDE.md: the one delete lives in
- * appscript `_jtDeleteDocument`), so the draft is set "don't push to
- * QuickBooks" — proven to keep a document out of QuickBooks while it is still
- * draft — read back, and left for the office to delete in JobTread. The create
- * and the clean-up are both journalled.
+ * It is DELETED through Apps Script (`deleteDraftInvoice` → the one delete,
+ * `_jtDeleteDocument`), so nothing blocks the next try. If that fails, the
+ * draft is set "don't push to QuickBooks" — proven to keep a document out of
+ * QuickBooks while it is still draft — read back, and left for the office to
+ * delete in JobTread. The create and every clean-up step are journalled.
  */
 export async function sendInvoiceDraft(
   cfg: PaveConfig,
   jobId: string,
   plan: InvoiceDraftPlan,
-  opts: { journal?: InvoiceDraftJournal } = {},
+  opts: {
+    journal?: InvoiceDraftJournal;
+    /** Delete the failed draft (appscript `deleteDraftInvoice`, the one delete
+     *  path). Tried first; "don't push" + left as draft only if it fails. */
+    deleteDraft?: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  } = {},
 ): Promise<{ id: string; url: string; price: number }> {
   const journal = opts.journal;
   const base = { entity: "invoice", jobId };
@@ -461,7 +475,39 @@ export async function sendInvoiceDraft(
   }
   if (!why) return { id, url, price: plan.price };
 
-  // Keep it out of QuickBooks, never walk it. Read back to be sure it stuck.
+  // 1. Delete it (Batch 2, owner 2026-12-02): a leftover draft would block the
+  //    next try, because the double-create guard refuses while it holds the bills.
+  let deleteError: string | undefined;
+  if (opts.deleteDraft) {
+    let deleted = false;
+    try {
+      const d = await opts.deleteDraft(id);
+      deleted = d.ok;
+      if (!d.ok) deleteError = d.error || "the delete did not complete";
+    } catch (e) {
+      deleteError = e instanceof Error ? e.message : String(e);
+    }
+    await journal?.record([
+      {
+        ...base,
+        action: "invoice.delete",
+        entityId: id,
+        docId: id,
+        field: "",
+        before: "draft",
+        beforeSource: "read",
+        after: "deleted",
+        amount: plan.price,
+        outcome: deleted ? "ok" : "error",
+        error: deleted ? undefined : deleteError,
+        meta: { reason: why, url },
+      },
+    ]);
+    if (deleted) throw new Error(deletedDraftMessage(why));
+  }
+
+  // 2. The delete was not possible: keep it out of QuickBooks, never walk it.
+  //    Read back to be sure it stuck.
   let ignoredSet = false;
   let ignoreError: string | undefined;
   try {
@@ -488,5 +534,5 @@ export async function sendInvoiceDraft(
       meta: { reason: why, url, cleanup: "left as draft for the office to delete" },
     },
   ]);
-  throw new Error(strandedDraftMessage({ why, url, ignoredSet, ignoreError }));
+  throw new Error(strandedDraftMessage({ why, url, ignoredSet, ignoreError, deleteError }));
 }
