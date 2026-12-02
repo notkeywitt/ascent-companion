@@ -134,6 +134,56 @@ export function planClones(docs: CloneDoc[]): ClonePlan {
   return { pairs, extraClones: clones.filter((c) => !used.has(c.id)), skipped };
 }
 
+/** A deleted original, as the app's deletion history keeps it (bill_deletions). */
+export interface DeletedOriginal {
+  docId: string;
+  jobId: string;
+  jobName: string;
+  number: string;
+  externalId: string;
+  issueDate: string;
+  amount: number;
+}
+
+/**
+ * Put back the originals step 4 DELETED (owner, 2026-12-01: a draft Expense is
+ * deleted, not voided, because a void would push it to QuickBooks). JobTread no
+ * longer lists them, so without this the clone would read as an extra with no
+ * original. Each comes back as a voided ("denied") Expense, which is how
+ * planClones already reads a finished pair. Only a deleted original whose clone
+ * is still live and unmatched is added.
+ */
+export function withDeletedOriginals(docs: CloneDoc[], deleted: DeletedOriginal[]): CloneDoc[] {
+  const liveIds = new Set(docs.map((d) => d.id));
+  const cloneKeys = new Set(
+    docs.filter((d) => isCloneExternalId(d.externalId) && d.status !== "denied").map((d) => d.externalId.trim()),
+  );
+  const originalKeys = new Set(
+    docs.filter((d) => !isCloneExternalId(d.externalId) && d.status !== "denied").map((d) => cloneExternalId(d)),
+  );
+  const extra: CloneDoc[] = [];
+  for (const g of deleted) {
+    if (liveIds.has(g.docId)) continue;
+    const key = cloneExternalId({ id: g.docId, externalId: g.externalId });
+    if (!cloneKeys.has(key) || originalKeys.has(key)) continue;
+    liveIds.add(g.docId);
+    extra.push({
+      id: g.docId,
+      jobId: g.jobId,
+      jobName: g.jobName,
+      number: g.number,
+      externalId: g.externalId,
+      issueDate: g.issueDate,
+      cost: g.amount,
+      name: "Expense",
+      status: "denied",
+      qboDocumentType: "purchase",
+      qboId: "",
+    });
+  }
+  return extra.length ? [...docs, ...extra] : docs;
+}
+
 /** True when a live (not voided) document already carries this clone's externalId. */
 export function hasLiveClone(docs: CloneDoc[], original: { id: string; externalId?: string | null }): boolean {
   const key = cloneExternalId(original);

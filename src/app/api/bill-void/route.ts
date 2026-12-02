@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireOfficeOrAdmin } from "@/lib/officeOnly";
-import { clearJobCostCaches } from "@/lib/jobtread";
+import { requireAdmin } from "@/lib/officeOnly";
+import { clearJobCostCaches, getBillJournalSnapshot } from "@/lib/jobtread";
 import { callAppsScript } from "@/lib/appsScript";
 import { getPaveConfig, writesEnabled } from "@/lib/config";
 import { journalBillWrite } from "@/lib/billJournal";
 import { qboLock } from "@/lib/qboLock";
 
-// "Delete" a bill — which VOIDS it, never deletes it (CLAUDE.md, "Never delete
-// a bill"). Apps Script action "voidBill" does the three steps in a safe order:
-// void in JobTread (payments off, status denied, verified), then remove the
-// bill's Expenditure + lineItem rows, then trash its Drive PDF. Afterwards the
-// bill exists only as a void in JobTread.
+// VOID a bill — admin only (owner, 2026-12-01). Apps Script action "voidBill"
+// does the three steps in a safe order: void in JobTread (payments off, status
+// denied, verified), then retire the bill's sheet row, then quarantine its PDF.
+//
+// A DRAFT is refused here: voiding a draft walks it through "pending", and
+// JobTread pushes it to QuickBooks in that instant. A draft is deleted instead
+// (/api/delete-bill), which pushes nothing. The app's Delete buttons all go
+// there; this route is left for a submitted bill that is not in QuickBooks.
 //
 // POST /api/bill-void { docId } →
 //   { ok, expId, paymentsRemoved, removedRow, removedLines, trashed } | { error }
@@ -19,8 +22,8 @@ export const maxDuration = 120;
 type VoidResult = { ok?: boolean; error?: string };
 
 export async function POST(req: NextRequest) {
-  // Money-moving: office or admin by ROLE, not a per-user view grant (src/lib/officeOnly.ts).
-  const denied = await requireOfficeOrAdmin();
+  // Admin by ROLE, not a per-user view grant (src/lib/officeOnly.ts).
+  const denied = await requireAdmin();
   if (denied) return denied;
   let body: { docId?: string } = {};
   try {
@@ -38,6 +41,14 @@ export async function POST(req: NextRequest) {
   // A bill already in QuickBooks is voided there, by hand — see src/lib/qboLock.ts.
   const locked = await qboLock(cfg, { docId });
   if (locked) return locked;
+  const current = await getBillJournalSnapshot(cfg, docId);
+  if (!current) return NextResponse.json({ error: "Could not read this bill from JobTread. Try again." }, { status: 502 });
+  if (current.status === "draft") {
+    return NextResponse.json(
+      { error: "This bill is a draft. Delete it instead: voiding a draft sends it to QuickBooks." },
+      { status: 409 },
+    );
+  }
 
   try {
     // Journalled as a status change: denied is the void. A void is a write, so

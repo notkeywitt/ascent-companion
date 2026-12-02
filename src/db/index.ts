@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1iha-1uc83n4";
+export const SCHEMA_FINGERPRINT = "1jfy-7jbrtl";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1947,6 +1947,33 @@ async function applySchema() {
       updated_by TEXT NOT NULL DEFAULT ''
     )`,
     `CREATE INDEX IF NOT EXISTS supplies_area ON supplies (area)`,
+    // Bills marked for deletion, and the full copy of each deleted bill
+    // (src/lib/billDeletions.ts). One open mark per bill.
+    `CREATE TABLE IF NOT EXISTS bill_deletions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      doc_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'marked',
+      reason TEXT NOT NULL DEFAULT '',
+      vendor TEXT NOT NULL DEFAULT '',
+      job_id TEXT NOT NULL DEFAULT '',
+      job_name TEXT NOT NULL DEFAULT '',
+      number TEXT NOT NULL DEFAULT '',
+      external_id TEXT NOT NULL DEFAULT '',
+      issue_date TEXT NOT NULL DEFAULT '',
+      amount REAL NOT NULL DEFAULT 0,
+      bill_type TEXT NOT NULL DEFAULT '',
+      marked_by TEXT NOT NULL DEFAULT '',
+      marked_at TEXT NOT NULL DEFAULT '',
+      deleted_by TEXT NOT NULL DEFAULT '',
+      deleted_at TEXT NOT NULL DEFAULT '',
+      cancelled_by TEXT NOT NULL DEFAULT '',
+      cancelled_at TEXT NOT NULL DEFAULT '',
+      pdf_url TEXT NOT NULL DEFAULT '',
+      last_error TEXT NOT NULL DEFAULT '',
+      snapshot TEXT NOT NULL DEFAULT ''
+    )`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS bill_deletions_open ON bill_deletions (doc_id) WHERE status = 'marked'`,
+    `CREATE INDEX IF NOT EXISTS bill_deletions_status ON bill_deletions (status)`,
   ]) {
     await getClient().execute(ddl);
   }

@@ -94,6 +94,11 @@
    "writes": true
   },
   {
+   "route": "/bill-deletions",
+   "file": "src/app/bill-deletions/page.tsx",
+   "writes": true
+  },
+  {
    "route": "/bill-search",
    "file": "src/app/bill-search/page.tsx",
    "writes": true
@@ -488,11 +493,6 @@
   },
   {
    "from": "/",
-   "to": "/admin",
-   "kind": "link"
-  },
-  {
-   "from": "/",
    "to": "/art/flock",
    "kind": "link"
   },
@@ -508,23 +508,8 @@
   },
   {
    "from": "/",
-   "to": "/bills",
-   "kind": "link"
-  },
-  {
-   "from": "/",
-   "to": "/bills-hub",
-   "kind": "link"
-  },
-  {
-   "from": "/",
    "to": "/employee-time",
    "kind": "redirect"
-  },
-  {
-   "from": "/",
-   "to": "/employees",
-   "kind": "link"
   },
   {
    "from": "/",
@@ -919,6 +904,11 @@
   {
    "from": "/bills",
    "to": "/bill-clone",
+   "kind": "link"
+  },
+  {
+   "from": "/bills",
+   "to": "/bill-deletions",
    "kind": "link"
   },
   {
@@ -1842,6 +1832,10 @@
   },
   {
    "from": "/bill-clone",
+   "to": "/bills"
+  },
+  {
+   "from": "/bill-deletions",
    "to": "/bills"
   },
   {

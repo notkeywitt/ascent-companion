@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useAccess } from "@/components/AccessProvider";
 import { Banner, Button, Card, Chip, Input, Loading, Select, tableCls, type ChipTone } from "@/components/ui";
 import { canReclone, type ClonePair, type CloneDoc, type StatementLine, type StatementVerdict } from "@/lib/billClone";
 import { money } from "@/lib/money";
@@ -30,8 +31,10 @@ const STEPS = [
   { action: "clone", stage: "no clone", label: "1. Clone", busy: "Cloning", batch: 5 },
   { action: "toBill", stage: "cloned", label: "2. Make clones Bills", busy: "Switching", batch: 5 },
   { action: "approve", stage: "bill", label: "3. Approve clones", busy: "Approving", batch: 5 },
-  { action: "void", stage: "approved", label: "4. Void old Expenses", busy: "Voiding", batch: 1 },
+  { action: "void", stage: "approved", label: "4. Remove old Expenses", busy: "Removing", batch: 1 },
 ] as const;
+/** Steps that remove a bill: admin only (owner, 2026-12-01). */
+const ADMIN_ONLY = new Set<string>(["void"]);
 
 const STAGE_TONE: Record<ClonePair["stage"], ChipTone> = {
   "no clone": "neutral",
@@ -72,6 +75,7 @@ function DocCell({ d }: { d: CloneDoc }) {
 }
 
 export function BillClones() {
+  const admin = useAccess().role === "admin";
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [vendorId, setVendorId] = useState("");
   const [ym, setYm] = useState(lastMonth);
@@ -129,7 +133,7 @@ export function BillClones() {
       step.action === "approve"
         ? `Approve ${ids.length} clone(s)? Each one pushes to QuickBooks as a Bill.`
         : step.action === "void"
-          ? `Void ${ids.length} old Expense(s) in JobTread? Delete or void them in QuickBooks yourself.`
+          ? `Remove ${ids.length} old Expense(s) from JobTread? A draft is deleted (nothing goes to QuickBooks; the app keeps a copy). One already in QuickBooks is voided: delete it in QuickBooks yourself.`
           : `${step.label.slice(3)}: ${ids.length} document(s)?`;
     if (!window.confirm(warn)) return;
     setBusy(step.action);
@@ -161,13 +165,13 @@ export function BillClones() {
     }
   }
 
-  // A draft copy on the wrong job: void it and copy the original again, on the
-  // original's job with its coding.
+  // A draft copy on the wrong job: delete it and copy the original again, on
+  // the original's job with its coding. Admin only.
   async function reclone(p: ClonePair) {
     if (!p.clone) return;
     const ok = window.confirm(
       `Move the copy of ${p.original.externalId} from ${p.clone.jobName} to ${p.original.jobName}?\n\n` +
-        "The wrong copy is voided, and a new copy is made from the Expense on its own job.",
+        "The wrong copy is deleted (it never went to QuickBooks), and a new copy is made from the Expense on its own job.",
     );
     if (!ok) return;
     setBusy("reclone");
@@ -229,11 +233,12 @@ export function BillClones() {
 
       {data && (
         <div className="flex flex-wrap gap-2">
-          {STEPS.map((s) => (
+          {STEPS.filter((s) => admin || !ADMIN_ONLY.has(s.action)).map((s) => (
             <Button key={s.action} onClick={() => run(s)} disabled={!!busy || loading || !counts[s.stage]}>
               {busy === s.action ? `${s.busy}…` : `${s.label} (${counts[s.stage] ?? 0})`}
             </Button>
           ))}
+          {!admin && <p className="w-full text-xs text-neutral-500">Step 4 removes bills, so only an admin can run it.</p>}
         </div>
       )}
 
@@ -318,7 +323,7 @@ export function BillClones() {
                         {p.differences.length > 0 && (
                           <div className="text-xs text-danger">Differs: {p.differences.join(", ")}</div>
                         )}
-                        {canReclone(p) && (
+                        {admin && canReclone(p) && (
                           <Button size="xs" variant="secondary" disabled={!!busy} onClick={() => reclone(p)}>
                             Move to {p.original.jobName}
                           </Button>

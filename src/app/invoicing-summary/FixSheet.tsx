@@ -5,8 +5,9 @@
  * what is wrong, every place to look, and — for the two fixes the owner approved
  * on 2026-11-18 — a "Fix it" button.
  *
- *   void-bills   keep one copy of a duplicated bill, void the others
- *                (/api/bill-void; voids, never deletes).
+ *   void-bills   keep one copy of a duplicated bill, remove the others: an
+ *                admin deletes a draft copy and voids an approved one; office
+ *                and lead mark the copies for deletion.
  *   backup-file  ask Apps Script where a stray backup PDF belongs, then move or
  *                quarantine it (/api/backup-fix). Quarantine moves; nothing is trashed.
  *
@@ -15,6 +16,7 @@
 
 import { useEffect, useState } from "react";
 import { Sheet } from "@/components/Sheet";
+import { useAccess } from "@/components/AccessProvider";
 import { Banner, Button, Chip, Loading, SectionLabel } from "@/components/ui";
 import { toast } from "@/components/Toast";
 import { billsHref, hubHref } from "@/lib/hubUrl";
@@ -130,7 +132,14 @@ export function FixSheet({
   );
 }
 
-/** Keep one copy, void the rest. The office picks which copy stays. */
+/**
+ * Keep one copy, remove the rest. The office picks which copy stays.
+ *
+ * Only an admin removes a bill (owner, 2026-12-01). For an admin a DRAFT copy is
+ * deleted (/api/delete-bill: nothing goes to QuickBooks, the app keeps a full
+ * copy) and an approved one is voided (/api/bill-void). Office and lead MARK the
+ * copies for deletion instead, and an admin finishes under Bills → Deletions.
+ */
 function VoidCopies({
   fix,
   jobId,
@@ -142,40 +151,58 @@ function VoidCopies({
   ym: string;
   onFixed: () => void;
 }) {
+  const admin = useAccess().role === "admin";
   const [keep, setKeep] = useState(fix.keepId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<string[]>([]);
-  const toVoid = fix.bills.filter((b) => b.id !== keep && !done.includes(b.id));
+  const toRemove = fix.bills.filter((b) => b.id !== keep && !done.includes(b.id));
+  const kept = fix.bills.find((b) => b.id === keep);
+  const reason = `Duplicate copy of ${kept?.label ?? "another bill"} (invoice review, ${ym})`;
+
+  const removeOne = (b: { id: string; status: string }) =>
+    !admin
+      ? fetch("/api/bill-deletions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ docId: b.id, reason }),
+        })
+      : fetch(b.status === "draft" ? "/api/delete-bill" : "/api/bill-void", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ docId: b.id, reason }),
+        });
 
   const run = async () => {
     setBusy(true);
     setError("");
-    for (const b of toVoid) {
+    for (const b of toRemove) {
       try {
-        const res = await fetch("/api/bill-void", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ docId: b.id }),
-        });
+        const res = await removeOne(b);
         const body = await res.json();
         if (!res.ok || body?.error) throw new Error(body?.error || `HTTP ${res.status}`);
         setDone((d) => [...d, b.id]);
       } catch (e) {
-        setError(`${b.label}: ${e instanceof Error ? e.message : "the void failed"}`);
+        setError(`${b.label}: ${e instanceof Error ? e.message : "that did not work"}`);
         setBusy(false);
         return;
       }
     }
     setBusy(false);
-    toast(`Voided ${toVoid.length} cop${toVoid.length === 1 ? "y" : "ies"}`);
+    const n = `${toRemove.length} cop${toRemove.length === 1 ? "y" : "ies"}`;
+    toast(admin ? `Removed ${n}` : `Marked ${n} for deletion`);
     onFixed();
   };
 
+  const verb = admin ? "Remove" : "Mark";
   return (
     <div>
       <SectionLabel>Proposed fix</SectionLabel>
-      <p className="mt-1">Keep one copy and void the others. A void keeps the bill&apos;s history; nothing is deleted.</p>
+      <p className="mt-1">
+        {admin
+          ? "Keep one copy and remove the others. A draft copy is deleted, and nothing goes to QuickBooks; the app keeps a full copy under Bills → Deletions. An approved copy is voided."
+          : "Keep one copy and mark the others for deletion. An admin deletes them under Bills → Deletions."}
+      </p>
       <ul className="mt-2 divide-y divide-line-soft">
         {fix.bills.map((b) => (
           <li key={b.id} className="flex min-h-11 items-center gap-3">
@@ -191,11 +218,11 @@ function VoidCopies({
               <span className="text-xs text-neutral-500">{b.status}</span>
             </label>
             {done.includes(b.id) ? (
-              <Chip tone="neutral">Voided</Chip>
+              <Chip tone="neutral">{admin ? "Removed" : "Marked"}</Chip>
             ) : keep === b.id ? (
               <Chip tone="success">Keep</Chip>
             ) : (
-              <Chip tone="danger">Void</Chip>
+              <Chip tone="danger">{verb}</Chip>
             )}
             <a href={billsHref(b.id, jobId)} className="text-xs font-semibold text-accent hover:underline">
               Open
@@ -204,8 +231,12 @@ function VoidCopies({
         ))}
       </ul>
       {error && <Banner tone="error" className="mt-2">{error}</Banner>}
-      <Button className="mt-3" variant="danger" disabled={busy || !toVoid.length} onClick={() => void run()}>
-        {busy ? "Voiding…" : toVoid.length ? `Fix it: void ${toVoid.length} cop${toVoid.length === 1 ? "y" : "ies"}` : "Fixed"}
+      <Button className="mt-3" variant="danger" disabled={busy || !toRemove.length} onClick={() => void run()}>
+        {busy
+          ? "Working…"
+          : toRemove.length
+            ? `Fix it: ${verb.toLowerCase()} ${toRemove.length} cop${toRemove.length === 1 ? "y" : "ies"}`
+            : "Fixed"}
       </Button>
     </div>
   );

@@ -1343,8 +1343,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     },
     approveBill: canApprove ? approveOneBill : undefined,
     approvingBill: approving,
-    // Void is STAGED like every other money edit; Save writes /api/bill-void
-    // and the re-read drops the bill (denied is the void).
+    // An admin's Delete is STAGED like every other money edit; Save writes
+    // /api/delete-bill and the re-read drops the bill (it is gone).
     lineOps: lineOps.view,
     stageVoid: () => {
       if (openBill) lineOps.toggleVoid(openBill.id, openBill.label);

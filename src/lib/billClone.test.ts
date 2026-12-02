@@ -7,6 +7,7 @@ import {
   hasLiveClone,
   monthRange,
   planClones,
+  withDeletedOriginals,
   type CloneDoc,
 } from "./billClone";
 
@@ -97,5 +98,34 @@ describe("bill clones", () => {
   it("reads a month", () => {
     expect(monthRange("2026-10")).toEqual({ first: "2026-10-01", last: "2026-10-31" });
     expect(monthRange("bad")).toBeNull();
+  });
+
+  it("puts back an original step 4 deleted, so its pair still reads done", () => {
+    // Sunset 722097: a draft Expense, cloned, the clone approved, then the
+    // original DELETED (not voided — a void pushes a draft to QuickBooks).
+    const clone = doc({ id: "c1", externalId: "722097-B", name: "Bill", qboDocumentType: "bill", status: "pending", qboId: "48801" });
+    const deleted = {
+      docId: "o1",
+      jobId: "j1",
+      jobName: "Otis Perkins Addition",
+      number: "448",
+      externalId: "722097",
+      issueDate: "2026-11-02",
+      amount: 9.99,
+    };
+    expect(planClones([clone]).extraClones).toHaveLength(1);
+    const plan = planClones(withDeletedOriginals([clone], [deleted]));
+    expect(plan.extraClones).toHaveLength(0);
+    expect(plan.pairs).toHaveLength(1);
+    expect(plan.pairs[0].stage).toBe("done");
+    expect(plan.pairs[0].original.id).toBe("o1");
+  });
+
+  it("adds no deleted original that a live one already covers, or with no live clone", () => {
+    const original = doc({ id: "o2", externalId: "722310", status: "draft", qboId: "" });
+    const clone = doc({ id: "c2", externalId: "722310-B", name: "Bill", qboDocumentType: "bill", status: "draft", qboId: "" });
+    const stale = { docId: "oX", jobId: "j1", jobName: "Shop", number: "1", externalId: "722310", issueDate: "2026-11-02", amount: 9.99 };
+    expect(withDeletedOriginals([original, clone], [stale])).toHaveLength(2);
+    expect(withDeletedOriginals([original], [{ ...stale, externalId: "999999" }])).toHaveLength(1);
   });
 });

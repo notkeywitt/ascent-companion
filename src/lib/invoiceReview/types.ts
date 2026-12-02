@@ -218,8 +218,10 @@ export type FindingTarget =
 /**
  * A fix the app can make for a finding.
  *
- *   void-bills   copies of one bill. Each id but the one kept is voided through
- *                /api/bill-void (CLAUDE.md, "Never delete a bill").
+ *   void-bills   copies of one bill. Each id but the one kept is removed: an
+ *                admin deletes a draft copy (/api/delete-bill) and voids an
+ *                approved one (/api/bill-void); office and lead mark the copies
+ *                for deletion (/api/bill-deletions).
  *   backup-file  a PDF in the billing folder no invoiced bill accounts for.
  *                /api/backup-fix asks Apps Script where it belongs, then moves
  *                or quarantines it.

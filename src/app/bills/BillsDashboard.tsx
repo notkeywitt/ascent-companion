@@ -19,6 +19,7 @@ const SECTIONS = [
   { id: "lswdd", label: "LSWDD Statements", href: "/lswdd", view: "lswdd" },
   { id: "amazon", label: "Amazon Import", href: "/amazon-import", view: "amazon-import" },
   { id: "clones", label: "Bill Clones", href: "/bill-clone", view: "bill-clone" },
+  { id: "deletions", label: "Deletions", href: "/bill-deletions", view: "bill-deletions" },
 ] as const;
 
 export type BillsSection = (typeof SECTIONS)[number]["id"];
