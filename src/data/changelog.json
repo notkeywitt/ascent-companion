@@ -1,5 +1,11 @@
 [
  {
+  "sha": "1ac9e0c0",
+  "date": "2026-12-02T00:17:50Z",
+  "title": "only admin deletes a bill; office and lead mark for deletion",
+  "plain": "Only an admin can delete a bill now. Office and leads mark a bill for deletion with a reason, admins see the list under Bills → Deletions, and a deleted or moved bill no longer lands in QuickBooks. The app keeps a full copy of every deleted bill."
+ },
+ {
   "sha": "5e5c8daf",
   "date": "2026-12-01T22:56:07Z",
   "title": "a job's notes show the selected billing month, with an all months switch",
