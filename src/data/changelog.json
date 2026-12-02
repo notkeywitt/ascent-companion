@@ -1,5 +1,11 @@
 [
  {
+  "sha": "7d7e0f42",
+  "date": "2026-12-02T16:17:08Z",
+  "title": "enforce claude.md rules with checks and trim it",
+  "plain": "Safety checks now enforce the office's coding rules automatically, and the instructions file is shorter."
+ },
+ {
   "sha": "008ad931",
   "date": "2026-12-02T13:34:17Z",
   "title": "correct how the delete-in-quickbooks list behaves in the audit",
