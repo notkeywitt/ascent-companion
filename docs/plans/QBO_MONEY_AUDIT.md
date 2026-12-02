@@ -535,8 +535,8 @@ on re-codes) waits on the bookkeeper.
   the copy matches the original. Add a "delete these in QuickBooks" list with
   QuickBooks ids. **Stop and ask**.
 - **Done 2026-12-02** (companion `39295f6`). The app cannot see a QuickBooks
-  delete, so the list keeps a row until the original is gone from JobTread's
-  view of the month; the bookkeeper ticks them off in QuickBooks.
+  delete, so the list keeps every row for that month; the bookkeeper ticks them
+  off in QuickBooks.
 
 ### 2.11 Writes the preview's "writes off" switch does not stop
 
