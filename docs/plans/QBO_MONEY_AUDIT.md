@@ -57,6 +57,22 @@ written to JobTread, QuickBooks, the sheets or Drive. Not yet deployed.
 | 2.4 | Apps Script retries reads only; a write is sent once. | appscript `b3bc080` |
 | 2.5 | The void refuses a draft unless "don't push" is on, never rolls back, has no "via approved" route, decides before touching payments, and logs QuickBooks-linked payments. A move never walks such a draft. | appscript `b3bc080` |
 
+Batch 1 was shipped on 2026-12-02: Apps Script merged to `main` (`01605bc`),
+the app queued as `ready/qbo-audit-fixes-batch-1-lndwfi`.
+
+Batch 2, "visibility, consistency and edge cases", is on the same branch,
+2026-12-02. Same checks; nothing written live. Not yet shipped.
+
+| Finding | What changed | Commit |
+|---|---|---|
+| 2.3 (owner, Batch 2) | A failed "Create draft invoice" is DELETED through a new Apps Script action, `deleteDraftInvoice` (a fresh, unpaid, never-in-QuickBooks draft client invoice on that job only), so it no longer blocks the retry. If the delete is refused, it falls back to "don't push" and left as a draft. | companion `5439a87`, appscript `c8a85bf` |
+| 2.9 | Status, "don't push" and void writes journal "QuickBooks: sent (id) / not sent (as of the change)". Journals added to move, change vendor, buyback, change orders, Amazon import, Not in JobTread, Log invoice from email and Needs project (Create draft invoice was done in Batch 1). | companion `63f18ba` |
+| 2.8 | One duplicate rule in both repos: a voided bill with a QuickBooks id blocks a re-capture and goes to review; one without does not. Every externalId suffix uses one 32-character rule in both repos, and Apps Script caps every number. The Sunset statement match reads a `-B` clone as its invoice and folds `-2`…`-99` parts into it. | companion `3298296`, appscript `cb72288`, `568d269` |
+| 2.7 (two of three parts) | A move or vendor change re-checks the bill's status and QuickBooks id inside the script lock, then copies the bill's current lines from JobTread before recreating it. **Create-first is waiting on the owner** (see 2.7). | appscript `1300c37` |
+| 2.12 | Split bill creates the new bill with every line in one call and journals before deleting; Split and Combine report a line that would not delete. The sheet-to-JobTread update marks the row "Pending Update" until it finishes. The deletion copy keeps the QuickBooks id. **Historical cost create-first is waiting on the owner** (same question as 2.7). | companion `464446d`, `457b698`, appscript `5691df8` |
+| 2.13 | Bill tax, the void's payments and the post-create line ids read every page. The deletion copy keeps every line and file and says when it is incomplete. | companion `457b698`, appscript `fce0097` |
+| 2.15 | The three 2099 probes create with "don't push" and clean up by delete. The round-2 mechanics probe is retired behind a switch and refuses anything but an open draft. The record-tax probe is a dry run by default and refuses a bill in QuickBooks or past draft. | appscript `5691df8`, companion `a4e5f54` |
+
 ## What JobTread can and cannot tell us
 
 - When JobTread sends a document to QuickBooks it fills in `qboId` and writes
@@ -424,6 +440,12 @@ written to JobTread, QuickBooks, the sheets or Drive. Not yet deployed.
 - **Fix:** create and verify the new bill first, then delete the old one. Re-read
   the status inside the lock. Copy the bill's current lines from JobTread
   before recreating. **Stop and ask** (`JobTread.js`, WebApp).
+- **Partly done 2026-12-02** (appscript `1300c37`): the status re-read inside
+  the lock, and the live lines (a one-bill JobTread-to-sheet refresh before the
+  recreate). **Create-first is on hold for the owner:** JobTread refuses a
+  second live bill with the same vendor and invoice number, so a move on the
+  same vendor would need a temporary number, then the delete, then a rename —
+  a sequence never probed live.
 
 ### 2.8 The two repos disagree on what a voided bill means for duplicates
 
@@ -448,6 +470,9 @@ written to JobTread, QuickBooks, the sheets or Drive. Not yet deployed.
 - **Fix:** one rule in both repos: a voided bill **with** a QuickBooks id blocks
   a re-capture and goes to review; one without does not. Teach the statement
   match `-B` and `-N`. **Stop and ask** (`JobTread.js`).
+- **Done 2026-12-02** (companion `3298296`, appscript `cb72288`). `duplicateBlocks`
+  / `_jtDuplicateBlocks`; a live copy is preferred over a voided one. Still
+  open: a real vendor invoice number that ends in `-B` is read as a clone.
 
 ### 2.9 The journal records the JobTread intent, never the QuickBooks effect
 
@@ -463,6 +488,10 @@ written to JobTread, QuickBooks, the sheets or Drive. Not yet deployed.
 - **Fix:** after every status, "don't push" or void write, read the
   document's QuickBooks id back and journal "QuickBooks: sent / not sent".
   Add journals to the routes that have none. Not a "Stop and ask" change.
+- **Done 2026-12-02** (companion `63f18ba`). The id is read straight after the
+  write, so a push JobTread makes a moment later reads "not sent (as of the
+  change)". Apps Script's own probes and batch tools still log to the
+  execution log only.
 
 ### 2.10 Bill Clones gaps
 
