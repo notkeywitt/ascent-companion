@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { clearJobCostCaches } from "@/lib/jobtread";
 import { callAppsScript } from "@/lib/appsScript";
-import { getPaveConfig } from "@/lib/config";
+import { getPaveConfig, writesEnabled } from "@/lib/config";
+import { writesOffResponse } from "@/lib/writesOff";
 import { qboLock } from "@/lib/qboLock";
 
 // "Change vendor" on a draft bill. JobTread can't change a bill's vendor, so
@@ -32,6 +33,9 @@ export async function POST(req: NextRequest) {
   if (!docId || !accountId) {
     return NextResponse.json({ error: "docId and accountId are required." }, { status: 400 });
   }
+
+  // A JobTread write through Apps Script: the preview's switch stops it here.
+  if (!writesEnabled()) return writesOffResponse();
 
   // The delete+recreate must not touch a bill already in QuickBooks.
   const locked = await qboLock(getPaveConfig(), { docId });

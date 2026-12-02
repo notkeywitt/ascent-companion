@@ -2,6 +2,8 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { callAppsScriptResponse } from "@/lib/appsScript";
+import { writesEnabled } from "@/lib/config";
+import { writesOffResponse } from "@/lib/writesOff";
 
 // Proxy the "Not in JobTread" queue to the Apps Script doPost router.
 //
@@ -79,6 +81,8 @@ export async function POST(req: NextRequest) {
   // Push. `lines` is optional — omitted means "push what's already on the row".
   // When present it REPLACES every child line, so validate it here rather than
   // letting a stray blank row become a $0 line in JobTread.
+  // The push creates a JobTread bill: the preview's switch stops it here.
+  if (!writesEnabled()) return writesOffResponse();
   const payload: Record<string, unknown> = { action: "pushUncaptured", expId };
 
   if (Array.isArray(body.lines)) {

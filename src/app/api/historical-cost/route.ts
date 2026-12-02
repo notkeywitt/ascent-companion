@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/appsScript";
+import { writesEnabled } from "@/lib/config";
 
 // Proxy to the Apps Script web app's historical-cost-import actions
 // (HistoricalCostImport.js). Apps Script holds the Sheets + JobTread-write
@@ -46,12 +47,15 @@ export async function POST(req: NextRequest) {
   const jtJobId = String(body.jtJobId || "").trim();
   if (!jtJobId) return NextResponse.json({ error: "A job is required." }, { status: 400 });
 
+  // Writes off (the preview): "create" runs as a dry run, which writes nothing
+  // (upsertHistoricalCostBill returns before any JobTread call), and says so.
+  const forcedDryRun = op === "create" && !writesEnabled();
   const res = await callAppsScript<Record<string, unknown>>(
     {
       action,
       url,
       jtJobId,
-      dryRun: body.dryRun === true,
+      dryRun: body.dryRun === true || forcedDryRun,
     },
     // Pages every JobTread cost item and time entry before writing. Give up
     // just under this route's maxDuration (120s) so a stall returns a readable
@@ -67,5 +71,5 @@ export async function POST(req: NextRequest) {
       { status: 502 },
     );
   }
-  return NextResponse.json(b);
+  return NextResponse.json(forcedDryRun ? { ...b, previewed: true, wrote: false } : b);
 }
