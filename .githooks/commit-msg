@@ -1,0 +1,8 @@
+#!/bin/sh
+# Checks each commit message: a first line that starts "companion: " and a
+# "Change-log:" line (the sentence Admin's Change Log shows the office).
+# A merge and a lander commit pass. The rule is in scripts/guard-rules.mjs.
+#
+# Armed with the pre-push hook: git config core.hooksPath .githooks
+[ -n "$(git rev-parse -q --verify MERGE_HEAD 2>/dev/null)" ] && exit 0
+exec node "$(git rev-parse --show-toplevel)/scripts/guard-rules.mjs" commit-msg "$1"

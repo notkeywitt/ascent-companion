@@ -213,9 +213,9 @@ These files are docs, not app code. `npm run ship` puts the commit in the
 release queue. Stage only this skill's files by name:
 
 ```
-git add .claude/skills/weekly-summary/preferences.md .claude/skills/weekly-summary/drafts/<file>
-git commit -m "companion: weekly summary <draft|learn> <week-end>"
-npm run ship
+npm run ship -- --by "<model in use>" "weekly summary <draft|learn> <week-end>" \
+  "The weekly office summary for <week-end> is on the Weekly Summary page." \
+  .claude/skills/weekly-summary/preferences.md .claude/skills/weekly-summary/drafts/<file>
 ```
 
 If `npm run ship` fails for a reason outside these files, leave the commit

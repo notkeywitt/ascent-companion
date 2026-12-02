@@ -320,5 +320,6 @@
     "src/db/schema.ts": 1,
     "src/lib/jobtread/jobCostDetail.ts": 1,
     "src/lib/jobtread/sunsetStatements.ts": 1
-  }
+  },
+  "extraGlobalSearch": {}
 }

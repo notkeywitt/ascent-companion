@@ -1,16 +1,28 @@
 #!/bin/sh
-# ship — put this branch in the release queue.
+# ship — commit this change and put the branch in the release queue.
 #
-#   npm run ship                       queue the committed work
-#   npm run ship -- "companion: msg"   commit what is staged first, then queue
-#   npm run ship -- --now ["msg"]      express lane: the lander deploys it alone, first
-#   npm run ship -- "msg" "sentence"   also add "Change-log: sentence" (Admin's Change Log)
+#   npm run ship -- "<message>" "<plain sentence>" <file> <file>…
+#       stage each file by name, then commit as
+#         companion: <message>
+#         Change-log: <plain sentence>
+#         Co-Authored-By: <--by, default Claude> <noreply@anthropic.com>
+#       then queue. "companion: " is added when the message lacks it.
+#   npm run ship                        queue what is already committed
+#   npm run ship -- "<message>" "<plain sentence>"    commit what is staged, then queue
 #
-# Runs typecheck and tests (seconds), then pushes HEAD to ready/<name>. The
-# lander (scripts/land.sh) merges the queue onto main, builds once and deploys.
-# It never rebases and never pushes main, so two sessions never collide here;
-# they meet only in the lander, which handles a conflict by moving that one
-# branch to stuck/<name>.
+# Options, before the message:
+#   --now           express lane: the lander deploys it alone, first
+#   --by "<name>"   the model for the Co-Authored-By line, e.g. "Claude Opus 5.5"
+#   --approved      the owner said yes to a "Stop and ask" change (Claude Code
+#                   asks the owner before it runs a ship with this)
+#
+# Checks, in order: binary-looking text files, the commit messages, the
+# "Stop and ask" files and new JobTread writes (scripts/guard-rules.mjs),
+# typecheck, tests, and the full build when the branch adds a page or route.
+# Then it pushes HEAD to ready/<name>. The lander (scripts/land.sh) merges the
+# queue onto main, builds once and deploys. It never rebases and never pushes
+# main, so two sessions never collide here; they meet only in the lander, which
+# handles a conflict by moving that one branch to stuck/<name>.
 set -u
 
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" || {
@@ -19,12 +31,21 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null)" || {
 }
 
 prefix=""
-if [ "${1:-}" = "--now" ]; then
-  prefix="now-"
-  shift
-fi
+approved=""
+by="Claude"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --now) prefix="now-"; shift ;;
+    --approved) approved="--approved"; shift ;;
+    --by) by="${2:-Claude}"; shift 2 ;;
+    --) shift; break ;;
+    -*) echo "ship: unknown option $1" >&2; exit 1 ;;
+    *) break ;;
+  esac
+done
 msg="${1:-}"
 plain="${2:-}"
+if [ $# -ge 2 ]; then shift 2; else shift $#; fi
 
 branch=$(git rev-parse --abbrev-ref HEAD)
 if [ "$branch" = "HEAD" ]; then
@@ -37,6 +58,21 @@ if [ "$(git config core.hooksPath 2>/dev/null)" != ".githooks" ]; then
   git config core.hooksPath .githooks
 fi
 
+# Stage the named files. Never a folder or a sweep: each file this change touched, by name.
+if [ $# -gt 0 ]; then
+  [ -n "$msg" ] || { echo "ship: name the message and the plain sentence before the files" >&2; exit 1; }
+  for f in "$@"; do
+    case "$f" in
+      -*|.|./|:/|'*') echo "ship: \"$f\" is not a file name — name each file this change touched" >&2; exit 1 ;;
+    esac
+    if [ -d "$f" ]; then
+      echo "ship: \"$f\" is a folder — name each file this change touched" >&2
+      exit 1
+    fi
+    git add -- "$f" || { echo "ship: could not stage $f" >&2; exit 1; }
+  done
+fi
+
 # A stray control or NUL byte makes git treat a source file as binary, and it
 # still compiles. numstat shows a binary file as "-<TAB>-".
 binary=$(git diff --cached --numstat | awk -F'\t' '$1=="-" && $3 ~ /\.(ts|tsx|js|mjs|cjs|json|md|css|sh|sql|ya?ml)$/ {print $3}')
@@ -47,17 +83,29 @@ if [ -n "$binary" ]; then
 fi
 
 if [ -n "$msg" ] && ! git diff --cached --quiet; then
-  if [ -n "$plain" ]; then
-    git commit -q -m "$msg" --trailer "Change-log: $plain"
+  [ -n "$plain" ] || {
+    echo "ship: add the plain sentence for Admin's Change Log after the message" >&2
+    exit 1
+  }
+  case "$msg" in
+    companion:*) subject="$msg" ;;
+    *) subject="companion: $msg" ;;
+  esac
+  case "$by" in
+    *"<"*) coauthor="$by" ;;
+    *) coauthor="$by <noreply@anthropic.com>" ;;
+  esac
+  if [ -n "$approved" ]; then
+    git commit -q -m "$subject" --trailer "Change-log: $plain" --trailer "Owner-approved: yes" --trailer "Co-Authored-By: $coauthor"
   else
-    git commit -q -m "$msg"
+    git commit -q -m "$subject" --trailer "Change-log: $plain" --trailer "Co-Authored-By: $coauthor"
   fi || { echo "ship: commit failed" >&2; exit 1; }
 fi
 
 # Ship only what is committed. Anything left over would be missing from the
 # queue while the session believes it shipped.
 if [ -n "$(git status --porcelain)" ]; then
-  echo "ship: uncommitted changes — stage them by name and pass a message, or commit them first:" >&2
+  echo "ship: uncommitted changes — name the files after the message, or commit them first:" >&2
   git status --short >&2
   exit 1
 fi
@@ -81,8 +129,19 @@ if [ "$name" = "main" ] && ! git merge-base --is-ancestor origin/main HEAD 2>/de
 fi
 [ "$name" = "main" ] && name="main-$(git rev-parse --short HEAD)"
 
+# The commit messages, the "Stop and ask" files and new JobTread writes.
+base=$(git merge-base origin/main HEAD)
+node scripts/guard-rules.mjs ship-check "$base" $approved || { echo "ship: not queued" >&2; exit 1; }
+
 npm run -s typecheck || { echo "ship: typecheck FAILED — not queued" >&2; exit 1; }
 npm test --silent || { echo "ship: tests FAILED — not queued" >&2; exit 1; }
+
+# A new page or route can break the build where typecheck and tests pass.
+added=$(git diff --name-only --diff-filter=A "$base" HEAD -- src/app | grep -E '/(page\.tsx|route\.ts)$')
+if [ -n "$added" ]; then
+  echo "ship: a new page or route — running the full build"
+  npm run -s build || { echo "ship: build FAILED — not queued" >&2; exit 1; }
+fi
 
 # Refresh the Repomix copy Gemini audits. Never blocks a ship.
 sh scripts/gemini-pack.sh || true

@@ -62,6 +62,12 @@ describe("what the ratchet counts", () => {
     expect(count("src/app/x/page.tsx", text)).toMatchObject({ tintedBox: 2, darkBorderNeutral600: 1 });
   });
 
+  it("counts a <GlobalSearch> anywhere but the header", () => {
+    const jsx = `export const X = () => <div><GlobalSearch /></div>;`;
+    expect(count("src/app/x/page.tsx", jsx).extraGlobalSearch).toBe(1);
+    expect(count("src/components/AppHeader.tsx", jsx).extraGlobalSearch).toBe(0);
+  });
+
   it("marks a file over the line limit", () => {
     expect(count("src/lib/x.ts", "\n".repeat(1500)).bigFile).toBe(1);
     expect(count("src/lib/x.ts", "\n".repeat(1499)).bigFile).toBe(0);
