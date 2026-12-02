@@ -8,6 +8,7 @@ import {
   pave,
   type PaveConfig,
 } from "@/lib/jobtread";
+import { EXTERNAL_ID_MAX } from "@/lib/externalId";
 
 /**
  * SPLIT A DRAFT BILL IN TWO (owner, 2026-11-02): the lines the office picks move
@@ -51,9 +52,10 @@ export interface SplitResult {
   fileErrors: string[];
 }
 
-/** The next free "<ext>-N" on this job, from 2. */
+/** The next free "<ext>-N" on this job, from 2. The base leaves room for "-99"
+ *  inside the 32-character cap, so every part of one split shares one base. */
 async function nextExternalId(cfg: PaveConfig, jobId: string, ext: string): Promise<string> {
-  const base = (ext || "SPLIT").slice(0, 28);
+  const base = (ext || "SPLIT").trim().slice(0, EXTERNAL_ID_MAX - 4);
   const r = await pave(cfg, {
     job: {
       $: { id: jobId },

@@ -178,6 +178,8 @@ export {
   findNewJobBillByExternalId,
   getLastAmazonBillMonth,
   findBillByExternalId,
+  findBillMatchByExternalId,
+  isVoidedInQuickBooks,
   findExistingExternalIds,
   getJobHeaderInfo,
   resolveShopJobId,

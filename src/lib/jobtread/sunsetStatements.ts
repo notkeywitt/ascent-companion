@@ -8,6 +8,7 @@ import { orgMonthWindow } from "./timeEntries";
 import { _getJobBudgetUncached, type BudgetItem, getJobBudget, getSalesTaxByDoc, getWarrantyByDoc } from "./codingQueue";
 import { createLine, deleteLine } from "./homeJobBoard";
 import type { CsiAmount, InvoicePreviewMeta, UninvoicedBillLine, UninvoicedBills } from "./invoiceStaging";
+import { externalIdWithSuffix } from "@/lib/externalId";
 import { BUYBACK_CSI, type BuybackLineArgs, createVendorBill, findShopBuybackBills, getJobHeaderInfo, isExpenseDoc, pickBuybackTarget, resolveShopBuybackLeaf, resolveShopJobId } from "./billIngestion";
 import { OFFICE_JOB_ID } from "./tasks";
 // ---------------------------------------------------------------------------
@@ -220,7 +221,7 @@ export const legacyBuybackExternalId = (sourceDocId: string) => `BUYBACK-${sourc
  */
 export function buybackExternalIdFor(sourceExternalId: string | null | undefined, sourceDocId: string): string {
   const ext = String(sourceExternalId ?? "").trim();
-  return isVendorInvoiceNumber(ext) ? `${ext.slice(0, 29)}-BB` : legacyBuybackExternalId(sourceDocId);
+  return isVendorInvoiceNumber(ext) ? externalIdWithSuffix(ext, "-BB") : legacyBuybackExternalId(sourceDocId);
 }
 
 /**

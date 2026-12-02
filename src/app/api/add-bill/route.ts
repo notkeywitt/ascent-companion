@@ -9,7 +9,8 @@ import {
   clearJtRefCache,
   createVendorBill,
   deleteDocumentFile,
-  findBillByExternalId,
+  findBillMatchByExternalId,
+  isVoidedInQuickBooks,
   getBillDetail,
   getJobBudget,
   getJobHeaderInfo,
@@ -746,7 +747,22 @@ export async function POST(req: NextRequest) {
     // ---- 7. idempotency — fail CLOSED on API error, adopt an existing doc ---
     let existing: string | null;
     try {
-      existing = await findBillByExternalId(cfg, vendor.id, billNumber);
+      const match = await findBillMatchByExternalId(cfg, vendor.id, billNumber);
+      // The duplicate rule (QBO_MONEY_AUDIT 2.8): a copy voided in JobTread but
+      // still in QuickBooks blocks a new capture — it would be in QuickBooks twice.
+      if (match && isVoidedInQuickBooks(match)) {
+        return NextResponse.json(
+          {
+            error:
+              `Bill "${billNumber}" from ${vendor.name} was voided in JobTread but is still in QuickBooks ` +
+              `(${match.qboId}). Nothing was created, so it is not entered twice. Ask the bookkeeper whether ` +
+              `QuickBooks should keep that copy before you log it again.`,
+            duplicateInQuickBooks: { docId: match.id, qboId: match.qboId },
+          },
+          { status: 409 },
+        );
+      }
+      existing = match?.id ?? null;
     } catch (e) {
       return NextResponse.json(
         {
