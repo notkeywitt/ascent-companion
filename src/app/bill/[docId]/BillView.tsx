@@ -523,7 +523,7 @@ export function BillView({
     total,
     targets,
     pendingCount,
-    wholeBillChanges: allLineChanges,
+    lineChanges: allLineChanges,
   } = billLineMath({
     lines: codeableLines,
     storedTax,
@@ -1056,8 +1056,8 @@ export function BillView({
     setSaveMsg("");
     try {
       let failed = 0;
-      // 1) Push every line (the whole bill) so the tax-inclusive line costs stay mutually
-      //    consistent and JobTread's de-taxed display doesn't drift.
+      // 1) Push the lines that changed (QBO_MONEY_AUDIT 2.6) — every line only on a
+      //    draft still carrying the legacy tax field (see lineChanges in billLineMath).
       if (allLineChanges.length) {
         const codingLog = recodeLog(
           (lines ?? []).map((l) => ({ id: l.id, name: l.name, jobCostItemId: l.jobCostItem?.id ?? null })),

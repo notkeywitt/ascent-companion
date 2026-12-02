@@ -421,3 +421,40 @@ describe("billLineMath — a multi-line legacy bill", () => {
     expect(z.total).toBe(4.59);
   });
 });
+
+describe("lineChanges — only what changed (QBO_MONEY_AUDIT 2.6)", () => {
+  const lines = [
+    { id: "l1", name: "Lumber", quantity: 1, unitCost: 100, cost: 100, jobCostItemId: "a" },
+    { id: "l2", name: "Nails", quantity: 2, unitCost: 5, cost: 10, jobCostItemId: "a" },
+    { id: "l3", name: "Paint", quantity: 1, unitCost: 40, cost: 40, jobCostItemId: "b" },
+  ];
+  const budget = [
+    { id: "a", number: "06 10 00", name: "Rough Carpentry" },
+    { id: "b", number: "09 91 00", name: "Painting" },
+  ];
+  const run = (over: Partial<Parameters<typeof billLineMath>[0]>) =>
+    billLineMath({ lines, storedTax: 0, status: "pending", edits: {}, picked: {}, budget, ...over });
+
+  it("re-coding one line on a bill in QuickBooks sends only that line", () => {
+    const m = run({ picked: { l2: "b" } });
+    expect(m.lineChanges).toEqual([{ costItemId: "l2", jobCostItemId: "b" }]);
+    expect(m.wholeBillChanges).toHaveLength(3);
+  });
+
+  it("sends nothing when nothing changed", () => {
+    expect(run({}).lineChanges).toEqual([]);
+    // Picking the code a line already has is not a change.
+    expect(run({ picked: { l1: "a" } }).lineChanges).toEqual([]);
+  });
+
+  it("a draft edit sends only the edited line, with its fields", () => {
+    const m = run({ status: "draft", edits: { l3: { unitCost: "45" } } });
+    expect(m.lineChanges.map((c) => c.costItemId)).toEqual(["l3"]);
+    expect(m.lineChanges[0]).toMatchObject({ unitCost: 45, quantity: 1, jobCostItemId: "b" });
+  });
+
+  it("a legacy-tax draft still sends every line, so all are rewritten at face value", () => {
+    const m = run({ status: "draft", legacyTaxField: 15, picked: { l2: "b" } });
+    expect(m.lineChanges.map((c) => c.costItemId)).toEqual(["l1", "l2", "l3"]);
+  });
+});

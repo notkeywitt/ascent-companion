@@ -435,7 +435,7 @@ export function useBillEditor(
   const save = useCallback(async () => {
     if (!docId) return;
     if (
-      math.wholeBillChanges.length === 0 &&
+      math.lineChanges.length === 0 &&
       !taxChanged &&
       !needsTaxMigration &&
       !combinePending &&
@@ -448,9 +448,9 @@ export function useBillEditor(
     setSaveMsg("");
     try {
       let failed = 0;
-      // 1) Every line, not just the touched ones — the tax-inclusive costs are
-      //    mutually dependent (see billLineMath).
-      if (math.wholeBillChanges.length) {
+      // 1) The lines that changed (every line only on a legacy-tax draft — see
+      //    lineChanges in billLineMath).
+      if (math.lineChanges.length) {
         const codingLog = recodeLog(
           lines.map((l) => ({
             id: l.id,
@@ -463,7 +463,7 @@ export function useBillEditor(
         const res = await fetch("/api/code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ changes: canManage ? math.wholeBillChanges : math.wholeBillChanges.map(codingOnly), docId, codingLog }),
+          body: JSON.stringify({ changes: canManage ? math.lineChanges : math.lineChanges.map(codingOnly), docId, codingLog }),
         });
         const json = await res.json();
         if (!res.ok) {
