@@ -1,5 +1,59 @@
 [
  {
+  "sha": "7f10419b",
+  "date": "2026-12-02T13:27:44Z",
+  "title": "record the owner's delete-first decision for moves in the quickbooks audit",
+  "plain": "The QuickBooks money audit now records why moves keep deleting the old draft before creating the new one."
+ },
+ {
+  "sha": "49eaf69d",
+  "date": "2026-12-02T08:01:48Z",
+  "title": "mark quickbooks audit batch 2 findings done",
+  "plain": "The QuickBooks money audit now shows which Batch 2 fixes are done and which wait on a decision."
+ },
+ {
+  "sha": "a4e5f544",
+  "date": "2026-12-02T08:00:52Z",
+  "title": "the record-tax probe is a dry run by default and refuses a bill in quickbooks",
+  "plain": "No visible change; a test script can no longer change a bill that is in QuickBooks."
+ },
+ {
+  "sha": "457b698b",
+  "date": "2026-12-02T07:57:24Z",
+  "title": "the deletion copy keeps every line and file and the quickbooks id; bill tax reads every line",
+  "plain": "A deleted bill's saved copy now keeps every line and file (not just the first 100 and 20), notes its QuickBooks id, and says when it is incomplete; setting sales tax on a bill over 100 lines no longer adds a second tax line."
+ },
+ {
+  "sha": "464446d6",
+  "date": "2026-12-02T07:57:24Z",
+  "title": "split creates the new bill with all its lines at once and journals before deleting; combine reports lines it could not remove",
+  "plain": "Split bill now makes the new bill with every moved line in one step and records each line before taking it off the original; Split and Combine now warn when a line could not be removed and would count twice."
+ },
+ {
+  "sha": "96977558",
+  "date": "2026-12-02T07:50:53Z",
+  "title": "lock in the lower any count in bill ingestion",
+  "plain": "No visible change; records a code clean-up."
+ },
+ {
+  "sha": "32982964",
+  "date": "2026-12-02T07:50:15Z",
+  "title": "one duplicate rule with apps script — a voided bill still in quickbooks blocks a re-capture",
+  "plain": "Logging a bill whose number matches one voided in JobTread but still in QuickBooks is now stopped and sent to the bookkeeper, instead of entering it in QuickBooks twice; a voided bill that never reached QuickBooks no longer blocks."
+ },
+ {
+  "sha": "63f18ba9",
+  "date": "2026-12-02T03:58:22Z",
+  "title": "journal whether a write sent a document to quickbooks, and journal every money route",
+  "plain": "The Financial Journal now says whether approving, voiding or changing Push to QuickBooks sent the bill to QuickBooks, and it now records moves, vendor changes, buybacks, change orders, Amazon imports and bills pushed from email, Not in JobTread and Needs project."
+ },
+ {
+  "sha": "5439a87b",
+  "date": "2026-12-02T03:58:22Z",
+  "title": "delete a failed draft invoice through apps script so the next try is not blocked",
+  "plain": "If Create draft invoice goes wrong, the half-made draft is now deleted (it never reached QuickBooks), so you can simply try again; if the delete is refused, it is left as a draft set not to push to QuickBooks, as before."
+ },
+ {
   "sha": "9dfd9c89",
   "date": "2026-12-02T03:48:08Z",
   "title": "mark quickbooks audit batch 1 findings done",
