@@ -95,6 +95,10 @@ export const VIEWS: ViewDef[] = [
       "/api/coding-draft",
       // When each month-closing action last ran — the all-jobs cards' stamps.
       "/api/month-actions",
+      // Mark a bill for deletion, and read a bill's mark (owner, 2026-12-01).
+      // On this view because the bill card a lead codes on carries the button;
+      // the route also checks the ROLE (office, lead or admin).
+      "/api/bill-deletions",
     ],
   },
   // Bill management (owner, 2026-11-28): every heavy bill/invoice write split
@@ -122,7 +126,10 @@ export const VIEWS: ViewDef[] = [
       // Moving a bill: job, vendor (void + recreate), void.
       "/api/reassign-job",
       "/api/change-vendor",
+      // Void and delete. Both also require the ADMIN role (owner, 2026-12-01):
+      // office holds this view but marks a bill for deletion instead.
       "/api/bill-void",
+      "/api/delete-bill",
       // Bill header fields: number, dates, tax, Bill/Expense type.
       "/api/bill-number",
       "/api/bill-issuedate",
@@ -376,6 +383,10 @@ export const VIEWS: ViewDef[] = [
   // approve (pushes to QuickBooks), void the originals. Every step is a live
   // JobTread write, so the route rides the page's gate.
   { id: "bill-clone", label: "Bill Clones", group: "Financials", paths: ["/bill-clone", "/api/bill-clone"] },
+  // Bills marked for deletion and the deleted bills' history (owner,
+  // 2026-12-01). Office and lead mark; admin deletes. The page reads
+  // /api/bill-deletions, which rides "recode" (every role here holds it).
+  { id: "bill-deletions", label: "Bill Deletions", group: "Financials", paths: ["/bill-deletions"] },
   {
     id: "amazon-import",
     label: "Amazon Import",
@@ -756,6 +767,7 @@ const LEAD_VIEWS: string[] = [
   "payments",
   "job-board",
   "recode",
+  "bill-deletions",
   "clients",
   "specs",
   "house-manual",

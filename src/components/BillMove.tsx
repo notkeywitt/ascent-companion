@@ -13,8 +13,9 @@ import { Spinner } from "@/components/Spinner";
 /**
  * Moving a bill between jobs, run in the BACKGROUND.
  *
- * JobTread can't move a bill, so Apps Script voids the old document and
- * recreates it on the target job (see /api/reassign-job). That chain is several
+ * JobTread can't move a bill, so Apps Script deletes the old draft (it never
+ * reached QuickBooks; owner, 2026-12-01) and recreates it on the target job
+ * (see /api/reassign-job). That chain is several
  * sequential JobTread round trips and routinely takes 30-90 seconds — long
  * enough that holding a page hostage to it is the wrong shape.
  *
@@ -33,7 +34,7 @@ import { Spinner } from "@/components/Spinner";
  */
 
 export interface BillMoveRequest {
-  /** The bill being moved — its CURRENT (soon to be voided) JobTread doc id. */
+  /** The bill being moved — its CURRENT (soon to be deleted) JobTread doc id. */
   docId: string;
   /** Target JobTread job id. */
   jobId: string;
@@ -42,7 +43,7 @@ export interface BillMoveRequest {
   /**
    * Set for a VENDOR change instead of a job move: the new vendor's JobTread
    * account id. The bill stays on `jobId` (its own job) and `jobLabel` then
-   * names the new vendor. Same void+recreate, so same background run.
+   * names the new vendor. Same delete+recreate, so same background run.
    */
   vendorAccountId?: string;
 }
@@ -184,7 +185,7 @@ function BillMoveBanner({
                     ? `Changing this bill's vendor to ${m.jobLabel}…`
                     : `Moving this bill to ${m.jobLabel}…`}
                 </b>{" "}
-                JobTread has to void and
+                JobTread has to delete and
                 recreate it, so this takes a minute. Keep working — it finishes on
                 its own.
               </>

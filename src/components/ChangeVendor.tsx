@@ -12,7 +12,7 @@ export interface VendorRef {
 /**
  * The "Change vendor" picker in a bill's Filing section. Like the job picker
  * beside it, it is an action: it always shows its prompt, and picking a vendor
- * hands it to `onPick` (which confirms, then starts the void+recreate).
+ * hands it to `onPick` (which confirms, then starts the delete+recreate).
  * The list is the org's JobTread vendor accounts (/api/vendors, cached).
  */
 export function ChangeVendor({

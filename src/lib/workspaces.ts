@@ -208,6 +208,7 @@ export const BILLS_TABS: WorkspaceTab[] = [
   tab("lswdd", "/lswdd", "LSWDD Statement", "Split the dump's monthly statement across jobs"),
   tab("amazon-import", "/amazon-import", "Amazon Import", "Monthly Amazon report → batch of bills"),
   tab("bill-clone", "/bill-clone", "Bill Clones", "Re-file a vendor's month of Expenses as Bills"),
+  tab("bill-deletions", "/bill-deletions", "Deletions", "Bills marked for deletion, and the bills deleted"),
 ];
 export const OUTSIDE_WORKSPACES: Record<string, string> = {
   "bill-manage": "/add-bill: the header's Add bill button and the Bills dashboard tab; the rest is write routes",
@@ -217,6 +218,7 @@ export const OUTSIDE_WORKSPACES: Record<string, string> = {
   lswdd: "Tab on the Bills page and available in search",
   "amazon-import": "Tab on the Bills page and available in search",
   "bill-clone": "Tab on the Bills page and available in search",
+  "bill-deletions": "Tab on the Bills page and available in search",
   attention: "a section of the Office Dashboard (/office); /attention redirects",
   notices: "a section of the Office Dashboard (/office); /notices redirects",
   help: "Opens from in-page links or search (hidden from the main menu)",

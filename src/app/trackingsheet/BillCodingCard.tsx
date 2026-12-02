@@ -9,6 +9,7 @@ import { JobPicker, type JobRef } from "@/components/JobPicker";
 import { ChangeVendor, type VendorRef } from "@/components/ChangeVendor";
 import { useAccess } from "@/components/AccessProvider";
 import { BillTaskLink } from "@/app/schedule/BillTaskLink";
+import { BillDeleteSection } from "./BillDeleteSection";
 import {
   Banner,
   Button,
@@ -298,14 +299,15 @@ export interface CodingCardCtl {
   /** An approve write is in flight on the host. */
   approvingBill?: boolean;
 
-  /* ---- delete (= void) ---- */
-  /** Called after the bill is voided in JobTread, its sheet rows removed and its
-      PDF binned (/api/bill-void). Absent = no Delete button. The card runs the
-      confirm and the request; the host only decides where to go next. */
+  /* ---- delete (owner, 2026-12-01: admin deletes, office and lead mark) ---- */
+  /** Called after an admin deleted the bill (/api/delete-bill: gone from
+      JobTread, sheet row kept as deleted, PDF quarantined, a full copy kept in
+      the app). Absent = no Delete section. The card runs the confirm and the
+      request; the host only decides where to go next. */
   onVoided?: () => void;
-  /** STAGE the void (one save rule): the host's Save writes /api/bill-void.
-      When set, the Void section toggles this instead of writing, and `onVoided`
-      is the host's own after-save hook. */
+  /** STAGE the delete (one save rule): the host's Save writes /api/delete-bill.
+      When set, the admin's Delete toggles this instead of writing, and
+      `onVoided` is the host's own after-save hook. */
   stageVoid?: () => void;
   /** The staged delete / add / buyback / void, so the rows can say so
       (useLineOps.ts). Absent on a host that still writes those at once. */
@@ -408,7 +410,7 @@ export interface CodingCardCtl {
   setBillingMonth: (ym: string) => void;
   monthSaving: boolean;
   reassignJob: (j: JobRef) => void;
-  /** Change the bill's vendor (void + recreate). A host that omits it shows no picker. */
+  /** Change the bill's vendor (delete + recreate). A host that omits it shows no picker. */
   changeVendor?: (v: VendorRef) => void;
   reassigning: boolean;
   filingMsg: string;
@@ -530,32 +532,10 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
    */
   const [accessOpen, setAccessOpen] = useState(false);
 
-  const [voiding, setVoiding] = useState(false);
-  const [voidMsg, setVoidMsg] = useState("");
+  // Delete (owner, 2026-12-01): admin deletes, office and lead mark for
+  // deletion. The section and its requests live in BillDeleteSection.tsx.
+  const { role } = useAccess();
   const voidStaged = Boolean(bill && lineOps?.voids.has(bill.id));
-  const voidBill = async () => {
-    if (!bill) return;
-    const ok = window.confirm(
-      `Delete ${bill.label}?\n\nIt is voided in JobTread (kept there as a void), its rows are removed from the tracking sheet, and its PDF goes to the Drive bin.`,
-    );
-    if (!ok) return;
-    setVoiding(true);
-    setVoidMsg("");
-    try {
-      const r = await fetch("/api/bill-void", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docId: bill.id }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || j.error) setVoidMsg(j.error ?? "Delete failed.");
-      else onVoided?.();
-    } catch (e) {
-      setVoidMsg(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setVoiding(false);
-    }
-  };
 
   const [recodeAllOpen, setRecodeAllOpen] = useState(false);
 
@@ -949,7 +929,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             </div>
           )}
           {/* Draft-only, same reason: JobTread can't change a bill's vendor, so
-              the bill is voided and recreated under the new one. */}
+              the old draft is deleted and recreated under the new one. */}
           {math.isDraft && changeVendor && (
             <div>
               <Label htmlFor="filing-change-vendor">Change vendor</Label>
@@ -1039,43 +1019,21 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
       {/* `empty:hidden`: the push renders nothing for a job with no sheet. */}
       {extraActions && <section className="empty:hidden">{extraActions}</section>}
 
-      {/* Delete = VOID. Not offered on an invoiced bill: its figures are
-          already on the client's invoice. Last, so it is never the first
-          thing a thumb lands on. */}
-      {(stageVoid || onVoided) && manage && !bill.invoiced && (
-        <section>
-          <SectionLabel className="mb-2">Void</SectionLabel>
-          <p className={actionNote}>
-            {stageVoid
-              ? "Voids it in JobTread when you save, removes it from the tracking sheet and bins its PDF."
-              : "Voids it in JobTread, removes it from the tracking sheet and bins its PDF."}
-          </p>
-          {stageVoid ? (
-            // STAGED (one save rule): a tap marks the bill, a second tap unmarks it.
-            <Button
-              variant={voidStaged ? "secondary" : "danger"}
-              size="sm"
-              className={actionBtn}
-              onClick={stageVoid}
-            >
-              {voidStaged ? "Undo void" : "Void this bill"}
-            </Button>
-          ) : (
-            <Button
-              variant="danger"
-              size="sm"
-              className={actionBtn}
-              onClick={() => void voidBill()}
-              disabled={voiding}
-            >
-              {voiding ? "Voiding…" : "Void this bill"}
-            </Button>
-          )}
-          {voidStaged && (
-            <p className="mt-1.5 text-[11px] font-semibold text-warn">Voided when you save.</p>
-          )}
-          {voidMsg && <p className="mt-1.5 text-[11px] text-danger">{voidMsg}</p>}
-        </section>
+      {/* DELETE. Admin deletes; office and lead mark for deletion. Not
+          offered on an invoiced bill: its figures are already on the client's
+          invoice. Last, so it is never the first thing a thumb lands on. */}
+      {(stageVoid || onVoided) && !bill.invoiced && (
+        <BillDeleteSection
+          docId={bill.id}
+          label={bill.label}
+          role={role}
+          canDelete={role === "admin" && manage}
+          staged={voidStaged}
+          stageDelete={stageVoid}
+          onDeleted={onVoided}
+          noteClass={actionNote}
+          btnClass={actionBtn}
+        />
       )}
     </div>
   ) : null;
@@ -1797,7 +1755,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               )}
 
               {/* Flag and Buy back stay on the bill: they are what you do to it.
-            The needs-review note, Drive, client access and Void are in the
+            The needs-review note, Drive, client access and Delete are in the
             bill's actions (`billActions` below). */}
               {(review || buybackButton) && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line-soft pt-4">
@@ -1894,7 +1852,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             {/* The WHOLE bill is a different operation, not "tick every line".
               Moving every line one at a time would leave an empty bill behind on
               the client job; moving the BILL is the job reassignment — one
-              void+recreate on Shop, PDF and all, re-filed in Drive. So it is the
+              delete+recreate on Shop, PDF and all, re-filed in Drive. So it is the
               reassign path, and it runs in the background like any other move. */}
             {shopJobId && shopJobId !== jobId && (
               <button

@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
+  CLONE_SUFFIX,
   canReclone,
   checkAgainstStatements,
   hasLiveClone,
   invoiceKey,
+  isCloneExternalId,
   monthRange,
   planClones,
+  withDeletedOriginals,
+  type CloneDoc,
   type ClonePair,
   type StatementLine,
 } from "@/lib/billClone";
+import { deletedByExternalIds } from "@/lib/billDeletions";
 import { callAppsScript } from "@/lib/appsScript";
 import { journalBillWrite } from "@/lib/billJournal";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
@@ -24,6 +29,8 @@ import {
   setBillStatus,
 } from "@/lib/jobtread";
 import { readSunsetReconcile } from "@/lib/sunsetFindings";
+import { deleteBillKeepingHistory } from "@/lib/deleteBill";
+import { requireAdmin } from "@/lib/officeOnly";
 
 // BILL CLONES (/bill-clone): re-file one vendor's month of Expenses as Bills
 // (owner, 2026-11-16). Rules: src/lib/billClone.ts.
@@ -41,16 +48,22 @@ import { readSunsetReconcile } from "@/lib/sunsetFindings";
 //          void     approved      → the ORIGINAL is voided in JobTread (status
 //                                   denied, via appscript voidBill). Refused
 //                                   until the copy is in QuickBooks.
-//          reclone  a draft copy on   → the wrong copy is voided, and a new copy
-//                   another job         is made from the original, on its job
-//                                       with its coding. One row at a time.
+//          reclone  a draft copy on   → the wrong copy is DELETED (it never
+//                   another job         reached QuickBooks; a void would push
+//                                       it there), and a new copy is made from
+//                                       the original, on its job with its
+//                                       coding. One row at a time.
+//
+// void and reclone are ADMIN ONLY (owner, 2026-12-01: only admin deletes or
+// voids a bill).
 //
 // Clone refuses an original that already has a live "-B" copy anywhere in the
 // month, whatever the pairing says: a second copy would push twice.
 //
 // The void skips the QuickBooks lock (src/lib/qboLock.ts) on purpose: the owner
 // chose, 2026-11-16, to void these Expenses in JobTread and delete them in
-// QuickBooks by hand. Nothing here deletes a document.
+// QuickBooks by hand. An approved original never passes through "pending" on
+// its way to denied, so the void pushes nothing new.
 export const maxDuration = 120;
 
 const MAX_PER_CALL = 5;
@@ -62,6 +75,24 @@ const STAGE_FOR: Record<Exclude<Action, "reclone">, ClonePair["stage"]> = {
   approve: "bill",
   void: "approved",
 };
+
+/**
+ * The vendor's month of documents, with every original that step 4 DELETED put
+ * back from the app's deletion history, so its pair still reads "done".
+ */
+async function monthDocsOf(cfg: Cfg, vendorId: string, first: string, last: string): Promise<CloneDoc[]> {
+  const docs = await getVendorMonthDocs(cfg, vendorId, first, last);
+  const keys = docs
+    .filter((d) => isCloneExternalId(d.externalId) && d.status !== "denied")
+    .map((d) => d.externalId.trim().slice(0, -CLONE_SUFFIX.length));
+  if (keys.length === 0) return docs;
+  try {
+    const deleted = await deletedByExternalIds(keys);
+    return withDeletedOriginals(docs, deleted);
+  } catch {
+    return docs; // the history is a nicety here; JobTread's own list still stands
+  }
+}
 
 async function vendorOf(vendorId: string) {
   const vendors = await getVendors(getPaveConfig());
@@ -96,7 +127,7 @@ export async function GET(req: NextRequest) {
     const cfg = getPaveConfig();
     const [vendor, docs] = await Promise.all([
       vendorOf(vendorId),
-      getVendorMonthDocs(cfg, vendorId, range.first, range.last),
+      monthDocsOf(cfg, vendorId, range.first, range.last),
     ]);
     const plan = planClones(docs);
 
@@ -200,10 +231,14 @@ export async function POST(req: NextRequest) {
   if (docIds.length > (action === "reclone" || action === "void" ? 1 : MAX_PER_CALL)) {
     return NextResponse.json({ error: "Too many documents for one call." }, { status: 400 });
   }
+  if (action === "void" || action === "reclone") {
+    const denied = await requireAdmin();
+    if (denied) return denied;
+  }
   if (!writesEnabled()) return NextResponse.json({ previewed: true, wrote: false, results: [] });
 
   const cfg = getPaveConfig();
-  const monthDocs = await getVendorMonthDocs(cfg, vendorId, range.first, range.last);
+  const monthDocs = await monthDocsOf(cfg, vendorId, range.first, range.last);
   const plan = planClones(monthDocs);
   const pairOf = new Map(plan.pairs.map((p) => [p.original.id, p]));
   const route = "/api/bill-clone";
@@ -226,7 +261,8 @@ export async function POST(req: NextRequest) {
     try {
       if (action === "reclone") {
         const wrong = p.clone!;
-        await voidDoc(cfg, route, wrong.id);
+        const del = await deleteBillKeepingHistory({ cfg, docId: wrong.id, reason: "Bill Clones: copy on the wrong job, re-cloned", route });
+        if (!del.ok) throw new Error(del.error);
         await cloneJournalled(cfg, route, docId, p.original.jobId);
       } else if (action === "clone") {
         await cloneJournalled(cfg, route, docId, p.original.jobId);
@@ -262,7 +298,14 @@ export async function POST(req: NextRequest) {
       } else {
         const clone = p.clone!;
         if (!clone.qboId) throw new Error("the copy is not in QuickBooks yet — try again in a minute");
-        await voidDoc(cfg, route, docId);
+        if (p.original.status === "draft" && !p.original.qboId) {
+          // A draft original never reached QuickBooks. Voiding it would push it
+          // there as an Expense on the way through "pending", so delete it.
+          const del = await deleteBillKeepingHistory({ cfg, docId, reason: "Bill Clones: re-filed as a Bill", route });
+          if (!del.ok) throw new Error(del.error);
+        } else {
+          await voidDoc(cfg, route, docId);
+        }
       }
       results.push({ docId, ok: true });
     } catch (e) {

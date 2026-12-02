@@ -3,6 +3,7 @@ import { db, ensureDb } from "@/db";
 import { featureRequests } from "@/db/schema";
 import { callAppsScript } from "@/lib/appsScript";
 import { getPaveConfig, hasGrant } from "@/lib/config";
+import { countOpenMarks } from "@/lib/billDeletions";
 import { list as listFindings } from "@/lib/findings";
 import { refreshSources } from "@/lib/findingSources";
 import { monthLabel } from "@/lib/billingMonths";
@@ -45,6 +46,8 @@ type Source = {
   view: string;
   /** Office and admin only: a count of everyone's items is office work. */
   officeOnly?: boolean;
+  /** Admin only: work only an admin can do. */
+  adminOnly?: boolean;
   label: string;
   href: string;
   load: (email: string) => Promise<Omit<AttentionRow, "key" | "label" | "href">>;
@@ -152,6 +155,19 @@ const SOURCES: Source[] = [
     },
   },
   {
+    // Bills office and lead marked for deletion; only an admin deletes them
+    // (owner, 2026-12-01).
+    key: "bill-deletions",
+    view: "bill-deletions",
+    adminOnly: true,
+    label: "Bills to delete",
+    href: "/bill-deletions",
+    load: async () => {
+      const n = await countOpenMarks();
+      return { count: n, detail: `${plural(n, "bill")} marked for deletion` };
+    },
+  },
+  {
     key: "feedback",
     view: "requests",
     officeOnly: true,
@@ -177,7 +193,9 @@ export async function loadAttention(): Promise<AttentionRow[]> {
   const views = resolveAllowedViews(user.role, user.viewsAllow, user.viewsDeny, user.roleBase);
   const office = user.role === "admin" || user.role === "office";
   const email = user.email ?? "";
-  const mine = SOURCES.filter((s) => views.has(s.view) && (!s.officeOnly || office));
+  const mine = SOURCES.filter(
+    (s) => views.has(s.view) && (!s.officeOnly || office) && (!s.adminOnly || user.role === "admin"),
+  );
   const settled = await Promise.allSettled(mine.map((s) => withTimeout(s.load(email))));
   return mine.flatMap((s, i) => {
     const r = settled[i];

@@ -2334,6 +2334,39 @@ export const billSplits = sqliteTable("bill_splits", {
 });
 
 /**
+ * BILL DELETIONS (owner, 2026-12-01). Office and lead mark a bill for deletion;
+ * admin deletes it. One row per mark, or per admin delete with no mark. Before
+ * the delete, `snapshot` takes the whole bill (header, lines, file names) as
+ * JSON, so the bill stays in the app's history after JobTread no longer has it.
+ * Status: marked → deleted | cancelled. At most one open ("marked") row per
+ * bill (partial unique index). Rules: src/lib/billDeletionRules.ts; DB:
+ * src/lib/billDeletions.ts.
+ */
+export const billDeletions = sqliteTable("bill_deletions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  docId: text("doc_id").notNull(),
+  status: text("status").notNull().default("marked"),
+  reason: text("reason").notNull().default(""),
+  vendor: text("vendor").notNull().default(""),
+  jobId: text("job_id").notNull().default(""),
+  jobName: text("job_name").notNull().default(""),
+  number: text("number").notNull().default(""),
+  externalId: text("external_id").notNull().default(""),
+  issueDate: text("issue_date").notNull().default(""),
+  amount: real("amount").notNull().default(0),
+  billType: text("bill_type").notNull().default(""),
+  markedBy: text("marked_by").notNull().default(""),
+  markedAt: text("marked_at").notNull().default(""),
+  deletedBy: text("deleted_by").notNull().default(""),
+  deletedAt: text("deleted_at").notNull().default(""),
+  cancelledBy: text("cancelled_by").notNull().default(""),
+  cancelledAt: text("cancelled_at").notNull().default(""),
+  pdfUrl: text("pdf_url").notNull().default(""),
+  lastError: text("last_error").notNull().default(""),
+  snapshot: text("snapshot").notNull().default(""),
+});
+
+/**
  * LEAD RESEARCH — a property dossier for one lead, gathered by Claude Code on
  * Opus on the office Mac mini or the owner's MacBook (skill /lead-research,
  * scripts/lead-research/). It replaces the appscript ParcelEnrichment.js

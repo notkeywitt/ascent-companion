@@ -4,19 +4,22 @@ import { useCallback, useMemo, useState } from "react";
 
 /**
  * STAGED STRUCTURAL EDITS — the money-moving writes that used to fire on one
- * tap: delete a line, add a line, buy a line back to the Shop bill, void a
- * bill. Under the one save rule (OVERHAUL_PLAN Phase 6) an edit that changes
- * money stages behind Save Changes, so these now sit here until the host's
- * Save runs `run()`. Anything that changes no money (a date, a number, an
- * approval) still writes at once, with a toast.
+ * tap: delete a line, add a line, buy a line back to the Shop bill, delete a
+ * bill (an admin's; office and lead mark one for deletion instead). Under the
+ * one save rule (OVERHAUL_PLAN Phase 6) an edit that changes money stages
+ * behind Save Changes, so these now sit here until the host's Save runs
+ * `run()`. Anything that changes no money (a date, a number, an approval)
+ * still writes at once, with a toast.
  *
  * One hook for both hosts of the coding card — the board (saveCoding.ts) and
  * the draft queue (useBillEditor in DraftWorkbench.tsx). The card draws the
  * staged state off `view`. `run()` posts the same routes the taps used to:
- * /api/buyback, /api/delete-line, /api/add-line, /api/bill-void — in that
+ * /api/buyback, /api/delete-line, /api/add-line, /api/delete-bill — in that
  * order, after every line write, because the first three remove lines those
- * writes target and the void ends the bill. An op is dropped as soon as its
- * write lands, so a partly failed Save keeps exactly what failed.
+ * writes target and the delete ends the bill. ("voids" below is the staged
+ * delete: the name predates 2026-12-01, when a delete replaced the void.) An
+ * op is dropped as soon as its write lands, so a partly failed Save keeps
+ * exactly what failed.
  *
  * ponytail: not held in the durable coding draft (codingDraft.ts) — a reload
  * drops staged ops, which the staged count makes visible. Add them to the
@@ -197,10 +200,10 @@ export function useLineOps(): LineOps {
       }
     }
     for (const [docId, label] of voids) {
-      const err = await post("/api/bill-void", { docId });
-      if (err) failures.push(`Void ${label}: ${err}`);
+      const err = await post("/api/delete-bill", { docId });
+      if (err) failures.push(`Delete ${label}: ${err}`);
       else {
-        done.push(`voided ${label}`);
+        done.push(`deleted ${label}`);
         voided.push(docId);
         setVoids((prev) => {
           const next = new Map(prev);

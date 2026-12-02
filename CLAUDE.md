@@ -171,13 +171,22 @@ Do not read `HANDOFF.md` unless the owner asks.
 - **JobTread is the source of truth.** The appscript hourly loop mirrors it to
   the Sheet and Drive. Do not add a write path that races the mirror.
 
-## Never delete a bill. Void it.
+## Only admin deletes a bill, and only one not in QuickBooks
 
-A bill that must stop counting is **voided**: remove every applied payment,
-then set status `denied`. Every report and reconcile in both repos excludes
-`denied`, and the bill keeps its `externalId`, so the mirror does not re-create
-it. Route a void through appscript `_jtVoidDocument`. Never add
-`deleteDocument`, `deletePayment` or `deleteDocumentPayment` to a route.
+Owner, 2026-12-01. Voiding a draft walks it through `pending`, and JobTread
+pushes it to QuickBooks in that instant, so voided drafts landed in QuickBooks.
+
+- **Office and lead mark** a bill for deletion (`/api/bill-deletions`). **Admin
+  deletes** it (`/api/delete-bill`, Bills → Deletions). Both check the ROLE.
+- A delete saves the whole bill to `bill_deletions` first, then calls appscript
+  `deleteBill` (`_jtDeleteDocument`). All steps: `src/lib/deleteBill.ts`.
+- A bill in QuickBooks is never deleted here (the QuickBooks lock). The
+  bookkeeper deletes it in QuickBooks; JobTread then voids it.
+- A move to another job or vendor deletes the old draft (appscript
+  `_jtRetireDocument`). A submitted bill not in QuickBooks is still voided
+  (`/api/bill-void`, admin, refuses a draft).
+- Never add `deleteDocument`, `deletePayment` or `deleteDocumentPayment` to a
+  route. The one delete lives in appscript `_jtDeleteDocument`.
 
 Deleting one bill **line** is allowed (`/api/delete-line`). Any path that
 removes a line keeps the `getLineJournalSnapshot` record of it.

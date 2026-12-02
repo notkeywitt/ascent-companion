@@ -6,9 +6,10 @@ import { getPaveConfig } from "@/lib/config";
 import { qboLock } from "@/lib/qboLock";
 
 // "Change vendor" on a draft bill. JobTread can't change a bill's vendor, so
-// Apps Script (action "changeVendor") VOIDS the old bill (status denied, never
-// deleted) and recreates it under the new vendor on the same job, the same way
-// /api/reassign-job moves a bill to another job. Runs inline, so allow the long
+// Apps Script (action "changeVendor") DELETES the old draft (it never reached
+// QuickBooks; a void would push it there — owner, 2026-12-01) and recreates it
+// under the new vendor on the same job, the same way /api/reassign-job moves a
+// bill to another job. Runs inline, so allow the long
 // function timeout.
 //
 // POST /api/change-vendor { docId, accountId } →
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "docId and accountId are required." }, { status: 400 });
   }
 
-  // The void+recreate must not touch a bill already in QuickBooks.
+  // The delete+recreate must not touch a bill already in QuickBooks.
   const locked = await qboLock(getPaveConfig(), { docId });
   if (locked) return locked;
 
