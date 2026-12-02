@@ -1,5 +1,6 @@
 "use client";
 
+import { APPROVE_SEND, APPROVE_SEND_NOTE, approveSendConfirm, approveSendTitle } from "@/lib/approveCopy";
 import { useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { Dialog } from "@/components/Dialog";
@@ -79,7 +80,7 @@ export function ApproveAllBills({ ym }: { ym: string }) {
   return (
     <div className="text-center">
       <Button variant="secondary" className="min-h-11" onClick={open} disabled={busy}>
-        {busy && !drafts ? "Reading…" : "Approve All Bills"}
+        {busy && !drafts ? "Reading…" : `${APPROVE_SEND}: all bills`}
       </Button>
       {msg && (
         <Banner tone={msg.tone} className="mt-1.5 !py-2 text-xs">
@@ -90,15 +91,15 @@ export function ApproveAllBills({ ym }: { ym: string }) {
         <Dialog
           busy={busy}
           onClose={() => setDrafts(null)}
-          title={`Approve ${drafts.length} draft bill${drafts.length === 1 ? "" : "s"}?`}
-          description={`${label} · All Jobs. Bills move to Pending (approved for payment); Expenses move straight to Approved (paid).`}
+          title={approveSendTitle(drafts.length)}
+          description={`${label} · All Jobs. Bills move to Pending (approved for payment); Expenses move straight to Approved (paid). ${APPROVE_SEND_NOTE}`}
           footer={
             <div className="grid w-full grid-cols-2 gap-2">
               <Button variant="secondary" className="min-h-11 w-full" onClick={() => setDrafts(null)} disabled={busy}>
                 Cancel
               </Button>
               <Button className="min-h-11 w-full" onClick={approve} disabled={busy || drafts.length === 0}>
-                {busy ? "Approving…" : `Approve ${drafts.length} bill${drafts.length === 1 ? "" : "s"}`}
+                {busy ? "Approving…" : approveSendConfirm(drafts.length)}
               </Button>
             </div>
           }

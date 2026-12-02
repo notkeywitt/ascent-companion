@@ -82,13 +82,12 @@ export async function saveCoding(input: SaveCodingInput): Promise<void> {
     setSyncing(true);
     setSyncMsg(null);
 
-    // WHOLE-BILL PUSH, the same pattern the bill page uses. Every touched bill
-    // sends ALL of its lines, not just the edited ones: JobTread stores costs
-    // tax-inclusive, so editing one line shifts the bill's shared gross-up
-    // factor and the untouched lines would otherwise appear to drift. On a
-    // tax-free bill this is idempotent, and /api/code drops lines with nothing
-    // to write. One POST per bill keeps that route's per-docId "saved" marker
-    // correct without changing it.
+    // CHANGED LINES ONLY (QBO_MONEY_AUDIT 2.6), the same as the bill page: a
+    // touched bill sends the lines that differ from JobTread, so re-coding one
+    // line on a bill in QuickBooks no longer rewrites every coded line on it.
+    // A draft still carrying the legacy tax field sends every line (see
+    // `lineChanges` in billLineMath). One POST per bill keeps that route's
+    // per-docId "saved" marker correct without changing it.
     const touched = new Set<string>();
     for (const lineId of staged.keys()) {
       const l = data.lines.find((x) => x.id === lineId);
@@ -105,7 +104,8 @@ export async function saveCoding(input: SaveCodingInput): Promise<void> {
       const bill = data.bills.find((b) => b.id === docId);
       if (!bill) continue;
       const docLines = linesByDoc.get(docId) ?? [];
-      const { wholeBillChanges } = billLineMath({
+      // Only the lines that changed (lineChanges, QBO_MONEY_AUDIT 2.6).
+      const { lineChanges } = billLineMath({
         lines: docLines,
         storedTax: billTax(bill),
         legacyTaxField: bill.nonRecoverableTax,
@@ -114,8 +114,10 @@ export async function saveCoding(input: SaveCodingInput): Promise<void> {
         picked: pickedAll,
         budget: data.budget,
       });
+      // A bill whose staged edits net to nothing has no line to send.
+      if (!lineChanges.length) continue;
       byDoc.set(docId, {
-        changes: wholeBillChanges,
+        changes: lineChanges,
         codingLog: recodeLog(docLines, pickedAll, data.budget),
       });
     }

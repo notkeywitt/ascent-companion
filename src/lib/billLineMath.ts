@@ -201,6 +201,15 @@ export interface BillMath {
    * line with nothing to write.
    */
   wholeBillChanges: LineChange[];
+  /**
+   * What a save SENDS (QBO_MONEY_AUDIT 2.6, 2026-12-02): only the lines that
+   * differ from JobTread. Re-coding one line on a bill already in QuickBooks
+   * used to rewrite every coded line on it. The one exception is a DRAFT still
+   * carrying the legacy tax field: its stored costs are tax-inclusive, so every
+   * line is rewritten at face value while the field is cleared (the whole-bill
+   * payload, as before).
+   */
+  lineChanges: LineChange[];
 }
 
 export function billLineMath({
@@ -242,6 +251,7 @@ export function billLineMath({
   const reTax = 1;
 
   let pendingCount = 0;
+  const changedIds = new Set<string>();
   const wholeBillChanges = targets.map(({ line, qty, preTaxUnit, curPreTaxUnit }) => {
     const change: LineChange = { costItemId: line.id };
     const effCode = picked[line.id] ?? line.jobCostItemId ?? "";
@@ -266,9 +276,14 @@ export function billLineMath({
       const unitChanged = Math.abs(preTaxUnit - curPreTaxUnit) > 0.005;
       if (qtyChanged || unitChanged) changed = true;
     }
-    if (changed) pendingCount++;
+    if (changed) {
+      pendingCount++;
+      changedIds.add(line.id);
+    }
     return change;
   });
+  const lineChanges =
+    isDraft && legacyTaxField > 0 ? wholeBillChanges : wholeBillChanges.filter((c) => changedIds.has(c.costItemId));
 
   return {
     isDraft,
@@ -280,5 +295,6 @@ export function billLineMath({
     pendingCount,
     dirty: pendingCount > 0,
     wholeBillChanges,
+    lineChanges,
   };
 }

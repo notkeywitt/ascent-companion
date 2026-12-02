@@ -254,3 +254,67 @@ export function checkAgainstStatements(
   }
   return { byCloneId, unmatched: lines.filter((l) => !usedLines.has(l)) };
 }
+
+// ── QBO_MONEY_AUDIT 2.10 (2026-12-02) ────────────────────────────────────────
+
+/**
+ * May step 4 remove this pair's original? "" when it may, else the reason.
+ * Pure.
+ *
+ * - The copy must be in QuickBooks, and must MATCH the original (amount, job,
+ *   issue date). The pairing trusts the "-B" suffix, so a real vendor invoice
+ *   number ending in -B could pair with the wrong "original"; a match is the
+ *   proof it is the same bill.
+ * - A DRAFT original with a QuickBooks id goes to review, never removed here:
+ *   it cannot be deleted (it is in QuickBooks) and voiding a draft walks it
+ *   through "pending", which sends it to QuickBooks again.
+ */
+export function removeOriginalRefusal(p: ClonePair): string {
+  if (!p.clone) return "there is no copy";
+  if (!p.clone.qboId) return "the copy is not in QuickBooks yet — try again in a minute";
+  if (p.differences.length) return `the copy does not match the original (${p.differences.join(", ")}) — check both by hand`;
+  if (p.original.status === "draft" && p.original.qboId) {
+    return `the original is a draft but already in QuickBooks (${p.original.qboId}) — send it to the bookkeeper; it was not removed`;
+  }
+  return "";
+}
+
+/** One original the bookkeeper still has to delete in QuickBooks. */
+export interface QboDeleteRow {
+  docId: string;
+  number: string;
+  issueDate: string;
+  amount: number;
+  jobName: string;
+  /** The original's QuickBooks id — what to delete. */
+  qboId: string;
+  /** The live copy's QuickBooks id — what stays. */
+  copyQboId: string;
+}
+
+/**
+ * The originals voided in JobTread that QuickBooks still holds: each pair whose
+ * original is voided with a QuickBooks id, beside a live copy. Voiding in
+ * JobTread does not remove the QuickBooks copy (1.1, 1.5), so until the
+ * bookkeeper deletes these, QuickBooks counts the cost twice. A deleted
+ * original never reached QuickBooks and is not listed. Pure.
+ */
+export function qboDeleteList(pairs: ClonePair[]): QboDeleteRow[] {
+  return pairs
+    .filter((p) => p.original.status === "denied" && p.original.qboId && p.clone && p.clone.status !== "denied")
+    .map((p) => ({
+      docId: p.original.id,
+      number: p.original.externalId || p.original.number,
+      issueDate: p.original.issueDate,
+      amount: p.original.cost,
+      jobName: p.original.jobName,
+      qboId: p.original.qboId,
+      copyQboId: p.clone!.qboId,
+    }));
+}
+
+/** The list as text to paste into an email or a sheet: a header row, then one row per original, tab-separated. Pure. */
+export function qboDeleteText(rows: QboDeleteRow[]): string {
+  const head = ["QuickBooks id to delete", "Invoice #", "Date", "Amount", "Job", "Keep (copy's QuickBooks id)"].join("\t");
+  return [head, ...rows.map((r) => [r.qboId, r.number, r.issueDate, r.amount.toFixed(2), r.jobName, r.copyQboId].join("\t"))].join("\n");
+}

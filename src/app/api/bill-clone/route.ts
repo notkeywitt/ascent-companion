@@ -9,6 +9,7 @@ import {
   isCloneExternalId,
   monthRange,
   planClones,
+  removeOriginalRefusal,
   withDeletedOriginals,
   type CloneDoc,
   type ClonePair,
@@ -298,9 +299,11 @@ export async function POST(req: NextRequest) {
           qboEffect: true,
         });
       } else {
-        const clone = p.clone!;
-        if (!clone.qboId) throw new Error("the copy is not in QuickBooks yet — try again in a minute");
-        if (p.original.status === "draft" && !p.original.qboId) {
+        // The copy must be in QuickBooks and match the original; a draft
+        // original already in QuickBooks goes to review (QBO_MONEY_AUDIT 2.10).
+        const refusal = removeOriginalRefusal(p);
+        if (refusal) throw new Error(refusal);
+        if (p.original.status === "draft") {
           // A draft original never reached QuickBooks. Voiding it would push it
           // there as an Expense on the way through "pending", so delete it.
           const del = await deleteBillKeepingHistory({ cfg, docId, reason: "Bill Clones: re-filed as a Bill", route });

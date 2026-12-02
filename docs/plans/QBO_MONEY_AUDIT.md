@@ -74,6 +74,17 @@ merged to `main` (`c5fe53a`), the app queued with the same `ready/` branch.
 | 2.13 | Bill tax, the void's payments and the post-create line ids read every page. The deletion copy keeps every line and file and says when it is incomplete. | companion `457b698`, appscript `fce0097` |
 | 2.15 | The three 2099 probes create with "don't push" and clean up by delete. The round-2 mechanics probe is retired behind a switch and refuses anything but an open draft. The record-tax probe is a dry run by default and refuses a bill in QuickBooks or past draft. | appscript `5691df8`, companion `a4e5f54` |
 
+Batch 3, first half, is on the same branch, 2026-12-02. Same checks; nothing
+written live. Not yet shipped. The second half (which bank-feed vendors default
+to "don't push", the Sunset statement bills, and re-arming the QuickBooks lock
+on re-codes) waits on the bookkeeper.
+
+| Finding | What changed | Commit |
+|---|---|---|
+| 1.2 (wording only) | Every bill Approve button reads "Approve & send to QuickBooks" (Tracking Sheets, a bill's card, Sunset Statements, Bills, LSWDD, All Jobs), and its confirm says QuickBooks keeps its copy even if the bill is voided later. One wording: `src/lib/approveCopy.ts`. | companion `8db0376` |
+| 2.6 (narrow write) | A save sends only the lines that changed. Re-coding one line on a bill in QuickBooks no longer rewrites every coded line. A draft still carrying the legacy tax field still sends every line. | companion `eefb35a` |
+| 2.10 | Step 4 removes an original only when its copy is in QuickBooks and matches it (amount, job, date); a draft original already in QuickBooks goes to the bookkeeper. The page lists every voided original QuickBooks still holds, with both QuickBooks ids, and copies the list. | companion `39295f6` |
+
 ## What JobTread can and cannot tell us
 
 - When JobTread sends a document to QuickBooks it fills in `qboId` and writes
@@ -150,6 +161,8 @@ merged to `main` (`c5fe53a`), the app queued with the same `ready/` branch.
   by default for vendors the bank feed already brings in (decide the list with
   the bookkeeper). Retire "Create Bills" for Sunset statements, or create those
   bills with "don't push" on. **Stop and ask** (JobTread write path).
+- **Label done 2026-12-02** (companion `8db0376`). The bank-feed vendor list and
+  the Sunset statement bills wait on the bookkeeper.
 
 ### 1.3 The void walk sent 47 bills to QuickBooks — $63,993.45
 
@@ -422,6 +435,8 @@ merged to `main` (`c5fe53a`), the app queued with the same `ready/` branch.
 - **Fix:** send only the lines that changed. Run the one QuickBooks check; if
   QuickBooks changes, re-arm the lock for bills with a QuickBooks id. **Stop and
   ask** (lock policy).
+- **Changed lines only: done 2026-12-02** (companion `eefb35a`). Re-arming the
+  lock waits on the bookkeeper's check (Part 4, item 7).
 
 ### 2.7 Moves and vendor changes delete first and recreate from the sheet
 
@@ -519,6 +534,9 @@ merged to `main` (`c5fe53a`), the app queued with the same `ready/` branch.
 - **Fix:** send a draft with a QuickBooks id to review. Refuse the void unless
   the copy matches the original. Add a "delete these in QuickBooks" list with
   QuickBooks ids. **Stop and ask**.
+- **Done 2026-12-02** (companion `39295f6`). The app cannot see a QuickBooks
+  delete, so the list keeps every row for that month; the bookkeeper ticks them
+  off in QuickBooks.
 
 ### 2.11 Writes the preview's "writes off" switch does not stop
 

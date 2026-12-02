@@ -1,5 +1,6 @@
 "use client";
 
+import { APPROVE_SEND_NOTE, approveSendConfirm, approveSendLabel, approveSendTitle } from "@/lib/approveCopy";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { setUrlParam } from "@/lib/urlParam";
@@ -2057,7 +2058,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             title={dirty ? "Save staged coding changes to JobTread first" : undefined}
             className="min-h-11"
           >
-            Approve Draft Bills{draftBills.length > 0 ? ` (${draftBills.length})` : ""}
+            {approveSendLabel(draftBills.length)}
           </Button>
         ))}
       </div>
@@ -2808,12 +2809,12 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       <Dialog
         busy={approving}
         onClose={() => setApproveOpen(false)}
-        title={`Approve ${draftBills.length} draft bill${draftBills.length === 1 ? "" : "s"}?`}
+        title={approveSendTitle(draftBills.length)}
         description={
           <>
             {billingMonths().find((o) => o.value === ym)?.label ?? ym}
             {jobTitle ? ` · ${jobTitle}` : ""}. Bills move to Pending (approved for payment);
-            Expenses move straight to Approved (paid).
+            Expenses move straight to Approved (paid). {APPROVE_SEND_NOTE}
           </>
         }
         footer={
@@ -2836,7 +2837,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             >
               {approving
                 ? "Approving…"
-                : `Approve ${draftBills.length} bill${draftBills.length === 1 ? "" : "s"}`}
+                : approveSendConfirm(draftBills.length)}
             </Button>
           </div>
         }

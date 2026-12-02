@@ -1,5 +1,6 @@
 "use client";
 
+import { APPROVE_SEND, APPROVE_SEND_NOTE, approveSendConfirm, approveSendTitle } from "@/lib/approveCopy";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BillView, prefetchBill } from "@/app/bill/[docId]/BillView";
@@ -551,7 +552,7 @@ export function BillsBrowser() {
                 }}
                 disabled={targets.length === 0 || approving || marking}
               >
-                {picked.size ? "Approve selected" : "Approve Draft Bills"}
+                {picked.size ? `${APPROVE_SEND}: selected` : APPROVE_SEND}
                 {targets.length > 0 ? ` (${targets.length})` : ""}
               </Button>
             )}
@@ -646,8 +647,8 @@ export function BillsBrowser() {
         <Dialog
           busy={approving}
           onClose={() => setApproveOpen(false)}
-          title={`Approve ${targets.length} draft bill${targets.length === 1 ? "" : "s"}?`}
-          description="Bills move to Pending (approved for payment); Expenses move straight to Approved (paid)."
+          title={approveSendTitle(targets.length)}
+          description={`Bills move to Pending (approved for payment); Expenses move straight to Approved (paid). ${APPROVE_SEND_NOTE}`}
           footer={
             <div className="grid w-full grid-cols-2 gap-2">
               <Button
@@ -665,7 +666,7 @@ export function BillsBrowser() {
               >
                 {approving
                   ? "Approving…"
-                  : `Approve ${targets.length} bill${targets.length === 1 ? "" : "s"}`}
+                  : approveSendConfirm(targets.length)}
               </Button>
             </div>
           }

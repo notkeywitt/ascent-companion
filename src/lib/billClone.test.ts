@@ -4,6 +4,11 @@ import {
   canReclone,
   checkAgainstStatements,
   cloneExternalId,
+  compareClone,
+  pairStage,
+  qboDeleteList,
+  qboDeleteText,
+  removeOriginalRefusal,
   hasLiveClone,
   monthRange,
   planClones,
@@ -127,5 +132,59 @@ describe("bill clones", () => {
     const stale = { docId: "oX", jobId: "j1", jobName: "Shop", number: "1", externalId: "722310", issueDate: "2026-11-02", amount: 9.99 };
     expect(withDeletedOriginals([original, clone], [stale])).toHaveLength(2);
     expect(withDeletedOriginals([original], [{ ...stale, externalId: "999999" }])).toHaveLength(1);
+  });
+});
+
+describe("Bill Clones gaps (QBO_MONEY_AUDIT 2.10)", () => {
+  const doc = (over: Partial<CloneDoc>): CloneDoc => ({
+    id: "O",
+    jobId: "J",
+    jobName: "Bunkhouse",
+    number: "1",
+    externalId: "717908",
+    issueDate: "2026-10-31",
+    cost: 139.92,
+    name: "Expense",
+    status: "approved",
+    qboDocumentType: "purchase",
+    qboId: "purchase:46892",
+    ...over,
+  });
+  const pair = (original: CloneDoc, clone: CloneDoc | null) => ({
+    original,
+    clone,
+    stage: pairStage(original, clone),
+    differences: clone ? compareClone(original, clone) : [],
+  });
+  const copy = doc({ id: "C", externalId: "717908-B", name: "Bill", qboDocumentType: "bill", status: "pending", qboId: "48001" });
+
+  it("removes a matching original once the copy is in QuickBooks", () => {
+    expect(removeOriginalRefusal(pair(doc({}), copy))).toBe("");
+    expect(removeOriginalRefusal(pair(doc({ status: "draft", qboId: "" }), copy))).toBe("");
+  });
+  it("never removes a draft original already in QuickBooks — review instead", () => {
+    expect(removeOriginalRefusal(pair(doc({ status: "draft", qboId: "purchase:1" }), copy))).toMatch(/bookkeeper/);
+  });
+  it("refuses when the copy does not match (a real invoice number ending in -B)", () => {
+    expect(removeOriginalRefusal(pair(doc({ cost: 500 }), copy))).toMatch(/does not match .*amount/);
+    expect(removeOriginalRefusal(pair(doc({ jobId: "OTHER" }), copy))).toMatch(/job/);
+  });
+  it("waits for the copy to reach QuickBooks", () => {
+    expect(removeOriginalRefusal(pair(doc({}), { ...copy, qboId: "" }))).toMatch(/not in QuickBooks yet/);
+    expect(removeOriginalRefusal(pair(doc({}), null))).toMatch(/no copy/);
+  });
+
+  it("lists every voided original QuickBooks still holds, with what to keep", () => {
+    const rows = qboDeleteList([
+      pair(doc({ status: "denied" }), copy),
+      pair(doc({ id: "O2", status: "denied", qboId: "" }), { ...copy, id: "C2" }), // deleted draft: never in QuickBooks
+      pair(doc({ id: "O3" }), { ...copy, id: "C3" }), // not voided yet
+    ]);
+    expect(rows).toEqual([
+      { docId: "O", number: "717908", issueDate: "2026-10-31", amount: 139.92, jobName: "Bunkhouse", qboId: "purchase:46892", copyQboId: "48001" },
+    ]);
+    const text = qboDeleteText(rows);
+    expect(text.split("\n")).toHaveLength(2);
+    expect(text).toContain("purchase:46892\t717908\t2026-10-31\t139.92\tBunkhouse\t48001");
   });
 });
