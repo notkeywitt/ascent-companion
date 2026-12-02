@@ -1,5 +1,35 @@
 [
  {
+  "sha": "008ad931",
+  "date": "2026-12-02T13:34:17Z",
+  "title": "correct how the delete-in-quickbooks list behaves in the audit",
+  "plain": "No visible change; corrects a note in the QuickBooks money audit."
+ },
+ {
+  "sha": "33ac639f",
+  "date": "2026-12-02T13:34:08Z",
+  "title": "mark quickbooks audit batch 3 first half done",
+  "plain": "The QuickBooks money audit now shows the Batch 3 fixes that are done and the ones waiting on the bookkeeper."
+ },
+ {
+  "sha": "39295f6a",
+  "date": "2026-12-02T13:33:51Z",
+  "title": "bill clones checks the copy before removing an original and lists what to delete in quickbooks",
+  "plain": "Bill Clones now removes an old Expense only when its copy matches it, sends a draft already in QuickBooks to the bookkeeper instead of voiding it, and shows a copyable \"Delete these in QuickBooks\" list with each QuickBooks id."
+ },
+ {
+  "sha": "eefb35a4",
+  "date": "2026-12-02T13:31:47Z",
+  "title": "a save sends only the bill lines that changed",
+  "plain": "Saving coding now sends only the lines you changed, so re-coding one line on a bill already in QuickBooks no longer rewrites every coded line on it."
+ },
+ {
+  "sha": "8db0376d",
+  "date": "2026-12-02T13:29:51Z",
+  "title": "every bill approve button says it sends to quickbooks",
+  "plain": "Approve buttons on Tracking Sheets, Sunset Statements, Bills, LSWDD and All Jobs now read \"Approve & send to QuickBooks\", and the confirm box says QuickBooks keeps its copy even if the bill is voided later."
+ },
+ {
   "sha": "7f10419b",
   "date": "2026-12-02T13:27:44Z",
   "title": "record the owner's delete-first decision for moves in the quickbooks audit",
