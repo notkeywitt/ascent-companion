@@ -8,7 +8,7 @@ import { orgMonthWindow } from "./timeEntries";
 import { _getJobBudgetUncached, type BudgetItem, getJobBudget, getSalesTaxByDoc, getWarrantyByDoc } from "./codingQueue";
 import { createLine, deleteLine } from "./homeJobBoard";
 import type { CsiAmount, InvoicePreviewMeta, UninvoicedBillLine, UninvoicedBills } from "./invoiceStaging";
-import { BUYBACK_CSI, type BuybackLineArgs, createVendorBill, findShopBuybackBill, getJobHeaderInfo, isExpenseDoc, resolveShopBuybackLeaf, resolveShopJobId } from "./billIngestion";
+import { BUYBACK_CSI, type BuybackLineArgs, createVendorBill, findShopBuybackBills, getJobHeaderInfo, isExpenseDoc, pickBuybackTarget, resolveShopBuybackLeaf, resolveShopJobId } from "./billIngestion";
 import { OFFICE_JOB_ID } from "./tasks";
 // ---------------------------------------------------------------------------
 // SUNSET STATEMENT BILLS — one draft Bill per monthly statement, on the Office
@@ -242,7 +242,10 @@ export function buybackExternalIdFor(sourceExternalId: string | null | undefined
  * Tax stays behind on the source bill's nonRecoverableTax (untouched, same as
  * deleteLine); the shop bill itself is created tax-free.
  *
- * Draft-only per caller (JT locks a bill's amounts once it leaves draft).
+ * Draft-only per caller (JT locks a bill's amounts once it leaves draft). The
+ * Shop TARGET is locked too: only a draft with no QuickBooks id takes the line
+ * (`pickBuybackTarget`), so a buyback never changes an approved Shop bill in
+ * QuickBooks or lands on a voided one.
  */
 export async function buybackLine(
   cfg: PaveConfig,
@@ -268,15 +271,20 @@ export async function buybackLine(
 
   const buybackExternalId = buybackExternalIdFor(src.externalId, args.sourceDocId);
   const legacyExternalId = legacyBuybackExternalId(args.sourceDocId);
-  const [shopDocIdFound, buybackLeafId] = await Promise.all([
+  // The target lock (QBO_MONEY_AUDIT 2.12): a line lands only on a DRAFT Shop
+  // bill with no QuickBooks id. An approved, voided or synced one refuses the
+  // whole buyback before anything is written.
+  const pick = async (ext: string) => pickBuybackTarget(await findShopBuybackBills(cfg, shopJobId, ext), ext);
+  const [target, buybackLeafId] = await Promise.all([
     // A Shop bill made before the "<invoice #>-BB" form still carries
     // "BUYBACK-<doc id>": find it too, so a second click adds to it.
-    findShopBuybackBill(cfg, shopJobId, buybackExternalId).then(
-      (hit) => hit ?? (buybackExternalId === legacyExternalId ? null : findShopBuybackBill(cfg, shopJobId, legacyExternalId)),
+    pick(buybackExternalId).then(
+      (hit) => hit ?? (buybackExternalId === legacyExternalId ? null : pick(legacyExternalId)),
     ),
     resolveShopBuybackLeaf(cfg, shopJobId),
   ]);
-  let shopDocId = shopDocIdFound;
+  if (target && "refuse" in target) throw new Error(target.refuse);
+  let shopDocId = target ? target.id : null;
   let created = false;
   if (!shopDocId) {
     // Ascent - Shop has a name but no street address; jobLocationName alone

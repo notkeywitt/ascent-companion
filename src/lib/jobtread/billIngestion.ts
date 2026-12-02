@@ -758,43 +758,65 @@ export interface BuybackLineArgs {
  * route's function timeout: JobTread had already created the Shop bill by
  * the time the function got killed, but never reached the line move (bug
  * found 2026-08-05 — a Shop bill named "Buyback — …Sunset…" with 0 lines).
- * Paging the Shop job's documents instead is bounded by how many buyback
- * bills THIS job has ever accumulated, not by any one vendor's volume.
+ *
+ * Every Shop bill with this externalId, with what decides whether a line may
+ * be added to it (status, QuickBooks id). The externalId is filtered by
+ * JobTread, so this reads only the matches. `pickBuybackTarget` chooses.
  */
-export async function findShopBuybackBill(
+export async function findShopBuybackBills(
   cfg: PaveConfig,
   shopJobId: string,
   externalId: string,
-): Promise<string | null> {
-  let hit: string | null = null;
-  await pageEach<any>(
-    cfg,
-    {
-      label: "job.documents (Shop buyback lookup)",
-      maxPages: 200,
-      query: (args) => ({
-        job: {
-          $: { id: shopJobId },
-          documents: {
-            $: { where: { and: [["type", "vendorBill"]] }, ...args },
-            nextPage: {},
-            nodes: { id: {}, externalId: {} },
-          },
+): Promise<BuybackCandidate[]> {
+  const rows = await pageAll<{ id: string; status?: string | null; qboId?: string | number | null }>(cfg, {
+    label: "job.documents (Shop buyback lookup)",
+    query: (args) => ({
+      job: {
+        $: { id: shopJobId },
+        documents: {
+          $: { where: { and: [["type", "vendorBill"], ["externalId", externalId]] }, ...args },
+          nextPage: {},
+          nodes: { id: {}, status: {}, qboId: {} },
         },
-      }),
-      pick: (r) => r?.job?.documents,
-    },
-    (rows) => {
-      for (const n of rows) {
-        if (String(n.externalId ?? "").trim() === externalId) {
-          hit = n.id;
-          return "stop";
-        }
-      }
-      if (rows.length === 0) return "stop";
-    },
-  );
-  return hit;
+      },
+    }),
+    pick: (r) => r?.job?.documents,
+  });
+  return rows.map((n) => ({ id: n.id, status: String(n.status ?? ""), qboId: n.qboId ? String(n.qboId) : "" }));
+}
+
+export interface BuybackCandidate {
+  id: string;
+  status: string;
+  qboId: string;
+}
+
+/**
+ * Which Shop bill may take a buyback line (QBO_MONEY_AUDIT 2.12). Pure.
+ *
+ * - No match: `null`, so the caller creates a new draft Shop bill.
+ * - A draft with no QuickBooks id: add the line to it.
+ * - Otherwise refuse. Adding a line to an approved Shop bill changes a bill
+ *   that is in QuickBooks; adding one to a voided bill makes the cost vanish.
+ */
+export function pickBuybackTarget(
+  matches: BuybackCandidate[],
+  externalId: string,
+): { id: string } | { refuse: string } | null {
+  if (!matches.length) return null;
+  const open = matches.find((m) => m.status === "draft" && !m.qboId);
+  if (open) return { id: open.id };
+  const m = matches[0];
+  const state = m.qboId
+    ? `already in QuickBooks (${m.qboId})`
+    : m.status === "denied"
+      ? "voided"
+      : `already ${m.status === "pending" ? "approved for payment" : m.status || "past draft"}`;
+  return {
+    refuse:
+      `The Shop buyback bill for this invoice (${externalId}, ${m.id}) is ${state}, so the line was not moved. ` +
+      `A line added there would change a finished bill or vanish. Ask the office how to handle this buyback.`,
+  };
 }
 
 /** Every buyback line codes to this CSI on the Shop job — the org cost code
