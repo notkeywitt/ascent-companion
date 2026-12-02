@@ -419,6 +419,12 @@ export interface BillRef {
    * Optional: absent on evidence built before 2026-10-19.
    */
   externalId?: string;
+  /** The JobTread document name ("Bill", "Expense", "Historical Job Costs").
+   *  With `accountId`, tells a historical-cost or opening-balance document
+   *  (`isHistoricalCostDoc`). Optional: absent before 2026-12-02. */
+  docName?: string;
+  /** The vendor's JobTread account id. Optional: absent before 2026-12-02. */
+  accountId?: string;
 }
 
 /**

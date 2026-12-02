@@ -254,7 +254,10 @@ async function loadMonthBills(
               // QuickBooks is the general ledger, and this flag decides whether
               // the cost ever reaches it. Read here so the qbo-push check has it.
               qboIsIgnored: {},
-              account: { name: {} },
+              // The document name and vendor id tell a historical-cost or
+              // opening-balance document (kept out of QuickBooks on purpose).
+              name: {},
+              account: { id: {}, name: {} },
               // A count, not the lines themselves: the backup pairing needs only
               // how MANY lines there are, to size its rounding tolerance. Probed
               // 2026-09-03 — the aggregate rides along at size 25 beside
@@ -297,6 +300,8 @@ async function loadMonthBills(
           // not be read must not be reported as one that WILL push.
           qboIsIgnored: typeof b.qboIsIgnored === "boolean" ? b.qboIsIgnored : null,
           externalId: String(b.externalId ?? "").trim(),
+          docName: String(b.name ?? "").trim(),
+          accountId: String(b.account?.id ?? "").trim(),
         });
       }
     },

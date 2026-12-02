@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   expenseAccountFor,
   getBillJournalSnapshot,
+  getQboPushTarget,
   getVendorDetail,
   qboDocumentTypeFor,
   setBillFields,
@@ -11,6 +12,8 @@ import { setVendorBillType } from "@/lib/clientDirectory";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { diffFields, openJournal } from "@/lib/financialJournal";
 import { qboLock } from "@/lib/qboLock";
+import { sessionRole } from "@/lib/officeOnly";
+import { qboPushOnVerdict, turnsPushOn } from "@/lib/qboPushGuard";
 
 // Set a bill's header flags: its type (Bill | Expense) and/or qboIsIgnored
 // (Push-to-QB = !qboIsIgnored). Gated by the writes flag.
@@ -19,11 +22,22 @@ import { qboLock } from "@/lib/qboLock";
 // ("Push as Bill" / "Push as Expense"); see BillType in lib/jobtread. Either key
 // sets both. Assigning a type also makes it the vendor's default ("Bill Type"),
 // so the next bill from them files the same way.
+//
+// Turning Push to QuickBooks ON (`qboIsIgnored: false`) on a document that has
+// left draft sends it to QuickBooks at once. Only an admin may, and only with
+// `confirmQboPushAmount` — the amount the confirm dialog showed — matching the
+// document today. See src/lib/qboPushGuard.ts.
 export async function POST(req: NextRequest) {
   if (!hasGrant()) {
     return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
   }
-  let body: { docId?: string; name?: string; qboIsIgnored?: boolean; qboDocumentType?: string };
+  let body: {
+    docId?: string;
+    name?: string;
+    qboIsIgnored?: boolean;
+    qboDocumentType?: string;
+    confirmQboPushAmount?: number;
+  };
   try {
     body = await req.json();
   } catch {
@@ -61,6 +75,23 @@ export async function POST(req: NextRequest) {
   // Frozen once it is in QuickBooks — see src/lib/qboLock.ts.
   const locked = await qboLock(cfg, { docId });
   if (locked) return locked;
+  // Push to QuickBooks ON for a finished document: admin + confirmed amount.
+  const pushOn = turnsPushOn(fields);
+  if (pushOn) {
+    const verdict = qboPushOnVerdict({
+      fields,
+      target: await getQboPushTarget(cfg, docId),
+      role: await sessionRole(),
+      confirmedAmount:
+        typeof body.confirmQboPushAmount === "number" ? body.confirmQboPushAmount : undefined,
+    });
+    if (!verdict.ok) {
+      return NextResponse.json(
+        { error: verdict.error, needsQboPushConfirm: verdict.needsConfirm ?? null },
+        { status: verdict.status },
+      );
+    }
+  }
   const j = await openJournal("/api/bill-fields");
   const prior = await getBillJournalSnapshot(cfg, docId);
   // Already pushing that way: leave "Push as" alone, so re-saving the name
@@ -73,11 +104,17 @@ export async function POST(req: NextRequest) {
     docId,
     jobId: prior?.jobId ?? "",
     beforeSource: (prior ? "read" : "none") as "read" | "none",
+    // An admin-confirmed push of a finished document records the amount the
+    // admin saw, so the journal shows who sent what to QuickBooks.
+    ...(pushOn && typeof body.confirmQboPushAmount === "number"
+      ? { meta: { qboPushConfirmedByAdmin: true, confirmedAmount: body.confirmQboPushAmount } }
+      : {}),
   };
   try {
     // Sunset pays from Banner Bank, everyone else from the card.
     const { saved, accountId } = await setBillFields(cfg, docId, fields, {
       expenseAccountId: expenseAccountFor({ id: prior?.accountId, name: prior?.accountName }),
+      pushOnChecked: pushOn,
     });
     await j.record(diffFields(prior ?? undefined, { ...saved }, base));
     // The vendor's default follows the last assignment. A failure here leaves the

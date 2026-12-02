@@ -5,6 +5,7 @@ import { isSalesTaxLine, SALES_TAX_LINE_NAME, SALES_TAX_CSI } from "@/lib/salesT
 import { WARRANTY_CSI } from "@/lib/warranty";
 import { _jobCostKey, cachedRef, JOB_COST_TTL_MS, pageAll, pageEach, pave, type PaveConfig, PaveTooManyPagesError } from "./core";
 import { CF_COST_CODES, QBO_EXPENSE_ACCOUNT_ID } from "./billIngestion";
+import type { QboPushTarget } from "@/lib/qboPushGuard";
 // TODO(per-cost-code): same idea grouped by costCode.number on the cost items of
 // each doc type, to show unbilled per code. Confirm the costItems group shape.
 
@@ -380,6 +381,68 @@ export async function getBillJournalSnapshot(
 }
 
 /**
+ * What the "turn Push to QuickBooks on" guard reads (src/lib/qboPushGuard.ts):
+ * the status, the flag, the QuickBooks id, and enough to name the document and
+ * its amount in the admin's confirm dialog. Null when it cannot be read — the
+ * guard then leaves the push off.
+ */
+interface PushTargetRow {
+  id?: string;
+  type?: string | null;
+  status?: string | null;
+  name?: string | null;
+  cost?: number | null;
+  price?: number | null;
+  externalId?: string | null;
+  number?: string | number | null;
+  qboIsIgnored?: boolean | null;
+  qboId?: string | number | null;
+  account?: { id?: string | null; name?: string | null } | null;
+  job?: { name?: string | null } | null;
+}
+
+export async function getQboPushTarget(cfg: PaveConfig, docId: string): Promise<QboPushTarget | null> {
+  try {
+    const r = await pave<{ document?: PushTargetRow | null }>(cfg, {
+      document: {
+        $: { id: docId },
+        id: {},
+        type: {},
+        status: {},
+        name: {},
+        cost: {},
+        price: {},
+        externalId: {},
+        number: {},
+        qboIsIgnored: {},
+        qboId: {},
+        account: { id: {}, name: {} },
+        job: { name: {} },
+      },
+    });
+    const d = r?.document;
+    if (!d?.id) return null;
+    return {
+      id: d.id,
+      type: d.type ?? undefined,
+      status: d.status ?? undefined,
+      name: d.name ?? undefined,
+      cost: typeof d.cost === "number" ? d.cost : undefined,
+      price: typeof d.price === "number" ? d.price : undefined,
+      externalId: d.externalId ?? undefined,
+      number: d.number != null ? String(d.number) : undefined,
+      qboIsIgnored: typeof d.qboIsIgnored === "boolean" ? d.qboIsIgnored : undefined,
+      qboId: d.qboId ? String(d.qboId) : undefined,
+      accountId: d.account?.id ?? undefined,
+      accountName: d.account?.name ?? undefined,
+      jobName: d.job?.name ?? undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * WRITE — set a bill's header flags. `name` is "Bill" | "Expense" (the JT doc
  * name / template), `qboDocumentType` is how it SYNCS to QuickBooks ("bill" vs
  * "purchase" = expense) — changing name alone doesn't change the QBO type, so the
@@ -395,11 +458,20 @@ export async function setBillFields(
   cfg: PaveConfig,
   docId: string,
   fields: { name?: string; qboIsIgnored?: boolean; qboDocumentType?: string },
-  opts: { expenseAccountId?: string } = {},
+  opts: {
+    expenseAccountId?: string;
+    /** Set only after `qboPushOnVerdict` (src/lib/qboPushGuard.ts) allowed
+     *  turning Push to QuickBooks ON. Without it, `qboIsIgnored: false` throws,
+     *  so no new caller can send a finished document to QuickBooks unguarded. */
+    pushOnChecked?: boolean;
+  } = {},
 ): Promise<{
   saved: { name?: string; qboIsIgnored?: boolean; qboDocumentType?: string };
   accountId: string;
 }> {
+  if (fields.qboIsIgnored === false && !opts.pushOnChecked) {
+    throw new Error("Turning Push to QuickBooks on needs the QuickBooks push check first. Nothing was changed.");
+  }
   const $: Record<string, unknown> = { id: docId, ...fields };
   if (fields.qboDocumentType) {
     $.qboAccountId =

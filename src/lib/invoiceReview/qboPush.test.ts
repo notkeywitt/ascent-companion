@@ -205,3 +205,30 @@ describe("qbo-push — scope", () => {
     expect(found[0].sourceLink).toBe("/bill/b-9f2");
   });
 });
+
+describe("qbo-push — never 'un-tick it' on a finished bill (QBO_MONEY_AUDIT 2.1)", () => {
+  it("skips historical-cost and opening-balance documents entirely", () => {
+    const found = run(
+      job([
+        bill({ id: "h1", qboIsIgnored: true, vendor: "Historical Job Cost", cost: 902866.66, docName: "Historical Job Costs" }),
+        bill({ id: "h2", qboIsIgnored: true, vendor: "Someone", externalId: "hci:22PXevi5swsR", cost: 311036.92 }),
+        bill({ id: "h3", qboIsIgnored: true, vendor: "QB Time", docName: "QB Time - Historical", cost: 14989.6 }),
+        bill({ id: "h4", qboIsIgnored: true, vendor: "Renamed", accountId: "22PYReDjrj9b" }),
+      ]),
+    );
+    expect(found).toHaveLength(0);
+  });
+
+  it("tells a finished bill to go to the bookkeeper, not to turn the push on", () => {
+    const [f] = run(job([bill({ id: "b1", qboIsIgnored: true, status: "approved" })]));
+    expect(f.detail).toContain("Ask the bookkeeper first");
+    expect(f.detail).toContain("Only an admin");
+    expect(f.detail).not.toMatch(/un-tick/i);
+  });
+
+  it("lets a draft turn the push back on before approval", () => {
+    const [f] = run(job([bill({ id: "b1", qboIsIgnored: true, status: "draft" })]));
+    expect(f.detail).toContain("before you approve it");
+    expect(f.detail).not.toContain("Ask the bookkeeper");
+  });
+});
