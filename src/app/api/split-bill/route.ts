@@ -55,23 +55,11 @@ export async function POST(req: NextRequest) {
   if (locked) return locked;
   const j = await openJournal("/api/split-bill");
   try {
-    const r = await splitBill(cfg, docId, lineIds);
+    // splitBill journals the new bill and every moved line BEFORE it deletes
+    // anything, and any line it could not remove (QBO_MONEY_AUDIT 2.12).
+    const r = await splitBill(cfg, docId, lineIds, { journal: j });
     clearJobCostCaches();
     await recordSplitLink(docId, r.newDocId, r.originalTotal, r.originalLineCount);
-    await j.record(
-      r.moved.map((l) => ({
-        action: "bill.split",
-        entity: "line",
-        entityId: l.id,
-        docId,
-        field: "",
-        before: { docId, ...l },
-        after: { docId: r.newDocId, externalId: r.externalId },
-        beforeSource: "read" as const,
-        amount: l.cost,
-        meta: { newDocId: r.newDocId },
-      })),
-    );
     return NextResponse.json({
       previewed: false,
       wrote: true,
@@ -79,6 +67,8 @@ export async function POST(req: NextRequest) {
       externalId: r.externalId,
       filesCopied: r.filesCopied,
       fileErrors: r.fileErrors,
+      // Shown to the office: a line still on the original counts twice.
+      warning: r.leftover || undefined,
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error";

@@ -89,6 +89,8 @@ export async function postCombine(req: CombineRequest): Promise<string> {
     const json = await res.json();
     if (!res.ok) return json.error ?? "Combine failed";
     if (json.previewed) return "Preview only — writes are OFF. Nothing was combined in JobTread.";
+    // Lines that would not delete count twice: the office must see it.
+    if (json.warning) return String(json.warning);
     return "";
   } catch (e) {
     return e instanceof Error ? e.message : "Network error";

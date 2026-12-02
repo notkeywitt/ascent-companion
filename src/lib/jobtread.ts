@@ -30,6 +30,7 @@ export {
   getDraftBills,
   getAllDraftBills,
   getBillDetail,
+  getBillDetailForArchive,
   getBillJournalSnapshot,
   setBillFields,
   getQboPushTarget,
@@ -118,6 +119,7 @@ export {
   getLineJournalSnapshot,
   deleteLine,
   combineLines,
+  BILL_LINE_IS_TAXABLE,
 } from "./jobtread/homeJobBoard";
 export type {
   VendorRef,
