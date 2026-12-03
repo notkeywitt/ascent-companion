@@ -99,6 +99,8 @@ export interface SunsetStatementBillState {
   balance: number;
   /** The newest payment's date ("" when none). */
   paidAt: string;
+  /** True = "don't push to QuickBooks". */
+  qboIsIgnored: boolean;
 }
 
 /** Every vendor bill on the Office job that is a statement bill, voided ones included. */
@@ -118,7 +120,17 @@ export async function readSunsetStatementBills(cfg: PaveConfig): Promise<SunsetS
         job: {
           $: { id: OFFICE_JOB_ID },
           documents: {
-            $: { where: { and: [["type", "vendorBill"], ["externalId", "like", "STMT-%"]] }, ...args },
+            // Both ExpID formats. "STMT-%" alone missed every statement filed after
+            // 2026-11-03 ("11543_Nov2026"); isSunsetStatementBill below is exact.
+            $: {
+              where: {
+                and: [
+                  ["type", "vendorBill"],
+                  { or: [["externalId", "like", "STMT-%"], ["externalId", "like", "%20__%"]] },
+                ],
+              },
+              ...args,
+            },
             nextPage: {},
             nodes: {
               id: {},
@@ -128,6 +140,7 @@ export async function readSunsetStatementBills(cfg: PaveConfig): Promise<SunsetS
               cost: {},
               amountPaid: {},
               balance: {},
+              qboIsIgnored: {},
               // One or two payments per bill (probed 2026-11-03).
               documentPayments: { $: { size: 5 }, nodes: { payment: { paidAt: {} } } },
             },
@@ -153,6 +166,7 @@ export async function readSunsetStatementBills(cfg: PaveConfig): Promise<SunsetS
           amountPaid: Number(d.amountPaid) || 0,
           balance: Number(d.balance) || 0,
           paidAt: paidAt ?? "",
+          qboIsIgnored: d.qboIsIgnored === true,
         });
       }
     },
@@ -171,6 +185,61 @@ export async function getSunsetStatementBillStates(cfg: PaveConfig): Promise<Map
     if (!had || (had.status === "denied" && b.status !== "denied")) out.set(b.externalId, b);
   }
   return out;
+}
+
+/** A month's Sunset invoice (not a statement bill) still set to push to QuickBooks. */
+export interface SunsetInvoicePushing {
+  docId: string;
+  number: string;
+  jobName: string;
+  cost: number;
+  status: string;
+}
+
+/**
+ * The month's Sunset invoices still set to push to QuickBooks. They should not:
+ * the statement bill is what goes (owner, 2026-12-03). `month` is "YYYY-MM";
+ * an invoice belongs to the month of its issue date. Voided bills are skipped.
+ */
+export async function readSunsetInvoicesPushing(cfg: PaveConfig, month: string): Promise<SunsetInvoicePushing[]> {
+  const [y, m] = month.split("-").map(Number);
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  const rows = await pageAll<any>(cfg, {
+    label: "documents (Sunset invoices pushing to QuickBooks)",
+    size: 100,
+    query: (args) => ({
+      organization: {
+        $: { id: cfg.orgId },
+        documents: {
+          $: {
+            where: {
+              and: [
+                ["type", "vendorBill"],
+                [["account", "name"], "like", "Sunset Builders%"],
+                ["issueDate", ">=", `${month}-01`],
+                ["issueDate", "<", next],
+                ["status", "!=", "denied"],
+                ["qboIsIgnored", false],
+              ],
+            },
+            ...args,
+          },
+          nextPage: {},
+          nodes: { id: {}, externalId: {}, cost: {}, status: {}, job: { name: {} } },
+        },
+      },
+    }),
+    pick: (r) => r?.organization?.documents,
+  });
+  return rows
+    .filter((d) => !isSunsetStatementBill(d.externalId))
+    .map((d) => ({
+      docId: d.id,
+      number: String(d.externalId ?? ""),
+      jobName: String(d.job?.name ?? ""),
+      cost: Number(d.cost) || 0,
+      status: String(d.status ?? ""),
+    }));
 }
 
 /** The org cost code with this CSI number, or undefined. */

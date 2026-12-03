@@ -33,3 +33,40 @@ export function statementBillPaid(b: { amountPaid: number; balance: number; stat
  *  The same rule as useBillApproval's approvalTarget. */
 export const approvalStatusFor = (name: string): "pending" | "approved" =>
   name === "Expense" ? "approved" : "pending";
+
+/** One thing to change before Approve all may run, and the bill-settings write that changes it. */
+export interface SunsetMonthFix {
+  docId: string;
+  /** Plain words for the office. */
+  label: string;
+  change: { name?: "Bill"; qboIsIgnored?: boolean };
+}
+
+/**
+ * The month's checks before Approve all (owner, 2026-12-03): the statement bills
+ * go to QuickBooks as Bills, and the Sunset invoices do not go at all (the
+ * statement bill already carries them). Only draft statement bills are checked:
+ * those are what Approve all approves. Empty = every check is green.
+ */
+export function sunsetMonthFixes(
+  drafts: readonly { expId: string; docId: string; name: string; qboIsIgnored?: boolean }[],
+  invoicesPushing: readonly { docId: string; number: string; jobName: string }[],
+): SunsetMonthFix[] {
+  const fixes: SunsetMonthFix[] = [];
+  for (const b of drafts) {
+    if (b.name === "Expense") {
+      fixes.push({ docId: b.docId, label: `Statement ${b.expId} is set to Expense. Change it to Bill.`, change: { name: "Bill" } });
+    }
+    if (b.qboIsIgnored) {
+      fixes.push({ docId: b.docId, label: `Statement ${b.expId} is not set to go to QuickBooks. Turn it on.`, change: { qboIsIgnored: false } });
+    }
+  }
+  for (const i of invoicesPushing) {
+    fixes.push({
+      docId: i.docId,
+      label: `Invoice #${i.number || i.docId}${i.jobName ? ` (${i.jobName})` : ""} is set to go to QuickBooks. Turn it off.`,
+      change: { qboIsIgnored: true },
+    });
+  }
+  return fixes;
+}

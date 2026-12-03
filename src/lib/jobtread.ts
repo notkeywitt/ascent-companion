@@ -203,6 +203,7 @@ export {
   resolveSunsetStatementLeaf,
   getSunsetStatementBills,
   getSunsetStatementBillStates,
+  readSunsetInvoicesPushing,
   isVendorInvoiceNumber,
   legacyBuybackExternalId,
   buybackExternalIdFor,
@@ -219,6 +220,7 @@ export {
 } from "./jobtread/sunsetStatements";
 export type {
   SunsetStatementBillState,
+  SunsetInvoicePushing,
   MonthlyInvoiceJob,
   OpenInvoiceRow,
   ClientDocRow,

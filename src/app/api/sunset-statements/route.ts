@@ -118,7 +118,9 @@ export async function GET(req: NextRequest) {
     // month, paid-in-app statements included.
     const monthBills = listed.flatMap((r) => {
       const b = bills.get(r.expId);
-      return b ? [{ expId: r.expId, statementDate: r.statementDate, docId: b.docId, status: b.status, name: b.name }] : [];
+      return b
+        ? [{ expId: r.expId, statementDate: r.statementDate, docId: b.docId, status: b.status, name: b.name, qboIsIgnored: b.qboIsIgnored, cost: b.cost }]
+        : [];
     });
 
     return NextResponse.json({ ok: true, items: out, pending, billsRead, monthBills });
