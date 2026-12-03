@@ -1,5 +1,23 @@
 [
  {
+  "sha": "a1748573",
+  "date": "2026-12-03T10:36:06-08:00",
+  "title": "sunset approve all waits for the back end to list split parts",
+  "plain": "Approve & send on Sunset Statements will not run until the back end can list every return and split part, so nothing is sent to QuickBooks short."
+ },
+ {
+  "sha": "4b3433e4",
+  "date": "2026-12-03T10:35:25-08:00",
+  "title": "sunset approve all sends exactly what the statements list and approves statement bills too",
+  "plain": "Approve & send on Sunset Statements now waits until every statement of the month is green, sends exactly the invoices those statements list to QuickBooks (moved, split, returns and buybacks included), approves the statement bills too while keeping them out of QuickBooks, and shows the total being sent."
+ },
+ {
+  "sha": "74f908e2",
+  "date": "2026-12-03T10:33:58-08:00",
+  "title": "sunset approve all sends exactly what the statements list and approves statement bills too",
+  "plain": "Approve & send on Sunset Statements now waits until every statement of the month is green, sends exactly the invoices those statements list to QuickBooks (moved, split, returns and buybacks included), approves the statement bills too while keeping them out of QuickBooks, and shows the total being sent."
+ },
+ {
   "sha": "d951612a",
   "date": "2026-12-03T10:26:44-08:00",
   "title": "sunset approve all sends the invoices to quickbooks, statement bills stay out",
