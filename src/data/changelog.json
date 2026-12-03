@@ -1,5 +1,11 @@
 [
  {
+  "sha": "76cbe7e3",
+  "date": "2026-12-03T11:05:31-08:00",
+  "title": "sunset approve all reads the month's invoices in groups of 100",
+  "plain": "Approve & send on Sunset Statements no longer fails on a month with more than 100 Sunset invoices."
+ },
+ {
   "sha": "d8e2a1f0",
   "date": "2026-12-03T10:56:46-08:00",
   "title": "create statement bills handles a credit statement",
