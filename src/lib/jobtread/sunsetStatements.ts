@@ -216,30 +216,37 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
     qboIsIgnored?: boolean;
     job?: { name?: string };
   };
-  const rows = await pageAll<Row>(cfg, {
-    label: "documents (the month's Sunset invoices)",
-    size: 100,
-    query: (args) => ({
-      organization: {
-        $: { id: cfg.orgId },
-        documents: {
-          $: {
-            where: {
-              and: [
-                ["type", "vendorBill"],
-                ["id", "in", [...docIds]],
-                ["status", "!=", "denied"],
-              ],
+  // JobTread refuses an `in` list over 100 ids (HTTP 400, 2026-12-03), so read in groups of 100.
+  const rows: Row[] = [];
+  for (let i = 0; i < docIds.length; i += 100) {
+    const group = docIds.slice(i, i + 100);
+    rows.push(
+      ...(await pageAll<Row>(cfg, {
+        label: "documents (the month's Sunset invoices)",
+        size: 100,
+        query: (args) => ({
+          organization: {
+            $: { id: cfg.orgId },
+            documents: {
+              $: {
+                where: {
+                  and: [
+                    ["type", "vendorBill"],
+                    ["id", "in", group],
+                    ["status", "!=", "denied"],
+                  ],
+                },
+                ...args,
+              },
+              nextPage: {},
+              nodes: { id: {}, externalId: {}, cost: {}, status: {}, name: {}, qboIsIgnored: {}, job: { name: {} } },
             },
-            ...args,
           },
-          nextPage: {},
-          nodes: { id: {}, externalId: {}, cost: {}, status: {}, name: {}, qboIsIgnored: {}, job: { name: {} } },
-        },
-      },
-    }),
-    pick: (r) => r?.organization?.documents,
-  });
+        }),
+        pick: (r) => r?.organization?.documents,
+      })),
+    );
+  }
   return rows
     .filter((d) => !isSunsetStatementBill(d.externalId))
     .map((d) => ({
