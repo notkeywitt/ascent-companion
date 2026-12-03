@@ -4,6 +4,8 @@
  * page, the routes and the test import it.
  */
 
+import { reconcileState, type ReconcileResult } from "./sunsetReconcile";
+
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -68,4 +70,51 @@ export function sunsetMonthFixes(
     fixes.push({ docId: b.docId, label: `Statement ${b.expId} is set to go to QuickBooks. Turn it off.`, change: { qboIsIgnored: true } });
   }
   return fixes;
+}
+
+/** The part of a statement's reconcile that Approve all reads. */
+export interface MonthReconcile extends ReconcileResult {
+  month: string;
+  year: string;
+  match?: {
+    matched: { docId: string; docIds?: string[] }[];
+    missing: unknown[];
+    mismatched: unknown[];
+    extra: unknown[];
+  } | null;
+}
+
+/**
+ * What Approve all sends for a month: every bill the month's statements print,
+ * found the way the reconcile found it — moved to another job, split across
+ * jobs, a return credit or a buyback included (`docIds`, from appscript; a
+ * reconcile older than that has only `docId`). `notGreen` = statements that do
+ * not reconcile; Approve all waits for them, so what reaches QuickBooks is
+ * exactly what Sunset billed. `statementTotal` is the printed total before the
+ * early-pay discount.
+ */
+export function sunsetMonthPlan(recon: Record<string, MonthReconcile>, monthKey: string) {
+  const expIds = Object.keys(recon)
+    .filter((id) => `${recon[id].year}-${String(recon[id].month).padStart(2, "0")}` === monthKey)
+    .sort();
+  const docIds = new Set<string>();
+  const notGreen: string[] = [];
+  let statementTotal = 0;
+  // A reconcile from before appscript listed `docIds` names only the lead
+  // document of a split invoice, so its returns and other parts would be left
+  // out of QuickBooks. Approve all refuses until the back end is updated.
+  let partsListed = true;
+  for (const id of expIds) {
+    const rc = recon[id];
+    // Every statement of the month carries its printed lines, so the gross is
+    // compared and the stub net never enters (reconcileState's useLines path).
+    const green = !!rc.hasLineItems && reconcileState({ extractedAt: "", net: "", total: "" }, rc).reconciled;
+    if (!green) notGreen.push(id);
+    statementTotal += rc.statementTotal ?? 0;
+    for (const m of rc.match?.matched ?? []) {
+      if (!m.docIds) partsListed = false;
+      for (const d of m.docIds ?? [m.docId]) if (d) docIds.add(d);
+    }
+  }
+  return { expIds, docIds: [...docIds], notGreen, partsListed, statementTotal: Math.round(statementTotal * 100) / 100 };
 }

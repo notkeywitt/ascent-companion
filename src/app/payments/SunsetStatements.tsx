@@ -18,14 +18,8 @@ import { reconcileState } from "@/lib/sunsetReconcile";
 import type { SunsetCandidate } from "@/lib/sunsetLinks";
 import { money as moneyN } from "@/lib/money";
 import { appScrollTo, appScrollY, onAppScroll } from "@/lib/appScroll";
-import {
-  approvalStatusFor,
-  monthKeyLabel,
-  statementMonthKey,
-  sunsetMonthFixes,
-  type SunsetMonthFix,
-} from "@/lib/sunsetStatementMonth";
-import type { SunsetMonthInvoice } from "@/lib/jobtread";
+import { monthKeyLabel, statementMonthKey } from "@/lib/sunsetStatementMonth";
+import { useSunsetApproveAll } from "./useSunsetApproveAll";
 
 // The TSYS hosted-payment page rejects requests that don't arrive through Sunset's
 // own site, so Pay goes to sunsetbuilderssupply.com and you click through from there.
@@ -316,12 +310,6 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
   const canApprove = access.can("bill-approve");
   const [month, setMonth] = useState<string | null>(snapMonth);
   const [monthBills, setMonthBills] = useState<MonthBill[]>(snapMonthBills);
-  const [approving, setApproving] = useState("");
-  const [approveMsg, setApproveMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
-  /** What must change before Approve all runs; null = not checked yet. */
-  const [fixes, setFixes] = useState<SunsetMonthFix[] | null>(null);
-  /** The month's draft Sunset invoices, from the last check. */
-  const [monthInvoiceDrafts, setMonthInvoiceDrafts] = useState<SunsetMonthInvoice[]>([]);
   const [filter, setFilter] = useState<Filter>(snapFilter);
   // First render only: what the snapshot can put on screen immediately. Reading it
   // in the state initializers (rather than an effect) is the point — an effect
@@ -638,102 +626,13 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
     ? monthBills.filter((b) => statementMonthKey(b.statementDate) === activeMonth)
     : [];
 
-  /**
-   * Approve all, step 1: the checks (owner, 2026-12-03). Each draft Sunset
-   * invoice of the month must be a Bill set to go to QuickBooks, and no
-   * statement bill may go (the invoices already carry every purchase, so the
-   * QuickBooks total is the same either way). All green approves at once;
-   * otherwise the fixes are listed with one button.
-   */
-  async function approveAll() {
-    if (!activeMonth || approving) return;
-    setApproveMsg(null);
-    setApproving("checking");
-    try {
-      const r = await fetch(`/api/sunset-statements/month-invoices?month=${activeMonth}`);
-      const j = await r.json();
-      if (!r.ok || j.ok === false) throw new Error(j.error ?? "Could not read the month's Sunset invoices");
-      const invoices = (j.invoices ?? []) as SunsetMonthInvoice[];
-      const drafts = invoices.filter((i) => i.status === "draft");
-      setMonthInvoiceDrafts(drafts);
-      const found = sunsetMonthFixes(invoices, monthStatementBills);
-      setFixes(found);
-      setApproving("");
-      if (!drafts.length) setApproveMsg({ tone: "success", text: `No draft Sunset invoices left to approve for ${monthKeyLabel(activeMonth)}.` });
-      else if (!found.length) await approveInvoices(drafts);
-    } catch (e) {
-      setApproving("");
-      setApproveMsg({ tone: "error", text: `Nothing was approved. ${e instanceof Error ? e.message : "Request failed"}` });
-    }
-  }
-
-  /** Approve all, step 2: make every listed change, then approve if all of them took. */
-  async function applyFixes() {
-    if (!fixes?.length || approving) return;
-    const failures: string[] = [];
-    for (let i = 0; i < fixes.length; i++) {
-      setApproving(`fixing ${i + 1} of ${fixes.length}`);
-      const f = fixes[i];
-      try {
-        const r = await fetch("/api/bill-fields", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ docId: f.docId, ...f.change }),
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || j.error) failures.push(`${f.label} ${j.error ?? "Save failed"}`);
-        else if (j.previewed) failures.push("JobTread writes are off, so nothing was changed.");
-      } catch (e) {
-        failures.push(`${f.label} ${e instanceof Error ? e.message : "Request failed"}`);
-      }
-    }
-    setApproving("");
-    if (failures.length) {
-      setApproveMsg({ tone: "error", text: `Nothing was approved. ${failures.length} change${failures.length === 1 ? "" : "s"} did not save: ${failures.join(" ")}` });
-      load(filter, true);
-      return;
-    }
-    // Every fix took: the drafts are now Bills (approvalStatusFor reads the name).
-    const renamed = new Set(fixes.filter((f) => f.change.name).map((f) => f.docId));
-    setFixes([]);
-    await approveInvoices(monthInvoiceDrafts.map((i) => (renamed.has(i.docId) ? { ...i, name: "Bill" } : i)));
-  }
-
-  /** Approve all, step 3: approve every draft Sunset invoice of the month, which sends each to QuickBooks. */
-  async function approveInvoices(drafts: SunsetMonthInvoice[]) {
-    if (!drafts.length) return;
-    const label = monthKeyLabel(activeMonth);
-    if (!window.confirm(`${approveSendTitle(drafts.length, "draft Sunset invoice")} (${label}) Approving locks each bill's lines. ${APPROVE_SEND_NOTE}`)) return;
-    setApproveMsg(null);
-    const failures: string[] = [];
-    let previewed = false;
-    for (let i = 0; i < drafts.length; i++) {
-      setApproving(`${i + 1} of ${drafts.length}`);
-      const b = drafts[i];
-      try {
-        const r = await fetch("/api/bill-status", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ docId: b.docId, status: approvalStatusFor(b.name) }),
-        });
-        const j = await r.json();
-        if (!r.ok || j.error) failures.push(`#${b.number || b.docId}: ${j.error ?? "Approve failed"}`);
-        else if (j.previewed) previewed = true;
-      } catch (e) {
-        failures.push(`#${b.number || b.docId}: ${e instanceof Error ? e.message : "Request failed"}`);
-      }
-    }
-    setApproving("");
-    const ok = drafts.length - failures.length;
-    setApproveMsg(
-      previewed
-        ? { tone: "error", text: "JobTread writes are off, so nothing was approved." }
-        : failures.length
-          ? { tone: "error", text: `${ok} approved. ${failures.length} failed — ${failures.join("; ")}` }
-          : { tone: "success", text: `✓ ${ok} Sunset invoice${ok === 1 ? "" : "s"} approved and sent to QuickBooks for ${label}.` },
-    );
-    load(filter, true);
-  }
+  const { approving, approveMsg, setApproveMsg, fixes, setFixes, approveAll, applyFixes } = useSunsetApproveAll({
+    activeMonth,
+    recon,
+    statementBills: monthStatementBills,
+    stmtName,
+    reload: () => load(filter, true),
+  });
 
   // The statement in the side pane: the one last picked, else the first with a PDF.
   const pdfStatement = wide
@@ -844,7 +743,7 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
                   size="sm"
                   variant="secondary"
                   disabled={!!approving}
-                  title="Check this month's Sunset bills, then approve every draft Sunset invoice and send it to QuickBooks as a Bill. The statement bills stay out of QuickBooks."
+                  title="Check this month's statements, then approve every Sunset invoice they list (sent to QuickBooks as Bills) and the statement bills (kept in JobTread only)."
                   onClick={approveAll}
                 >
                   {approving === "checking"

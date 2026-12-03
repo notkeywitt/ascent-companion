@@ -201,13 +201,12 @@ export interface SunsetMonthInvoice {
 }
 
 /**
- * The month's Sunset invoices. They are what goes to QuickBooks, as Bills; the
- * statement bill does not (owner, 2026-12-03). `month` is "YYYY-MM"; an invoice
- * belongs to the month of its issue date. Voided bills are skipped.
+ * The Sunset invoices a month's statements print, by document id (the page
+ * takes them from the reconcile). They are what goes to QuickBooks, as Bills;
+ * the statement bill does not (owner, 2026-12-03). Voided bills are skipped.
  */
-export async function readSunsetMonthInvoices(cfg: PaveConfig, month: string): Promise<SunsetMonthInvoice[]> {
-  const [y, m] = month.split("-").map(Number);
-  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly string[]): Promise<SunsetMonthInvoice[]> {
+  if (!docIds.length) return [];
   type Row = {
     id: string;
     externalId?: string | null;
@@ -228,9 +227,7 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, month: string): P
             where: {
               and: [
                 ["type", "vendorBill"],
-                [["account", "name"], "like", "Sunset Builders%"],
-                ["issueDate", ">=", `${month}-01`],
-                ["issueDate", "<", next],
+                ["id", "in", [...docIds]],
                 ["status", "!=", "denied"],
               ],
             },
