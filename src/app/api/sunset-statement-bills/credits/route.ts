@@ -62,8 +62,7 @@ export async function POST(req: NextRequest) {
     const shaped = monthCreditsLines(rows, invoiceTotal, leafId, SUNSET_STATEMENT_CSI);
     if (!shaped.lines.length) return NextResponse.json({ ok: true, created: false, docId: null, amount: 0 });
 
-    const sunsetId = (process.env.JT_SUNSET_VENDOR_ID ?? "").trim();
-    const vendor = (await getVendors(cfg)).find((v) => (sunsetId ? v.id === sunsetId : isSunsetVendor(v)));
+    const vendor = (await getVendors(cfg)).find((v) => isSunsetVendor(v));
     if (!vendor) throw new Error("No Sunset Builders Supply vendor in JobTread.");
     const office = await getJobHeaderInfo(cfg, OFFICE_JOB_ID);
     const issueDate = statementIssueDate(month);
