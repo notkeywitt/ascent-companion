@@ -18,7 +18,13 @@ import { reconcileState } from "@/lib/sunsetReconcile";
 import type { SunsetCandidate } from "@/lib/sunsetLinks";
 import { money as moneyN } from "@/lib/money";
 import { appScrollTo, appScrollY, onAppScroll } from "@/lib/appScroll";
-import { approvalStatusFor, monthKeyLabel, statementMonthKey } from "@/lib/sunsetStatementMonth";
+import {
+  approvalStatusFor,
+  monthKeyLabel,
+  statementMonthKey,
+  sunsetMonthFixes,
+  type SunsetMonthFix,
+} from "@/lib/sunsetStatementMonth";
 
 // The TSYS hosted-payment page rejects requests that don't arrive through Sunset's
 // own site, so Pay goes to sunsetbuilderssupply.com and you click through from there.
@@ -53,6 +59,8 @@ interface MonthBill {
   docId: string;
   status: string;
   name: string;
+  /** True = "don't push to QuickBooks". */
+  qboIsIgnored?: boolean;
 }
 
 const OFFICE_JOB_ID = "22PXevQbM9FQ"; // same as OFFICE_JOB_ID in src/lib/jobtread.ts
@@ -309,6 +317,8 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
   const [monthBills, setMonthBills] = useState<MonthBill[]>(snapMonthBills);
   const [approving, setApproving] = useState("");
   const [approveMsg, setApproveMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  /** What must change before Approve all runs; null = not checked yet. */
+  const [fixes, setFixes] = useState<SunsetMonthFix[] | null>(null);
   const [filter, setFilter] = useState<Filter>(snapFilter);
   // First render only: what the snapshot can put on screen immediately. Reading it
   // in the state initializers (rather than an effect) is the point — an effect
@@ -617,6 +627,7 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
     snapMonth = m;
     setMonth(m);
     setApproveMsg(null);
+    setFixes(null);
   };
   const visible = activeMonth ? items.filter((r) => statementMonthKey(r.statementDate) === activeMonth) : items;
   // Draft statement bills for the month, from every statement (paid or not).
@@ -624,10 +635,65 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
     ? monthBills.filter((b) => b.status === "draft" && statementMonthKey(b.statementDate) === activeMonth)
     : [];
 
-  /** Approve every draft statement bill of the month — the same write as the board's batch approve. */
+  /**
+   * Approve all, step 1: the checks (owner, 2026-12-03). Each draft statement
+   * bill must be a Bill set to go to QuickBooks, and no Sunset invoice of the
+   * month may go to QuickBooks (the statement bill carries them). All green
+   * approves at once; otherwise the fixes are listed with one button.
+   */
   async function approveAll() {
-    const drafts = monthDrafts;
-    if (!drafts.length || approving) return;
+    if (!monthDrafts.length || approving) return;
+    setApproveMsg(null);
+    setApproving("checking");
+    try {
+      const r = await fetch(`/api/sunset-statements/invoice-push?month=${activeMonth}`);
+      const j = await r.json();
+      if (!r.ok || j.ok === false) throw new Error(j.error ?? "Could not read the month's Sunset invoices");
+      const found = sunsetMonthFixes(monthDrafts, j.invoices ?? []);
+      setFixes(found);
+      setApproving("");
+      if (!found.length) await approveDrafts(monthDrafts);
+    } catch (e) {
+      setApproving("");
+      setApproveMsg({ tone: "error", text: `Nothing was approved. ${e instanceof Error ? e.message : "Request failed"}` });
+    }
+  }
+
+  /** Approve all, step 2: make every listed change, then approve if all of them took. */
+  async function applyFixes() {
+    if (!fixes?.length || approving) return;
+    const failures: string[] = [];
+    for (let i = 0; i < fixes.length; i++) {
+      setApproving(`fixing ${i + 1} of ${fixes.length}`);
+      const f = fixes[i];
+      try {
+        const r = await fetch("/api/bill-fields", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ docId: f.docId, ...f.change }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.error) failures.push(`${f.label} ${j.error ?? "Save failed"}`);
+        else if (j.previewed) failures.push("JobTread writes are off, so nothing was changed.");
+      } catch (e) {
+        failures.push(`${f.label} ${e instanceof Error ? e.message : "Request failed"}`);
+      }
+    }
+    setApproving("");
+    if (failures.length) {
+      setApproveMsg({ tone: "error", text: `Nothing was approved. ${failures.length} change${failures.length === 1 ? "" : "s"} did not save: ${failures.join(" ")}` });
+      load(filter, true);
+      return;
+    }
+    // Every fix took: the drafts are now Bills (approvalStatusFor reads the name).
+    const renamed = new Set(fixes.filter((f) => f.change.name).map((f) => f.docId));
+    setFixes([]);
+    await approveDrafts(monthDrafts.map((b) => (renamed.has(b.docId) ? { ...b, name: "Bill" } : b)));
+  }
+
+  /** Approve all, step 3: approve every draft statement bill — the same write as the board's batch approve. */
+  async function approveDrafts(drafts: MonthBill[]) {
+    if (!drafts.length) return;
     const label = monthKeyLabel(activeMonth);
     if (!window.confirm(`${approveSendTitle(drafts.length, "draft statement bill")} (${label}) Approving locks each bill's lines. ${APPROVE_SEND_NOTE}`)) return;
     setApproveMsg(null);
@@ -770,10 +836,16 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
                   size="sm"
                   variant="secondary"
                   disabled={!!approving || monthDrafts.length === 0}
-                  title="Approve every draft statement bill of this month on the Office job and send them to QuickBooks"
+                  title="Check this month's Sunset bills, then approve every draft statement bill and send it to QuickBooks. The Sunset invoices stay out of QuickBooks."
                   onClick={approveAll}
                 >
-                  {approving ? `Approving ${approving}…` : approveSendLabel(monthDrafts.length)}
+                  {approving === "checking"
+                    ? "Checking…"
+                    : approving.startsWith("fixing")
+                      ? `Fixing ${approving.slice(7)}…`
+                      : approving
+                        ? `Approving ${approving}…`
+                        : approveSendLabel(monthDrafts.length)}
                 </Button>
               )}
               <Button
@@ -787,6 +859,24 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
             </div>
           )}
         </div>
+      )}
+
+      {fixes && fixes.length > 0 && (
+        <Notice tone="warning" className="mb-4 !px-2.5 !py-2 !text-xs" title={`Fix ${fixes.length} thing${fixes.length === 1 ? "" : "s"} before approving`}>
+          <ul className="mt-1 max-h-60 space-y-0.5 overflow-y-auto">
+            {fixes.map((f, i) => (
+              <li key={f.docId + i}>{f.label}</li>
+            ))}
+          </ul>
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" disabled={!!approving} onClick={applyFixes}>
+              {`Make ${fixes.length === 1 ? "this change" : `these ${fixes.length} changes`} and approve`}
+            </Button>
+            <Button size="sm" variant="secondary" disabled={!!approving} onClick={() => setFixes(null)}>
+              Cancel
+            </Button>
+          </div>
+        </Notice>
       )}
 
       {approveMsg && (

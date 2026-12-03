@@ -51,7 +51,7 @@ export interface CreateVendorBillArgs {
   salesTaxJobCostItemId?: string;
   jobLocationName?: string;
   jobLocationAddress?: string;
-  pushToQuickBooks?: boolean; // default true (qboIsIgnored = !push)
+  pushToQuickBooks?: boolean; // default defaultPushToQuickBooks (qboIsIgnored = !push)
   /** Default "Bill". An "Expense" is already paid: same vendorBill document, named
    *  "Expense", due the day it is issued (no payment terms) — the appscript push
    *  does the same. The bill page then offers "Record payment" instead of approve. */
@@ -98,6 +98,15 @@ export const QBO_SUNSET_EXPENSE_ACCOUNT_ID = "56";
 export function isSunsetVendor(v: { id?: string | null; name?: string | null }): boolean {
   const sunsetId = (process.env.JT_SUNSET_VENDOR_ID ?? "").trim();
   return (sunsetId !== "" && v.id === sunsetId) || /sunset builders/i.test(v.name ?? "");
+}
+
+/**
+ * Push to QuickBooks when the caller does not say. A Sunset invoice is NOT
+ * pushed: the month's statement bill is what reaches QuickBooks, so pushing the
+ * invoices too would count every purchase twice (owner, 2026-12-03).
+ */
+export function defaultPushToQuickBooks(a: { accountId?: string; vendorName?: string; externalId?: string }): boolean {
+  return !isSunsetVendor({ id: a.accountId, name: a.vendorName }) || isSunsetStatementBill(a.externalId);
 }
 
 /** The QuickBooks paid-from account for this vendor's Expenses. */
@@ -362,7 +371,7 @@ export async function createVendorBill(
     nonRecoverableTax: 0,
     lineItems,
     includeInBudget: true,
-    qboIsIgnored: !(args.pushToQuickBooks ?? true),
+    qboIsIgnored: !(args.pushToQuickBooks ?? defaultPushToQuickBooks(args)),
     qboIsBillable: true,
   };
   if (args.jobLocationName) docArgs.jobLocationName = args.jobLocationName;
