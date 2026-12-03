@@ -1,5 +1,11 @@
 [
  {
+  "sha": "d8e2a1f0",
+  "date": "2026-12-03T10:56:46-08:00",
+  "title": "create statement bills handles a credit statement",
+  "plain": "Create Statement Bills now makes a bill for a statement with a credit balance (like Ferron's November -$268.67) instead of refusing it."
+ },
+ {
   "sha": "a1748573",
   "date": "2026-12-03T10:36:06-08:00",
   "title": "sunset approve all waits for the back end to list split parts",
