@@ -204,6 +204,7 @@ export {
   getSunsetStatementBills,
   getSunsetStatementBillStates,
   readSunsetMonthInvoices,
+  findOfficeBill,
   isVendorInvoiceNumber,
   legacyBuybackExternalId,
   buybackExternalIdFor,

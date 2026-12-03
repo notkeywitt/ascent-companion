@@ -187,6 +187,31 @@ export async function getSunsetStatementBillStates(cfg: PaveConfig): Promise<Map
   return out;
 }
 
+/**
+ * The live (not voided) bill on the Office job with this externalId, or null.
+ * Approve all's statement-credits bill is found by it, so a second press never
+ * makes a second one. Throws on a failed read, so the caller refuses to create.
+ */
+export async function findOfficeBill(
+  cfg: PaveConfig,
+  externalId: string,
+): Promise<{ docId: string; status: string; name: string; cost: number } | null> {
+  const r = await pave(cfg, {
+    job: {
+      $: { id: OFFICE_JOB_ID },
+      documents: {
+        $: {
+          where: { and: [["type", "vendorBill"], ["externalId", externalId], ["status", "!=", "denied"]] },
+          size: 1,
+        },
+        nodes: { id: {}, status: {}, name: {}, cost: {} },
+      },
+    },
+  });
+  const d = r?.job?.documents?.nodes?.[0];
+  return d ? { docId: d.id, status: String(d.status ?? ""), name: String(d.name ?? ""), cost: Number(d.cost) || 0 } : null;
+}
+
 /** One of a month's Sunset invoices (not a statement bill), with what Approve all checks. */
 export interface SunsetMonthInvoice {
   docId: string;
