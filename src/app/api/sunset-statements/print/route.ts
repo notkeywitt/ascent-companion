@@ -21,7 +21,12 @@ import { monthKeyLabel, statementMonthKey } from "@/lib/sunsetStatementMonth";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const PDF_CONCURRENCY = 4;
+const PDF_CONCURRENCY = 3;
+const FETCH_PASSES = 3;
+/** Stop fetching with room left to build the file inside maxDuration (300s). */
+const FETCH_BUDGET_MS = 240_000;
+const MIN_ATTEMPT_MS = 10_000;
+const NO_PDF = "no PDF on file";
 
 /** Helvetica speaks WinAnsi only; anything else would throw mid-draw. */
 const ascii = (t: string) => String(t ?? "").replace(/[^\x20-\x7E]/g, "").trim();
@@ -45,27 +50,39 @@ export async function GET(req: NextRequest) {
   if (rows.length === 0) return NextResponse.json({ error: `No statements for ${monthKeyLabel(month)}.` }, { status: 404 });
 
 
-  // Fetch the statement PDFs, a few at a time.
+  // Fetch the statement PDFs, a few at a time. Apps Script answers slowly or
+  // not at all now and then (a different statement each time), so a statement
+  // that fails is tried again in a later pass, while the time budget lasts.
   const pdfs: (PDFDocument | null)[] = new Array(rows.length).fill(null);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(PDF_CONCURRENCY, rows.length) }, async () => {
-      while (next < rows.length) {
-        const i = next++;
-        const fileId = driveIdFromLink(rows[i].pdfUrl ?? "");
-        if (!fileId) continue;
-        try {
-          const f = await callAppsScriptOrThrow<{ data: string }>(
-            { action: "getDriveFilePdf", id: fileId },
-            { timeoutMs: 60_000 },
-          );
-          pdfs[i] = await PDFDocument.load(Buffer.from(f.data, "base64"), { ignoreEncryption: true });
-        } catch {
-          /* unread or unparseable — named on the summary page */
+  const why: string[] = new Array(rows.length).fill("");
+  const startedAt = Date.now();
+  const timeLeft = () => FETCH_BUDGET_MS - (Date.now() - startedAt);
+  for (let pass = 1; pass <= FETCH_PASSES; pass++) {
+    const todo = rows.map((_, i) => i).filter((i) => !pdfs[i] && why[i] !== NO_PDF);
+    if (!todo.length || timeLeft() < MIN_ATTEMPT_MS) break;
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(PDF_CONCURRENCY, todo.length) }, async () => {
+        while (next < todo.length && timeLeft() >= MIN_ATTEMPT_MS) {
+          const i = todo[next++];
+          const fileId = driveIdFromLink(rows[i].pdfUrl ?? "");
+          if (!fileId) {
+            why[i] = NO_PDF;
+            continue;
+          }
+          try {
+            const f = await callAppsScriptOrThrow<{ data: string }>(
+              { action: "getDriveFilePdf", id: fileId },
+              { timeoutMs: Math.min(60_000, timeLeft()) },
+            );
+            pdfs[i] = await PDFDocument.load(Buffer.from(f.data, "base64"), { ignoreEncryption: true });
+          } catch (e) {
+            why[i] = e instanceof Error ? e.message : "unknown error";
+          }
         }
-      }
-    }),
-  );
+      }),
+    );
+  }
 
   const out = await PDFDocument.create();
   out.setTitle(`Sunset Statements ${monthKeyLabel(month)}`);
@@ -134,7 +151,8 @@ export async function GET(req: NextRequest) {
     y -= 13;
     // A statement whose PDF did not come through is named, so the print is not short by surprise.
     if (!pdfs[i]) {
-      page.drawText("PDF could not be read - not attached", { x: statusX, y: y + 2, size: 7.5, font, color: rgb(0.7, 0.1, 0.1) });
+      const note = why[i] === NO_PDF ? "No PDF on file - not attached" : `PDF could not be read - not attached (${fit(font, 7.5, why[i] || "ran out of time", 330)})`;
+      page.drawText(note, { x: statusX, y: y + 2, size: 7.5, font, color: rgb(0.7, 0.1, 0.1) });
       y -= 9;
     }
     total += n(r.total);
