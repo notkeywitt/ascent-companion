@@ -1,5 +1,11 @@
 [
  {
+  "sha": "d951612a",
+  "date": "2026-12-03T10:26:44-08:00",
+  "title": "sunset approve all sends the invoices to quickbooks, statement bills stay out",
+  "plain": "Approve & send on Sunset Statements now sends the month's Sunset invoices to QuickBooks as Bills and keeps the statement bills out, so the QuickBooks total stays the same; anything set wrong is listed with one button to fix it and approve."
+ },
+ {
   "sha": "cb4de2d5",
   "date": "2026-12-03T10:15:08-08:00",
   "title": "type the sunset invoice read",
