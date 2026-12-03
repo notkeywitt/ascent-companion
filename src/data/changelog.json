@@ -1,5 +1,17 @@
 [
  {
+  "sha": "7544d913",
+  "date": "2026-12-03T12:32:36-08:00",
+  "title": "sunset approve all adds one statement-credits bill for the month",
+  "plain": "Approve & send on Sunset Statements now also makes and approves one statement-credits bill for the month (the early-pay discounts and any balance carried from an earlier statement), so the month's Sunset total in QuickBooks equals what the statements charge."
+ },
+ {
+  "sha": "4b247399",
+  "date": "2026-12-03T12:32:12-08:00",
+  "title": "sunset approve all adds one statement-credits bill for the month",
+  "plain": "Approve & send on Sunset Statements now also makes and approves one statement-credits bill for the month (the early-pay discounts and any balance carried from an earlier statement), so the month's Sunset total in QuickBooks equals what the statements charge."
+ },
+ {
   "sha": "97de1697",
   "date": "2026-12-03T11:48:46-08:00",
   "title": "print retries statement pdfs that fail and says why",
