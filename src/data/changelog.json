@@ -1,5 +1,11 @@
 [
  {
+  "sha": "97de1697",
+  "date": "2026-12-03T11:48:46-08:00",
+  "title": "print retries statement pdfs that fail and says why",
+  "plain": "Printing a month of Sunset statements now retries any statement PDF that does not come through, and the summary page says why if one still can't be read."
+ },
+ {
   "sha": "76cbe7e3",
   "date": "2026-12-03T11:05:31-08:00",
   "title": "sunset approve all reads the month's invoices in groups of 100",
