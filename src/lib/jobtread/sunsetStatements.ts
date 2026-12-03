@@ -204,7 +204,8 @@ export interface SunsetInvoicePushing {
 export async function readSunsetInvoicesPushing(cfg: PaveConfig, month: string): Promise<SunsetInvoicePushing[]> {
   const [y, m] = month.split("-").map(Number);
   const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
-  const rows = await pageAll<any>(cfg, {
+  type Row = { id: string; externalId?: string | null; cost?: number | string; status?: string; job?: { name?: string } };
+  const rows = await pageAll<Row>(cfg, {
     label: "documents (Sunset invoices pushing to QuickBooks)",
     size: 100,
     query: (args) => ({
