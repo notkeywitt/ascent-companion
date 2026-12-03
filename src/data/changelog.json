@@ -1,5 +1,17 @@
 [
  {
+  "sha": "cb4de2d5",
+  "date": "2026-12-03T10:15:08-08:00",
+  "title": "type the sunset invoice read",
+  "plain": "No visible change; tidies the Sunset invoice check added just before."
+ },
+ {
+  "sha": "3a7e7763",
+  "date": "2026-12-03T10:08:38-08:00",
+  "title": "sunset approve all checks quickbooks settings and sunset invoices stop pushing",
+  "plain": "Approve & send on Sunset Statements now checks the month first: statement bills go to QuickBooks as Bills, Sunset invoices stay out of QuickBooks, and anything off is listed with one button to fix it and approve."
+ },
+ {
   "sha": "7d7e0f42",
   "date": "2026-12-02T16:17:08Z",
   "title": "enforce claude.md rules with checks and trim it",
