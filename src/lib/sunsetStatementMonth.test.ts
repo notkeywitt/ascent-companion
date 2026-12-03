@@ -4,27 +4,31 @@ import { approvalStatusFor, monthKeyLabel, statementBillPaid, statementMonthKey,
 import { defaultPushToQuickBooks } from "./jobtread/billIngestion";
 
 describe("sunsetMonthFixes", () => {
-  it("is green when statement bills push as Bills and no invoice pushes", () => {
-    expect(sunsetMonthFixes([{ expId: "11543_Nov2026", docId: "s1", name: "Bill", qboIsIgnored: false }], [])).toEqual([]);
+  const inv = { docId: "i1", number: "722479", jobName: "Otis Perkins Addition", status: "draft", name: "Bill", qboIsIgnored: false };
+  it("is green when invoices push as Bills and no statement bill pushes", () => {
+    expect(sunsetMonthFixes([inv], [{ expId: "11543_Nov2026", docId: "s1", status: "draft", qboIsIgnored: true }])).toEqual([]);
   });
   it("lists each fix with the setting it writes", () => {
     const fixes = sunsetMonthFixes(
-      [{ expId: "11958_Nov2026", docId: "s1", name: "Expense", qboIsIgnored: true }],
-      [{ docId: "i1", number: "722479", jobName: "Otis Perkins Addition" }],
+      [{ ...inv, name: "Expense", qboIsIgnored: true }, { ...inv, docId: "i2", status: "pending", qboIsIgnored: true }],
+      [
+        { expId: "11958_Nov2026", docId: "s1", status: "draft", qboIsIgnored: false },
+        { expId: "11958_Nov2026", docId: "s2", status: "denied", qboIsIgnored: false },
+      ],
     );
     expect(fixes.map((f) => [f.docId, f.change])).toEqual([
-      ["s1", { name: "Bill" }],
-      ["s1", { qboIsIgnored: false }],
-      ["i1", { qboIsIgnored: true }],
+      ["i1", { name: "Bill" }],
+      ["i1", { qboIsIgnored: false }],
+      ["s1", { qboIsIgnored: true }],
     ]);
   });
 });
 
 describe("defaultPushToQuickBooks", () => {
-  it("keeps Sunset invoices out of QuickBooks, but not statement bills or other vendors", () => {
-    expect(defaultPushToQuickBooks({ vendorName: "Sunset Builders Supply", externalId: "722479" })).toBe(false);
-    expect(defaultPushToQuickBooks({ vendorName: "Sunset Builders Supply", externalId: "11543_Nov2026" })).toBe(true);
-    expect(defaultPushToQuickBooks({ vendorName: "Grainger", externalId: "1606666787" })).toBe(true);
+  it("keeps statement bills out of QuickBooks, and pushes invoices", () => {
+    expect(defaultPushToQuickBooks({ externalId: "722479" })).toBe(true);
+    expect(defaultPushToQuickBooks({ externalId: "11543_Nov2026" })).toBe(false);
+    expect(defaultPushToQuickBooks({ externalId: "STMT-5279e4f4" })).toBe(false);
   });
 });
 

@@ -43,30 +43,29 @@ export interface SunsetMonthFix {
 }
 
 /**
- * The month's checks before Approve all (owner, 2026-12-03): the statement bills
- * go to QuickBooks as Bills, and the Sunset invoices do not go at all (the
- * statement bill already carries them). Only draft statement bills are checked:
+ * The month's checks before Approve all (owner, 2026-12-03): the Sunset invoices
+ * go to QuickBooks as Bills, and the statement bills do not go at all (the
+ * invoices already carry every purchase). Only draft invoices are checked:
  * those are what Approve all approves. Empty = every check is green.
  */
 export function sunsetMonthFixes(
-  drafts: readonly { expId: string; docId: string; name: string; qboIsIgnored?: boolean }[],
-  invoicesPushing: readonly { docId: string; number: string; jobName: string }[],
+  invoices: readonly { docId: string; number: string; jobName: string; status: string; name: string; qboIsIgnored: boolean }[],
+  statementBills: readonly { expId: string; docId: string; status: string; qboIsIgnored?: boolean }[],
 ): SunsetMonthFix[] {
   const fixes: SunsetMonthFix[] = [];
-  for (const b of drafts) {
-    if (b.name === "Expense") {
-      fixes.push({ docId: b.docId, label: `Statement ${b.expId} is set to Expense. Change it to Bill.`, change: { name: "Bill" } });
+  for (const i of invoices) {
+    if (i.status !== "draft") continue;
+    const what = `Invoice #${i.number || i.docId}${i.jobName ? ` (${i.jobName})` : ""}`;
+    if (i.name === "Expense") {
+      fixes.push({ docId: i.docId, label: `${what} is set to Expense. Change it to Bill.`, change: { name: "Bill" } });
     }
-    if (b.qboIsIgnored) {
-      fixes.push({ docId: b.docId, label: `Statement ${b.expId} is not set to go to QuickBooks. Turn it on.`, change: { qboIsIgnored: false } });
+    if (i.qboIsIgnored) {
+      fixes.push({ docId: i.docId, label: `${what} is not set to go to QuickBooks. Turn it on.`, change: { qboIsIgnored: false } });
     }
   }
-  for (const i of invoicesPushing) {
-    fixes.push({
-      docId: i.docId,
-      label: `Invoice #${i.number || i.docId}${i.jobName ? ` (${i.jobName})` : ""} is set to go to QuickBooks. Turn it off.`,
-      change: { qboIsIgnored: true },
-    });
+  for (const b of statementBills) {
+    if (b.status === "denied" || b.qboIsIgnored !== false) continue;
+    fixes.push({ docId: b.docId, label: `Statement ${b.expId} is set to go to QuickBooks. Turn it off.`, change: { qboIsIgnored: true } });
   }
   return fixes;
 }
