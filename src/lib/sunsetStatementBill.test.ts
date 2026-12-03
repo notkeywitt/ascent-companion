@@ -42,6 +42,16 @@ describe("statementBillLines", () => {
       expect(r.net).toBe(1000);
     }
   });
+  it("bills a credit statement as a negative bill with no discount", () => {
+    const r = statementBillLines({ ...stmt, total: "-268.67", discount: "0" }, "leaf1", "88 70 00");
+    if ("error" in r) throw new Error(r.error);
+    expect(r.net).toBe(-268.67);
+    expect(r.lines.map((l) => l.unitCost)).toEqual([-268.67]);
+    expect(statementBillLines({ ...stmt, total: "-268.67", discount: "5" }, "l", "c")).toEqual({
+      error: "a credit statement should have no discount",
+    });
+    expect(statementBillLines({ ...stmt, total: "0" }, "l", "c")).toEqual({ error: "the statement total is missing" });
+  });
   it("refuses a statement it would bill wrong", () => {
     expect(statementBillLines({ ...stmt, total: "" }, "l", "c")).toEqual({ error: "the statement total is missing" });
     expect(statementBillLines({ ...stmt, discount: "abc" }, "l", "c")).toEqual({
