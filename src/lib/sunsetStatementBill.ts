@@ -42,7 +42,7 @@ export function statementIssueDate(statementDate: string): string {
 
 /**
  * The bill lines, or the reason there can be none. A statement whose total is
- * missing or not above zero, or whose discount is not a number, is refused
+ * missing or zero, or whose discount is not a number, is refused
  * rather than billed wrong.
  */
 export function statementBillLines(
@@ -51,10 +51,13 @@ export function statementBillLines(
   csi: string,
 ): { lines: NewBillLine[]; net: number } | { error: string } {
   const total = cents(s.total);
-  if (!(total > 0)) return { error: "the statement total is missing" };
+  if (!Number.isFinite(total) || total === 0) return { error: "the statement total is missing" };
   const discount = s.discount.trim() === "" ? 0 : cents(s.discount);
   if (!Number.isFinite(discount) || discount < 0) return { error: "the prompt discount did not read" };
-  if (discount >= total) return { error: "the discount is not below the total" };
+  // A negative total is a credit balance (returns outrun purchases): it earns no
+  // early-pay discount, and the bill is a negative one (Ferron, Nov 2026).
+  if (total < 0 && discount > 0) return { error: "a credit statement should have no discount" };
+  if (total > 0 && discount >= total) return { error: "the discount is not below the total" };
 
   const label = `Sunset statement ${s.statementNumber || s.expId}${s.project ? ` — ${s.project}` : ""}`;
   const line = (name: string, amount: number): NewBillLine => ({
