@@ -101,12 +101,12 @@ export function isSunsetVendor(v: { id?: string | null; name?: string | null }):
 }
 
 /**
- * Push to QuickBooks when the caller does not say. A Sunset invoice is NOT
- * pushed: the month's statement bill is what reaches QuickBooks, so pushing the
- * invoices too would count every purchase twice (owner, 2026-12-03).
+ * Push to QuickBooks when the caller does not say. A Sunset STATEMENT bill is
+ * NOT pushed: the month's Sunset invoices go to QuickBooks as Bills, so pushing
+ * the statement too would count every purchase twice (owner, 2026-12-03).
  */
-export function defaultPushToQuickBooks(a: { accountId?: string; vendorName?: string; externalId?: string }): boolean {
-  return !isSunsetVendor({ id: a.accountId, name: a.vendorName }) || isSunsetStatementBill(a.externalId);
+export function defaultPushToQuickBooks(a: { externalId?: string }): boolean {
+  return !isSunsetStatementBill(a.externalId);
 }
 
 /** The QuickBooks paid-from account for this vendor's Expenses. */

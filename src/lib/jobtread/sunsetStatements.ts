@@ -187,26 +187,38 @@ export async function getSunsetStatementBillStates(cfg: PaveConfig): Promise<Map
   return out;
 }
 
-/** A month's Sunset invoice (not a statement bill) still set to push to QuickBooks. */
-export interface SunsetInvoicePushing {
+/** One of a month's Sunset invoices (not a statement bill), with what Approve all checks. */
+export interface SunsetMonthInvoice {
   docId: string;
   number: string;
   jobName: string;
   cost: number;
   status: string;
+  /** "Bill", "Expense" or "Credit" (a split return). */
+  name: string;
+  /** True = "don't push to QuickBooks". */
+  qboIsIgnored: boolean;
 }
 
 /**
- * The month's Sunset invoices still set to push to QuickBooks. They should not:
- * the statement bill is what goes (owner, 2026-12-03). `month` is "YYYY-MM";
- * an invoice belongs to the month of its issue date. Voided bills are skipped.
+ * The month's Sunset invoices. They are what goes to QuickBooks, as Bills; the
+ * statement bill does not (owner, 2026-12-03). `month` is "YYYY-MM"; an invoice
+ * belongs to the month of its issue date. Voided bills are skipped.
  */
-export async function readSunsetInvoicesPushing(cfg: PaveConfig, month: string): Promise<SunsetInvoicePushing[]> {
+export async function readSunsetMonthInvoices(cfg: PaveConfig, month: string): Promise<SunsetMonthInvoice[]> {
   const [y, m] = month.split("-").map(Number);
   const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
-  type Row = { id: string; externalId?: string | null; cost?: number | string; status?: string; job?: { name?: string } };
+  type Row = {
+    id: string;
+    externalId?: string | null;
+    cost?: number | string;
+    status?: string;
+    name?: string;
+    qboIsIgnored?: boolean;
+    job?: { name?: string };
+  };
   const rows = await pageAll<Row>(cfg, {
-    label: "documents (Sunset invoices pushing to QuickBooks)",
+    label: "documents (the month's Sunset invoices)",
     size: 100,
     query: (args) => ({
       organization: {
@@ -220,13 +232,12 @@ export async function readSunsetInvoicesPushing(cfg: PaveConfig, month: string):
                 ["issueDate", ">=", `${month}-01`],
                 ["issueDate", "<", next],
                 ["status", "!=", "denied"],
-                ["qboIsIgnored", false],
               ],
             },
             ...args,
           },
           nextPage: {},
-          nodes: { id: {}, externalId: {}, cost: {}, status: {}, job: { name: {} } },
+          nodes: { id: {}, externalId: {}, cost: {}, status: {}, name: {}, qboIsIgnored: {}, job: { name: {} } },
         },
       },
     }),
@@ -240,6 +251,8 @@ export async function readSunsetInvoicesPushing(cfg: PaveConfig, month: string):
       jobName: String(d.job?.name ?? ""),
       cost: Number(d.cost) || 0,
       status: String(d.status ?? ""),
+      name: String(d.name ?? ""),
+      qboIsIgnored: d.qboIsIgnored === true,
     }));
 }
 
