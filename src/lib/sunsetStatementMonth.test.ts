@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { isSunsetStatementBill } from "./jobtread";
-import { approvalStatusFor, monthKeyLabel, statementBillPaid, statementMonthKey, sunsetMonthFixes } from "./sunsetStatementMonth";
+import {
+  approvalStatusFor,
+  monthKeyLabel,
+  statementBillPaid,
+  statementMonthKey,
+  sunsetMonthFixes,
+  sunsetMonthPlan,
+} from "./sunsetStatementMonth";
 import { defaultPushToQuickBooks } from "./jobtread/billIngestion";
 
 describe("sunsetMonthFixes", () => {
@@ -21,6 +28,24 @@ describe("sunsetMonthFixes", () => {
       ["i1", { qboIsIgnored: false }],
       ["s1", { qboIsIgnored: true }],
     ]);
+  });
+});
+
+describe("sunsetMonthPlan", () => {
+  const rc = (over: object) => ({
+    month: "11", year: "2026", invoiceCount: 2, creditCount: 0, netTotal: 100, hasLineItems: true, statementTotal: 100,
+    match: { matched: [{ docId: "a", docIds: ["a", "a-cr"] }, { docId: "b" }], missing: [], mismatched: [], extra: [] },
+    ...over,
+  });
+  it("sends every bill behind a green statement's lines, parts included", () => {
+    const p = sunsetMonthPlan({ "11958_Nov2026": rc({}), "11543_Oct2026": rc({ month: "10" }) }, "2026-11");
+    expect(p.expIds).toEqual(["11958_Nov2026"]);
+    expect(p.docIds).toEqual(["a", "a-cr", "b"]);
+    expect(p.notGreen).toEqual([]);
+    expect(p.statementTotal).toBe(100);
+  });
+  it("holds back a statement that is off", () => {
+    expect(sunsetMonthPlan({ "11543_Nov2026": rc({ netTotal: 90.01 }) }, "2026-11").notGreen).toEqual(["11543_Nov2026"]);
   });
 });
 
