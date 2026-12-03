@@ -62,6 +62,13 @@ export function useSunsetApproveAll(args: {
       setApproveMsg({ tone: "error", text: "The invoice check has not loaded for this month yet. Try again in a moment." });
       return;
     }
+    if (!plan.partsListed) {
+      setApproveMsg({
+        tone: "error",
+        text: "Nothing was approved. The Sunset check on the back end needs an update before it can list every return and split part. Ask for the Apps Script deploy.",
+      });
+      return;
+    }
     if (plan.notGreen.length) {
       setApproveMsg({
         tone: "error",

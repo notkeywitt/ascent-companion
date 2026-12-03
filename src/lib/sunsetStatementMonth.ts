@@ -100,6 +100,10 @@ export function sunsetMonthPlan(recon: Record<string, MonthReconcile>, monthKey:
   const docIds = new Set<string>();
   const notGreen: string[] = [];
   let statementTotal = 0;
+  // A reconcile from before appscript listed `docIds` names only the lead
+  // document of a split invoice, so its returns and other parts would be left
+  // out of QuickBooks. Approve all refuses until the back end is updated.
+  let partsListed = true;
   for (const id of expIds) {
     const rc = recon[id];
     // Every statement of the month carries its printed lines, so the gross is
@@ -107,7 +111,10 @@ export function sunsetMonthPlan(recon: Record<string, MonthReconcile>, monthKey:
     const green = !!rc.hasLineItems && reconcileState({ extractedAt: "", net: "", total: "" }, rc).reconciled;
     if (!green) notGreen.push(id);
     statementTotal += rc.statementTotal ?? 0;
-    for (const m of rc.match?.matched ?? []) for (const d of m.docIds ?? [m.docId]) if (d) docIds.add(d);
+    for (const m of rc.match?.matched ?? []) {
+      if (!m.docIds) partsListed = false;
+      for (const d of m.docIds ?? [m.docId]) if (d) docIds.add(d);
+    }
   }
-  return { expIds, docIds: [...docIds], notGreen, statementTotal: Math.round(statementTotal * 100) / 100 };
+  return { expIds, docIds: [...docIds], notGreen, partsListed, statementTotal: Math.round(statementTotal * 100) / 100 };
 }

@@ -44,6 +44,10 @@ describe("sunsetMonthPlan", () => {
     expect(p.notGreen).toEqual([]);
     expect(p.statementTotal).toBe(100);
   });
+  it("refuses a reconcile that does not list split parts", () => {
+    const old = rc({ match: { matched: [{ docId: "a" }], missing: [], mismatched: [], extra: [] } });
+    expect(sunsetMonthPlan({ "11958_Nov2026": old }, "2026-11").partsListed).toBe(false);
+  });
   it("holds back a statement that is off", () => {
     expect(sunsetMonthPlan({ "11543_Nov2026": rc({ netTotal: 90.01 }) }, "2026-11").notGreen).toEqual(["11543_Nov2026"]);
   });
