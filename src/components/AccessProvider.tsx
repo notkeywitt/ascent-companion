@@ -4,6 +4,8 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { Role } from "@/lib/views";
 import { NO_MENU_CHANGE, type RoleMenu } from "@/lib/workspaces";
 
+const NO_BAR: string[] = [];
+
 interface Access {
   role: Role;
   views: Set<string>;
@@ -11,6 +13,8 @@ interface Access {
   can: (viewId: string) => boolean;
   /** The role's side-menu edit from Admin → Access (lib/workspaces.ts railFor). */
   menu: RoleMenu;
+  /** The role's saved bottom bar (menu keys); empty = the shipped bar (barFor). */
+  bar: string[];
 }
 
 const AccessContext = createContext<Access>({
@@ -18,6 +22,7 @@ const AccessContext = createContext<Access>({
   views: new Set<string>(),
   can: () => false,
   menu: NO_MENU_CHANGE,
+  bar: NO_BAR,
 });
 
 /**
@@ -29,19 +34,21 @@ export function AccessProvider({
   role,
   views,
   menu = NO_MENU_CHANGE,
+  bar = NO_BAR,
   children,
 }: {
   role: Role;
   views: string[];
   menu?: RoleMenu;
+  bar?: string[];
   children: ReactNode;
 }) {
   const key = views.join("|");
   const value = useMemo<Access>(() => {
     const set = new Set(views);
-    return { role, views: set, can: (id) => set.has(id), menu };
+    return { role, views: set, can: (id) => set.has(id), menu, bar };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [role, key, menu]);
+  }, [role, key, menu, bar]);
   return <AccessContext.Provider value={value}>{children}</AccessContext.Provider>;
 }
 

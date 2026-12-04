@@ -31,6 +31,7 @@ import { ROLE_LABEL, PREVIEW_COOKIE, parsePreviewRole } from "@/lib/preview";
 import { startPreview, stopPreview } from "@/lib/previewClient";
 import { AdminTabs } from "./AdminTabs";
 import { PageMapPanel } from "./PageMapPanel";
+import { BottomBarRow } from "./BottomBarRow";
 import { DigestSettingsPanel } from "./DigestSettingsPanel";
 import { BuildFooter } from "./BuildFooter";
 import { ChangeLogPanel } from "./ChangeLogPanel";
@@ -99,6 +100,7 @@ function AccessPanel() {
   const [members, setMembers] = useState<Member[]>([]);
   const [roleOverrides, setRoleOverrides] = useState<RoleOverrides>({});
   const [roleMenus, setRoleMenus] = useState<Partial<Record<Role, RoleMenu>>>({});
+  const [roleBars, setRoleBars] = useState<Partial<Record<Role, string[]>>>({});
   const [me, setMe] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("field");
@@ -128,6 +130,9 @@ function AccessPanel() {
     fetch("/api/team/menu")
       .then((res) => (res.ok ? res.json() : null))
       .then((j) => j && setRoleMenus(j.roleMenus ?? {}));
+    fetch("/api/team/bar")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((j) => j && setRoleBars(j.roleBars ?? {}));
   }, []);
 
   // Whether the admin is currently viewing the app as another role, read from
@@ -159,6 +164,15 @@ function AccessPanel() {
       body: JSON.stringify({ role: r, ...menu }),
     });
     if (res.ok) setRoleMenus((await res.json()).roleMenus ?? {});
+  }
+
+  async function patchBar(r: Role, bar: string[]) {
+    const res = await fetch("/api/team/bar", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: r, bar }),
+    });
+    if (res.ok) setRoleBars((await res.json()).roleBars ?? {});
   }
 
   async function add(e: React.FormEvent) {
@@ -275,6 +289,24 @@ function AccessPanel() {
             menu={roleMenus[r] ?? NO_MENU_CHANGE}
             roleOverride={roleOverrides[r] ?? NO_OVERRIDE}
             patchMenu={patchMenu}
+          />
+        ))}
+      </ul>
+
+      <SectionLabel className="mb-1">Bottom Bar</SectionLabel>
+      <p className="mb-2 text-xs text-neutral-500">
+        The buttons along the bottom of a phone, for each role. Removing an item does not
+        take away access: the page still opens from the menu or search. An item shows only
+        if the role can open it. The arrows set the order. Changes show on the next page load.
+      </p>
+      <ul className="mb-5 space-y-2">
+        {ROLES.map((r) => (
+          <BottomBarRow
+            key={r}
+            role={r}
+            bar={roleBars[r] ?? []}
+            roleOverride={roleOverrides[r] ?? NO_OVERRIDE}
+            patchBar={patchBar}
           />
         ))}
       </ul>

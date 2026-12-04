@@ -938,6 +938,7 @@ export const SIGNED_IN_API: { path: string; why: string }[] = [
   { path: "/api/tool-tracker", why: "Tools and Miles" },
   { path: "/api/team", why: "checks admin in the handler" },
   { path: "/api/team/menu", why: "checks admin in the handler" },
+  { path: "/api/team/bar", why: "checks admin in the handler" },
   { path: "/api/team/roles", why: "checks admin in the handler" },
   { path: "/api/usage", why: "checks admin in the handler" },
 ];

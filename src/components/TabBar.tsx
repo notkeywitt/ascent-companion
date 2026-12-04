@@ -381,8 +381,8 @@ export function TabBar() {
   // The bar is chrome for the signed-in app; these two pages have none.
   if (pathname === "/login" || pathname === "/privacy") return null;
 
-  const baseItems = barFor(access.role, access.can, pin);
-  const baseMore = drawerFor(access.role, access.can, pin, access.menu);
+  const baseItems = barFor(access.role, access.can, pin, access.bar);
+  const baseMore = drawerFor(access.role, access.can, pin, access.menu, access.bar);
   // A page picked from the drawer takes the bar's centre slot, lit, so the
   // collapsed bar names the current page. The slot it displaces takes its place
   // in the drawer, so nothing becomes unreachable. A page a bar slot already
