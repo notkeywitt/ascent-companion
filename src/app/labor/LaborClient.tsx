@@ -213,6 +213,9 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   /* ---- labor budget per job, read only when the budget columns are on ---- */
   const [budgets, setBudgets] = useState<Record<string, Map<string, CostCode> | "error">>({});
 
+  // Check pay rates: the first press fills `changes` (rows highlight), the second assigns them.
+  const [changes, setChanges] = useState<Map<string, RateChange> | null>(null);
+
   const shown = useMemo(
     () => (entries ?? []).filter((e) => !jobId || e.jobId === jobId),
     [entries, jobId],
@@ -228,10 +231,13 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       a.employee.localeCompare(b.employee) ||
       a.code.localeCompare(b.code, undefined, { numeric: true }) ||
       String(a.startedAt).localeCompare(String(b.startedAt));
-    const out: [string, Entry[], string][] = filters.groups.map((g) => {
-      const list = [...(g.entries as Entry[])].sort(inCard);
-      return [byJob ? list[0].jobId : "", list, g.label || "All time"];
-    });
+    // While Check pay rates has found changes, show only those entries.
+    const onlyChanged = changes && changes.size > 0 ? changes : null;
+    const out: [string, Entry[], string][] = [];
+    for (const g of filters.groups) {
+      const list = [...(g.entries as Entry[])].filter((e) => !onlyChanged || onlyChanged.has(e.id)).sort(inCard);
+      if (list.length) out.push([byJob ? list[0].jobId : "", list, g.label || "All time"]);
+    }
     // Internal jobs (Ascent Office, Shop) sink to the bottom of the list.
     const internal = (l: Entry[]) => (byJob && /^(ascent office|shop)\b/i.test(l[0]?.jobName ?? "") ? 1 : 0);
     out.sort((a, b) => internal(a[1]) - internal(b[1]));
@@ -239,7 +245,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     // be added to it.
     if (jobId && shown.length === 0) out.push([jobId, [], ""]);
     return out;
-  }, [filters.groups, byJob, jobId, shown.length]);
+  }, [filters.groups, byJob, jobId, shown.length, changes]);
 
   useEffect(() => {
     if (!showBudget) return;
@@ -263,8 +269,6 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const [adding, setAdding] = useState("");
   const [importing, setImporting] = useState(false);
   const [emailing, setEmailing] = useState(false);
-  // Check pay rates: the first press fills `changes` (rows highlight), the second assigns them.
-  const [changes, setChanges] = useState<Map<string, RateChange> | null>(null);
   // JobTread membership id by user id, from the check's employee list (adding a pay type needs it).
   const [membershipOf, setMembershipOf] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState(false);
