@@ -1,5 +1,11 @@
 [
  {
+  "sha": "18442e2a",
+  "date": "2026-12-04T10:56:34-08:00",
+  "title": "show when a captured invoice is already in jobtread",
+  "plain": "When a vendor resends an invoice that is already a bill in JobTread, capturing it now adds nothing and says which job the bill is on."
+ },
+ {
   "sha": "2eb55252",
   "date": "2026-12-04T08:03:23-08:00",
   "title": "sunset credits show approved, applied and in quickbooks",
