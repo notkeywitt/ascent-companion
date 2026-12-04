@@ -1,5 +1,11 @@
 [
  {
+  "sha": "3a08ff59",
+  "date": "2026-12-04T06:30:32-08:00",
+  "title": "sunset statement credits go on each job, reviewed in create bills",
+  "plain": "Create Bills on Sunset Statements now shows each statement's discount split across its jobs for you to check and adjust, then creates one vendor credit per job (coded 88 60 00 Sunset Discounts), approves it and applies the credit adjustment so it reaches QuickBooks; the printed summary lists each statement's credits by job."
+ },
+ {
   "sha": "230ff64f",
   "date": "2026-12-04T06:17:17-08:00",
   "title": "import google sheet punch lists, edit on phones, write back to the sheet, crew and jobtread to-dos",
