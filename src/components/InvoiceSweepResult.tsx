@@ -32,6 +32,8 @@ export interface SweepItem {
   /** Gmail permalink to the thread (may be "" if unavailable). */
   emailUrl?: string;
   error?: string;
+  /** Why a skipped email was skipped, e.g. its invoice is already in JobTread. */
+  note?: string;
 }
 
 export interface SweepResult {
@@ -82,7 +84,9 @@ function Row({ item }: { item: SweepItem }) {
               : "Tag doesn’t match a job"
             : item.kind === "failed"
               ? item.error || "Couldn’t import"
-              : item.project || ""}
+              : item.kind === "skipped" && item.note
+                ? item.note
+                : item.project || ""}
           {item.kind === "logged" && item.expId ? ` · ${item.expId}` : ""}
           {item.kind === "logged" && item.autoPushed ? " · pushed to JobTread" : ""}
         </div>
@@ -214,7 +218,7 @@ export function InvoiceSweepResultModal({
         <Group
           title="Already imported"
           tone="neutral"
-          hint="Previously logged — the tag was just cleared."
+          hint="Already in JobTread, so nothing new was added. The tag was cleared."
           items={skipped}
         />
 
