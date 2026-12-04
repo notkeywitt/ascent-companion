@@ -469,6 +469,8 @@ export function MileageClient({
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfUrl, setPdfUrl] = useState("");
   const [pdfErr, setPdfErr] = useState("");
+  const [draftUrl, setDraftUrl] = useState("");
+  const [draftErr, setDraftErr] = useState("");
 
   // Put a saved open trip back on screen — the same code path for the local copy
   // and the server one.
@@ -1403,6 +1405,8 @@ export function MileageClient({
     setPdfBusy(true);
     setPdfErr("");
     setPdfUrl("");
+    setDraftUrl("");
+    setDraftErr("");
     try {
       const res = await fetch("/api/mileage/report", {
         method: "POST",
@@ -1415,6 +1419,8 @@ export function MileageClient({
         return;
       }
       setPdfUrl(json.pdfUrl || "");
+      setDraftUrl(json.draftUrl || "");
+      setDraftErr(json.draftError || "");
     } catch (e) {
       setPdfErr(e instanceof Error ? e.message : "Could not create the PDF.");
     } finally {
@@ -1426,6 +1432,8 @@ export function MileageClient({
   function clearPdf() {
     setPdfUrl("");
     setPdfErr("");
+    setDraftUrl("");
+    setDraftErr("");
   }
 
   return (
@@ -2024,7 +2032,25 @@ export function MileageClient({
                     open the PDF
                   </a>
                   .
+                  {draftUrl && (
+                    <>
+                      {" "}
+                      An email to Sara is waiting in Drafts —{" "}
+                      <a
+                        href={draftUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold underline"
+                      >
+                        open the draft
+                      </a>
+                      .
+                    </>
+                  )}
                 </Banner>
+              )}
+              {pdfUrl && draftErr && (
+                <Banner tone="error">The PDF is ready, but the email draft could not be made: {draftErr}</Banner>
               )}
             </Card>
           )}
