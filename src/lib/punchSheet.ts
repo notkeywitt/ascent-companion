@@ -63,6 +63,9 @@ export interface SheetItem {
   taskId?: string;
   /** The row is no longer in the sheet. */
   gone?: boolean;
+  /** Who last changed the status ("sheet" = it came in from the sheet), and when. */
+  statusBy?: string;
+  statusAt?: string;
   updatedAt: string;
   updatedBy: string;
 }
@@ -347,6 +350,10 @@ export function mergePull(
       next.updatedAt = at;
       next.updatedBy = by;
     }
+    if (setup.statusCol >= 0 && cells[setup.statusCol] !== item.cells[setup.statusCol]) {
+      next.statusBy = "sheet";
+      next.statusAt = at;
+    }
     return next;
   });
 
@@ -495,7 +502,8 @@ export function applySheetOp(
           if (doneNow && !doneBefore && !cells[closedDateCol].trim()) cells[closedDateCol] = today;
           if (!doneNow && doneBefore && before !== op.value && cells[closedDateCol] === today) cells[closedDateCol] = "";
         }
-        return { ...i, cells };
+        const stat = op.col === statusCol && before !== op.value ? { statusBy: by, statusAt: at } : {};
+        return { ...i, cells, ...stat };
       });
     }
     case "crew":

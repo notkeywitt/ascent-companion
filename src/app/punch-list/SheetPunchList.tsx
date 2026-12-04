@@ -78,7 +78,10 @@ async function post(id: string, body: unknown) {
 export function SheetPunchList({ id }: { id: string }) {
   const access = useAccess();
   const router = useRouter();
-  const canManage = access.role === "admin" || access.role === "office" || access.role === "lead";
+  // Admin and office run the sheet link: reading the sheet, settings, the sync
+  // status. Leads also make JobTread to-dos. Field and leads just work the list.
+  const canManage = access.role === "admin" || access.role === "office";
+  const canTask = canManage || access.role === "lead";
   const [data, setData] = useState<Loaded | null>(null);
   const [me, setMe] = useState("");
   const [error, setError] = useState("");
@@ -170,8 +173,8 @@ export function SheetPunchList({ id }: { id: string }) {
     if (!data || checkedPull.current) return;
     checkedPull.current = true;
     if (data.state.items.some(isPending)) schedulePush(500);
-    if (!data.state.pulledAt || Date.now() - Date.parse(data.state.pulledAt) > STALE_PULL_MS) void pull(true);
-  }, [data, pull, schedulePush]);
+    if (canManage && (!data.state.pulledAt || Date.now() - Date.parse(data.state.pulledAt) > STALE_PULL_MS)) void pull(true);
+  }, [data, pull, schedulePush, canManage]);
 
   useEffect(() => {
     fetch("/api/jt-users")
@@ -283,18 +286,29 @@ export function SheetPunchList({ id }: { id: string }) {
         ← All punch lists
       </Link>
       <PageHeader title={meta.title} />
-      <MetaLine
-        items={[
-          meta.jobName || "No job picked",
-          `${counts.done} of ${counts.total} done`,
-          syncLine,
-          `Sheet checked ${time(state.pulledAt)}`,
-        ]}
-      />
+      {canManage ? (
+        <MetaLine
+          items={[
+            meta.jobName || "No job picked",
+            `${counts.done} of ${counts.total} done`,
+            syncLine,
+            `Sheet checked ${time(state.pulledAt)}`,
+          ]}
+        />
+      ) : (
+        <div className="flex items-baseline justify-between gap-3">
+          <MetaLine items={[meta.jobName || "No job picked"]} />
+          <span className="text-lg font-semibold tabular-nums" aria-label={`${counts.done} of ${counts.total} done`}>
+            {counts.done}/{counts.total}
+          </span>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" disabled={pulling} onClick={() => pull(false)}>
-          {pulling ? "Reading the sheet…" : "Get sheet changes"}
-        </Button>
+        {canManage && (
+          <Button variant="outline" size="sm" disabled={pulling} onClick={() => pull(false)}>
+            {pulling ? "Reading the sheet…" : "Get sheet changes"}
+          </Button>
+        )}
         {counts.pending > 0 && (
           <Button variant="outline" size="sm" disabled={pushing} onClick={() => push()}>
             Send to sheet now
@@ -310,7 +324,7 @@ export function SheetPunchList({ id }: { id: string }) {
         )}
       </div>
 
-      {state.pushError && <Banner tone="warning">The sheet did not take the last changes: {state.pushError}</Banner>}
+      {canManage && state.pushError && <Banner tone="warning">The sheet did not take the last changes: {state.pushError}</Banner>}
       {error && <Banner tone="error">{error}</Banner>}
 
       <QuietInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the list" aria-label="Search" />
@@ -320,8 +334,12 @@ export function SheetPunchList({ id }: { id: string }) {
             ["open", "Open"],
             ["all", "All"],
             ["mine", "Mine"],
-            ["waiting", `Waiting for sheet${counts.pending ? ` (${counts.pending})` : ""}`],
-            ["look", `Needs a look${look ? ` (${look})` : ""}`],
+            ...(canManage
+              ? [
+                  ["waiting", `Waiting for sheet${counts.pending ? ` (${counts.pending})` : ""}`],
+                  ["look", `Needs a look${look ? ` (${look})` : ""}`],
+                ]
+              : []),
           ] as [Filter, string][]
         ).map(([f, label]) => (
           <FilterChip key={f} on={filter === f} onClick={() => setFilter(f)}>
@@ -347,6 +365,7 @@ export function SheetPunchList({ id }: { id: string }) {
                   statusCol={statusCol}
                   detailCols={detailCols}
                   crewName={crewName}
+                  canManage={canManage}
                   onOpen={() => setOpenId(i.id)}
                   onStatus={(v) => statusCol && send({ op: "set", id: i.id, col: statusCol.index, value: v })}
                 />
@@ -366,7 +385,8 @@ export function SheetPunchList({ id }: { id: string }) {
           state={state}
           item={(open ?? draft)!}
           crew={crew}
-          canTask={canManage}
+          canTask={canTask}
+          canSheet={canManage}
           hasJob={Boolean(meta.jobId)}
           onOp={send}
           onTask={makeTask}
@@ -401,6 +421,7 @@ function ItemRow({
   statusCol,
   detailCols,
   crewName,
+  canManage,
   onOpen,
   onStatus,
 }: {
@@ -409,6 +430,7 @@ function ItemRow({
   statusCol: SheetColumn | null;
   detailCols: SheetColumn[];
   crewName: Map<string, string>;
+  canManage: boolean;
   onOpen: () => void;
   onStatus: (value: string) => void;
 }) {
@@ -423,7 +445,8 @@ function ItemRow({
       : [status, ...statusCol.options]
     : [];
   const people = item.crew.map((c) => crewName.get(c)).filter(Boolean) as string[];
-  const conflicted = item.conflicts && Object.keys(item.conflicts).length > 0;
+  const conflicted = canManage && item.conflicts && Object.keys(item.conflicts).length > 0;
+  const syncChip = canManage && (item.gone || conflicted || item.row === 0 || isPending(item));
 
   return (
     <div className="flex items-start gap-3 p-3">
@@ -445,12 +468,12 @@ function ItemRow({
             ...(people.length ? [people.join(", ")] : []),
           ]}
         />
-        {(item.gone || conflicted || item.row === 0 || isPending(item) || item.taskId) && (
+        {(syncChip || item.taskId) && (
           <div className="mt-1 flex flex-wrap gap-1">
-            {item.gone && <Chip tone="danger">Removed from sheet</Chip>}
+            {canManage && item.gone && <Chip tone="danger">Removed from sheet</Chip>}
             {conflicted && <Chip tone="warning">Sheet differs</Chip>}
-            {!item.gone && item.row === 0 && <Chip tone="info">New</Chip>}
-            {!item.gone && item.row > 0 && isPending(item) && <Chip>Sending</Chip>}
+            {canManage && !item.gone && item.row === 0 && <Chip tone="info">New</Chip>}
+            {canManage && !item.gone && item.row > 0 && isPending(item) && <Chip>Sending</Chip>}
             {item.taskId && !item.taskId.startsWith("pending-") && <Chip tone="success">To-do</Chip>}
           </div>
         )}

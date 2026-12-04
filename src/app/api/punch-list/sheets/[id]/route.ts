@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { createToDo, findMemberByEmail, getOrgUsers } from "@/lib/jobtread";
-import { requireOfficeLeadOrAdmin } from "@/lib/officeOnly";
+import { requireOfficeLeadOrAdmin, requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { applySheetOp, asSheetOp, sheetDate, taskText, type PunchSheetState } from "@/lib/punchSheet";
 import { deleteSheet, loadSheet, mutateSheet, pullSheet, pushSheet } from "@/lib/punchSheetStore";
 
@@ -51,7 +51,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 }
 
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
-  const denied = await requireOfficeLeadOrAdmin();
+  const denied = await requireOfficeOrAdmin();
   if (denied) return denied;
   const { id } = await ctx.params;
   if (!ID.test(id)) return fail("No such list.", 404);
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       const op = asSheetOp(body.op);
       if (!op) return fail("That change could not be read.", 400);
       if (op.op === "setup") {
-        const denied = await requireOfficeLeadOrAdmin();
+        const denied = await requireOfficeOrAdmin();
         if (denied) return denied;
       }
       const at = new Date().toISOString();
@@ -89,11 +89,13 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         return r ? NextResponse.json(r) : fail("No such list.", 404);
       }
       case "pull": {
+        const denied = await requireOfficeOrAdmin();
+        if (denied) return denied;
         const r = await pullSheet(id, by);
         return r ? NextResponse.json(r) : fail("No such list.", 404);
       }
       case "rename": {
-        const denied = await requireOfficeLeadOrAdmin();
+        const denied = await requireOfficeOrAdmin();
         if (denied) return denied;
         const extra: { title?: string; jobId?: string; jobName?: string } = {};
         if (typeof body.title === "string" && body.title.trim()) extra.title = body.title.trim().slice(0, 200);

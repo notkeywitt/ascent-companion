@@ -85,6 +85,24 @@ describe("editing", () => {
     expect(pendingWrites(back).cells).toEqual([]);
   });
 
+  it("records who changed the status, and not who changed anything else", () => {
+    let s = applySheetOp(fresh(), { op: "set", id: "item-1", col: 7, value: "note" }, "ann@x.com", AT, TODAY);
+    expect(s.items[0].statusBy).toBeUndefined();
+    s = applySheetOp(s, { op: "set", id: "item-1", col: 5, value: "Scheduled" }, "bo@x.com", AT, TODAY);
+    expect(s.items[0]).toMatchObject({ statusBy: "bo@x.com", statusAt: AT });
+    // Setting the same value again is not a change.
+    const again = applySheetOp(s, { op: "set", id: "item-1", col: 5, value: "Scheduled" }, "cy@x.com", "later", TODAY);
+    expect(again.items[0].statusBy).toBe("bo@x.com");
+  });
+
+  it("marks a status that came in from the sheet", () => {
+    const sheet = ROWS.map((r) => [...r]);
+    sheet[1][5] = "Scheduled";
+    const { state } = mergePull(fresh(), read(sheet), "office@x.com", AT, newId);
+    expect(state.items[1]).toMatchObject({ statusBy: "sheet", statusAt: AT });
+    expect(state.items[0].statusBy).toBeUndefined();
+  });
+
   it("a new item takes the next number and is appended", () => {
     const s = fresh();
     expect(nextKey(s)).toBe("4");
