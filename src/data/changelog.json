@@ -1,5 +1,23 @@
 [
  {
+  "sha": "c94a0f78",
+  "date": "2026-12-04T06:35:09-08:00",
+  "title": "check pay rates shows only entries that would change",
+  "plain": "Check Pay Rates now hides entries that are fine, so you only see the time entries whose pay rate would change."
+ },
+ {
+  "sha": "6fcdb93c",
+  "date": "2026-12-04T06:33:15-08:00",
+  "title": "mileage pdf also shows the draft email to sara",
+  "plain": "Creating the monthly mileage PDF now also saves a draft email to Sara with each driver's miles, and the page links to it."
+ },
+ {
+  "sha": "8c655b63",
+  "date": "2026-12-04T06:32:15-08:00",
+  "title": "punch list sheet import, sheet changes and settings are office and admin only; lead and field see done/total; record who sets a status",
+  "plain": "On customer punch lists, only Admin and Office can import a sheet, pull in sheet changes or open Settings. Leads and field just see a bigger done/total count, and each item now remembers who last changed its status."
+ },
+ {
   "sha": "3a08ff59",
   "date": "2026-12-04T06:30:32-08:00",
   "title": "sunset statement credits go on each job, reviewed in create bills",
