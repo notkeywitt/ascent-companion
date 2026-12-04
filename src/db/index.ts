@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1jfy-7jbrtl";
+export const SCHEMA_FINGERPRINT = "1jy3-ei7l22";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1290,6 +1290,25 @@ async function applySchema() {
     CREATE TABLE IF NOT EXISTS punch_lists (
       job_id TEXT PRIMARY KEY,
       value TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      updated_by TEXT NOT NULL DEFAULT ''
+    )
+  `);
+  // Imported punch lists (see schema.ts punchSheets).
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS punch_sheets (
+      id TEXT PRIMARY KEY,
+      job_id TEXT NOT NULL DEFAULT '',
+      job_name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      spreadsheet_id TEXT NOT NULL,
+      gid TEXT NOT NULL DEFAULT '',
+      sheet_title TEXT NOT NULL DEFAULT '',
+      sheet_url TEXT NOT NULL DEFAULT '',
+      value TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      created_by TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL,
       updated_by TEXT NOT NULL DEFAULT ''
     )

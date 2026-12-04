@@ -306,7 +306,12 @@
   },
   {
    "route": "/punch-list",
-   "file": "src/app/punch-list/page.tsx"
+   "file": "src/app/punch-list/page.tsx",
+   "writes": true
+  },
+  {
+   "route": "/punch-list/[id]",
+   "file": "src/app/punch-list/[id]/page.tsx"
   },
   {
    "route": "/renewals",
@@ -1973,6 +1978,10 @@
   {
    "from": "/payroll",
    "to": "/time-off"
+  },
+  {
+   "from": "/punch-list/[id]",
+   "to": "/punch-list"
   },
   {
    "from": "/punch-list",
