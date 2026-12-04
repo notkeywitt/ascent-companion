@@ -41,46 +41,6 @@ export function statementIssueDate(statementDate: string): string {
 }
 
 /**
- * The month's statement-credits bill's externalId: one per month, so a second
- * press of Approve all finds it instead of making another. Deliberately NOT a
- * statement ExpID shape — it goes to QuickBooks, a statement bill does not.
- */
-export const monthCreditsExternalId = (monthKey: string) => `SUNSET-CREDITS-${monthKey}`;
-
-/**
- * The month's statement-credits bill (owner, 2026-12-03). The month's invoices
- * go to QuickBooks at full price; this one bill brings QuickBooks down to what
- * the statements actually charge (their net):
- *   - the early-pay discounts printed on the statements, and
- *   - any statement balance that is not this month's invoices (a credit carried
- *     from an earlier statement — Ferron's −163.97 from October, Nov 2026).
- * `invoiceTotal` = the statements' printed invoice lines, which a green month
- * equals what was sent. No lines (and net 0) when nothing is owed back.
- */
-export function monthCreditsLines(
-  statements: readonly { total: string; discount: string }[],
-  invoiceTotal: number,
-  leafId: string,
-  csi: string,
-): { lines: NewBillLine[]; net: number } {
-  const discounts = cents(statements.reduce((t, s) => t + (cents(s.discount) || 0), 0));
-  const carried = cents(statements.reduce((t, s) => t + (cents(s.total) || 0), 0) - invoiceTotal);
-  const line = (name: string, amount: number): NewBillLine => ({
-    name,
-    description: csi,
-    unitCost: amount,
-    quantity: 1,
-    isTaxable: false,
-    jobCostItemId: leafId,
-    costCode: csi,
-  });
-  const lines: NewBillLine[] = [];
-  if (discounts > 0) lines.push(line("Early-pay discounts on the month's statements", -discounts));
-  if (Math.abs(carried) >= 0.005) lines.push(line("Statement balances carried from earlier months", carried));
-  return { lines, net: cents(lines.reduce((t, l) => t + (l.unitCost), 0)) };
-}
-
-/**
  * The bill lines, or the reason there can be none. A statement whose total is
  * missing or zero, or whose discount is not a number, is refused
  * rather than billed wrong.

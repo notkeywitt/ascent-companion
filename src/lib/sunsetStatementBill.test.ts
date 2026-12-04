@@ -1,26 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { monthCreditsExternalId, monthCreditsLines, statementBillLines, statementIssueDate } from "./sunsetStatementBill";
+import { statementBillLines, statementIssueDate } from "./sunsetStatementBill";
 
-describe("monthCreditsLines", () => {
-  // November 2026: the statements print $13,452.92 with $260.97 of discounts; the
-  // invoices behind their lines total $13,616.89 (Ferron carried −163.97 from October).
-  const nov = [
-    { total: "13721.59", discount: "260.97" },
-    { total: "-268.67", discount: "" },
-  ];
-  it("brings the invoices down to the statements' net", () => {
-    const r = monthCreditsLines(nov, 13616.89, "leaf", "88 70 00");
-    expect(r.lines.map((l) => l.unitCost)).toEqual([-260.97, -163.97]);
-    expect(r.net).toBe(-424.94);
-    expect(Math.round((13616.89 + r.net) * 100) / 100).toBe(13191.95);
-  });
-  it("is empty when nothing is owed back", () => {
-    expect(monthCreditsLines([{ total: "100", discount: "0" }], 100, "l", "c")).toEqual({ lines: [], net: 0 });
-  });
-  it("is not a statement bill's id", () => {
-    expect(monthCreditsExternalId("2026-11")).toBe("SUNSET-CREDITS-2026-11");
-  });
-});
 
 const stmt = {
   expId: "STMT-1a2b3c4d",

@@ -204,7 +204,9 @@ export {
   getSunsetStatementBills,
   getSunsetStatementBillStates,
   readSunsetMonthInvoices,
-  findOfficeBill,
+  findStatementJobCredits,
+  applyCreditAdjustment,
+  resolveJobLeaf,
   isVendorInvoiceNumber,
   legacyBuybackExternalId,
   buybackExternalIdFor,
@@ -222,6 +224,7 @@ export {
 export type {
   SunsetStatementBillState,
   SunsetMonthInvoice,
+  StatementJobCredit,
   MonthlyInvoiceJob,
   OpenInvoiceRow,
   ClientDocRow,

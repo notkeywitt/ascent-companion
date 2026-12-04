@@ -8,6 +8,7 @@ import { JtLink } from "@/components/JtLink";
 import { SunsetDuplicateScan } from "@/components/SunsetDuplicateScan";
 import { SunsetLinkPicker, type LinkTarget } from "@/components/SunsetLinkPicker";
 import { SunsetStatementBills } from "@/components/SunsetStatementBills";
+import { SunsetJobCredits } from "@/components/SunsetJobCredits";
 import { SunsetJobRules } from "@/components/SunsetJobRules";
 import { StatementShell } from "@/components/StatementShell";
 import { Banner, Button, CardSkeletonList, EmptyState, Notice, Spinner } from "@/components/ui";
@@ -671,7 +672,11 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
       <SunsetDuplicateScan />
 
       {/* "Create Bills" — a bill write on the same gate. */}
-      {canManage && <SunsetStatementBills />}
+      {canManage && (
+        <SunsetStatementBills>
+          <SunsetJobCredits month={activeMonth} recon={recon} statements={visible} />
+        </SunsetStatementBills>
+      )}
 
       <div className="mb-4 flex items-center gap-1.5">
         {FILTERS.map((f) => (

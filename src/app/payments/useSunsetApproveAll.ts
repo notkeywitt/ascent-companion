@@ -103,10 +103,8 @@ export function useSunsetApproveAll(args: {
       setFixes(found);
       setApproving("");
       if (found.length) return;
-      if (!batch.items.length) {
-        const credits = await creditsStep(batch.statementTotal);
-        setApproveMsg({ tone: credits.ok ? "success" : "error", text: `Every bill for ${monthKeyLabel(activeMonth)} is already approved. ${credits.text}` });
-      } else await approveItems(batch);
+      if (!batch.items.length) setApproveMsg({ tone: "success", text: `Every bill for ${monthKeyLabel(activeMonth)} is already approved.` });
+      else await approveItems(batch);
     } catch (e) {
       setApproving("");
       setApproveMsg({ tone: "error", text: `Nothing was approved. ${e instanceof Error ? e.message : "Request failed"}` });
@@ -160,7 +158,7 @@ export function useSunsetApproveAll(args: {
       !window.confirm(
         `Approve ${inv} Sunset invoice${inv === 1 ? "" : "s"} and ${stm} statement bill${stm === 1 ? "" : "s"} for ${label}?\n\n` +
           `The invoices go to QuickBooks as Bills: ${moneyN(b.sendTotal)} in all. The statements print ${moneyN(b.statementTotal)} before the early-pay discount.\n` +
-          `The statement bills stay in JobTread only. Then one statement-credits bill (the early-pay discounts and any carried balance) goes to QuickBooks, so the month totals what the statements charge.\n` +
+          `The statement bills stay in JobTread only.\n` +
           `Approving locks each bill's lines.`,
       )
     )
@@ -187,55 +185,15 @@ export function useSunsetApproveAll(args: {
     const ok = b.items.length - failures.length;
     if (previewed) setApproveMsg({ tone: "error", text: "JobTread writes are off, so nothing was approved." });
     else if (failures.length) {
-      // The credits bill waits until every invoice is in: it is sized to the whole month.
-      setApproveMsg({ tone: "error", text: `${ok} approved. ${failures.length} failed — ${failures.join("; ")}. The statement-credits bill waits until all are approved.` });
+      setApproveMsg({ tone: "error", text: `${ok} approved. ${failures.length} failed — ${failures.join("; ")}` });
     } else {
-      const credits = await creditsStep(b.statementTotal);
       setApproveMsg({
-        tone: credits.ok ? "success" : "error",
-        text: `✓ ${ok} bill${ok === 1 ? "" : "s"} approved for ${label}. ${moneyN(b.sendTotal)} of Sunset invoices sent to QuickBooks. ${credits.text}`,
+        tone: "success",
+        text: `✓ ${ok} bill${ok === 1 ? "" : "s"} approved for ${label}. ${moneyN(b.sendTotal)} of Sunset invoices sent to QuickBooks.`,
       });
     }
     setApproving("");
     reload();
-  }
-
-  /**
-   * Step 4: make (or find) the month's statement-credits bill and approve it, so
-   * QuickBooks' month equals the statements' net. `invoiceTotal` = the
-   * statements' printed invoice lines (what a green month sent).
-   */
-  async function creditsStep(invoiceTotal: number): Promise<{ ok: boolean; text: string }> {
-    setApproving("credits");
-    try {
-      const r = await fetch("/api/sunset-statement-bills/credits", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month: activeMonth, invoiceTotal }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || j.error) return { ok: false, text: `The statement-credits bill was not made: ${j.error ?? "request failed"}` };
-      if (j.previewed) return { ok: false, text: "JobTread writes are off, so no statement-credits bill was made." };
-      if (!j.docId) return { ok: true, text: "No statement credits this month." };
-      const amount = moneyN(Number(j.amount) || 0);
-      if (j.status === "draft") {
-        const a = await fetch("/api/bill-status", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ docId: j.docId, status: approvalStatusFor(String(j.name ?? "")) }),
-        });
-        const aj = await a.json().catch(() => ({}));
-        if (!a.ok || aj.error) return { ok: false, text: `Statement-credits bill (${amount}) made but not approved: ${aj.error ?? "request failed"}` };
-      }
-      return {
-        ok: true,
-        text: `Statement-credits bill ${amount} ${j.created ? "made and approved" : "already there"}. In JobTread, apply its credit adjustment so it reaches QuickBooks.`,
-      };
-    } catch (e) {
-      return { ok: false, text: `The statement-credits bill was not made: ${e instanceof Error ? e.message : "request failed"}` };
-    } finally {
-      setApproving("");
-    }
   }
 
   return { approving, approveMsg, setApproveMsg, fixes, setFixes, approveAll, applyFixes };

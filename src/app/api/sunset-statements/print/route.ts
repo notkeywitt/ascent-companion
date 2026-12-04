@@ -6,6 +6,8 @@ import { callAppsScriptOrThrow } from "@/lib/appsScript";
 import { driveIdFromLink } from "@/lib/houseManual";
 import { money } from "@/lib/money";
 import { monthKeyLabel, statementMonthKey } from "@/lib/sunsetStatementMonth";
+import { findStatementJobCredits, type StatementJobCredit } from "@/lib/jobtread";
+import { getPaveConfig, hasGrant } from "@/lib/config";
 
 /**
  * GET /api/sunset-statements/print?month=YYYY-MM — one PDF to print: a summary
@@ -84,6 +86,17 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  // Each statement's credits on its jobs (88 60 00), for the summary. Best-effort:
+  // a failed read leaves the credit lines off rather than failing the print.
+  let credits = new Map<string, StatementJobCredit[]>();
+  if (hasGrant()) {
+    try {
+      credits = await findStatementJobCredits(getPaveConfig(), rows.map((r) => r.expId));
+    } catch {
+      /* printed without the credit lines */
+    }
+  }
+
   const out = await PDFDocument.create();
   out.setTitle(`Sunset Statements ${monthKeyLabel(month)}`);
   const font = await out.embedFont(StandardFonts.Helvetica);
@@ -153,6 +166,28 @@ export async function GET(req: NextRequest) {
     if (!pdfs[i]) {
       const note = why[i] === NO_PDF ? "No PDF on file - not attached" : `PDF could not be read - not attached (${fit(font, 7.5, why[i] || "ran out of time", 330)})`;
       page.drawText(note, { x: statusX, y: y + 2, size: 7.5, font, color: rgb(0.7, 0.1, 0.1) });
+      y -= 9;
+    }
+    // Credits: one line per job, in plain terms. Carried = what the credits hold
+    // beyond the discount (a balance from an earlier statement).
+    const cr = credits.get(r.expId) ?? [];
+    if (cr.length) {
+      const carried = Math.round((cr.reduce((t, c) => t + c.cost, 0) + n(r.discount)) * 100) / 100;
+      const lines = [
+        ...(Math.abs(carried) >= 0.005 ? [`Includes balance carried from prior statement ${money(carried)}`] : []),
+        ...cr.map((c) => `Credit to ${c.jobName}: ${money(c.cost)}`),
+      ];
+      for (const l of lines) {
+        if (y < M + 20) {
+          page = out.addPage([W, H]);
+          y = H - M;
+          header();
+        }
+        page.drawText(fit(font, 7.5, l, W - 2 * M - 20), { x: M + 12, y: y + 2, size: 7.5, font, color: rgb(0.3, 0.3, 0.3) });
+        y -= 9;
+      }
+    } else if (n(r.discount)) {
+      page.drawText("No credits made yet", { x: M + 12, y: y + 2, size: 7.5, font, color: rgb(0.7, 0.1, 0.1) });
       y -= 9;
     }
     total += n(r.total);
