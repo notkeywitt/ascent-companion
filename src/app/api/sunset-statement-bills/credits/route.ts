@@ -1,112 +1,145 @@
 import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { db, ensureDb } from "@/db";
 import { sunsetStatements } from "@/db/schema";
 import {
   createVendorBill,
-  findOfficeBill,
+  findStatementJobCredits,
   getJobHeaderInfo,
   getVendors,
   isSunsetVendor,
-  OFFICE_JOB_ID,
-  resolveSunsetStatementLeaf,
-  SUNSET_STATEMENT_CSI,
+  resolveJobLeaf,
 } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { openJournal } from "@/lib/financialJournal";
-import { monthCreditsExternalId, monthCreditsLines, statementIssueDate } from "@/lib/sunsetStatementBill";
-import { monthKeyLabel, statementMonthKey } from "@/lib/sunsetStatementMonth";
+import { statementIssueDate } from "@/lib/sunsetStatementBill";
+import {
+  creditsBalance,
+  jobCreditExternalId,
+  statementCreditTotal,
+  SUNSET_DISCOUNT_CSI,
+  SUNSET_DISCOUNT_NAME,
+} from "@/lib/sunsetJobCredits";
 
-// POST /api/sunset-statement-bills/credits  { month: "YYYY-MM", invoiceTotal }
-// Approve all's last step (owner, 2026-12-03): ONE bill on the Office job, set to
-// go to QuickBooks, holding the month's statement credits — the early-pay
-// discounts and any balance carried from an earlier statement — so QuickBooks'
-// Sunset total for the month equals what the statements charge (their net).
+// A Sunset statement's credits, one per job (owner, 2026-12-04). See
+// src/lib/sunsetJobCredits.ts for the split.
 //
-// The statement amounts come from the companion cache, never the browser.
-// `invoiceTotal` is the statements' printed invoice lines, which Approve all only
-// sends once every statement is green. One bill per month (externalId
-// SUNSET-CREDITS-YYYY-MM): a second call returns the one already made and never
-// changes it. A negative bill is a Credit; JobTread pushes it as a vendor credit.
-export const maxDuration = 30;
+//   GET  ?expIds=a,b → the credits already made, per statement. Read-only.
+//   POST { expId, carried, credits: [{ jobId, amount }] } → make them, after
+//        the office checked the split. The discount comes from the companion
+//        cache, never the browser; the amounts must add up to minus that
+//        discount plus `carried`. Refused when the statement already has
+//        credits, so a second press never makes a second set.
+//
+// Each credit: Sunset vendor, on its job, named "Credit" (JobTread pushes it as
+// a vendor credit), dated the statement date, set to go to QuickBooks, one line
+// coded 88 60 00 Sunset Discounts. Every credit is journalled.
+export const maxDuration = 60;
+
+export async function GET(req: NextRequest) {
+  if (!hasGrant()) return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
+  const expIds = (req.nextUrl.searchParams.get("expIds") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 40);
+  try {
+    const found = await findStatementJobCredits(getPaveConfig(), expIds);
+    return NextResponse.json({ ok: true, credits: Object.fromEntries(found) });
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "Unknown error" }, { status: 502 });
+  }
+}
 
 export async function POST(req: NextRequest) {
   if (!hasGrant()) return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
-  let body: { month?: unknown; invoiceTotal?: unknown };
+  let body: { expId?: unknown; carried?: unknown; credits?: unknown };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Expected a JSON body." }, { status: 400 });
   }
-  const month = String(body.month ?? "");
-  const invoiceTotal = Number(body.invoiceTotal);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isFinite(invoiceTotal)) {
-    return NextResponse.json({ error: "Pass month (YYYY-MM) and invoiceTotal." }, { status: 400 });
+  const expId = String(body.expId ?? "").trim();
+  const carried = Number(body.carried ?? 0);
+  const credits = (Array.isArray(body.credits) ? body.credits : [])
+    .map((c) => ({ jobId: String((c as { jobId?: unknown }).jobId ?? ""), amount: Number((c as { amount?: unknown }).amount) }))
+    .filter((c) => c.jobId && Number.isFinite(c.amount));
+  if (!expId || !Number.isFinite(carried) || !credits.length) {
+    return NextResponse.json({ error: "Pass expId, carried and the credits." }, { status: 400 });
   }
   if (!writesEnabled()) return NextResponse.json({ previewed: true, wrote: false });
 
   await ensureDb();
-  const rows = (await db.select().from(sunsetStatements)).filter((r) => statementMonthKey(r.statementDate) === month);
-  if (!rows.length) return NextResponse.json({ error: `No statements for ${monthKeyLabel(month)}.` }, { status: 404 });
-  if (rows.some((r) => r.extractedAt === "")) {
-    return NextResponse.json({ error: "A statement of this month has not been read yet, so its discount is unknown." }, { status: 409 });
+  const [s] = await db.select().from(sunsetStatements).where(eq(sunsetStatements.expId, expId));
+  if (!s) return NextResponse.json({ error: "Statement not found." }, { status: 404 });
+  if (s.extractedAt === "") return NextResponse.json({ error: "This statement has not been read yet." }, { status: 409 });
+  const discount = Number(s.discount) || 0;
+  const total = statementCreditTotal(discount, carried);
+  if (!creditsBalance(credits.map((c) => c.amount), total)) {
+    return NextResponse.json({ error: `The credits must add up to ${total.toFixed(2)}.` }, { status: 400 });
   }
+  const issueDate = statementIssueDate(s.statementDate);
+  if (!issueDate) return NextResponse.json({ error: "The statement has no date." }, { status: 409 });
 
   const cfg = getPaveConfig();
-  const externalId = monthCreditsExternalId(month);
   try {
-    // Fails CLOSED: a failed read throws, so nothing is created twice.
-    const existing = await findOfficeBill(cfg, externalId);
-    if (existing) return NextResponse.json({ ok: true, created: false, ...existing, amount: existing.cost });
-
-    const leafId = await resolveSunsetStatementLeaf(cfg);
-    const shaped = monthCreditsLines(rows, invoiceTotal, leafId, SUNSET_STATEMENT_CSI);
-    if (!shaped.lines.length) return NextResponse.json({ ok: true, created: false, docId: null, amount: 0 });
-
+    // Fails CLOSED: a failed read throws, so nothing is made twice.
+    const existing = (await findStatementJobCredits(cfg, [expId])).get(expId) ?? [];
+    if (existing.length) {
+      return NextResponse.json({ error: "This statement already has its credits.", credits: existing }, { status: 409 });
+    }
     const vendor = (await getVendors(cfg)).find((v) => isSunsetVendor(v));
     if (!vendor) throw new Error("No Sunset Builders Supply vendor in JobTread.");
-    const office = await getJobHeaderInfo(cfg, OFFICE_JOB_ID);
-    const issueDate = statementIssueDate(month);
-    const negative = shaped.net < 0;
-
-    const { id: docId } = await createVendorBill(cfg, {
-      jobId: OFFICE_JOB_ID,
-      accountId: vendor.id,
-      vendorName: vendor.name,
-      subject: `Sunset statement credits - ${monthKeyLabel(month)}`,
-      externalId,
-      issueDate,
-      billType: "Bill",
-      ...(negative ? { docName: "Credit" } : {}),
-      taxAmount: 0,
-      jobLocationName: office.name || "Office",
-      jobLocationAddress: office.address || undefined,
-      pushToQuickBooks: true,
-      lines: shaped.lines,
-    });
 
     const j = await openJournal("/api/sunset-statement-bills/credits");
-    await j.record([
-      {
-        action: "bill.create",
-        entity: "bill",
-        entityId: docId,
-        docId,
-        jobId: OFFICE_JOB_ID,
-        after: { vendor: vendor.name, externalId, issueDate, lines: shaped.lines.map((l) => [l.name, l.unitCost]) },
-        beforeSource: "none",
-        amount: shaped.net,
-        meta: { source: "sunset-statement-credits", month, invoiceTotal },
-      },
-    ]);
-    return NextResponse.json({
-      ok: true,
-      created: true,
-      docId,
-      name: negative ? "Credit" : "Bill",
-      status: "draft",
-      amount: shaped.net,
-      lines: shaped.lines.map((l) => ({ name: l.name, amount: l.unitCost })),
-    });
+    const made: { jobId: string; docId: string; amount: number }[] = [];
+    let n = 0;
+    for (const c of credits) {
+      if (Math.abs(c.amount) < 0.005) continue;
+      n += 1;
+      const [leafId, job] = await Promise.all([
+        resolveJobLeaf(cfg, c.jobId, SUNSET_DISCOUNT_CSI, SUNSET_DISCOUNT_NAME),
+        getJobHeaderInfo(cfg, c.jobId),
+      ]);
+      const externalId = jobCreditExternalId(expId, n);
+      const label = `Sunset statement ${s.statementNumber || expId} credit`;
+      const { id: docId } = await createVendorBill(cfg, {
+        jobId: c.jobId,
+        accountId: vendor.id,
+        vendorName: vendor.name,
+        subject: `${job.name || "Job"} - ${label}`.slice(0, 128),
+        externalId,
+        issueDate,
+        billType: "Bill",
+        docName: c.amount < 0 ? "Credit" : "Bill",
+        taxAmount: 0,
+        jobLocationName: job.name || undefined,
+        jobLocationAddress: job.address || undefined,
+        pushToQuickBooks: true,
+        lines: [
+          {
+            name: label,
+            description: SUNSET_DISCOUNT_CSI,
+            unitCost: c.amount,
+            quantity: 1,
+            isTaxable: false,
+            jobCostItemId: leafId,
+            costCode: SUNSET_DISCOUNT_CSI,
+          },
+        ],
+      });
+      made.push({ jobId: c.jobId, docId, amount: c.amount });
+      await j.record([
+        {
+          action: "bill.create",
+          entity: "bill",
+          entityId: docId,
+          docId,
+          jobId: c.jobId,
+          after: { vendor: vendor.name, externalId, issueDate, amount: c.amount },
+          beforeSource: "none",
+          amount: c.amount,
+          meta: { source: "sunset-statement-credit", statement: expId, discount, carried },
+        },
+      ]);
+    }
+    return NextResponse.json({ ok: true, made });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Unknown error" }, { status: 502 });
   }

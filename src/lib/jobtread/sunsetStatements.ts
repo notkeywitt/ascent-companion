@@ -35,31 +35,36 @@ export const isSunsetStatementBill = (externalId?: string | null) =>
  * a statement bill never lands uncoded.
  */
 export async function resolveSunsetStatementLeaf(cfg: PaveConfig): Promise<string> {
-  return cachedRef(`sunsetstmt:${cfg.orgId}:${OFFICE_JOB_ID}`, 5 * 60_000, async () => {
-    const find = (items: BudgetItem[]) => items.find((b) => b.number === SUNSET_STATEMENT_CSI)?.id;
-    const hit =
-      find(await getJobBudget(cfg, OFFICE_JOB_ID)) ?? find(await _getJobBudgetUncached(cfg, OFFICE_JOB_ID));
+  return resolveJobLeaf(cfg, OFFICE_JOB_ID, SUNSET_STATEMENT_CSI, "Sunset Statements");
+}
+
+/**
+ * A job's budget leaf for this cost code: REFRESH-ON-MISS then CREATE-ON-MISS
+ * (a $0 leaf), so a Sunset statement line never lands uncoded. JobTread refuses
+ * a bill line on a job with no budget leaf for it (HTTP 400 "A jobCostItemId is
+ * required", 2026-12-03).
+ */
+export async function resolveJobLeaf(cfg: PaveConfig, jobId: string, csi: string, name: string): Promise<string> {
+  return cachedRef(`jobleaf:${cfg.orgId}:${jobId}:${csi}`, 5 * 60_000, async () => {
+    const find = (items: BudgetItem[]) => items.find((b) => b.number === csi)?.id;
+    const hit = find(await getJobBudget(cfg, jobId)) ?? find(await _getJobBudgetUncached(cfg, jobId));
     if (hit) return hit;
 
     const [costCodeId, costTypeId] = await Promise.all([
-      resolveCostCodeId(cfg, SUNSET_STATEMENT_CSI),
+      resolveCostCodeId(cfg, csi),
       resolveCostTypeId(cfg, SUNSET_STATEMENT_COST_TYPE),
     ]);
-    if (!costCodeId) {
-      throw new Error(`No "${SUNSET_STATEMENT_CSI}" cost code in JobTread — add it, then retry.`);
-    }
-    if (!costTypeId) {
-      throw new Error(`No "${SUNSET_STATEMENT_COST_TYPE}" cost type in JobTread — add it, then retry.`);
-    }
+    if (!costCodeId) throw new Error(`No "${csi}" cost code in JobTread — add it, then retry.`);
+    if (!costTypeId) throw new Error(`No "${SUNSET_STATEMENT_COST_TYPE}" cost type in JobTread — add it, then retry.`);
     const created = await pave(cfg, {
       createCostItem: {
         $: {
-          jobId: OFFICE_JOB_ID,
+          jobId,
           costCodeId,
           // JobTread refuses a budget leaf with no cost type ("A costTypeId is
           // required", HTTP 400 — seen on Create Bills, 2026-11-02).
           costTypeId,
-          name: "Sunset Statements",
+          name,
           quantity: 0,
           unitCost: 0,
           isTaxable: false,
@@ -68,8 +73,8 @@ export async function resolveSunsetStatementLeaf(cfg: PaveConfig): Promise<strin
       },
     });
     const id = created?.createCostItem?.createdCostItem?.id;
-    if (!id) throw new Error(`Could not add the ${SUNSET_STATEMENT_CSI} budget leaf to the Office job.`);
-    clearJobCostCaches(); // the Office budget just gained a leaf
+    if (!id) throw new Error(`Could not add the ${csi} budget leaf to the job.`);
+    clearJobCostCaches(); // the budget just gained a leaf
     return id as string;
   });
 }
@@ -187,35 +192,157 @@ export async function getSunsetStatementBillStates(cfg: PaveConfig): Promise<Map
   return out;
 }
 
+/** One of a statement's credits on a job (externalId SDISC-<ExpID>-<n>). */
+export interface StatementJobCredit {
+  docId: string;
+  externalId: string;
+  jobId: string;
+  jobName: string;
+  cost: number;
+  balance: number;
+  status: string;
+  qboId: string;
+}
+
 /**
- * The live (not voided) bill on the Office job with this externalId, or null.
- * Approve all's statement-credits bill is found by it, so a second press never
- * makes a second one. Throws on a failed read, so the caller refuses to create.
+ * The credits already made for these statements, on any job, voided ones left
+ * out. Keyed by statement ExpID. Throws on a failed read, so the caller refuses
+ * to create (fail CLOSED, never a second set).
  */
-export async function findOfficeBill(
+export async function findStatementJobCredits(
   cfg: PaveConfig,
-  externalId: string,
-): Promise<{ docId: string; status: string; name: string; cost: number } | null> {
-  const r = await pave(cfg, {
-    job: {
-      $: { id: OFFICE_JOB_ID },
-      documents: {
-        $: {
-          where: { and: [["type", "vendorBill"], ["externalId", externalId], ["status", "!=", "denied"]] },
-          size: 1,
+  expIds: readonly string[],
+): Promise<Map<string, StatementJobCredit[]>> {
+  const out = new Map<string, StatementJobCredit[]>();
+  for (const expId of expIds) {
+    const rows = await pageAll<{
+      id: string;
+      externalId?: string;
+      cost?: number;
+      balance?: number;
+      status?: string;
+      qboId?: string | null;
+      job?: { id?: string; name?: string };
+    }>(cfg, {
+      label: "documents (Sunset statement credits)",
+      size: 50,
+      query: (args) => ({
+        organization: {
+          $: { id: cfg.orgId },
+          documents: {
+            $: {
+              where: {
+                and: [
+                  ["type", "vendorBill"],
+                  ["externalId", "like", `SDISC-${expId}-%`],
+                  ["status", "!=", "denied"],
+                ],
+              },
+              ...args,
+            },
+            nextPage: {},
+            nodes: { id: {}, externalId: {}, cost: {}, balance: {}, status: {}, qboId: {}, job: { id: {}, name: {} } },
+          },
         },
-        nodes: { id: {}, status: {}, name: {}, cost: {} },
-      },
+      }),
+      pick: (r) => r?.organization?.documents,
+    });
+    out.set(
+      expId,
+      rows.map((d) => ({
+        docId: d.id,
+        externalId: String(d.externalId ?? ""),
+        jobId: String(d.job?.id ?? ""),
+        jobName: String(d.job?.name ?? ""),
+        cost: Number(d.cost) || 0,
+        balance: Number(d.balance) || 0,
+        status: String(d.status ?? ""),
+        qboId: String(d.qboId ?? ""),
+      })),
+    );
+  }
+  return out;
+}
+
+/**
+ * WRITE — apply a vendor credit, the way JobTread's own "credit adjustment"
+ * does: one `createPayment` (type credit, source "Credit", externalId = the
+ * credit's doc id, "Credit adjustment from Credit <number>"), then one
+ * `createDocumentPayment` for the credit's open balance. JobTread will not push
+ * a vendor credit to QuickBooks without it ("Document payment required to push
+ * to QBO", 2026-12-03). The shape copies the one JobTread made on 722310-CR
+ * (payment 22PjD3fRrU4e, read 2026-12-04).
+ *
+ * Safe to press twice: a payment with the credit's id as externalId is reused,
+ * and a credit with no open balance is left alone. The balance read back after
+ * is the check that the credit really closed. Not yet probed through the API —
+ * the owner tries it on one credit first (owner, 2026-12-04).
+ */
+export async function applyCreditAdjustment(
+  cfg: PaveConfig,
+  docId: string,
+): Promise<{ applied: boolean; amount: number; balanceAfter: number | null }> {
+  const read = await pave(cfg, {
+    document: {
+      $: { id: docId },
+      id: {},
+      number: {},
+      cost: {},
+      balance: {},
+      status: {},
+      type: {},
+      account: { id: {} },
     },
   });
-  const d = r?.job?.documents?.nodes?.[0];
-  return d ? { docId: d.id, status: String(d.status ?? ""), name: String(d.name ?? ""), cost: Number(d.cost) || 0 } : null;
+  const d = read?.document;
+  if (!d?.id) throw new Error("JobTread did not return this credit.");
+  if (d.type !== "vendorBill" || !(Number(d.cost) < 0)) throw new Error("This is not a vendor credit.");
+  if (d.status === "draft" || d.status === "denied") throw new Error("Approve the credit first.");
+  const open = Math.round(-Number(d.balance) * 100) / 100;
+  if (!(open > 0)) return { applied: false, amount: 0, balanceAfter: Number(d.balance) || 0 };
+
+  const found = await pave(cfg, {
+    organization: {
+      $: { id: cfg.orgId },
+      payments: { $: { size: 1, where: { and: [["externalId", docId], ["type", "credit"]] } }, nodes: { id: {} } },
+    },
+  });
+  let paymentId: string = found?.organization?.payments?.nodes?.[0]?.id ?? "";
+  if (!paymentId) {
+    const r = await pave(cfg, {
+      createPayment: {
+        $: {
+          organizationId: cfg.orgId,
+          accountId: d.account?.id,
+          amount: open,
+          paidAt: new Date().toISOString(),
+          type: "credit",
+          source: "Credit",
+          externalId: docId,
+          description: `Credit adjustment from Credit ${d.number ?? ""}`.trim(),
+        },
+        createdPayment: { id: {} },
+      },
+    });
+    paymentId = r?.createPayment?.createdPayment?.id ?? "";
+    if (!paymentId) throw new Error("JobTread accepted the credit adjustment but returned no id.");
+  }
+  const applied = await pave(cfg, {
+    createDocumentPayment: { $: { documentId: docId, paymentId, amount: open }, createdDocumentPayment: { id: {} } },
+  });
+  if (!applied?.createDocumentPayment?.createdDocumentPayment?.id) {
+    throw new Error("JobTread returned no record of the credit adjustment on the credit.");
+  }
+  const after = await pave(cfg, { document: { $: { id: docId }, id: {}, balance: {} } });
+  const balanceAfter = typeof after?.document?.balance === "number" ? after.document.balance : null;
+  return { applied: true, amount: open, balanceAfter };
 }
 
 /** One of a month's Sunset invoices (not a statement bill), with what Approve all checks. */
 export interface SunsetMonthInvoice {
   docId: string;
   number: string;
+  jobId: string;
   jobName: string;
   cost: number;
   status: string;
@@ -239,7 +366,7 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
     status?: string;
     name?: string;
     qboIsIgnored?: boolean;
-    job?: { name?: string };
+    job?: { id?: string; name?: string };
   };
   // JobTread refuses an `in` list over 100 ids (HTTP 400, 2026-12-03), so read in groups of 100.
   const rows: Row[] = [];
@@ -264,7 +391,7 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
                 ...args,
               },
               nextPage: {},
-              nodes: { id: {}, externalId: {}, cost: {}, status: {}, name: {}, qboIsIgnored: {}, job: { name: {} } },
+              nodes: { id: {}, externalId: {}, cost: {}, status: {}, name: {}, qboIsIgnored: {}, job: { id: {}, name: {} } },
             },
           },
         }),
@@ -277,6 +404,7 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
     .map((d) => ({
       docId: d.id,
       number: String(d.externalId ?? ""),
+      jobId: String(d.job?.id ?? ""),
       jobName: String(d.job?.name ?? ""),
       cost: Number(d.cost) || 0,
       status: String(d.status ?? ""),

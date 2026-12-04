@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { JtLink } from "./JtLink";
 import { Banner, Button, Card, Checkbox, MetaLine, Spinner } from "./ui";
@@ -55,7 +55,8 @@ const fmtDate = (d: string) => {
 
 const num = (v: string) => Number(v) || 0;
 
-export function SunsetStatementBills() {
+/** `children`: the statement-credits review, shown once Create Bills is clicked. */
+export function SunsetStatementBills({ children }: { children?: ReactNode } = {}) {
   const [state, setState] = useState<"idle" | "loading" | "ready" | "saving">("idle");
   const [statements, setStatements] = useState<Statement[]>([]);
   const [unread, setUnread] = useState(0);
@@ -273,6 +274,8 @@ export function SunsetStatementBills() {
           )}
         </div>
       )}
+
+      {(state === "ready" || state === "saving") && children}
     </Card>
   );
 }
