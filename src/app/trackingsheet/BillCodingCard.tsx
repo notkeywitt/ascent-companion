@@ -1784,21 +1784,26 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               <div className="shrink-0 border-t border-line-soft">
                 <button
                   type="button"
-                  onClick={() => setFooterOpen((v) => !v)}
-                  aria-expanded={footerOpen}
+                  onClick={() => setFooterOpen(true)}
+                  aria-haspopup="dialog"
                   className="flex min-h-10 w-full items-center justify-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-ink dark:text-neutral-400 dark:hover:text-neutral-100"
                 >
-                  <span
-                    aria-hidden
-                    className={`inline-block text-xs leading-none transition-transform ${footerOpen ? "rotate-180" : ""}`}
-                  >
-                    ▾
-                  </span>
-                  {footerOpen ? "Fewer actions" : "More actions"}
+                  Bill actions
                 </button>
-                <div hidden={!footerOpen} className="max-h-[70dvh] overflow-y-auto px-4 pb-4">
-                  {billActions}
-                </div>
+                {footerOpen && (
+                  <Dialog
+                    size="md"
+                    onClose={() => setFooterOpen(false)}
+                    title="Bill actions"
+                    footer={
+                      <Button variant="secondary" size="xs" onClick={() => setFooterOpen(false)}>
+                        Close
+                      </Button>
+                    }
+                  >
+                    {billActions}
+                  </Dialog>
+                )}
               </div>
             )}
           </Card>
