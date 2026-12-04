@@ -23,6 +23,7 @@ import { auth, roleBaseFor } from "@/auth";
 import { ALL_VIEW_IDS, resolveAllowedViews, type Role } from "@/lib/views";
 import { loadCopyOverrides } from "@/lib/copyService";
 import { loadRoleMenu } from "@/lib/roleMenuService";
+import { loadRoleBar } from "@/lib/roleBarService";
 import { PREVIEW_COOKIE, parsePreviewRole } from "@/lib/preview";
 import { PreviewBanner } from "@/components/PreviewBanner";
 import { SplashScreen } from "@/components/SplashScreen";
@@ -152,6 +153,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The role's side-menu edit (Admin → Access → Side Menu), after any preview,
   // so a preview shows that role's menu. Falls back to the shipped menu.
   const menu = await loadRoleMenu(role);
+  // The role's saved bottom bar (Admin → Access → Bottom Bar).
+  const bar = await loadRoleBar(role);
 
   return (
     <html lang="en" className={`${roboto.variable} ${robotoMono.variable} ${jost.variable} ${anton.variable}`}
@@ -204,7 +207,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <CopyProvider overrides={copyOverrides} canEdit={isAdmin}>
         {/* Admin: edit registry text where it sits (the menu's "Edit page text"). */}
         <CopyInPlace />
-        <AccessProvider role={role} views={views} menu={menu}>
+        <AccessProvider role={role} views={views} menu={menu} bar={bar}>
             {/* Bills whose vendor has no JobTread account are imported but never
                 pushed, and the failure is otherwise invisible. The provider checks
                 once per load (only for users who can act on it); the popup finds

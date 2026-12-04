@@ -434,8 +434,11 @@ function pinItem(items: BarItem[], can: (view: string) => boolean, pin: string):
  * the LAST slot (or joins a bar with room), unless it is already on the bar or
  * they cannot open it.
  */
-export function barFor(role: Role, can: (view: string) => boolean, pin = ""): BarItem[] {
-  const out = resolveSlots(BARS[role] ?? BARS.field, can);
+export function barFor(role: Role, can: (view: string) => boolean, pin = "", custom: string[] = []): BarItem[] {
+  // The admin's saved bar for this role (Admin → Access → Bottom Bar). If none
+  // of its slots can be opened, the shipped bar is used so the bar is never empty.
+  const mine = resolveSlots(custom.map(slotForKey).filter((s): s is BarSlot => s !== null), can);
+  const out = mine.length ? mine : resolveSlots(BARS[role] ?? BARS.field, can);
   const item = pinItem(out, can, pin);
   if (item) {
     if (out.length >= 5) out[out.length - 1] = item;
@@ -531,6 +534,14 @@ export const MENU_CHOICES: { key: string; label: string; view: string }[] = [
   ]),
 ];
 const MENU_KEYS = new Set(MENU_CHOICES.map((c) => c.key));
+
+/** Most slots a bottom bar holds. */
+export const MAX_BAR_SLOTS = 5;
+
+/** Keep only known keys for a bottom bar, once each, at most five. */
+export function cleanBarKeys(v: unknown): string[] {
+  return cleanMenuKeys(v).slice(0, MAX_BAR_SLOTS);
+}
 
 /** Keep only known menu keys, once each (drops stale or garbage input). */
 export function cleanMenuKeys(v: unknown): string[] {
@@ -633,8 +644,9 @@ export function drawerFor(
   can: (view: string) => boolean,
   pin = "",
   menu: RoleMenu = NO_MENU_CHANGE,
+  customBar: string[] = [],
 ): BarItem[] {
-  const bar = barFor(role, can, pin);
+  const bar = barFor(role, can, pin, customBar);
   const taken = new Set(bar.map((i) => i.href));
   const out: BarItem[] = [];
   // Safety Meeting keeps the drawer's last slot (owner, 2026-11-07): the

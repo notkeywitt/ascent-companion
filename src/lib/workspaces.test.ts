@@ -7,6 +7,7 @@ import {
   WORKSPACES,
   activeBarKey,
   barFor,
+  cleanBarKeys,
   cleanMenuKeys,
   drawerFor,
   locate,
@@ -94,6 +95,26 @@ describe("the bottom bar", () => {
     expect(activeBarKey(items, "/employee-time")).toBe("employee-time");
     expect(activeBarKey(items, "/jobs-hub")).toBe("jobs-hub");
     expect(activeBarKey(items, "/")).toBe("today");
+  });
+});
+
+describe("a role's saved bottom bar", () => {
+  const all = () => true;
+  it("replaces the shipped bar, in the saved order", () => {
+    const bar = barFor("office", all, "", ["page:tools", "today"]);
+    expect(bar.map((i) => i.key)).toEqual(["tools", "today"]);
+  });
+  it("falls back to the shipped bar when nothing saved can be opened", () => {
+    expect(barFor("office", all, "", ["page:nope"]).map((i) => i.key)).toEqual(barFor("office", all).map((i) => i.key));
+    expect(barFor("office", () => false, "", ["page:tools"])).toEqual(barFor("office", () => false));
+  });
+  it("keeps at most five known keys, once each", () => {
+    expect(cleanBarKeys(["today", "today", "page:tools", "bogus", "page:mileage", "page:employee-time", "page:jobs-hub", "page:requisitions"])).toHaveLength(5);
+  });
+  it("the drawer lists what the saved bar leaves out", () => {
+    const more = drawerFor("office", all, "", undefined, ["page:tools"]).map((i) => i.view);
+    expect(more).not.toContain("tools");
+    expect(more).toContain("jobs-hub");
   });
 });
 
