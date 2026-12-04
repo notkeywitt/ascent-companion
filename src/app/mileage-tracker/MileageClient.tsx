@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import { Dialog } from "@/components/ui";
 import { JobPicker } from "@/components/JobPicker";
 import type { MapJob } from "@/lib/lopezMap";
-import type { MapMark, MapPick } from "@/components/LopezMap";
+import type { MapMark, MapPick, MapTrip } from "@/components/LopezMap";
 import type { KnownPlacePoint } from "@/lib/knownPlacePoints";
 import {
   AUTO_END_MINUTES,
@@ -1246,7 +1246,9 @@ export function MileageClient({
   // before it starts) to the picked job. By hand: From to To.
   const marks = useMemo<MapMark[]>(() => {
     const out: MapMark[] = [];
-    if (tab === "manual") {
+    if (tab === "history") {
+      // Logged miles: the month's trips are drawn instead; no start or end.
+    } else if (tab === "manual") {
       const a = pointOf(fromPlace, fromMatch);
       const b = pointOf(toPlace, toMatch);
       if (a) out.push({ kind: "start", ...a, title: fromPlace });
@@ -1264,6 +1266,31 @@ export function MileageClient({
     if (now) out.push({ kind: "here", lat: now.lat, lng: now.lng });
     return out;
   }, [tab, phase, start, here, jobs, jobId, trail, fromPlace, toPlace, fromMatch, toMatch, pointOf]);
+
+  // Logged miles: every listed trip, drawn on the map. A trip's ends are its
+  // saved points, or else the job or saved place its address names; a stop
+  // ("Via") is drawn when it names one too.
+  const tripLines = useMemo<MapTrip[]>(() => {
+    if (tab !== "history") return [];
+    const at = (lat: string | undefined, lng: string | undefined, text: string | undefined) => {
+      const ll = `${lat ?? ""},${lng ?? ""}`;
+      if (isLatLng(ll)) {
+        const [a, b] = ll.split(",").map(Number);
+        return { lat: a, lng: b };
+      }
+      const t = (text ?? "").trim();
+      return t ? pointOf(t, resolvePlace(t, jobs)) : null;
+    };
+    const out: MapTrip[] = [];
+    for (const t of trips) {
+      const a = at(t["Start Lat"], t["Start Lng"], t["Start Address"]);
+      const b = at(t["End Lat"], t["End Lng"], t["End Address"]);
+      const v = at(undefined, undefined, t["Via"]);
+      const points = [a, v, b].filter((p): p is { lat: number; lng: number } => !!p);
+      if (points.length >= 2) out.push({ points });
+    }
+    return out;
+  }, [tab, trips, jobs, pointOf]);
 
   function onRoundTrip(on: boolean) {
     setRoundTrip(on);
@@ -1444,16 +1471,17 @@ export function MileageClient({
       <div className="lg:grid lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
 
       {/* The island, first: saved places in grey, start and end ringed, you in blue. */}
-      <div className={`relative ${tab === "history" ? "max-lg:hidden " : ""}-mx-4 mb-1 h-[26vh] min-h-[160px] pad:mx-0 pad:mb-4 pad:h-[34vh] lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:mb-0 lg:h-[calc(100dvh-8rem)] [&_svg]:min-h-0 [&_svg]:flex-1`}>
+      <div className={`relative -mx-4 mb-1 h-[26vh] min-h-[160px] pad:mx-0 pad:mb-4 pad:h-[34vh] lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:mb-0 lg:h-[calc(100dvh-8rem)] [&_svg]:min-h-0 [&_svg]:flex-1`}>
           <LopezMap
             jobs={savedPlaces}
             marks={marks}
+            trips={tripLines}
             legend={false}
             topo
             glow
             pad={0}
             className="h-full"
-            label="Map of Lopez Island with jobs, saved places and the trip's start and end"
+            label={tab === "history" ? "Map of Lopez Island with this month's logged trips" : "Map of Lopez Island with jobs, saved places and the trip's start and end"}
           />
           {/* The whole map is the button: a tap opens it full screen. */}
           <button
@@ -1484,6 +1512,7 @@ export function MileageClient({
               <LopezMap
                 jobs={savedPlaces}
                 marks={marks}
+                trips={tripLines}
                 legend={false}
                 topo
                 glow
