@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@/auth";
-import { requireOfficeLeadOrAdmin } from "@/lib/officeOnly";
+import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { asColumns, asSetup, guessLayout, importState, parseSheetUrl } from "@/lib/punchSheet";
 import { insertSheet, listSheets, newItemId, readSheet } from "@/lib/punchSheetStore";
 
@@ -14,7 +14,7 @@ import { insertSheet, listSheets, newItemId, readSheet } from "@/lib/punchSheetS
  *   POST { action: "import", url, gid, title, jobId, jobName, columns, setup }
  *                                         → { id }  copies the sheet's values into the app
  *
- * POST is office, lead or admin. Reads the linked Google Sheet through Apps
+ * POST is office or admin. Reads the linked Google Sheet through Apps
  * Script (getPunchSheet). Writes the companion DB only. Gated by "punch-list".
  */
 
@@ -32,7 +32,7 @@ export async function GET() {
 const JOB_ID = /^[A-Za-z0-9]{6,32}$/;
 
 export async function POST(req: NextRequest) {
-  const denied = await requireOfficeLeadOrAdmin();
+  const denied = await requireOfficeOrAdmin();
   if (denied) return denied;
   let body: Record<string, unknown>;
   try {

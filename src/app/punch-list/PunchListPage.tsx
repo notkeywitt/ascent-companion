@@ -27,7 +27,7 @@ type SheetSummary = {
  */
 export function PunchListPage() {
   const access = useAccess();
-  const canImport = access.role === "admin" || access.role === "office" || access.role === "lead";
+  const canImport = access.role === "admin" || access.role === "office";
   const [view, setView] = useState<"lists" | "final">("lists");
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [jobId, setJobId] = useState("");
@@ -93,13 +93,24 @@ export function PunchListPage() {
                   label={s.title}
                   desc={
                     <MetaLine
-                      items={[
-                        s.jobName || "No job",
-                        `${s.counts.total - s.counts.done} open of ${s.counts.total}`,
-                        ...(s.counts.pending ? [`${s.counts.pending} waiting for the sheet`] : []),
-                        ...(s.counts.conflicts ? [`${s.counts.conflicts} need a look`] : []),
-                      ]}
+                      items={
+                        canImport
+                          ? [
+                              s.jobName || "No job",
+                              `${s.counts.total - s.counts.done} open of ${s.counts.total}`,
+                              ...(s.counts.pending ? [`${s.counts.pending} waiting for the sheet`] : []),
+                              ...(s.counts.conflicts ? [`${s.counts.conflicts} need a look`] : []),
+                            ]
+                          : [s.jobName || "No job"]
+                      }
                     />
+                  }
+                  trailing={
+                    canImport ? undefined : (
+                      <span className="text-lg font-semibold tabular-nums">
+                        {s.counts.done}/{s.counts.total}
+                      </span>
+                    )
                   }
                 />
               ))}

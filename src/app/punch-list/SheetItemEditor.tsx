@@ -95,6 +95,7 @@ export function SheetItemEditor({
   item,
   crew,
   canTask,
+  canSheet,
   hasJob,
   onOp,
   onTask,
@@ -105,6 +106,8 @@ export function SheetItemEditor({
   item: SheetItem;
   crew: CrewMember[];
   canTask: boolean;
+  /** Admin and office: sees the sheet's own state (conflicts, removed rows). */
+  canSheet: boolean;
   hasJob: boolean;
   onOp: (op: SheetOp) => Promise<boolean>;
   onTask: (itemId: string, dueDate: string) => Promise<void>;
@@ -153,7 +156,7 @@ export function SheetItemEditor({
       }
     >
       <div className="space-y-4 pb-4">
-        {item.gone && (
+        {canSheet && item.gone && (
           <Banner tone="warning">
             <p>This row is no longer in the sheet.</p>
             <Button className="mt-2" size="sm" variant="outline" onClick={() => onOp({ op: "dismiss", id: item.id }).then(onClose)}>
@@ -161,10 +164,10 @@ export function SheetItemEditor({
             </Button>
           </Banner>
         )}
-        {!draft && item.row === 0 && <Banner tone="info">Not in the sheet yet. It will be added at the bottom.</Banner>}
+        {canSheet && !draft && item.row === 0 && <Banner tone="info">Not in the sheet yet. It will be added at the bottom.</Banner>}
 
         {shown.map((c) => {
-          const theirs = conflict(c.index);
+          const theirs = canSheet ? conflict(c.index) : undefined;
           return (
             <div key={c.index}>
               <Label>{c.header}</Label>
@@ -219,7 +222,7 @@ export function SheetItemEditor({
             ) : !canTask ? (
               <p className="text-sm text-neutral-500">The office makes JobTread to-dos.</p>
             ) : !hasJob ? (
-              <p className="text-sm text-neutral-500">Pick this list&apos;s job in Settings first.</p>
+              <p className="text-sm text-neutral-500">The office has not picked this list&apos;s job yet.</p>
             ) : (
               <div className="space-y-2">
                 <p className="text-xs text-neutral-500">
@@ -246,8 +249,11 @@ export function SheetItemEditor({
         {!draft && (
           <MetaLine
             items={[
-              item.row ? `Sheet row ${item.row}` : "Not in the sheet yet",
-              item.updatedBy ? `Changed by ${who(item.updatedBy)}, ${shortDate(item.updatedAt)}` : "",
+              ...(canSheet ? [item.row ? `Sheet row ${item.row}` : "Not in the sheet yet"] : []),
+              item.statusBy
+                ? `Status set ${item.statusBy === "sheet" ? "in the sheet" : `by ${who(item.statusBy)}`}, ${shortDate(item.statusAt ?? "")}`
+                : "",
+              item.updatedBy ? `Last change by ${who(item.updatedBy)}, ${shortDate(item.updatedAt)}` : "",
             ].filter(Boolean)}
           />
         )}
