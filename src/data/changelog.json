@@ -1,5 +1,11 @@
 [
  {
+  "sha": "230ff64f",
+  "date": "2026-12-04T06:17:17-08:00",
+  "title": "import google sheet punch lists, edit on phones, write back to the sheet, crew and jobtread to-dos",
+  "plain": "Punch List now imports a Google Sheet copy of a customer's punch list: the crew can update items on their phones, pick statuses from dropdowns, assign crew and make JobTread to-dos, and every change is written back to the sheet copy."
+ },
+ {
   "sha": "7544d913",
   "date": "2026-12-03T12:32:36-08:00",
   "title": "sunset approve all adds one statement-credits bill for the month",
