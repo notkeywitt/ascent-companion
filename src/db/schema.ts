@@ -1747,6 +1747,29 @@ export const punchLists = sqliteTable("punch_lists", {
 });
 
 /**
+ * An imported punch list: the app's working copy of a Google Sheet the office
+ * copied from a customer (src/lib/punchSheet.ts). `value` is a PunchSheetState
+ * as JSON. `version` goes up by one on every save, and a save that finds it
+ * moved tries again, so two phones never overwrite each other.
+ */
+export const punchSheets = sqliteTable("punch_sheets", {
+  id: text("id").primaryKey(),
+  jobId: text("job_id").notNull().default(""), // JobTread job id
+  jobName: text("job_name").notNull().default(""),
+  title: text("title").notNull(),
+  spreadsheetId: text("spreadsheet_id").notNull(),
+  gid: text("gid").notNull().default(""),
+  sheetTitle: text("sheet_title").notNull().default(""),
+  sheetUrl: text("sheet_url").notNull().default(""),
+  value: text("value").notNull(),
+  version: integer("version").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  createdBy: text("created_by").notNull().default(""),
+  updatedAt: text("updated_at").notNull(),
+  updatedBy: text("updated_by").notNull().default(""),
+});
+
+/**
  * A job's Preconstruction Checklist (src/lib/preconChecklist.ts): one JSON
  * `PreconState` per job — step statuses and notes, hidden and added steps, open
  * questions. Companion data only.
