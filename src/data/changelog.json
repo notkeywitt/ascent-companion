@@ -1,5 +1,17 @@
 [
  {
+  "sha": "0694157a",
+  "date": "2026-12-04T06:45:10-08:00",
+  "title": "bill actions open in a dialog",
+  "plain": "The bar at the bottom of a bill is now a Bill actions button that opens the actions in a pop-up, like the other dialogs."
+ },
+ {
+  "sha": "de03b238",
+  "date": "2026-12-04T06:43:58-08:00",
+  "title": "bottom bar editor in admin",
+  "plain": "Admin can now choose and reorder the buttons on each role's phone bottom bar, like the side menu."
+ },
+ {
   "sha": "c94a0f78",
   "date": "2026-12-04T06:35:09-08:00",
   "title": "check pay rates shows only entries that would change",
