@@ -19,7 +19,6 @@ import {
   Label,
   Loading,
   MetaLine,
-  PageHeader,
   QuietInput,
   SectionHeading,
   Select,
@@ -281,48 +280,47 @@ export function SheetPunchList({ id }: { id: string }) {
       : "Sheet up to date";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-4 py-4 pad:px-7">
-      <Link href="/punch-list" className="text-sm text-accent">
-        ← All punch lists
-      </Link>
-      <PageHeader title={meta.title} />
-      {canManage ? (
-        <MetaLine
-          items={[
-            meta.jobName || "No job picked",
-            `${counts.done} of ${counts.total} done`,
-            syncLine,
-            `Sheet checked ${time(state.pulledAt)}`,
-          ]}
-        />
-      ) : (
-        <div className="flex items-baseline justify-between gap-3">
-          <MetaLine items={[meta.jobName || "No job picked"]} />
-          <span className="text-lg font-semibold tabular-nums" aria-label={`${counts.done} of ${counts.total} done`}>
+    <div className="mx-auto max-w-2xl space-y-3 px-4 py-3 pad:px-7">
+      {/* The app bar already names the list; the heading is for screen readers. */}
+      <h1 className="sr-only">{meta.title}</h1>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/punch-list" className="text-sm text-accent">
+          ← All punch lists
+        </Link>
+        {!canManage && (
+          <span className="text-xl font-semibold tabular-nums" aria-label={`${counts.done} of ${counts.total} done`}>
             {counts.done}/{counts.total}
           </span>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {canManage && (
-          <Button variant="outline" size="sm" disabled={pulling} onClick={() => pull(false)}>
-            {pulling ? "Reading the sheet…" : "Get sheet changes"}
-          </Button>
-        )}
-        {counts.pending > 0 && (
-          <Button variant="outline" size="sm" disabled={pushing} onClick={() => push()}>
-            Send to sheet now
-          </Button>
-        )}
-        <a href={meta.sheetUrl} target="_blank" rel="noreferrer" className={btn("ghost", "sm")}>
-          Open the sheet
-        </a>
-        {canManage && (
-          <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
-            Settings
-          </Button>
         )}
       </div>
+      {canManage && (
+        <>
+          <MetaLine
+            items={[
+              meta.jobName || "No job picked",
+              `${counts.done} of ${counts.total} done`,
+              syncLine,
+              `Sheet checked ${time(state.pulledAt)}`,
+            ]}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" disabled={pulling} onClick={() => pull(false)}>
+              {pulling ? "Reading the sheet…" : "Get sheet changes"}
+            </Button>
+            {counts.pending > 0 && (
+              <Button variant="outline" size="sm" disabled={pushing} onClick={() => push()}>
+                Send to sheet now
+              </Button>
+            )}
+            <a href={meta.sheetUrl} target="_blank" rel="noreferrer" className={btn("ghost", "sm")}>
+              Open the sheet
+            </a>
+            <Button variant="ghost" size="sm" onClick={() => setSettings(true)}>
+              Settings
+            </Button>
+          </div>
+        </>
+      )}
 
       {canManage && state.pushError && <Banner tone="warning">The sheet did not take the last changes: {state.pushError}</Banner>}
       {error && <Banner tone="error">{error}</Banner>}
