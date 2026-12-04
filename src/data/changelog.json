@@ -1,5 +1,11 @@
 [
  {
+  "sha": "23bf9508",
+  "date": "2026-12-04T07:23:16-08:00",
+  "title": "sunset statement credits go to quickbooks as not billable",
+  "plain": "Sunset statement credits are now created as not billable, and Approve and apply switches any older ones before sending them, so QuickBooks accepts them like the bookkeeper's own credits."
+ },
+ {
   "sha": "f303dea7",
   "date": "2026-12-04T07:01:09-08:00",
   "title": "tighten the top of a punch list on phones, done/total beside the back link",
