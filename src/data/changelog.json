@@ -1,5 +1,11 @@
 [
  {
+  "sha": "f303dea7",
+  "date": "2026-12-04T07:01:09-08:00",
+  "title": "tighten the top of a punch list on phones, done/total beside the back link",
+  "plain": "The top of a customer punch list is tighter on phones: the done/total count sits beside the back link, and the extra heading, job line and buttons are gone for leads and field."
+ },
+ {
   "sha": "39f08280",
   "date": "2026-12-04T06:51:59-08:00",
   "title": "logged miles draws the month's trips on the map",
