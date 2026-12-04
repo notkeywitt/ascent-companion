@@ -1,5 +1,11 @@
 [
  {
+  "sha": "39f08280",
+  "date": "2026-12-04T06:51:59-08:00",
+  "title": "logged miles draws the month's trips on the map",
+  "plain": "On Miles, Logged miles now draws every trip in the list on the island map, and the map shows on phones in that view too."
+ },
+ {
   "sha": "0694157a",
   "date": "2026-12-04T06:45:10-08:00",
   "title": "bill actions open in a dialog",
