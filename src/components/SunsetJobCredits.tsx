@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { JtLink } from "./JtLink";
-import { Banner, Button, MetaLine, QuietInput, Spinner } from "./ui";
+import { Banner, Button, Chip, MetaLine, QuietInput, Spinner } from "./ui";
 import { money as moneyN } from "@/lib/money";
 import { reconcileState, type ReconcileResult } from "@/lib/sunsetReconcile";
 import { creditsBalance, splitStatementCredit, statementCreditTotal, type JobCredit } from "@/lib/sunsetJobCredits";
@@ -51,6 +51,29 @@ interface Review {
   total: number;
   rows: (JobCredit & { edit: string })[];
   made: Made[];
+}
+
+/**
+ * A credit's three steps, each green when done: approved, credit applied (the
+ * credit adjustment QuickBooks needs), and in QuickBooks. QuickBooks refuses a
+ * vendor credit until it is applied ("Document payment required", 2026-12-03).
+ */
+function CreditMarks({ c }: { c: Made }) {
+  const steps = [
+    { label: "Approved", done: c.status !== "draft" },
+    { label: "Applied", done: c.status !== "draft" && c.balance >= 0 },
+    { label: "In QuickBooks", done: !!c.qboId },
+  ];
+  return (
+    <span className="flex gap-1" aria-label={steps.map((s) => `${s.label}: ${s.done ? "done" : "not yet"}`).join(", ")}>
+      {steps.map((s) => (
+        <Chip key={s.label} tone={s.done ? "success" : "neutral"}>
+          {s.done ? "✓ " : ""}
+          {s.label}
+        </Chip>
+      ))}
+    </span>
+  );
 }
 
 const jobDocUrl = (jobId: string, docId: string) =>
@@ -252,6 +275,9 @@ export function SunsetJobCredits({
                       `Discount ${moneyN(-r.discount)}`,
                       ...(r.carried ? [`Carried from prior statement ${moneyN(r.carried)}`] : []),
                       `Credit ${moneyN(r.total)}`,
+                      ...(r.made.length
+                        ? [`${r.made.filter((c) => c.qboId).length} of ${r.made.length} in QuickBooks`]
+                        : []),
                     ]}
                   />
                 </div>
@@ -264,9 +290,9 @@ export function SunsetJobCredits({
                         <JtLink href={jobDocUrl(c.jobId, c.docId)} className="underline decoration-neutral-300 underline-offset-2 hover:text-accent">
                           {c.jobName} ↗
                         </JtLink>
-                        <span>
-                          {moneyN(c.cost)} ·{" "}
-                          {c.status === "draft" ? "draft" : c.balance < 0 ? "approved, not applied" : c.qboId ? "in QuickBooks" : "applied"}
+                        <span className="flex items-center gap-2">
+                          <span>{moneyN(c.cost)}</span>
+                          <CreditMarks c={c} />
                         </span>
                       </li>
                     ))}
