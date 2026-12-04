@@ -311,7 +311,12 @@ export function EmailInvoices({ embedded = false }: { embedded?: boolean } = {})
   // A row is "done" once it has logged (or was already in the system).
   const isDone = (id: string) => {
     const k = results[id]?.kind;
-    return k === "logged" || k === "already_logged" || k === "already_processed";
+    return (
+      k === "logged" ||
+      k === "already_logged" ||
+      k === "already_processed" ||
+      k === "duplicate_invoice"
+    );
   };
 
   // Handled rows drop out of the active list into the tray at the bottom.
