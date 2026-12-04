@@ -165,6 +165,19 @@ export function SunsetJobCredits({
     for (let i = 0; i < credits.length; i++) {
       const c = credits[i];
       setBusy(`Credit ${i + 1} of ${credits.length}…`);
+      if (!c.qboId) {
+        // Not billable before it goes to QuickBooks (it refuses a billable discount line).
+        const nb = await fetch("/api/sunset-statement-bills/credits", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ docId: c.docId }),
+        });
+        const nj = await nb.json().catch(() => ({}));
+        if (!nb.ok || nj.error || nj.previewed) {
+          bad.push(`${c.jobName}: ${nj.error ?? (nj.previewed ? "JobTread writes are off" : "could not mark it not billable")}`);
+          continue;
+        }
+      }
       if (c.status === "draft") {
         const a = await fetch("/api/bill-status", {
           method: "POST",

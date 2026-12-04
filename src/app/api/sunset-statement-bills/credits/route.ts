@@ -9,6 +9,7 @@ import {
   getVendors,
   isSunsetVendor,
   resolveJobLeaf,
+  setStatementCreditNotBillable,
 } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { openJournal } from "@/lib/financialJournal";
@@ -44,6 +45,36 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, credits: Object.fromEntries(found) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "Unknown error" }, { status: 502 });
+  }
+}
+
+// PATCH { docId } → mark one statement credit not billable (setStatementCreditNotBillable),
+// before it is approved. For credits made before they were created that way.
+export async function PATCH(req: NextRequest) {
+  if (!hasGrant()) return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
+  const docId = String(((await req.json().catch(() => ({}))) as { docId?: unknown }).docId ?? "").trim();
+  if (!docId) return NextResponse.json({ error: "docId required" }, { status: 400 });
+  if (!writesEnabled()) return NextResponse.json({ previewed: true, wrote: false });
+  try {
+    const changed = await setStatementCreditNotBillable(getPaveConfig(), docId);
+    if (changed) {
+      const j = await openJournal("/api/sunset-statement-bills/credits");
+      await j.record([
+        {
+          action: "bill.fields.set",
+          entity: "bill",
+          entityId: docId,
+          docId,
+          jobId: "",
+          after: { qboIsBillable: false },
+          beforeSource: "read",
+          meta: { source: "sunset-statement-credit" },
+        },
+      ]);
+    }
+    return NextResponse.json({ ok: true, changed });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Unknown error" }, { status: 502 });
   }
 }
 
@@ -112,6 +143,9 @@ export async function POST(req: NextRequest) {
         jobLocationName: job.name || undefined,
         jobLocationAddress: job.address || undefined,
         pushToQuickBooks: true,
+        // Not billable, like the bookkeeper's own Sunset credits: QuickBooks
+        // refuses a billable line on the discount account (owner, 2026-12-04).
+        billable: false,
         lines: [
           {
             name: label,

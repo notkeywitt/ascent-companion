@@ -265,6 +265,27 @@ export async function findStatementJobCredits(
 }
 
 /**
+ * WRITE — mark a statement credit not billable, before it goes to QuickBooks.
+ * QuickBooks refuses a billable line on the discount account (code 6000,
+ * 2026-12-04); the bookkeeper's own Sunset credits carry no customer either.
+ * Only a statement credit (SDISC-…) that is not in QuickBooks yet is touched.
+ */
+export async function setStatementCreditNotBillable(cfg: PaveConfig, docId: string): Promise<boolean> {
+  const r = await pave(cfg, {
+    document: { $: { id: docId }, id: {}, externalId: {}, qboId: {}, qboIsBillable: {} },
+  });
+  const d = r?.document;
+  if (!d?.id) throw new Error("JobTread did not return this credit.");
+  if (!/^SDISC-/i.test(String(d.externalId ?? ""))) throw new Error("This is not a Sunset statement credit.");
+  if (d.qboId || d.qboIsBillable === false) return false;
+  const u = await pave(cfg, {
+    updateDocument: { $: { id: docId, qboIsBillable: false }, document: { $: { id: docId }, id: {}, qboIsBillable: {} } },
+  });
+  if (u?.updateDocument?.document?.qboIsBillable !== false) throw new Error("JobTread kept the credit billable.");
+  return true;
+}
+
+/**
  * WRITE — apply a vendor credit, the way JobTread's own "credit adjustment"
  * does: one `createPayment` (type credit, source "Credit", externalId = the
  * credit's doc id, "Credit adjustment from Credit <number>"), then one
