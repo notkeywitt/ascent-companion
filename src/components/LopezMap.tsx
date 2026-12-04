@@ -29,6 +29,11 @@ export interface MapMark {
   title?: string;
 }
 
+/** A logged trip drawn as a quiet road line: start, then any stop, then end. */
+export interface MapTrip {
+  points: { lat: number; lng: number }[];
+}
+
 /** What a tap on the map hit: a dot (one or more jobs/places), or a trip end. */
 export interface MapPick {
   kind: "place" | "start" | "end";
@@ -66,6 +71,7 @@ export function LopezMap({
   focusId = null,
   zoom = 3,
   marks = [],
+  trips = [],
   topo = true,
   glow = true,
   onPick,
@@ -77,6 +83,9 @@ export function LopezMap({
   topo?: boolean;
   /** A soft light behind the island, to lift it off the page. On by default. */
   glow?: boolean;
+  /** Logged trips, each drawn along the roads under the dots. A road driven
+   *  more often draws thicker. */
+  trips?: MapTrip[];
   /** Start, end and "you are here", drawn on top of the job dots. */
   marks?: MapMark[];
   /** The job to zoom in on, centred (the Jobs page's picked job). The dots,
@@ -139,6 +148,31 @@ export function LopezMap({
   );
   const routeD = route ? "M" + route.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L") : "";
 
+  // Logged trips: one road line per leg; legs driven more than once share a
+  // line that grows thicker with each trip.
+  const tripKey = trips.map((t) => t.points.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(">")).join("|");
+  const tripLines = useMemo(() => {
+    const legs = new Map<string, { d: string; n: number; ends: { x: number; y: number }[] }>();
+    for (const t of trips) {
+      const pts = t.points.map((p) => project(p.lat, p.lng)).filter((p): p is { x: number; y: number } => !!p);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [p, q] = [pts[i], pts[i + 1]];
+        if (Math.hypot(p.x - q.x, p.y - q.y) < 1) continue;
+        // One key either way round, so there-and-back is one line.
+        const k = [p, q].map((v) => `${v.x.toFixed(0)},${v.y.toFixed(0)}`).sort().join("-");
+        const leg = legs.get(k);
+        if (leg) {
+          leg.n++;
+          continue;
+        }
+        const path = roadPath(p, q);
+        legs.set(k, { d: "M" + path.map((v) => `${v.x.toFixed(1)} ${v.y.toFixed(1)}`).join("L"), n: 1, ends: [p, q] });
+      }
+    }
+    return [...legs.values()];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the points, not the objects
+  }, [tripKey]);
+
   const pickPlace = (js: MapJob[]) =>
     onPick?.({ kind: "place", lat: js[0].lat as number, lng: js[0].lng as number, ids: js.map((j) => j.id), names: js.map((j) => j.name) });
   const pickEnd = (m: MapMark) =>
@@ -193,6 +227,24 @@ export function LopezMap({
           <g fill="none" strokeLinejoin="round" className="stroke-amber-800/25 dark:stroke-amber-200/20" aria-hidden>
             <path d={LOPEZ_TOPO_MINOR} strokeWidth={0.8 * s} />
             <path d={LOPEZ_TOPO_INDEX} strokeWidth={0.8 * s} />
+          </g>
+        )}
+        {tripLines.length > 0 && (
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" aria-hidden>
+            {tripLines.map((l) => (
+              <path
+                key={l.d}
+                d={l.d}
+                className="stroke-[rgb(var(--accent))]"
+                strokeWidth={Math.min(3 + l.n, 9) * s}
+                opacity={0.6}
+              />
+            ))}
+            {tripLines.flatMap((l) =>
+              l.ends.map((e) => (
+                <circle key={`${l.d}-${e.x}-${e.y}`} cx={e.x} cy={e.y} r={5 * s} className="fill-[rgb(var(--accent))]" />
+              )),
+            )}
           </g>
         )}
         {routeD && (
