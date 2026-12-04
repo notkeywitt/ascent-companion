@@ -60,6 +60,10 @@ export interface CreateVendorBillArgs {
    *  credit (JobTread's Credit template; no terms, so due on issue). Push as
    *  stays "bill": JobTread files a negative bill as a vendor credit itself. */
   docName?: string;
+  /** Default true. False for a Sunset statement credit: QuickBooks refuses a
+   *  billable line on its account (code 6000, "For billable expenses, you must use
+   *  an account of one of the following account types…", 2026-12-04). */
+  billable?: boolean;
   lines: NewBillLine[];
 }
 
@@ -372,7 +376,7 @@ export async function createVendorBill(
     lineItems,
     includeInBudget: true,
     qboIsIgnored: !(args.pushToQuickBooks ?? defaultPushToQuickBooks(args)),
-    qboIsBillable: true,
+    qboIsBillable: args.billable ?? true,
   };
   if (args.jobLocationName) docArgs.jobLocationName = args.jobLocationName;
   if (args.jobLocationAddress) docArgs.jobLocationAddress = args.jobLocationAddress;

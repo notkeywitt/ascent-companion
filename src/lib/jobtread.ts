@@ -206,6 +206,7 @@ export {
   readSunsetMonthInvoices,
   findStatementJobCredits,
   applyCreditAdjustment,
+  setStatementCreditNotBillable,
   resolveJobLeaf,
   isVendorInvoiceNumber,
   legacyBuybackExternalId,
