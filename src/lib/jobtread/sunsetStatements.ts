@@ -202,6 +202,8 @@ export interface StatementJobCredit {
   balance: number;
   status: string;
   qboId: string;
+  /** The statement PDF (or any file) is attached. */
+  hasFile: boolean;
 }
 
 /**
@@ -222,6 +224,7 @@ export async function findStatementJobCredits(
       balance?: number;
       status?: string;
       qboId?: string | null;
+      files?: { nodes?: { id: string }[] };
       job?: { id?: string; name?: string };
     }>(cfg, {
       label: "documents (Sunset statement credits)",
@@ -241,7 +244,16 @@ export async function findStatementJobCredits(
               ...args,
             },
             nextPage: {},
-            nodes: { id: {}, externalId: {}, cost: {}, balance: {}, status: {}, qboId: {}, job: { id: {}, name: {} } },
+            nodes: {
+              id: {},
+              externalId: {},
+              cost: {},
+              balance: {},
+              status: {},
+              qboId: {},
+              job: { id: {}, name: {} },
+              files: { $: { size: 1 }, nodes: { id: {} } },
+            },
           },
         },
       }),
@@ -258,6 +270,7 @@ export async function findStatementJobCredits(
         balance: Number(d.balance) || 0,
         status: String(d.status ?? ""),
         qboId: String(d.qboId ?? ""),
+        hasFile: (d.files?.nodes ?? []).length > 0,
       })),
     );
   }
