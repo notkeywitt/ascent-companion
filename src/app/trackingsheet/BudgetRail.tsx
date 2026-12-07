@@ -31,6 +31,7 @@ export function BudgetRail({
   railCollapsed,
   railGroups,
   railHidden,
+  noHide = false,
   railRows,
   setCodeQuery,
   setCollapsedDivs,
@@ -55,6 +56,8 @@ export function BudgetRail({
   railCollapsed: boolean;
   railGroups: { budget: number; used: number; remaining: number; code: string; name: string; rows: Headroom[]; }[];
   railHidden: boolean;
+  /** No "Hide" button: the column is a tab of its own, not a column to close. */
+  noHide?: boolean;
   railRows: Headroom[];
   setCodeQuery: Dispatch<SetStateAction<string>>;
   setCollapsedDivs: Dispatch<SetStateAction<Set<string>>>;
@@ -168,7 +171,7 @@ export function BudgetRail({
                     heading tap already folds the rail, and a second control
                     that means almost the same thing is two ways to do one
                     thing. A tab on the left edge brings it back. */}
-                  <button
+                  {!noHide && <button
                     type="button"
                     onClick={toggleRailHidden}
                     title="Hide the budget column — the bills take the width"
@@ -178,7 +181,7 @@ export function BudgetRail({
                     <span aria-hidden className="text-[9px]">
                       ←
                     </span>
-                  </button>
+                  </button>}
                 </span>
               </div>
               {/* Budget headroom, INSIDE the budget fold — same tap, one

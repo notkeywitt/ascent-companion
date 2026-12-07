@@ -19,6 +19,7 @@ import {
   Chip,
   Dialog,
   EmptyState,
+  IconButton,
   Input,
   Label,
   ListCard,
@@ -399,6 +400,9 @@ export interface CodingCardCtl {
       way the markup is this card's, so every host shows the same list.
       `null` means the host's menu has not mounted yet — render nothing. */
   actionsSlot?: HTMLElement | null;
+  /** The Jobs page's wide layout: the bill's own buttons (Link to Task, Bill/Expense, Flag,
+      Bill actions, Mark reviewed) ride in a bar above the card instead of inside it. */
+  actionsBar?: boolean;
   /** A host's own action, shown in the actions list above Void. */
   extraActions?: React.ReactNode;
 
@@ -485,6 +489,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
     scrollWithPage = false,
     scanMaxHClass = "max-h-[32rem]",
     actionsSlot,
+    actionsBar = false,
     extraActions,
     billNumberDraft,
     setBillNumberDraft,
@@ -1040,6 +1045,92 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   ) : null;
   /** The card's own Actions footer, for a host with no actions menu. */
   const [footerOpen, setFooterOpen] = useState(false);
+  /** The Bill / Expense pills, in the card's header or in the wide layout's bar. */
+  const typeToggle = bill && setBillType ? (
+<span className={actionsBar ? "inline-flex gap-0.5 rounded-control bg-neutral-100 p-0.5 text-[10px] dark:bg-white/[0.07]" : "inline-flex gap-0.5 rounded-inner bg-neutral-100 p-0.5 dark:bg-white/[0.07]"}>
+                        {(["Bill", "Expense"] as const).map((t) => {
+                          const on = (isExpense ? "Expense" : "Bill") === t;
+                          const qbo = t === "Expense" ? "purchase" : "bill";
+                          return (
+                            <button
+                              key={t}
+                              type="button"
+                              disabled={!manage}
+                              onClick={() => {
+                                // "On" trusts either field, so a tap on it still writes when the two disagree.
+                                if (!on || bill.name !== t || (bill.qboDocumentType ?? "bill") !== qbo) setBillType(t);
+                              }}
+                              title={
+                                t === "Expense"
+                                  ? "Already paid — QuickBooks records it as an Expense"
+                                  : "Paid later, on terms — QuickBooks records it as a Bill"
+                              }
+                              className={
+                                actionsBar
+                                  ? "rounded-inner px-2 py-0.5 font-semibold transition disabled:opacity-60 " +
+                                    (on
+                                      ? "bg-white text-neutral-900 shadow-sm dark:bg-ink-raised dark:text-neutral-100"
+                                      : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200")
+                                  : "rounded-chip px-2 py-0.5 transition disabled:opacity-60 " +
+                                    (on
+                                      ? "bg-white font-medium text-neutral-900 shadow-sm dark:bg-ink-raised dark:text-neutral-100"
+                                      : "hover:text-neutral-800 dark:hover:text-neutral-200")
+                              }
+                            >
+                              {t}
+                            </button>
+                          );
+                        })}
+                      </span>
+  ) : null;
+  const dueBox = bill ? (
+    <>
+                  <label className="inline-flex items-center gap-1">
+                    <span>due</span>
+                    <input
+                      type="date"
+                      value={(bill.dueDate ?? "").slice(0, 10)}
+                      min={(bill.issueDate ?? "").slice(0, 10) || undefined}
+                      disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
+                      onChange={(e) => setDueDate?.(e.target.value)}
+                      title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
+                      className={`${quietSm} min-w-[7.5rem] !border-line-strong !bg-white tabular-nums disabled:opacity-60 dark:!bg-ink-raised`}
+                    />
+                  </label>
+                  {/* A bill with no due date is not undated — it is on net
+                terms, and saying which is the difference between "nobody
+                filled this in" and "30 days from the bill date". */}
+                  {!bill.dueDate && bill.dueDays ? <span>net-{bill.dueDays}</span> : null}
+                  {dueDateSaving && <Spinner />}
+    </>
+  ) : null;
+  const actionsDialog = bill ? (
+    <Dialog
+                    size="md"
+                    onClose={() => setFooterOpen(false)}
+                    title="Bill actions"
+                    footer={
+                      <Button variant="secondary" size="xs" onClick={() => setFooterOpen(false)}>
+                        Close
+                      </Button>
+                    }
+                  >
+                    {actionsBar && bill.reviewed && (
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        className="mb-4 w-full"
+                        onClick={() => {
+                          toggleReviewed(bill.id, false);
+                          setFooterOpen(false);
+                        }}
+                      >
+                        Un-review this bill
+                      </Button>
+                    )}
+                    {billActions}
+                  </Dialog>
+  ) : null;
 
   return (
     <>
@@ -1053,6 +1144,56 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
         here would put a scrollbox inside a scrollbox. */}
       <div ref={cardRef} className={boxed ? "flex max-h-below-header flex-col" : ""}>
         {!standalone && !ctl.hideLabel && <SectionLabel className="mb-2">Coding</SectionLabel>}
+        {/* THE BILL'S BUTTON BAR (Jobs page, wide layout): the same card as the Tools bar,
+            above the bill, so the two line up across the page. */}
+        {bill && actionsBar && (
+          <Card pad={false} className="mb-2 shrink-0">
+            <div className="flex min-h-11 flex-wrap items-center gap-1.5 px-3 py-2">
+              {typeToggle}
+              <BillTaskLink
+                docId={bill.id}
+                jobId={jobId}
+                voided={bill.status === "denied"}
+                className="!min-h-0 !rounded-control !border-accent !bg-transparent !px-2.5 !py-1.5 !text-accent hover:!bg-accent/10"
+              />
+              {actionsSlot === undefined && (
+                <Button variant="outline" size="xs" aria-haspopup="dialog" onClick={() => setFooterOpen(true)}>
+                  Bill actions
+                </Button>
+              )}
+              {/* Mark reviewed, then the same spot approves (a draft) — un-review is in Bill actions. */}
+              {!bill.reviewed ? (
+                <Button variant="outline" size="xs" className="ml-auto" onClick={() => toggleReviewed(bill.id, true)}>
+                  Mark reviewed
+                </Button>
+              ) : approveBill && bill.status === "draft" ? (
+                <Button
+                  size="xs"
+                  className="ml-auto"
+                  onClick={() => approveBill(bill.id)}
+                  disabled={Boolean(approvingBill) || Boolean(approveBlocked)}
+                  title={approveBlocked ?? undefined}
+                >
+                  {approvingBill ? "Approving…" : APPROVE_SEND}
+                </Button>
+              ) : (
+                <span className="ml-auto px-1 text-xs font-semibold text-accent">✓ Reviewed</span>
+              )}
+              {review && (
+                <IconButton
+                  disabled={review.saving}
+                  onClick={() => review.save(!review.flagged)}
+                  label={review.flagged ? "Clear the review flag" : "Flag for review"}
+                  aria-pressed={review.flagged}
+                  className={`!h-7 !w-7 text-sm ${review.flagged ? "!bg-warn/15 !text-warn" : ""}`}
+                >
+                  {review.saving ? <Spinner /> : "⚑"}
+                </IconButton>
+              )}
+            </div>
+            {footerOpen && actionsDialog}
+          </Card>
+        )}
         {!bill ? (
           <EmptyState>{c("recode.empty.selectBill")}</EmptyState>
         ) : (
@@ -1101,9 +1242,18 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                 )}
                 {/* Same size and weight as the vendor: the two together ARE the
               bill's identity, so neither is the quiet half. */}
-                <p className="shrink-0 text-[15px] font-semibold tracking-tight tabular-nums">
-                  {money(math.isDraft ? math.total : bill.cost)}
-                </p>
+                {actionsBar ? (
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums">
+                      {money(math.isDraft ? math.total : bill.cost)}
+                    </p>
+                    <p className="flex items-center gap-1.5 text-xs text-neutral-500">{dueBox}</p>
+                  </div>
+                ) : (
+                  <p className="shrink-0 text-[15px] font-semibold tracking-tight tabular-nums">
+                    {money(math.isDraft ? math.total : bill.cost)}
+                  </p>
+                )}
               </div>
               <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                 {/* Line count, status and the payment due date: all three answer
@@ -1117,77 +1267,38 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                     {lines.length} line{lines.length === 1 ? "" : "s"}
                     {bill.status ? ` · ${bill.status}` : ""}
                   </span>
-                  <span aria-hidden>·</span>
-                  <label className="inline-flex items-center gap-1">
-                    <span>due</span>
-                    <input
-                      type="date"
-                      value={(bill.dueDate ?? "").slice(0, 10)}
-                      min={(bill.issueDate ?? "").slice(0, 10) || undefined}
-                      disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
-                      onChange={(e) => setDueDate?.(e.target.value)}
-                      title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
-                      className={`${quietSm} min-w-[7.5rem] !border-line-strong !bg-white tabular-nums disabled:opacity-60 dark:!bg-ink-raised`}
-                    />
-                  </label>
-                  {/* A bill with no due date is not undated — it is on net
-                terms, and saying which is the difference between "nobody
-                filled this in" and "30 days from the bill date". */}
-                  {!bill.dueDate && bill.dueDays ? <span>net-{bill.dueDays}</span> : null}
-                  {dueDateSaving && <Spinner />}
-                  {/* The schedule task this bill sits on (JobTread's own link). */}
-                  {!standalone && <BillTaskLink docId={bill.id} jobId={jobId} voided={bill.status === "denied"} />}
-                  {/* Type: the name AND QuickBooks' Push as Bill/Expense. The host's
-                Save writes it, and makes it this vendor's default. */}
-                  {setBillType && (
+                  {!actionsBar && (
                     <>
                       <span aria-hidden>·</span>
-                      <span className="inline-flex gap-0.5 rounded-inner bg-neutral-100 p-0.5 dark:bg-white/[0.07]">
-                        {(["Bill", "Expense"] as const).map((t) => {
-                          const on = (isExpense ? "Expense" : "Bill") === t;
-                          const qbo = t === "Expense" ? "purchase" : "bill";
-                          return (
-                            <button
-                              key={t}
-                              type="button"
-                              disabled={!manage}
-                              onClick={() => {
-                                // "On" trusts either field, so a tap on it still writes when the two disagree.
-                                if (!on || bill.name !== t || (bill.qboDocumentType ?? "bill") !== qbo) setBillType(t);
-                              }}
-                              title={
-                                t === "Expense"
-                                  ? "Already paid — QuickBooks records it as an Expense"
-                                  : "Paid later, on terms — QuickBooks records it as a Bill"
-                              }
-                              className={
-                                "rounded-chip px-2 py-0.5 transition disabled:opacity-60 " +
-                                (on
-                                  ? "bg-white font-medium text-neutral-900 shadow-sm dark:bg-ink-raised dark:text-neutral-100"
-                                  : "hover:text-neutral-800 dark:hover:text-neutral-200")
-                              }
-                            >
-                              {t}
-                            </button>
-                          );
-                        })}
-                      </span>
+                      {dueBox}
+                    </>
+                  )}
+                  {/* The schedule task this bill sits on (JobTread's own link). */}
+                  {!standalone && !actionsBar && <BillTaskLink docId={bill.id} jobId={jobId} voided={bill.status === "denied"} />}
+                  {/* Type: the name AND QuickBooks' Push as Bill/Expense. The host's
+                Save writes it, and makes it this vendor's default. */}
+                  {setBillType && !actionsBar && (
+                    <>
+                      <span aria-hidden>·</span>
+                      {typeToggle}
                     </>
                   )}
                 </p>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <Button
-                    variant={bill.reviewed ? "primary" : "secondary"}
-                    size="xs"
-                    onClick={() => toggleReviewed(bill.id, !bill.reviewed)}
-                  >
-                    {bill.reviewed ? "✓ Reviewed" : "Mark reviewed"}
-                  </Button>
+                  {!actionsBar && (
+                    <Button
+                      variant={bill.reviewed ? "primary" : "secondary"}
+                      size="xs"
+                      onClick={() => toggleReviewed(bill.id, !bill.reviewed)}
+                    >
+                      {bill.reviewed ? "✓ Reviewed" : "Mark reviewed"}
+                    </Button>
+                  )}
                   {/* Approve this ONE bill — the single-bill case of the closing
                 row's "Approve & send to QuickBooks", same write, same gate and
                 the same words (src/lib/approveCopy.ts): approving is what sends a
                 bill to QuickBooks. Only a draft has a status to leave. */}
-                  {approveBill && bill.status === "draft" && (
+                  {approveBill && bill.status === "draft" && !actionsBar && (
                     <Button
                       variant="secondary"
                       size="xs"
@@ -1757,9 +1868,9 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               {/* Flag and Buy back stay on the bill: they are what you do to it.
             The needs-review note, Drive, client access and Delete are in the
             bill's actions (`billActions` below). */}
-              {(review || buybackButton) && (
+              {((review && !actionsBar) || buybackButton) && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line-soft pt-4">
-                  {review && (
+                  {review && !actionsBar && (
                     <Button
                       variant={review.flagged ? "primary" : "secondary"}
                       size="xs"
@@ -1780,7 +1891,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             {/* No host menu: the actions fold into a footer, docked at the
                 card's foot like the bill page's drawer. `hidden`, not
                 unmounted, so an open client-access list survives a collapse. */}
-            {actionsSlot === undefined && (
+            {actionsSlot === undefined && !actionsBar && (
               <div className="shrink-0 border-t border-line-soft">
                 <button
                   type="button"
@@ -1790,20 +1901,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                 >
                   Bill actions
                 </button>
-                {footerOpen && (
-                  <Dialog
-                    size="md"
-                    onClose={() => setFooterOpen(false)}
-                    title="Bill actions"
-                    footer={
-                      <Button variant="secondary" size="xs" onClick={() => setFooterOpen(false)}>
-                        Close
-                      </Button>
-                    }
-                  >
-                    {billActions}
-                  </Dialog>
-                )}
+                {footerOpen && actionsDialog}
               </div>
             )}
           </Card>
