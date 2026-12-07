@@ -1,5 +1,17 @@
 [
  {
+  "sha": "c3ed7077",
+  "date": "2026-12-07T07:15:58-08:00",
+  "title": "reviewed filter on bills and labor",
+  "plain": "The bills and labor filters on the Jobs page and Tracking Sheet can now show only reviewed or only not-reviewed items."
+ },
+ {
+  "sha": "8fd563b6",
+  "date": "2026-12-07T07:12:58-08:00",
+  "title": "bill full screen opens over the lists",
+  "plain": "Opening a bill's PDF full screen now shows on top of the bills and job lists instead of behind them."
+ },
+ {
   "sha": "af755378",
   "date": "2026-12-06T07:33:16-08:00",
   "title": "sunset statement credits carry the statement pdf",
