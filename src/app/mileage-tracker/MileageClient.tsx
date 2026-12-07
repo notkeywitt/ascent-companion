@@ -36,6 +36,7 @@ import {
   type SaveEvent,
   type SaveReply,
 } from "@/lib/mileageOutbox";
+import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import { tripMiles } from "@/lib/mileageRoute";
 import { nearestSite } from "@/lib/nearestSite";
 import { setUrlParam } from "@/lib/urlParam";
@@ -349,7 +350,7 @@ function today(d: Date = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// Current month as YYYY-MM for the history <input type="month"> default.
+// Current month as YYYY-MM for the history month dropdown default.
 function thisMonth(): string {
   return today().slice(0, 7);
 }
@@ -1417,6 +1418,15 @@ export function MileageClient({
     if (tab === "history" || window.matchMedia("(min-width: 1024px)").matches) loadHistory();
   }, [tab, loadHistory]);
 
+  // The last two years of months for the dropdown, plus the one on screen if
+  // it is older than that.
+  const historyMonths = useMemo(() => {
+    const list = billingMonths(24);
+    return !filterMonth || list.some((m) => m.value === filterMonth)
+      ? list
+      : [{ value: filterMonth, label: monthLabel(filterMonth) }, ...list];
+  }, [filterMonth]);
+
   const totalMiles = useMemo(() => {
     const sum = trips.reduce((s, t) => s + (Number(t["Miles"]) || 0), 0);
     return Math.round(sum * 10) / 10;
@@ -1997,29 +2007,21 @@ export function MileageClient({
             )}
             <div>
               <Label htmlFor="mlg-filter-month">Month</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="mlg-filter-month"
-                  type="month"
-                  value={filterMonth}
-                  onChange={(e) => {
-                    setFilterMonth(e.target.value);
-                    clearPdf();
-                  }}
-                />
-                {filterMonth && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterMonth("");
-                      clearPdf();
-                    }}
-                    className="shrink-0 text-xs text-neutral-500 underline-offset-2 hover:text-accent hover:underline dark:hover:text-accent-soft"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
+              <Select
+                id="mlg-filter-month"
+                value={filterMonth}
+                onChange={(e) => {
+                  setFilterMonth(e.target.value);
+                  clearPdf();
+                }}
+              >
+                <option value="">All months</option>
+                {historyMonths.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
             </div>
           </Card>
 
