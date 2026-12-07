@@ -1585,6 +1585,7 @@ export const vehicles = sqliteTable("vehicles", {
   insuranceCarrier: text("insurance_carrier").notNull().default(""),
   insurancePolicy: text("insurance_policy").notNull().default(""),
   insuranceExpiry: text("insurance_expiry").notNull().default(""), // YYYY-MM-DD
+  registrationDue: text("registration_due").notNull().default(""), // YYYY-MM-DD
   notes: text("notes").notNull().default(""),
   photo: blob("photo", { mode: "buffer" }),
   photoMime: text("photo_mime").notNull().default(""),

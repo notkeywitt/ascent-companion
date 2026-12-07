@@ -12,6 +12,8 @@ describe("vehicle rules", () => {
     expect(cleanVehicleInput({ name: "" }, false).error).toBe("Give the vehicle a name.");
     expect(cleanVehicleInput({ name: "a", insurance_expiry: "2026-02-30" }, true).error).toMatch(/date/);
     expect(cleanVehicleInput({ name: "a", insurance_expiry: "" }, true).error).toBeUndefined();
+    expect(cleanVehicleInput({ name: "a", registration_due: "2026-13-01" }, true).error).toMatch(/date/);
+    expect(cleanVehicleInput({ name: "a", registration_due: "2027-03-31" }, true).values.registration_due).toBe("2027-03-31");
     expect(cleanVehicleInput({ name: "a", vin: "x".repeat(21) }, true).error).toMatch(/over 20/);
     expect(cleanVehicleInput(null, true).error).toBeTruthy();
   });

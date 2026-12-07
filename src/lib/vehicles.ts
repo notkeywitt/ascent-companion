@@ -36,6 +36,7 @@ const COL = {
   insurance_carrier: "insuranceCarrier",
   insurance_policy: "insurancePolicy",
   insurance_expiry: "insuranceExpiry",
+  registration_due: "registrationDue",
   notes: "notes",
 } as const satisfies Record<VehicleKey, keyof typeof vehicles.$inferSelect>;
 
@@ -69,6 +70,7 @@ export async function listVehicles(): Promise<Vehicle[]> {
         insuranceCarrier: vehicles.insuranceCarrier,
         insurancePolicy: vehicles.insurancePolicy,
         insuranceExpiry: vehicles.insuranceExpiry,
+        registrationDue: vehicles.registrationDue,
         notes: vehicles.notes,
         photoMime: vehicles.photoMime,
         updatedAt: vehicles.updatedAt,
