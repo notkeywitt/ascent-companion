@@ -395,6 +395,9 @@ export interface BoardEmbed {
   /** Open this bill and scroll to it, once the month has loaded (a linked bill
    *  clicked in a Jobs-page note). A new `nonce` asks again for the same bill. */
   focusBill?: { docId: string; label: string; nonce: number } | null;
+  /** Called once the board has opened `focusBill`, so the host drops it and a
+   *  later job or month switch (which remounts the board) does not reopen it. */
+  onFocusBillDone?: () => void;
   /** Told which bill is open (null = none), so the Jobs page can put it in the address bar. */
   onOpenBill?: (docId: string | null) => void;
   /** A labor finding to show once the month loads (findingFocus.ts). The hub
@@ -1593,6 +1596,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     if (!jobId || !focusBill || loading || !data || focusDone.current === focusBill.nonce) return;
     focusDone.current = focusBill.nonce;
     openFindingBill(focusBill.docId, focusBill.label);
+    embed?.onFocusBillDone?.();
     // openFindingBill is rebuilt every render; the request's nonce is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, focusBill, loading, data]);
