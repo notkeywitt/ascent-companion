@@ -80,7 +80,8 @@ import {
 } from "@/components/TimeEntryList";
 import { AddTimeCard } from "./AddTimeCard";
 import { useTimeCoding } from "./useTimeCoding";
-import { BillListView } from "./BillListView";
+import { BillListView, UNCODED_KEY } from "./BillListView";
+import { UNCODED } from "@/lib/timeEntryDates";
 import { CodeLanesView } from "./CodeLanesView";
 import { BillingSummaryView } from "./BillingSummaryView";
 import { DepositCard } from "./DepositCard";
@@ -370,6 +371,14 @@ export interface BoardEmbed {
   statuses?: React.ReactNode;
   /** Where to draw the to-be-invoiced figure and the rings instead of at the
    *  head of the bills column (the Jobs page's job card). */
+  /** The Jobs page's Budget tab: the budget column alone, in place of the bills. */
+  /** The Jobs page's wide layout is on (its toggle): Tools card, no budget column, notices in the job card. */
+  wide?: boolean;
+  view?: "budget";
+  /** Opens the job card's add-note form (the Tools card's Add note button). */
+  onAddNote?: () => void;
+  /** Where the page's notices (writes off, month closed, restored changes) go: the job card. */
+  alertsSlot?: HTMLElement | null;
   summarySlot?: HTMLElement | null;
   /** Set (even to null while it mounts): the rings go here and `summarySlot`
    *  takes the figure alone (the Jobs page's job card, owner 2026-11-06). */
@@ -479,6 +488,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const figure = recon ? toBeInvoiced(recon) : null;
   const lastFigure = useRef<number | null>(null);
   const onFigureChange = embed?.onFigureChange;
+  const wide = Boolean(embed?.wide);
   useEffect(() => {
     if (figure === null) return;
     if (lastFigure.current !== null && lastFigure.current !== figure) onFigureChange?.();
@@ -1284,6 +1294,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     // Embedded (the Jobs page) the card goes without its caption and the
     // Previous / Next row over it (owner, 2026-11-01).
     hideLabel: Boolean(embed),
+    actionsBar: wide,
     // The board is one job, so its Phase answers for every bill on it.
     // A staged type shows as the bill's type until Save writes it.
     bill: openBill
@@ -2186,6 +2197,18 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     </>
   );
 
+  // The cost codes in either list, for the Tools card's one cost-code box.
+  const sharedCodeOptions = (() => {
+    const seen = new Set<string>();
+    const out: { number: string; name: string }[] = [];
+    for (const o of [...billCodeOptions, ...timeFilters.present.codes]) {
+      if (seen.has(o.number)) continue;
+      seen.add(o.number);
+      out.push(o);
+    }
+    return out;
+  })();
+
   const groupSwitch = (
     <Segmented
       label="Group bills"
@@ -2204,7 +2227,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const centerCol = (
     <>
     {/* ─────────── CENTRE: the month's bills ─────────── */}
-    <section className="min-w-0">
+    <section className={`min-w-0 ${wide ? "2xl:rounded-card 2xl:border 2xl:border-line-soft 2xl:bg-neutral-50 2xl:p-3 2xl:dark:bg-white/[0.03]" : ""}`}>
       {/* Embedded with a `summarySlot`, the Jobs page shows these in its
           job card instead (createPortal at the foot of the board). */}
       {/* From xl it heads the bills AND coding columns (SplitGrid's `head`). */}
@@ -2223,12 +2246,12 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           better and per-block. What the spot is FOR is the thing there is
           no other room for: a filter that silently drops two thirds of
           the month off the page. */}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className={`mb-2 flex flex-wrap items-center justify-between gap-2 ${wide ? "hidden" : ""}`}>
         <div className="flex min-w-0 items-center gap-3">
         {/* The budget column's way back, styled as the page's headings, in
             this row so it costs no height (owner, 2026-11-02). Desktop
             only: below lg the rail folds under its own heading. */}
-        {railHidden && (
+        {railHidden && !wide && (
           <button
             type="button"
             onClick={toggleRailHidden}
@@ -2285,6 +2308,85 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         {!groupInBillsHeader && groupSwitch}
       </div>
     
+      {/* THE TOOLS CARD (Jobs page, owner 2026-12-05): ONE filter and ONE sort for the
+          labor and bills lists, and Add note, above both. The cost code narrows
+          both lists; people and dates narrow labor only (a bill has neither). */}
+      {wide && (
+        <Card pad={false} className="mb-2 overflow-hidden">
+          <div className="flex min-h-11 items-center gap-1.5 px-3 py-2">
+            <span className="mr-auto" aria-hidden />
+            <FilterIconButton
+              open={laborFilterOpen}
+              onClick={() => setLaborFilterOpen((o) => !o)}
+              label="Filter bills and labor"
+              count={timeFilterCount(timeFilters) + (billCodeFilter && !timeFilters.code ? 1 : 0)}
+            />
+            <SortIconButton
+              open={laborSortOpen}
+              onClick={() => setLaborSortOpen((o) => !o)}
+              label="Group bills and labor"
+            />
+            {embed?.onAddNote && (
+              <Button size="xs" variant="outline" onClick={embed.onAddNote}>
+                Add note
+              </Button>
+            )}
+          </div>
+          {laborFilterOpen && (
+            <>
+              <div className="border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                  Cost code · bills and labor
+                </div>
+                <Select
+                  aria-label="Cost code for bills and labor"
+                  value={billCodeFilter?.key ?? (timeFilters.code === UNCODED ? UNCODED_KEY : timeFilters.code)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    timeFilters.setCode(v === UNCODED_KEY ? UNCODED : v);
+                    if (!v) return setBillCodeFilter(null);
+                    if (v === UNCODED_KEY) return setBillCodeFilter({ key: v, label: "Uncoded", codes: [""] });
+                    const name = sharedCodeOptions.find((o) => o.number === v)?.name;
+                    setBillCodeFilter({ key: v, label: name ? `${v} ${name}` : v, codes: [v] });
+                  }}
+                  className="!py-1 !text-xs"
+                >
+                  <option value="">All codes</option>
+                  {sharedCodeOptions.map((o) => (
+                    <option key={o.number || UNCODED_KEY} value={o.number || UNCODED_KEY}>
+                      {o.number ? `${o.number} ${o.name}`.trim() : "Uncoded"}
+                    </option>
+                  ))}
+                  {/* A ring slice can name a set of codes ("Other"). */}
+                  {billCodeFilter && billCodeFilter.codes.length > 1 && (
+                    <option value={billCodeFilter.key}>{billCodeFilter.label}</option>
+                  )}
+                </Select>
+              </div>
+              {monthTime.length > 0 && <TimeFilterStrip filters={timeFilters} hideGroup hideCode />}
+            </>
+          )}
+          {laborSortOpen && (
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                  Bills
+                </span>
+                {groupSwitch}
+              </div>
+              {monthTime.length > 0 && mode !== "summary" && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                    Labor
+                  </span>
+                  <TimeGroupSwitch filters={timeFilters} />
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
+
       {/* ---- this month's time entries ----
           Not a drop target: a time entry is coded independently of any
           bill, and this board's drag only moves bill lines. Everything
@@ -2321,7 +2423,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               Labor ({monthTime.length} {monthTime.length === 1 ? "entry" : "entries"})
             </button>
             {/* Filter and sort sit behind icons, like the Bills list. */}
-            {timeBlockOpen && monthTime.length > 0 && (
+            {timeBlockOpen && monthTime.length > 0 && !wide && (
               <div className="flex shrink-0 items-center gap-1.5 self-center">
                 <FilterIconButton
                   open={laborFilterOpen}
@@ -2371,8 +2473,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                   single-entry editor (hours, day, code, job, approve),
                   which is this board's own affordance and the reason a
                   correction no longer means leaving the month. */}
-              {laborFilterOpen && <TimeFilterStrip filters={timeFilters} hideGroup />}
-              {laborSortOpen && (
+              {laborFilterOpen && !wide && <TimeFilterStrip filters={timeFilters} hideGroup />}
+              {laborSortOpen && !wide && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
                   <TimeGroupSwitch filters={timeFilters} />
                 </div>
@@ -2468,6 +2570,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       />
     
       <BillListView
+        hideTools={wide}
         billBlockOpen={billBlockOpen}
         groupSwitch={groupInBillsHeader ? groupSwitch : null}
         billCodeFilter={billCodeFilter}
@@ -2504,7 +2607,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         job name. */}
     <section
       ref={codingColRef}
-      className="hidden min-w-0 xl:sticky xl:block xl:self-start"
+      className={`hidden min-w-0 xl:sticky xl:block xl:self-start ${wide ? "2xl:rounded-card 2xl:border 2xl:border-line-soft 2xl:bg-neutral-50 2xl:p-3 2xl:dark:bg-white/[0.03]" : ""}`}
       style={stickyTop ? ({ top: stickyTop, "--appheader-h": `${stickyTop - 8}px` } as React.CSSProperties) : undefined}
     >
       {/* One column, three subjects, in order of how specific the claim
@@ -2898,6 +3001,102 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   );
 
   // Embedded (the Jobs page): the same column, without the page's own frame.
+  // The Jobs page has no budget column (owner, 2026-12-05).
+  const railOff = railHidden || wide;
+  // Notices about this job's sheet. The Jobs page draws them in the job card (embed.alertsSlot).
+  const alerts = (
+    <>
+      {data && !data.writesEnabled && (
+        <p className="mb-4 text-[11px] text-warn">
+          Writes are disabled on this deployment — Sync will preview only.
+        </p>
+      )}
+
+      {closed && (
+        <Banner tone="info" className="mb-4">
+          {monthLabel(ym)} is closed for this job
+          {closed.at ? ` (${new Date(closed.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${closed.by ? `, ${closed.by}` : ""})` : ""}.
+          Edits are off. Unlock it on{" "}
+          <Link className="underline" href={`/invoicing-summary?ym=${ym}`}>
+            Invoice Status
+          </Link>
+          .
+        </Banner>
+      )}
+
+      {/* Unsynced work came back. Said out loud rather than restored silently:
+          the figures on this page now include coding JobTread doesn't have yet,
+          and that has to be visible the moment you land. Revert is one tap
+          away in the toolbar and the sticky bar. */}
+      {restoreMsg && (
+        <Banner tone="info" className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Restored {restoreMsg.kept} unsynced coding change
+              {restoreMsg.kept === 1 ? "" : "s"} from {draftSavedAtLabel(restoreMsg.savedAt)}
+              {restoreMsg.dropped > 0 && (
+                <> · {restoreMsg.dropped} no longer applied and were dropped</>
+              )}
+              . Nothing is in JobTread until you press Sync.
+            </span>
+            <button
+              type="button"
+              onClick={() => setRestoreMsg(null)}
+              className="shrink-0 text-xs underline underline-offset-2 opacity-80 hover:opacity-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        </Banner>
+      )}
+
+      {syncMsg && (
+        <Banner tone={syncMsg.tone} className="mb-4">
+          {syncMsg.text}
+        </Banner>
+      )}
+      {approveMsg && (
+        <Banner tone={approveMsg.tone} className="mb-4">
+          {approveMsg.text}
+        </Banner>
+      )}
+    </>
+  );
+  // The budget column. In the hub it is its own tab (owner, 2026-12-05), never a column.
+  const renderRail = (hidden: boolean) => (
+    <BudgetRail
+              budgetByCode={budgetByCode}
+              c={c}
+              canSheetGap={canSheetGap}
+              codeQuery={codeQuery}
+              collapsedDivs={collapsedDivs}
+              dragLineIds={dragLineIds}
+              dragOverCode={dragOverCode}
+              dropHandlers={dropHandlers}
+              headroomMostLeft={headroomMostLeft}
+              jobId={jobId}
+              openCodeDrill={(code) => {
+                scrollToWorkbench();
+                openCodeDrill(code);
+              }}
+              railCollapsed={railCollapsed}
+              railGroups={railGroups}
+              railHidden={hidden}
+              noHide={wide}
+              railRows={railRows}
+              setCodeQuery={setCodeQuery}
+              setCollapsedDivs={setCollapsedDivs}
+              setHeadroomMostLeft={setHeadroomMostLeft}
+              setRailCollapsed={setRailCollapsed}
+              tightestCodes={tightestCodes}
+              toggleDiv={(code) => {
+                scrollToWorkbench();
+                toggleDiv(code);
+              }}
+              toggleRailHidden={toggleRailHidden}
+              trackingTarget={trackingTarget}
+            />
+  );
   const Frame = embed ? "div" : "main";
   return (
     <Frame
@@ -2998,62 +3197,17 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           figure on this page (budget rail, "to be invoiced", coding queue)
           because none of it is in JobTread yet. Scoped to this job; the all-jobs
           view lists the rest. Renders nothing when the queue is empty. */}
-      {jobId && !loading && canManage && <UncapturedBills jobId={jobId} />}
-
-      {data && !data.writesEnabled && (
-        <p className="mb-4 text-[11px] text-warn">
-          Writes are disabled on this deployment — Sync will preview only.
-        </p>
-      )}
-
-      {closed && (
-        <Banner tone="info" className="mb-4">
-          {monthLabel(ym)} is closed for this job
-          {closed.at ? ` (${new Date(closed.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${closed.by ? `, ${closed.by}` : ""})` : ""}.
-          Edits are off. Unlock it on{" "}
-          <Link className="underline" href={`/invoicing-summary?ym=${ym}`}>
-            Invoice Status
-          </Link>
-          .
-        </Banner>
-      )}
-
-      {/* Unsynced work came back. Said out loud rather than restored silently:
-          the figures on this page now include coding JobTread doesn't have yet,
-          and that has to be visible the moment you land. Revert is one tap
-          away in the toolbar and the sticky bar. */}
-      {restoreMsg && (
-        <Banner tone="info" className="mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              Restored {restoreMsg.kept} unsynced coding change
-              {restoreMsg.kept === 1 ? "" : "s"} from {draftSavedAtLabel(restoreMsg.savedAt)}
-              {restoreMsg.dropped > 0 && (
-                <> · {restoreMsg.dropped} no longer applied and were dropped</>
-              )}
-              . Nothing is in JobTread until you press Sync.
-            </span>
-            <button
-              type="button"
-              onClick={() => setRestoreMsg(null)}
-              className="shrink-0 text-xs underline underline-offset-2 opacity-80 hover:opacity-100"
-            >
-              Dismiss
-            </button>
+      {jobId && !loading && canManage &&
+        (wide ? (
+          // The Jobs page: under the bills, not between the tabs and the lists (owner, 2026-12-05).
+          <div className="order-last mt-4 empty:hidden">
+            <UncapturedBills jobId={jobId} />
           </div>
-        </Banner>
-      )}
+        ) : (
+          <UncapturedBills jobId={jobId} />
+        ))}
 
-      {syncMsg && (
-        <Banner tone={syncMsg.tone} className="mb-4">
-          {syncMsg.text}
-        </Banner>
-      )}
-      {approveMsg && (
-        <Banner tone={approveMsg.tone} className="mb-4">
-          {approveMsg.text}
-        </Banner>
-      )}
+      {wide && embed?.alertsSlot ? createPortal(alerts, embed.alertsSlot) : alerts}
       {trackingSync && (
         <div className="mb-4">
           {(trackingSync.status === "queued" || trackingSync.status === "running") && (
@@ -3146,46 +3300,19 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           under the "to be invoiced" figures instead of a full workbench away at
           the foot of the page. Nothing moves on a phone: the row is `order-last`
           there and this class starts at lg. */}
-      {data && !loading && (
+      {data && !loading && embed?.view === "budget" && (
+        <div className="lg:order-1">{renderRail(false)}</div>
+      )}
+      {data && !loading && embed?.view !== "budget" && (
         <SplitGrid
           className={`lg:order-1 ${
-            railHidden ? "lg:grid-cols-[0px_minmax(0,1fr)] lg:gap-x-0" : "lg:grid-cols-2"
+            railOff ? "lg:grid-cols-[0px_minmax(0,1fr)] lg:gap-x-0" : "lg:grid-cols-2"
           }`}
-          hideFirst={railHidden}
+          hideFirst={railOff}
           thirdOpen={Boolean(openDocId)}
           head={!embed?.summarySlot && !belowXl ? summaryBlock : undefined}
         >
-          <BudgetRail
-            budgetByCode={budgetByCode}
-            c={c}
-            canSheetGap={canSheetGap}
-            codeQuery={codeQuery}
-            collapsedDivs={collapsedDivs}
-            dragLineIds={dragLineIds}
-            dragOverCode={dragOverCode}
-            dropHandlers={dropHandlers}
-            headroomMostLeft={headroomMostLeft}
-            jobId={jobId}
-            openCodeDrill={(code) => {
-              scrollToWorkbench();
-              openCodeDrill(code);
-            }}
-            railCollapsed={railCollapsed}
-            railGroups={railGroups}
-            railHidden={railHidden}
-            railRows={railRows}
-            setCodeQuery={setCodeQuery}
-            setCollapsedDivs={setCollapsedDivs}
-            setHeadroomMostLeft={setHeadroomMostLeft}
-            setRailCollapsed={setRailCollapsed}
-            tightestCodes={tightestCodes}
-            toggleDiv={(code) => {
-              scrollToWorkbench();
-              toggleDiv(code);
-            }}
-            toggleRailHidden={toggleRailHidden}
-            trackingTarget={trackingTarget}
-          />
+          {wide ? <div /> : renderRail(railHidden)}
 
           {centerCol}
 

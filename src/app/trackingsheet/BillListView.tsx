@@ -15,7 +15,7 @@ import type { BillRef } from "./Board";
  * markup is the board's, unchanged.
  */
 /** The dropdown's row for "no cost code at all" — "" is not a usable option value. */
-const UNCODED_KEY = "__uncoded";
+export const UNCODED_KEY = "__uncoded";
 
 export function BillListView({
   billBlockOpen,
@@ -24,6 +24,7 @@ export function BillListView({
   c,
   filteredBills,
   groupSwitch,
+  hideTools = false,
   mode,
   nonSunsetBills,
   nonSunsetTotal,
@@ -42,6 +43,8 @@ export function BillListView({
   filteredBills: BillRef[];
   /** The By bill / By cost code / Summary switch, when it rides in the Bills header. */
   groupSwitch?: React.ReactNode;
+  /** The Jobs page's Tools card holds the filter and sort for both lists. */
+  hideTools?: boolean;
   mode: "bill" | "code" | "summary";
   nonSunsetBills: BillRef[];
   nonSunsetTotal: number;
@@ -108,7 +111,7 @@ export function BillListView({
                         Bills ({nonSunsetBills.length} bill
                         {nonSunsetBills.length === 1 ? "" : "s"})
                       </button>
-                      <div className="flex shrink-0 items-center gap-1.5 self-center">
+                      {!hideTools && <div className="flex shrink-0 items-center gap-1.5 self-center">
                         <FilterIconButton
                           open={filterOpen}
                           onClick={() => setFilterOpen((o) => !o)}
@@ -122,7 +125,7 @@ export function BillListView({
                             label="Group bills"
                           />
                         )}
-                      </div>
+                      </div>}
                       <span className="shrink-0 text-sm font-semibold tabular-nums">
                         {money(nonSunsetTotal)}
                       </span>
@@ -135,12 +138,12 @@ export function BillListView({
                             ring above sets the same state, so picking a slice
                             moves this select and picking here lights that
                             slice: one filter, two ways in. */}
-                        {groupSwitch && sortOpen && (
+                        {groupSwitch && sortOpen && !hideTools && (
                           <div className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
                             {groupSwitch}
                           </div>
                         )}
-                        {filterOpen && (
+                        {filterOpen && !hideTools && (
                         <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
                           <div className="min-w-[10rem] flex-1">
                             <Label htmlFor="bill-code">Cost code</Label>

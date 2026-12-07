@@ -95,6 +95,7 @@ export function NotesPanel({
   ym,
   jobs,
   hideHeading = false,
+  hideAdd = false,
   onOpenBill,
   onNotes,
   request,
@@ -109,6 +110,8 @@ export function NotesPanel({
   onOpenBill?: (note: Note, bill: NoteBill) => boolean;
   /** Drop the job or month name after "Notes" — the card around it already says it. */
   hideHeading?: boolean;
+  /** No floating Add note button: the page has its own (the Jobs page's Tools card). */
+  hideAdd?: boolean;
   /** The picked job, or null for the all-jobs view. */
   jobId: string | null;
   jobLabel?: string;
@@ -315,7 +318,7 @@ export function NotesPanel({
       </div>
 
       {/* Floats over the foot of the notes, so it is always in reach. */}
-      {!adding && (
+      {!adding && !hideAdd && (
         <Button
           size="xs"
           variant="outline"

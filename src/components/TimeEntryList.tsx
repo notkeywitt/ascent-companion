@@ -432,11 +432,14 @@ export function timeFilterCount(f: TimeFilters): number {
 export function TimeFilterStrip({
   filters,
   hideGroup = false,
+  hideCode = false,
   className = "",
 }: {
   filters: TimeFilters;
   /** The caller shows TimeGroupSwitch elsewhere. */
   hideGroup?: boolean;
+  /** The caller draws one cost-code box for several lists. */
+  hideCode?: boolean;
   className?: string;
 }) {
   const f = filters;
@@ -471,6 +474,7 @@ export function TimeFilterStrip({
       )}
 
       <div className="flex flex-wrap items-end gap-2">
+        {!hideCode && (
         <div className="min-w-[10rem] flex-1">
           <Label htmlFor="tl-code">Cost code</Label>
           <Select
@@ -487,6 +491,7 @@ export function TimeFilterStrip({
             ))}
           </Select>
         </div>
+        )}
         {/* One control, two shapes of answer — a span of days or a single one —
             because "when" is one question, and splitting it across two controls
             makes you decide which you're using before you can answer it.

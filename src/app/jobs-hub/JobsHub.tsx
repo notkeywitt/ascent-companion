@@ -80,7 +80,7 @@ const InvoicingSummary = dynamic(() => import("@/app/invoicing-summary/Invoicing
 type HubJob = MapJob & { customer?: string | null };
 // "month" is the all-jobs view (no job picked); "checks" and "status" are the
 // month's invoice review and invoice status, with or without a job.
-type Tab = "sheet" | "schedule" | "plans" | "photos" | "precon" | "punch" | "co" | "record" | "budget" | "specs" | "manual" | "month" | "checks" | "status";
+type Tab = "sheet" | "rail" | "schedule" | "plans" | "photos" | "precon" | "punch" | "co" | "record" | "budget" | "specs" | "manual" | "month" | "checks" | "status";
 
 /** Ascent's own jobs — customer "Ascent" (Office, Shop, Electrical) — stay out of
  *  the list and the totals: overhead, not client work (owner, 2026-11-01). */
@@ -143,6 +143,23 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   const [tab, setTab] = useState<Tab>(
     tabQ === "checks" || tabQ === "status" ? tabQ : canTrackingSheet ? "sheet" : "schedule",
   );
+  // The wide layout (owner, 2026-12-05) is a choice kept in this browser. The page starts on the current layout.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    try {
+      setWide(localStorage.getItem("jobsWide") === "1");
+    } catch {}
+  }, []);
+  const pickWide = (on: boolean) => {
+    setWide(on);
+    try {
+      localStorage.setItem("jobsWide", on ? "1" : "0");
+    } catch {}
+  };
+  // The Budget tab only exists in the wide layout.
+  useEffect(() => {
+    if (!wide && tab === "rail") setTab("sheet");
+  }, [wide, tab]);
   /** Where the Tracking sheet draws its to-be-invoiced figure and rings: the
    *  job card, beside the map (owner, 2026-11-01). */
   const [summarySlot, setSummarySlot] = useState<HTMLElement | null>(null);
@@ -152,6 +169,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   const [scopeSlot, setScopeSlot] = useState<HTMLElement | null>(null);
   /** …and the rings alone, in the card's own column (owner, 2026-11-06). */
   const [ringsSlot, setRingsSlot] = useState<HTMLElement | null>(null);
+  /** …and the sheet's notices (writes off, month closed …), under the card's head. */
+  const [alertsSlot, setAlertsSlot] = useState<HTMLElement | null>(null);
   /** The rings' scope. All Time has no month, so the month picker and the
    *  month's Sync hide then (owner, 2026-11-02). A new board starts on This
    *  Month, so a new job or month does too. */
@@ -313,6 +332,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         : { nonce, kind: "add", bill: { docId: bill.docId, label: bill.label, jobId: selectedId ?? undefined } },
     );
   };
+  const onAddNote = () => setNoteRequest({ nonce: Date.now(), kind: "add" });
   // Go to the bill's job and the note's billing month, on the Tracking sheet
   // tab, and ask the board for the bill. False = this page cannot show it (no
   // Tracking sheet, or a job not in the list), so the link opens normally.
@@ -457,12 +477,18 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   const tabs = (
     <Segmented
       label="Show"
+      className={wide ? "2xl:flex 2xl:w-full 2xl:[&>*]:flex-1" : ""}
       value={shown}
       onChange={switchTab}
       options={
         selected
           ? [
-              ...(canTrackingSheet ? [{ value: "sheet" as const, label: "Tracking sheet" }] : []),
+              ...(canTrackingSheet
+                ? [
+                    { value: "sheet" as const, label: "Tracking sheet" },
+                    ...(wide ? [{ value: "rail" as const, label: "Budget" }] : []),
+                  ]
+                : []),
               ...monthTabs,
               { value: "schedule" as const, label: "Schedule" },
               { value: "plans" as const, label: "Plans" },
@@ -500,12 +526,14 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
       cancelled = true;
     };
   }, [canPrecon]);
-  const allTimeOn = !!selectedId && tab === "sheet" && ringScope === "job";
+  // The Budget tab is the same board, showing its budget column.
+  const onBoard = tab === "sheet" || tab === "rail";
+  const allTimeOn = !!selectedId && onBoard && ringScope === "job";
   // One row — the rings' scope switch, then the month.
   // The month only picks money (rings, the sheet's month): none without it.
   const monthControls = seesMoney ? (
     <div className="flex items-center gap-3">
-      {selected && tab === "sheet" && <div ref={setScopeSlot} />}
+      {selected && onBoard && <div ref={setScopeSlot} />}
       {!allTimeOn && monthSelect}
     </div>
   ) : null;
@@ -544,20 +572,50 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         }
         subtitle={selected ? jobLabel(selected) : undefined}
         pinned
+        slim={wide}
       />
-      <div className="min-w-0 space-y-6">
+      <div className={`min-w-0 space-y-6 ${wide ? "2xl:grid 2xl:grid-cols-[19rem_minmax(0,1fr)] 2xl:items-start 2xl:gap-6 2xl:space-y-0" : ""}`}>
         {/* THE HEADER (owner, 2026-11-01): two cards — the jobs list, and the
             picked job's Job Board card with the map in its top right (the
             month's totals beside the map while no job is picked). */}
-        <div className="grid gap-6 max-2xl:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-2xl:landscape:grid-rows-[360px_auto] 2xl:h-[360px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px] 2xl:grid-rows-[minmax(0,1fr)]">
-          {/* The row is 360px (owner, 2026-11-01); the list scrolls inside it.
-              From 2xl the list, card and map share it. Below 2xl, held
+        <div className={`grid gap-6 max-2xl:landscape:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-2xl:landscape:grid-rows-[360px_auto] ${wide ? "2xl:flex 2xl:h-[calc(100dvh-var(--appheader-h)-12rem)] 2xl:min-h-[40rem] 2xl:flex-col 2xl:gap-4 2xl:rounded-card 2xl:border 2xl:border-line-soft 2xl:bg-neutral-50 2xl:p-3 2xl:dark:bg-white/[0.03]" : "2xl:h-[360px] 2xl:grid-cols-[320px_minmax(0,1fr)_280px] 2xl:grid-rows-[minmax(0,1fr)]"}`}>
+          {/* From 2xl (a wide monitor) this is the LEFT COLUMN, top to bottom: the
+              list, the job card, the map; the job's tabs and bills sit in the
+              columns to its right (owner, 2026-12-05). The list scrolls inside
+              its box. Under 2xl the row is 360px (owner, 2026-11-01). Below 2xl, held
               sideways, the list (3/5) and the map (2/5) share it and the card
               spans the row under them: at xl the card was too narrow and its
               footer covered the notes (owner, 2026-11-10).
               A phone or iPad held upright picks from the dropdown over the map instead. */}
-          <Card pad={false} className="hidden min-h-0 min-w-0 flex-col overflow-hidden p-3 landscape:flex 2xl:flex max-2xl:landscape:col-start-1 max-2xl:landscape:row-start-1">
+          <Card pad={false} className={`hidden min-h-0 min-w-0 flex-col overflow-hidden p-3 landscape:flex 2xl:flex ${wide ? "2xl:h-[36%] 2xl:shrink-0" : ""} max-2xl:landscape:col-start-1 max-2xl:landscape:row-start-1`}>
             {!jobs && <Loading />}
+            {/* Which layout to show: the current one, or the wide one for a big monitor. */}
+            <div
+              role="radiogroup"
+              aria-label="Page layout"
+              className="mb-1 flex shrink-0 justify-end gap-0.5 self-end rounded-control bg-neutral-100 p-0.5 text-[10px] dark:bg-white/[0.07]"
+            >
+              {([["standard", "Standard"], ["wide", "Wide"]] as const).map(([v, label]) => {
+                const on = (v === "wide") === wide;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => pickWide(v === "wide")}
+                    className={
+                      "rounded-inner px-2 py-0.5 font-semibold transition " +
+                      (on
+                        ? "bg-white text-neutral-900 shadow-sm dark:bg-ink-raised dark:text-neutral-100"
+                        : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200")
+                    }
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
             <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto">
               {byPhase.map(([phase, list]) => (
                 <section key={phase}>
@@ -605,7 +663,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           {/* The second card, with the month picker in its top right corner. */}
           {/* A phone puts the month controls in a row above the card: laid
               over its corner they covered the rings (owner, 2026-11-03). */}
-          <div className="relative flex min-h-0 min-w-0 flex-col gap-3 pad:block max-2xl:landscape:col-span-2 max-2xl:landscape:row-start-2">
+          <div className={`relative flex min-h-0 min-w-0 flex-col gap-3 pad:block ${wide ? "2xl:flex 2xl:flex-1" : ""} max-2xl:landscape:col-span-2 max-2xl:landscape:row-start-2`}>
             {selected ? (
               details?.get(selected.id) ? (
                 <JobCard
@@ -617,10 +675,11 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                   // beside Save Changes (`jobActions`, owner 2026-11-14).
                   hub={{
                     total:
-                      tab === "sheet" && canTrackingSheet ? <div ref={setSummarySlot} /> : undefined,
+                      onBoard && canTrackingSheet ? <div ref={setSummarySlot} /> : undefined,
                     controls: monthControls,
+                    alerts: wide && onBoard && canTrackingSheet ? <div ref={setAlertsSlot} className="empty:hidden" /> : undefined,
                     rings:
-                      tab === "sheet" && canTrackingSheet ? <div ref={setRingsSlot} /> : undefined,
+                      onBoard && canTrackingSheet ? <div ref={setRingsSlot} /> : undefined,
                     // The job's notes: only this job's, newest first.
                     notes: (
                       <NotesPanel
@@ -629,6 +688,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                         ym={ym}
                         jobs={noteJobs}
                         hideHeading
+                        hideAdd={wide}
                         onOpenBill={openBill}
                         onNotes={onJobNotes}
                         request={noteRequest}
@@ -696,7 +756,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               job card spans the row under them. Held upright, the map comes
               first, short enough to fit the screen, with the jobs dropdown
               under it (owner, 2026-11-06). */}
-          <div className="order-first flex min-h-0 flex-col gap-3 landscape:order-none 2xl:order-none max-2xl:landscape:col-start-2 max-2xl:landscape:row-start-1">
+          <div className={`order-first flex min-h-0 flex-col gap-3 landscape:order-none 2xl:order-none ${wide ? "2xl:h-56 2xl:shrink-0" : ""} max-2xl:landscape:col-start-2 max-2xl:landscape:row-start-1`}>
             <Select
               aria-label="Job"
               value={selectedId ?? ""}
@@ -730,13 +790,13 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         {/* Everything under the list/map row holds at least an open bill card's
             height (its cap, `.max-h-below-header`), so the page scrolls before
             a bill opens (owner, 2026-11-16). */}
-        <div className="space-y-6 xl:min-h-[calc(100dvh-var(--appheader-h)-var(--tabbar-h)-1.5rem)]">
+        <div className={`space-y-6 ${wide ? "2xl:space-y-2" : ""} xl:min-h-[calc(100dvh-var(--appheader-h)-var(--tabbar-h)-1.5rem)]`}>
         {/* The tabs, a row of their own under the header: at the card's foot
             they ran off a narrow screen (owner, 2026-11-03). Too wide still,
             the row scrolls sideways. With no job picked they are the month's. */}
         {selected && (
           <div className="no-scrollbar overflow-x-auto">
-            <div className="mx-auto w-max">{tabs}</div>
+            <div className={wide ? "mx-auto w-max 2xl:w-full" : "mx-auto w-max"}>{tabs}</div>
           </div>
         )}
 
@@ -748,14 +808,14 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           ym && <InvoicingSummary key={ym} embedYm={ym} focusJobId={selected?.id} />
         ) : !selected ? (
           canTrackingSheet && ym ? <MonthWork ym={ym} /> : null
-        ) : tab === "sheet" && canTrackingSheet ? (
+        ) : onBoard && canTrackingSheet ? (
           /* The job's Tracking Sheet, as /trackingsheet draws it, less its
              tabs and header. Keyed by job and month: a new pick is a fresh
              board. Staged coding survives it — the board restores unsynced
              work on load and says so. */
           ym && (
             <Suspense fallback={null}>
-              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onScopeChange: setRingScope, focusBill, laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
+              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onScopeChange: setRingScope, focusBill, laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
             </Suspense>
           )
         ) : tab === "plans" ? (

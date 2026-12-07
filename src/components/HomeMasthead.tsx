@@ -65,6 +65,7 @@ export function HomeMasthead({
   title,
   subtitle,
   pinned = false,
+  slim = false,
 }: {
   notices?: React.ReactNode;
   month?: MastheadMonth;
@@ -74,6 +75,8 @@ export function HomeMasthead({
    *  stays in view in the pinned band as the page scrolls (owner, 2026-11-30). */
   subtitle?: React.ReactNode;
   pinned?: boolean;
+  /** The ribbon band at three quarters of its height (the Jobs page's wide layout). */
+  slim?: boolean;
 } = {}) {
   const access = useAccess();
   const [today, setToday] = useState<Date | null>(null);
@@ -177,7 +180,7 @@ export function HomeMasthead({
     <header
       className={`relative mb-3 items-baseline justify-between gap-6 border-b border-line pb-2 pad:mb-6 pad:pb-4 ${
         shows ? "flex" : "hidden pad:flex"
-      } ${backdrop ? "min-h-14 pad:min-h-20" : ""} ${
+      } ${backdrop ? (slim ? "min-h-[42px] pad:min-h-[60px]" : "min-h-14 pad:min-h-20") : ""} ${
         // No fill, like the app header (owner, 2026-11-21): the page shows through.
         pinned ? "z-10 backdrop-blur pad:sticky pad:top-[var(--appheader-h)] pad:-mx-7 pad:px-7" : ""
       }`}

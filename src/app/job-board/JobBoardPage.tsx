@@ -138,6 +138,8 @@ export function JobCard({
   hub?: {
     total?: React.ReactNode;
     controls?: React.ReactNode;
+    /** Notices about the job's sheet, between the head and the body. */
+    alerts?: React.ReactNode;
     rings?: React.ReactNode;
     notes?: React.ReactNode;
   };
@@ -254,6 +256,7 @@ export function JobCard({
             {hub.total && <div className="jc-total">{hub.total}</div>}
             {hub.controls && <div className="jc-controls">{hub.controls}</div>}
           </div>
+          {hub.alerts}
           <div className="jc-body">
             <div className="jc-b no-scrollbar">{details}</div>
             {hub.rings && <div className="jc-c no-scrollbar">{hub.rings}</div>}
