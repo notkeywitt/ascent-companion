@@ -20,6 +20,8 @@ export const UNCODED_KEY = "__uncoded";
 export function BillListView({
   billBlockOpen,
   billCodeFilter,
+  billReviewed,
+  setBillReviewed,
   billCodeOptions,
   c,
   filteredBills,
@@ -37,6 +39,8 @@ export function BillListView({
   sunsetTotal,
 }: {
   billBlockOpen: boolean;
+  billReviewed: "" | "yes" | "no";
+  setBillReviewed: (v: "" | "yes" | "no") => void;
   billCodeFilter: { key: string; label: string; codes: string[]; color?: string; } | null;
   billCodeOptions: { number: string; name: string; }[];
   c: (key: string, vars?: Record<string, string | number>) => string;
@@ -116,7 +120,7 @@ export function BillListView({
                           open={filterOpen}
                           onClick={() => setFilterOpen((o) => !o)}
                           label="Filter bills"
-                          count={billCodeFilter ? 1 : 0}
+                          count={(billCodeFilter ? 1 : 0) + (billReviewed ? 1 : 0)}
                         />
                         {groupSwitch && (
                           <SortIconButton
@@ -184,6 +188,19 @@ export function BillListView({
                               {billCodeFilter && billCodeFilter.codes.length > 1 && (
                                 <option value={billCodeFilter.key}>{billCodeFilter.label}</option>
                               )}
+                            </Select>
+                          </div>
+                          <div className="min-w-[8rem] flex-1">
+                            <Label htmlFor="bill-reviewed">Reviewed</Label>
+                            <Select
+                              id="bill-reviewed"
+                              value={billReviewed}
+                              onChange={(e) => setBillReviewed(e.target.value as "" | "yes" | "no")}
+                              className="!py-1 !text-xs"
+                            >
+                              <option value="">All</option>
+                              <option value="yes">Reviewed</option>
+                              <option value="no">Not reviewed</option>
                             </Select>
                           </div>
                         </div>

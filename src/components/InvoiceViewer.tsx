@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * THE INVOICE VIEWER — how a bill's attached scan is shown, everywhere.
@@ -253,7 +254,9 @@ export function InvoiceLightbox({
   const stepBtn =
     "shrink-0 rounded-control px-2 py-1 text-sm leading-none text-white/80 hover:text-white disabled:opacity-30 disabled:hover:text-white/80";
 
-  return (
+  // Into <body>: drawn inside the sticky bill pane, the pane's own layer kept
+  // it under the lists beside it on the Jobs page.
+  return createPortal(
     <div
       className="fixed inset-0 z-[60] flex flex-col bg-black/85"
       style={docked ? { left: "var(--rail-w)", right: dockRight } : undefined}
@@ -369,7 +372,8 @@ export function InvoiceLightbox({
           </p>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
