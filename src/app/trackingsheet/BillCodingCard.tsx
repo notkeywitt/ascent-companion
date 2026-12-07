@@ -19,6 +19,7 @@ import {
   Chip,
   Dialog,
   EmptyState,
+  IconButton,
   Input,
   Label,
   ListCard,
@@ -1179,19 +1180,15 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                 <span className="ml-auto px-1 text-xs font-semibold text-accent">✓ Reviewed</span>
               )}
               {review && (
-                <button
-                  type="button"
+                <IconButton
                   disabled={review.saving}
                   onClick={() => review.save(!review.flagged)}
-                  title={review.flagged ? "Clear the review flag" : "Flag for review"}
-                  aria-label={review.flagged ? "Clear the review flag" : "Flag for review"}
+                  label={review.flagged ? "Clear the review flag" : "Flag for review"}
                   aria-pressed={review.flagged}
-                  className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-sm transition disabled:opacity-40 ${
-                    review.flagged ? "bg-warn/15 text-warn" : "text-neutral-400 hover:bg-neutral-100 hover:text-warn dark:hover:bg-white/[0.07]"
-                  }`}
+                  className={`!h-7 !w-7 text-sm ${review.flagged ? "!bg-warn/15 !text-warn" : ""}`}
                 >
                   {review.saving ? <Spinner /> : "⚑"}
-                </button>
+                </IconButton>
               )}
             </div>
             {footerOpen && actionsDialog}

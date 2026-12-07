@@ -590,32 +590,16 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           <Card pad={false} className={`hidden min-h-0 min-w-0 flex-col overflow-hidden p-3 landscape:flex 2xl:flex ${wide ? "2xl:h-[36%] 2xl:shrink-0" : ""} max-2xl:landscape:col-start-1 max-2xl:landscape:row-start-1`}>
             {!jobs && <Loading />}
             {/* Which layout to show: the current one, or the wide one for a big monitor. */}
-            <div
-              role="radiogroup"
-              aria-label="Page layout"
-              className="mb-1 flex shrink-0 justify-end gap-0.5 self-end rounded-control bg-neutral-100 p-0.5 text-[10px] dark:bg-white/[0.07]"
-            >
-              {([["standard", "Standard"], ["wide", "Wide"]] as const).map(([v, label]) => {
-                const on = (v === "wide") === wide;
-                return (
-                  <button
-                    key={v}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => pickWide(v === "wide")}
-                    className={
-                      "rounded-inner px-2 py-0.5 font-semibold transition " +
-                      (on
-                        ? "bg-white text-neutral-900 shadow-sm dark:bg-ink-raised dark:text-neutral-100"
-                        : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200")
-                    }
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+            <Segmented
+              label="Page layout"
+              value={wide ? "wide" : "standard"}
+              onChange={(v) => pickWide(v === "wide")}
+              options={[
+                { value: "standard" as const, label: "Standard" },
+                { value: "wide" as const, label: "Wide" },
+              ]}
+              className="mb-1 self-end [&>*]:!min-h-0 [&>*]:!px-2 [&>*]:!py-0.5 [&>*]:!text-[10px] [&>*]:font-semibold"
+            />
             <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto">
               {byPhase.map(([phase, list]) => (
                 <section key={phase}>
