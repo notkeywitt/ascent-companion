@@ -1,5 +1,11 @@
 [
  {
+  "sha": "23ca7ec2",
+  "date": "2026-12-07T09:39:30-08:00",
+  "title": "stop stale bill popup reopening on job switch",
+  "plain": "A bill opened from a link or note no longer pops back open every time you switch jobs or months on the Jobs page."
+ },
+ {
   "sha": "7bd1e838",
   "date": "2026-12-07T09:30:55-08:00",
   "title": "miles month picker is a dropdown",
