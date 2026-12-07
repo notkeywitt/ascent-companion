@@ -15,7 +15,7 @@ import type { Vehicle } from "@/lib/vehicles";
 
 /**
  * The Vehicles card on the Office dashboard: each company vehicle with its
- * photo, plate, VIN, insurance, notes and documents. Stored in the companion
+ * photo, plate, VIN, insurance, registration renewal date, notes and documents. Stored in the companion
  * database; the server page reads the list, writes go to /api/office/vehicles
  * and /api/office/vehicles/files, then router.refresh() re-reads.
  */
@@ -219,6 +219,7 @@ function VehicleCard({
   const [inputKey, setInputKey] = useState(0);
   const x = v.values;
   const state = insuranceState(x.insurance_expiry, today());
+  const regState = insuranceState(x.registration_due, today());
   const photoUrl = `/api/office/vehicles/files?photo=${v.id}&v=${encodeURIComponent(v.updatedAt)}`;
 
   return (
@@ -248,6 +249,13 @@ function VehicleCard({
                   ),
                 ]}
               />
+            </div>
+          )}
+          {x.registration_due && (
+            <div
+              className={`mt-1 text-[13px] ${regState === "expired" ? "text-danger" : regState === "soon" ? "text-warn" : ""}`}
+            >
+              Registration {regState === "expired" ? "was due" : "due"} {dayLabel(x.registration_due)}
             </div>
           )}
         </div>

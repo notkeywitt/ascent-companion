@@ -11,6 +11,7 @@ export type VehicleKey =
   | "insurance_carrier"
   | "insurance_policy"
   | "insurance_expiry"
+  | "registration_due"
   | "notes";
 
 export interface VehicleField {
@@ -27,6 +28,7 @@ export const VEHICLE_FIELDS: VehicleField[] = [
   { key: "insurance_carrier", label: "Insurance carrier", kind: "text", max: 80 },
   { key: "insurance_policy", label: "Policy no.", kind: "text", max: 60 },
   { key: "insurance_expiry", label: "Insurance expires", kind: "date", max: 10 },
+  { key: "registration_due", label: "Registration renewal due", kind: "date", max: 10 },
   { key: "notes", label: "Notes", kind: "long", max: 2000 },
 ];
 
@@ -39,12 +41,13 @@ export const EMPTY_VEHICLE: VehicleValues = {
   insurance_carrier: "",
   insurance_policy: "",
   insurance_expiry: "",
+  registration_due: "",
   notes: "",
 };
 
 /**
  * A vehicle from the browser, cleaned: known keys only, trimmed, capped. Plate
- * and VIN upper-cased; the expiry a real "YYYY-MM-DD" or blank. A new vehicle
+ * and VIN upper-cased; each date a real "YYYY-MM-DD" or blank. A new vehicle
  * needs a name.
  */
 export function cleanVehicleInput(
@@ -72,7 +75,7 @@ function isRealDay(s: string): boolean {
   return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s;
 }
 
-/** The insurance's state on `today` ("YYYY-MM-DD"): expired, due within 30 days, fine, or unknown. */
+/** A due date's state on `today` ("YYYY-MM-DD"): past, due within 30 days, fine, or unknown. Insurance and registration. */
 export function insuranceState(expiry: string, today: string): "expired" | "soon" | "ok" | "" {
   if (!isRealDay(expiry) || !isRealDay(today)) return "";
   if (expiry < today) return "expired";

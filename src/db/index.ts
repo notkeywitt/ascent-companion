@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1jy3-ei7l22";
+export const SCHEMA_FINGERPRINT = "1k66-16ejsic";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1157,6 +1157,7 @@ async function applySchema() {
       insurance_carrier TEXT NOT NULL DEFAULT '',
       insurance_policy TEXT NOT NULL DEFAULT '',
       insurance_expiry TEXT NOT NULL DEFAULT '',
+      registration_due TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       photo BLOB,
       photo_mime TEXT NOT NULL DEFAULT '',
@@ -1164,6 +1165,12 @@ async function applySchema() {
       updated_by TEXT NOT NULL DEFAULT ''
     )
   `);
+  // Registration renewal date, for a table created before the field existed.
+  try {
+    await getClient().execute("ALTER TABLE vehicles ADD COLUMN registration_due TEXT NOT NULL DEFAULT ''");
+  } catch {
+    /* column already exists */
+  }
   await getClient().execute(`
     CREATE TABLE IF NOT EXISTS vehicle_files (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
