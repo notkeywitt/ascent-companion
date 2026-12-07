@@ -1,5 +1,11 @@
 [
  {
+  "sha": "df13c547",
+  "date": "2026-12-07T09:58:22-08:00",
+  "title": "stage 7 checklist: tools read switch on",
+  "plain": "No change in the app; the project checklist now records that the Tools list reads from the app's database."
+ },
+ {
   "sha": "c922dfb5",
   "date": "2026-12-07T09:40:29-08:00",
   "title": "mileage reads from the database behind a switch, off",
