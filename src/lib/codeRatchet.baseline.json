@@ -90,7 +90,7 @@
     "src/app/leads/LeadIntakeForm.tsx": 1,
     "src/app/leads/LeadsBoard.tsx": 4,
     "src/app/login/page.tsx": 1,
-    "src/app/mileage-tracker/MileageClient.tsx": 14,
+    "src/app/mileage-tracker/MileageClient.tsx": 13,
     "src/app/office/OfficeImages.tsx": 1,
     "src/app/office/OfficeTodos.tsx": 4,
     "src/app/payments/SunsetStatements.tsx": 9,
