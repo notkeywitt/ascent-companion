@@ -1,5 +1,17 @@
 [
  {
+  "sha": "7bd1e838",
+  "date": "2026-12-07T09:30:55-08:00",
+  "title": "miles month picker is a dropdown",
+  "plain": "On Miles, the Month filter in Logged miles is now a dropdown of months, with an All months choice."
+ },
+ {
+  "sha": "73d88615",
+  "date": "2026-12-07T09:30:20-08:00",
+  "title": "miles month picker is a dropdown",
+  "plain": "On Miles, the Month filter in Logged miles is now a dropdown of months, with an All months choice."
+ },
+ {
   "sha": "690f7b98",
   "date": "2026-12-07T17:29:12Z",
   "title": "tools: type is a drop-down limited by tool group",
