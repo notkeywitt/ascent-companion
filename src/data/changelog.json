@@ -1,5 +1,17 @@
 [
  {
+  "sha": "690f7b98",
+  "date": "2026-12-07T17:29:12Z",
+  "title": "tools: type is a drop-down limited by tool group",
+  "plain": "On the Tools page, Type is now a drop-down of the types already in use, narrowed to the chosen Tool group, which now comes first."
+ },
+ {
+  "sha": "69220d3c",
+  "date": "2026-12-07T17:27:59Z",
+  "title": "tools: add tool queues blanks for claude, camera opens on new stickers, waiting for claude list",
+  "plain": "Add tool now lets Claude fill in anything left blank from the photos, scanning a new sticker opens the camera, and the office sees every tool waiting for Claude in one list with an Analyze button."
+ },
+ {
   "sha": "e5027d8c",
   "date": "2026-12-07T16:07:50Z",
   "title": "vehicle registration renewal date",
