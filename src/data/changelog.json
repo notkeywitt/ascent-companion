@@ -1,5 +1,11 @@
 [
  {
+  "sha": "c922dfb5",
+  "date": "2026-12-07T09:40:29-08:00",
+  "title": "mileage reads from the database behind a switch, off",
+  "plain": "The mileage history can now read trips from the app's own database instead of the Google Sheet, with the office and owners seeing everyone's trips and everyone else seeing their own. The switch is off until it is turned on."
+ },
+ {
   "sha": "23ca7ec2",
   "date": "2026-12-07T09:39:30-08:00",
   "title": "stop stale bill popup reopening on job switch",
