@@ -1,5 +1,17 @@
 [
  {
+  "sha": "e5027d8c",
+  "date": "2026-12-07T16:07:50Z",
+  "title": "vehicle registration renewal date",
+  "plain": "Each vehicle on the Office dashboard now has a registration renewal due date, shown on its card and highlighted when it is due within 30 days or past due."
+ },
+ {
+  "sha": "e88d0b62",
+  "date": "2026-12-07T16:07:26Z",
+  "title": "vehicle registration renewal date",
+  "plain": "Each vehicle on the Office dashboard now has a registration renewal due date, shown on its card and highlighted when it is due within 30 days or past due."
+ },
+ {
   "sha": "c3ed7077",
   "date": "2026-12-07T07:15:58-08:00",
   "title": "reviewed filter on bills and labor",
