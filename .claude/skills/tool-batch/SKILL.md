@@ -62,7 +62,7 @@ Open every photo of the tool with Read. Then decide:
 | Field | What to write |
 |---|---|
 | `name` | Brand, model and what it is, as the catalog writes names. Look at `catalog.tools` for the pattern (e.g. "DeWalt DCD791 20V Drill"). Include the model number when the plate shows it. Required for ADD. |
-| `type` | One of the types in use, spelled exactly. Make a new type only when none fits, and say so in `note`. |
+| `type` | One of the types in use, spelled exactly, and one that tools in the same tool group already use (the Tools page offers only those). Make a new type only when none fits, and say so in `note`. |
 | `toolGroup` | One of the tool groups in use, or "" when unsure. |
 | `serial` | The serial number exactly as printed (S/N, SER, Serial). Not the model number, not a date code. "" when the plate is missing or unreadable — never guess a character. |
 | `accessories` | What is visibly with it: case, batteries, charger, blades, hoses. "" when nothing. |

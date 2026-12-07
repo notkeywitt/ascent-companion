@@ -13,6 +13,7 @@ import { ToolLinks, putTrailer } from "./ToolLinks";
 import { BatchCard } from "./BatchCard";
 import { drainQueue, enqueue, newId } from "./batchQueue";
 import { blankFields } from "@/lib/toolBatchRules";
+import { typeAfterGroupChange, typesForGroup } from "@/lib/toolTypes";
 import { isTrailerType } from "@/lib/toolSchedule";
 import { haversineKm, isShopLabel, nearestSite } from "@/lib/nearestSite";
 import { setUrlParam } from "@/lib/urlParam";
@@ -65,9 +66,9 @@ type EditableKey =
 
 const TEXT_FIELDS: { key: Exclude<EditableKey, "location">; label: string; wide?: boolean }[] = [
   { key: "name", label: "Name" },
+  { key: "toolGroup", label: "Tool group" },
   { key: "type", label: "Type" },
   { key: "condition", label: "Condition" },
-  { key: "toolGroup", label: "Tool group" },
   { key: "serial", label: "Serial number" },
   { key: "accessories", label: "Related accessories", wide: true },
 ];
@@ -1263,13 +1264,21 @@ export default function ToolsPage() {
                     </div>
                     {serialOcrMsg && <p className="mt-1 text-xs text-neutral-500">{serialOcrMsg}</p>}
                   </div>
-                ) : f.key === "condition" || f.key === "toolGroup" ? (
+                ) : f.key === "condition" || f.key === "toolGroup" || f.key === "type" ? (
                   <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
                     <Label>{f.label}</Label>
                     <OptionSelect
                       value={form[f.key]}
-                      options={f.key === "condition" ? conditionOpts : toolGroupOpts}
-                      onChange={(v) => setForm({ ...form, [f.key]: v })}
+                      options={
+                        f.key === "condition" ? conditionOpts : f.key === "type" ? typesForGroup(tools, form.toolGroup) : toolGroupOpts
+                      }
+                      onChange={(v) =>
+                        setForm(
+                          f.key === "toolGroup"
+                            ? { ...form, toolGroup: v, type: typeAfterGroupChange(tools, v, form.type) }
+                            : { ...form, [f.key]: v },
+                        )
+                      }
                     />
                   </div>
                 ) : (
@@ -1713,13 +1722,25 @@ export default function ToolsPage() {
                           <p className="mt-1 text-xs text-neutral-500">{createSerialMsg}</p>
                         )}
                       </div>
-                    ) : f.key === "condition" || f.key === "toolGroup" ? (
+                    ) : f.key === "condition" || f.key === "toolGroup" || f.key === "type" ? (
                       <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
                         <Label>{f.label}</Label>
                         <OptionSelect
                           value={newForm[f.key]}
-                          options={f.key === "condition" ? conditionOpts : toolGroupOpts}
-                          onChange={(v) => setNewForm({ ...newForm, [f.key]: v })}
+                          options={
+                            f.key === "condition"
+                              ? conditionOpts
+                              : f.key === "type"
+                                ? typesForGroup(tools, newForm.toolGroup)
+                                : toolGroupOpts
+                          }
+                          onChange={(v) =>
+                            setNewForm(
+                              f.key === "toolGroup"
+                                ? { ...newForm, toolGroup: v, type: typeAfterGroupChange(tools, v, newForm.type) }
+                                : { ...newForm, [f.key]: v },
+                            )
+                          }
                         />
                       </div>
                     ) : (
