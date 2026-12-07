@@ -936,6 +936,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    * carries a list of CODES rather than one, because the grey "Other" arc
    * stands for every code the ring folded away.
    */
+  /** The bills list's Reviewed filter: "" all · "yes" · "no". */
+  const [billReviewed, setBillReviewed] = useState<"" | "yes" | "no">("");
   const [billCodeFilter, setBillCodeFilter] = useState<{
     key: string;
     label: string;
@@ -956,13 +958,15 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    * onto the picked code joins the list before Save.
    */
   const filteredBills = useMemo(() => {
-    const all = data?.bills ?? [];
+    const all = (data?.bills ?? []).filter(
+      (b) => !billReviewed || Boolean(b.reviewed) === (billReviewed === "yes"),
+    );
     if (!billCodeFilter) return all;
     const want = new Set(billCodeFilter.codes);
     const keep = new Set<string>();
     for (const l of data?.lines ?? []) if (want.has(codeOf(l))) keep.add(l.docId);
     return all.filter((b) => keep.has(b.id));
-  }, [data, billCodeFilter, codeOf]);
+  }, [data, billCodeFilter, billReviewed, codeOf]);
 
   /**
    * The cost codes this month's bills actually touch, for the list's own
@@ -2319,7 +2323,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               open={laborFilterOpen}
               onClick={() => setLaborFilterOpen((o) => !o)}
               label="Filter bills and labor"
-              count={timeFilterCount(timeFilters) + (billCodeFilter && !timeFilters.code ? 1 : 0)}
+              count={timeFilterCount(timeFilters) + (billCodeFilter && !timeFilters.code ? 1 : 0) + (billReviewed && !timeFilters.reviewed ? 1 : 0)}
             />
             <SortIconButton
               open={laborSortOpen}
@@ -2362,8 +2366,25 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                     <option value={billCodeFilter.key}>{billCodeFilter.label}</option>
                   )}
                 </Select>
+                <div className="mb-1 mt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                  Reviewed · bills and labor
+                </div>
+                <Select
+                  aria-label="Reviewed, for bills and labor"
+                  value={billReviewed}
+                  onChange={(e) => {
+                    const v = e.target.value as "" | "yes" | "no";
+                    setBillReviewed(v);
+                    timeFilters.setReviewed(v);
+                  }}
+                  className="!py-1 !text-xs"
+                >
+                  <option value="">All</option>
+                  <option value="yes">Reviewed</option>
+                  <option value="no">Not reviewed</option>
+                </Select>
               </div>
-              {monthTime.length > 0 && <TimeFilterStrip filters={timeFilters} hideGroup hideCode />}
+              {monthTime.length > 0 && <TimeFilterStrip filters={timeFilters} hideGroup hideCode hideReviewed />}
             </>
           )}
           {laborSortOpen && (
@@ -2571,6 +2592,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     
       <BillListView
         hideTools={wide}
+        billReviewed={billReviewed}
+        setBillReviewed={setBillReviewed}
         billBlockOpen={billBlockOpen}
         groupSwitch={groupInBillsHeader ? groupSwitch : null}
         billCodeFilter={billCodeFilter}

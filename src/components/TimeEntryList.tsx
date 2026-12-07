@@ -138,6 +138,9 @@ export interface TimeFilters {
   from: string;
   to: string;
   groupBy: GroupBy;
+  /** "" = all · "yes" reviewed (approved) · "no" not yet. */
+  reviewed: "" | "yes" | "no";
+  setReviewed: (v: "" | "yes" | "no") => void;
   setEmployees: (next: Set<string>) => void;
   toggleEmployee: (name: string) => void;
   setCode: (v: string) => void;
@@ -206,6 +209,7 @@ export function useTimeFilters(
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [groupBy, setGroupBy] = useState<GroupBy>(opts.defaultGroupBy ?? "none");
+  const [reviewed, setReviewed] = useState<"" | "yes" | "no">("");
 
   const clear = useCallback(() => {
     setEmployees(new Set());
@@ -213,6 +217,7 @@ export function useTimeFilters(
     setDay("");
     setFrom("");
     setTo("");
+    setReviewed("");
   }, []);
 
   useEffect(() => {
@@ -301,6 +306,7 @@ export function useTimeFilters(
         // live in one <select>.
         if (code && codeOf(t) !== (code === UNCODED ? "" : code)) return false;
         if (employees.size > 0 && !employees.has(t.employee)) return false;
+        if (reviewed && t.isApproved !== (reviewed === "yes")) return false;
         const d = dayOfEntry(t);
         const r = rangeOfSelection(day, from, to);
         if (r) {
@@ -313,7 +319,7 @@ export function useTimeFilters(
         return true;
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entries, code, employees, day, from, to],
+    [entries, code, employees, day, from, to, reviewed],
   );
 
   const groups = useMemo(() => {
@@ -358,6 +364,8 @@ export function useTimeFilters(
     from,
     to,
     groupBy,
+    reviewed,
+    setReviewed,
     setEmployees,
     toggleEmployee,
     setCode,
@@ -366,7 +374,7 @@ export function useTimeFilters(
     setTo,
     setGroupBy,
     clear,
-    on: Boolean(code || employees.size > 0 || (day && !range) || rangeOn),
+    on: Boolean(code || reviewed || employees.size > 0 || (day && !range) || rangeOn),
     visible,
     groups,
     shownCost: visible.reduce((s, t) => s + t.cost, 0),
@@ -425,7 +433,7 @@ export function TimeGroupSwitch({
 /** How many of the filters are set — the badge on a Filter icon. */
 export function timeFilterCount(f: TimeFilters): number {
   return (
-    (f.employees.size > 0 ? 1 : 0) + (f.code ? 1 : 0) + (f.day || f.rangeOn ? 1 : 0)
+    (f.employees.size > 0 ? 1 : 0) + (f.code ? 1 : 0) + (f.day || f.rangeOn ? 1 : 0) + (f.reviewed ? 1 : 0)
   );
 }
 
@@ -433,6 +441,7 @@ export function TimeFilterStrip({
   filters,
   hideGroup = false,
   hideCode = false,
+  hideReviewed = false,
   className = "",
 }: {
   filters: TimeFilters;
@@ -440,6 +449,8 @@ export function TimeFilterStrip({
   hideGroup?: boolean;
   /** The caller draws one cost-code box for several lists. */
   hideCode?: boolean;
+  /** The caller draws one Reviewed box for several lists. */
+  hideReviewed?: boolean;
   className?: string;
 }) {
   const f = filters;
@@ -489,6 +500,21 @@ export function TimeFilterStrip({
                 {c.number ? `${c.number} ${c.name}` : "Uncoded"}
               </option>
             ))}
+          </Select>
+        </div>
+        )}
+        {!hideReviewed && (
+        <div className="min-w-[8rem] flex-1">
+          <Label htmlFor="tl-reviewed">Reviewed</Label>
+          <Select
+            id="tl-reviewed"
+            value={f.reviewed}
+            onChange={(e) => f.setReviewed(e.target.value as "" | "yes" | "no")}
+            className="!py-1 !text-xs"
+          >
+            <option value="">All</option>
+            <option value="yes">Reviewed</option>
+            <option value="no">Not reviewed</option>
           </Select>
         </div>
         )}
