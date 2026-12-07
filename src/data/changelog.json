@@ -1,5 +1,11 @@
 [
  {
+  "sha": "af755378",
+  "date": "2026-12-06T07:33:16-08:00",
+  "title": "sunset statement credits carry the statement pdf",
+  "plain": "Sunset statement credits now get the statement PDF attached when they are made, and the credits review has an Attach statement PDF button for credits made without it."
+ },
+ {
   "sha": "6ca766ab",
   "date": "2026-12-07T06:23:16-08:00",
   "title": "jobs page wide layout option",
