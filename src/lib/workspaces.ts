@@ -243,7 +243,7 @@ export const OUTSIDE_WORKSPACES: Record<string, string> = {
   "needs-project": "a section of Inbox (/email?section=stuck); /needs-project redirects",
   "vendor-mail": "Section inside Inbox",
   "tool-schedule-edit": "Opens from the Edit button on Tool Schedule",
-  "tools-batch-analyze": "the Analyze Tools Batch button on the Tools page's batch card",
+  "tools-batch-analyze": "the Analyze button under Waiting for Claude on the Tools page",
   "tracking-sheet": "Sheet sync settings, a panel on the Jobs Hub and Tracking Sheets' Company tools; /tracking-sheet redirects to the hub",
   "bill-review": "a section of Checks (/invoice-review?section=flagged); /needs-review redirects",
   "taxable-lines": "a section of Checks (/invoice-review?section=taxable); /taxable-lines redirects",

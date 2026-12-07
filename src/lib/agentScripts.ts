@@ -86,9 +86,9 @@ export const AGENT_SCRIPTS: AgentScript[] = [
   {
     id: "tool-batch",
     name: "Tool batch",
-    summary: "Fills in tools photographed with Batch add: name, type, serial, condition.",
+    summary: "Fills in new tools from their photos: name, type, serial, condition.",
     process: [
-      "Takes every tool captured with Batch add, and every tool the office asked Claude to update.",
+      "Takes every tool waiting for Claude: new stickers photographed with the camera, tools added with blanks left, and tools the office asked Claude to update.",
       "Reads each tool's photos: the tool, its serial plate, any extras.",
       "Works out the name, type, tool group, serial number, accessories and condition.",
       "Writes each tool to the Tools list, or parks it for the office.",

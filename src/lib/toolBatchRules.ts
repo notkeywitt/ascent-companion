@@ -3,7 +3,9 @@
  * Client-safe and unit-tested.
  *
  * A phone captures tools fast: QR → tool photo → serial photo → extras. Claude
- * Code on the office Mac reads the photos later and fills the details in. A run
+ * Code on the office Mac reads the photos later and fills the details in. A
+ * tool saved from the Add tool form with blanks is queued too (item idSource
+ * "form"): Claude fills only the blank fields. A run
  * is due when the office asks for one (the Analyze button) or when captures
  * have gone quiet for a while (the sync timer).
  */
@@ -128,6 +130,23 @@ export function mergeFields(current: Partial<BatchToolFields>, next: BatchToolFi
     if (next[k] && norm(next[k]) !== norm(current[k])) out[k] = next[k];
   }
   return out;
+}
+
+/**
+ * A tool saved from the Add tool form, queued so Claude fills what was left
+ * out: only fields that are blank on the list now. What the person typed wins.
+ */
+export function fillBlanks(current: Partial<BatchToolFields>, next: BatchToolFields): Partial<Record<keyof BatchToolFields, string>> {
+  const out: Partial<Record<keyof BatchToolFields, string>> = {};
+  for (const k of FIELD_KEYS) {
+    if (next[k] && !String(current[k] ?? "").trim()) out[k] = next[k];
+  }
+  return out;
+}
+
+/** The fields Claude should fill on a tool saved from the form (blank ones). */
+export function blankFields(t: Partial<BatchToolFields>): (keyof BatchToolFields)[] {
+  return FIELD_KEYS.filter((k) => !String(t[k] ?? "").trim());
 }
 
 /**
