@@ -440,7 +440,15 @@ once and eyeball the range → commit.
         Photos stay on Apps Script (`updateToolPhoto` first; its answer gives
         `photoLink`). A missed sheet write is fixed by hand; a real repair needs a new
         Apps Script action (owner's ok, a deploy).
-  - [ ] **Mileage reads.** Apps Script makes the TripID, so writes stay sheet first,
+  - [ ] **Mileage read flip — built 2026-12-07, `COMPANION_MILEAGE_DB_READS` off.**
+        `GET /api/mileage` reads `mileage_trips`, scoped by companion role (owner's ok
+        2026-12-07). With the flag on, each save awaits the copy and answers a warning
+        if it fails. Not moved: the chat's `get_mileage` (it has no role without a new
+        lookup in `src/auth.ts`, which the owner declined), the save guard's sheet
+        lookup (`mileageSaves.ts`, the sheet is the record) and the PDF. A sheet hand
+        edit or `dedupeMileageRows` reaches the app only at the next backfill.
+        To flip: set it `true` (copy flag already on); to undo, remove it.
+        Original plan: Apps Script makes the TripID, so writes stay sheet first,
         DB copy second, even after the flip. Only `GET /api/mileage` and the chat tool
         `get_mileage` move to the DB. First the copy must be awaited, with a warning on
         failure. Scoping (`lib/mileageScope.ts`) moves from Apps Script's email list to

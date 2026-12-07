@@ -4,7 +4,7 @@ import { auth } from "@/auth";
 import { callAppsScript } from "@/lib/appsScript";
 import { reverseGeocode } from "@/lib/mileageRoute";
 import { readJtUserLink } from "@/lib/jtUserLink";
-import { mileageDbWrites, mirrorMileageWrite } from "@/lib/sheetTables";
+import { dbMileageList, mileageDbReads, mileageDbWrites, mirrorMileageWrite } from "@/lib/sheetTables";
 import { scopeMileageList, seesAllMileage, type MileageList } from "@/lib/mileageScope";
 import { claimSave, closeOpenTrip, finishSave } from "@/lib/mileageSaves";
 
@@ -132,24 +132,39 @@ function manualRoute(body: Record<string, unknown>) {
   return { startAddress: from, endAddress: to };
 }
 
-// Stage 7 copy, off by default (lib/sheetTables.ts). After the reply, because
-// it re-reads the sheet: `logMileage` does not answer with the row it wrote.
-function copyToDb(data: unknown, requesterEmail: string) {
+// Stage 7 copy, off by default (lib/sheetTables.ts). It re-reads the sheet:
+// `logMileage` does not answer with the row it wrote. After the reply, unless
+// the history reads the DB: then it is awaited so the next read shows the trip,
+// and a failed copy comes back as a warning (the trip is saved on the sheet).
+const COPY_WARNING = "Trip saved, but it may take a few minutes to show in your history.";
+async function copyToDb(data: unknown, requesterEmail: string): Promise<string | undefined> {
   if (!mileageDbWrites() || (data as { ok?: boolean } | null)?.ok === false) return;
-  after(() => mirrorMileageWrite(requesterEmail));
+  if (!mileageDbReads()) {
+    after(() => mirrorMileageWrite(requesterEmail));
+    return;
+  }
+  return (await mirrorMileageWrite(requesterEmail)) ? undefined : COPY_WARNING;
 }
+const withWarning = (data: unknown, warning?: string) =>
+  warning ? { ...((data ?? {}) as Record<string, unknown>), warning } : data;
 
 export async function GET(req: NextRequest) {
   // The requester's identity is taken from the session server-side; the client
   // cannot spoof it. Apps Script scopes by its own admin email list; the
   // companion role then narrows it again (lib/mileageScope): only admin and
-  // office see every driver. The user filter is honored only for them.
+  // office see every driver. The user filter is honored only for them. With the
+  // Stage 7 read flip on, the DB answers and only the companion role scopes it.
   const session = await auth();
   const requesterEmail = session?.user?.email ?? "";
   const role = session?.user?.role;
   const all = seesAllMileage(role);
   const month = req.nextUrl.searchParams.get("month") ?? "";
   const user = all ? (req.nextUrl.searchParams.get("user") ?? "") : "";
+
+  if (mileageDbReads()) {
+    const link = all ? null : await readJtUserLink(requesterEmail);
+    return NextResponse.json(await dbMileageList({ all, email: requesterEmail, myName: link?.name ?? "" }, { month, user }));
+  }
 
   const [result, link] = await Promise.all([
     callAppsScript({ action: "listMileage", requesterEmail, month, user }),
@@ -201,8 +216,7 @@ export async function PATCH(req: NextRequest) {
     fields,
   });
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
-  copyToDb(result.data, requesterEmail);
-  return NextResponse.json(result.data, { status: 200 });
+  return NextResponse.json(withWarning(result.data, await copyToDb(result.data, requesterEmail)), { status: 200 });
 }
 
 export async function POST(req: NextRequest) {
@@ -245,8 +259,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: manual.error }, { status: manual.status });
     }
     await settled(clientKey, loggedBy, manual.data);
-    copyToDb(manual.data, loggedBy);
-    return NextResponse.json(manual.data, { status: 200 });
+    return NextResponse.json(withWarning(manual.data, await copyToDb(manual.data, loggedBy)), { status: 200 });
   }
 
   const startLat = Number(body.startLat);
@@ -306,7 +319,7 @@ export async function POST(req: NextRequest) {
     await finishSave(clientKey, "failed");
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
-  copyToDb(result.data, loggedBy);
+  const copyWarning = await copyToDb(result.data, loggedBy);
 
   // Merge the computed address/miles/stops + any warning into the reply so the
   // summary screen can show them (and its map) without a second round-trip.
@@ -318,7 +331,7 @@ export async function POST(req: NextRequest) {
     via: dir.via,
     stops,
     polyline: dir.polyline,
-    warning: dir.warning,
+    warning: [dir.warning, copyWarning].filter(Boolean).join(" ") || undefined,
   };
   await settled(clientKey, loggedBy, reply);
   return NextResponse.json(reply, { status: 200 });

@@ -11,8 +11,8 @@ import { callAppsScriptOrThrow } from "@/lib/appsScript";
  *
  * The sheet is still the record. Every write still goes to Apps Script first,
  * exactly as before. With a flag on, the route ALSO copies the result here.
- * Nothing reads these tables yet. Both flags default off, and a failed copy is
- * logged and swallowed: it must never change what the route answers.
+ * Every flag defaults off, and a failed copy is logged and swallowed: it must
+ * never change what the route answers. The read flips below are the only readers.
  */
 
 const on = (name: string) => String(process.env[name] ?? "").trim().toLowerCase() === "true";
@@ -24,6 +24,12 @@ export const requisitionsDbWrites = () => on("COMPANION_REQUISITIONS_DB_WRITES")
  * Writes are unchanged. Needs the copy flag too: reads without the copy would go stale.
  */
 export const toolsDbReads = () => on("COMPANION_TOOLS_DB_READS") && toolsDbWrites();
+/**
+ * The mileage history and the chat's `get_mileage` read `mileage_trips`
+ * instead of the sheet. Writes stay sheet first (Apps Script makes the TripID);
+ * the copy is then awaited so the next read sees it. Needs the copy flag too.
+ */
+export const mileageDbReads = () => on("COMPANION_MILEAGE_DB_READS") && mileageDbWrites();
 
 type SheetRow = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -131,14 +137,63 @@ export async function syncMileage(requesterEmail: string): Promise<{ rows: numbe
   return { rows: rows.length, full };
 }
 
-/** After a successful mileage write. Does nothing with the flag off. Never throws. */
-export async function mirrorMileageWrite(requesterEmail: string): Promise<void> {
-  if (!mileageDbWrites()) return;
+/**
+ * After a successful mileage write. Does nothing with the flag off. Never
+ * throws; false when the copy failed (the trip is on the sheet, not yet here).
+ */
+export async function mirrorMileageWrite(requesterEmail: string): Promise<boolean> {
+  if (!mileageDbWrites()) return true;
   try {
     await syncMileage(requesterEmail);
+    return true;
   } catch (e) {
     console.error("[stage7] mileage DB write failed", e);
+    return false;
   }
+}
+
+/** Apps Script `_mlgMonthKey`: a sheet Date → "YYYY-MM", or "" when unreadable. */
+export function mileageMonthKey(date: string): string {
+  const v = date.trim();
+  let m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.]\d{1,2}/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}`;
+  m = v.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (m) return `${m[3]}-${m[1].padStart(2, "0")}`;
+  return "";
+}
+
+/**
+ * `mileage_trips` rows narrowed the way `listMileage` answers, but by the
+ * companion role (lib/mileageScope): admin and office see every driver and may
+ * filter by `user`; anyone else sees trips they logged or that name them as
+ * driver (`myName`, their roster name). Newest first: TripID is
+ * "MLG-yyyyMMdd-HHmmss", the moment it was logged, so it sorts like the sheet.
+ */
+export function listTripsFromRows(
+  rows: (typeof mileageTrips.$inferSelect)[],
+  who: { all: boolean; email: string; myName?: string },
+  filter: { month?: string; user?: string } = {},
+) {
+  const email = who.email.trim().toLowerCase();
+  const name = (who.myName ?? "").trim().toLowerCase();
+  const user = (filter.user ?? "").trim().toLowerCase();
+  const month = (filter.month ?? "").trim();
+  const trips = rows
+    .filter((r) => {
+      const driver = r.driver.trim().toLowerCase();
+      if (who.all ? user && driver !== user : !((email && r.loggedBy === email) || (name && driver === name))) return false;
+      return !month || mileageMonthKey(r.date) === month;
+    })
+    .sort((a, b) => b.tripId.localeCompare(a.tripId) || b.clientKey.localeCompare(a.clientKey))
+    .map((r) => JSON.parse(r.row) as SheetRow);
+  const users = who.all ? [...new Set(rows.map((r) => r.driver.trim()).filter(Boolean))].sort() : [];
+  return { ok: true as const, isAdmin: who.all, users, trips };
+}
+
+/** What every mileage reader calls when `mileageDbReads()` is on. */
+export async function dbMileageList(who: { all: boolean; email: string; myName?: string }, filter: { month?: string; user?: string } = {}) {
+  await ensureDb();
+  return listTripsFromRows(await db.select().from(mileageTrips), who, filter);
 }
 
 /**

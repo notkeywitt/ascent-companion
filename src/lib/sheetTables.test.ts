@@ -21,7 +21,52 @@ import {
   syncTools,
   toolsBootstrapFromDb,
   toolsDbReads,
+  listTripsFromRows,
+  mileageDbReads,
+  mileageMonthKey,
+  tripRow,
 } from "./sheetTables";
+
+describe("stage 7 read flip — mileage", () => {
+  const row = (TripID: string, Driver: string, by: string, Date: string) =>
+    tripRow({ TripID, "Client Key": "", Date, Driver, "Logged By": by, Miles: "5" });
+  const rows = [
+    { ...row("MLG-20261101-080000", "Sam", "sam@x.com", "2026-11-01") },
+    { ...row("MLG-20261203-090000", "Ty", "office@x.com", "12/3/2026") },
+    { ...row("MLG-20261202-090000", "Ty", "ty@x.com", "2026-12-02") },
+  ];
+
+  it("needs the copy flag too", () => {
+    process.env.COMPANION_MILEAGE_DB_READS = "true";
+    expect(mileageDbReads()).toBe(false);
+    process.env.COMPANION_MILEAGE_DB_WRITES = "true";
+    expect(mileageDbReads()).toBe(true);
+    delete process.env.COMPANION_MILEAGE_DB_READS;
+    delete process.env.COMPANION_MILEAGE_DB_WRITES;
+  });
+
+  it("reads the sheet's two date styles", () => {
+    expect(mileageMonthKey("2026-1-05")).toBe("2026-01");
+    expect(mileageMonthKey("12/3/2026")).toBe("2026-12");
+    expect(mileageMonthKey("junk")).toBe("");
+  });
+
+  it("office sees every driver, newest first, and may filter", () => {
+    const r = listTripsFromRows(rows, { all: true, email: "office@x.com" });
+    expect(r).toMatchObject({ isAdmin: true, users: ["Sam", "Ty"] });
+    expect(r.trips.map((t) => t.TripID)).toEqual(["MLG-20261203-090000", "MLG-20261202-090000", "MLG-20261101-080000"]);
+    const f = listTripsFromRows(rows, { all: true, email: "office@x.com" }, { user: "ty", month: "2026-12" });
+    expect(f.trips).toHaveLength(2);
+  });
+
+  it("anyone else sees only trips they logged or that name them, and no driver list", () => {
+    const r = listTripsFromRows(rows, { all: false, email: "Ty@x.com", myName: "ty" });
+    expect(r).toMatchObject({ isAdmin: false, users: [] });
+    expect(r.trips.map((t) => t.TripID)).toEqual(["MLG-20261203-090000", "MLG-20261202-090000"]);
+    expect(listTripsFromRows(rows, { all: false, email: "sam@x.com" }).trips).toHaveLength(1);
+    expect(listTripsFromRows(rows, { all: false, email: "" }).trips).toHaveLength(0);
+  });
+});
 
 const drill = { id: "T-1", name: "Drill", type: "Power", location: "P1", locationLabel: "Smith - House", photoUrl: "x" };
 const trip = (id: string, key: string, miles: string) => ({ TripID: id, "Client Key": key, Date: "2026-11-03", Driver: "Sam", "Logged By": "Sam@x.com", Miles: miles });
@@ -88,7 +133,7 @@ describe("stage 7 copy — mileage", () => {
     process.env.COMPANION_MILEAGE_DB_WRITES = "true";
     callAppsScriptOrThrow.mockRejectedValue(new Error("sheet busy"));
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(mirrorMileageWrite("sam@x.com")).resolves.toBeUndefined();
+    await expect(mirrorMileageWrite("sam@x.com")).resolves.toBe(false);
     expect(err).toHaveBeenCalled();
     err.mockRestore();
   });
