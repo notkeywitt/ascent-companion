@@ -1,5 +1,17 @@
 [
  {
+  "sha": "6ca766ab",
+  "date": "2026-12-07T06:23:16-08:00",
+  "title": "jobs page wide layout option",
+  "plain": "The Jobs page has a new Wide layout for big monitors, switched on from the top of the job list, with one filter bar for bills and labor and the bill's buttons in a bar above it."
+ },
+ {
+  "sha": "d48884de",
+  "date": "2026-12-07T06:21:46-08:00",
+  "title": "jobs page wide layout option",
+  "plain": "The Jobs page has a new Wide layout for big monitors, switched on from the top of the job list, with one filter bar for bills and labor and the bill's buttons in a bar above it."
+ },
+ {
   "sha": "18442e2a",
   "date": "2026-12-04T10:56:34-08:00",
   "title": "show when a captured invoice is already in jobtread",
