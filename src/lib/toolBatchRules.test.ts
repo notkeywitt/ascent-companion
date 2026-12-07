@@ -4,7 +4,9 @@ import {
   analysisDue,
   assignedToolId,
   batchPrompt,
+  blankFields,
   cleanFields,
+  fillBlanks,
   isAssignedId,
   mergeFields,
   toolIdFromQr,
@@ -83,6 +85,21 @@ describe("mergeFields", () => {
     expect(
       mergeFields({ name: "Drill", serial: "AB1", type: "drill" }, { ...blank, name: "DeWalt DCD791 Drill", serial: "ab1", type: "Drill", condition: "Good" }),
     ).toEqual({ name: "DeWalt DCD791 Drill", condition: "Good" });
+  });
+});
+
+describe("fillBlanks", () => {
+  const blank = { name: "", type: "", toolGroup: "", serial: "", accessories: "", condition: "" };
+  it("fills only fields blank on the list; typed values win", () => {
+    expect(
+      fillBlanks({ name: "Drill", serial: " ", type: "" }, { ...blank, name: "DeWalt DCD791 Drill", serial: "X9", type: "Drill" }),
+    ).toEqual({ serial: "X9", type: "Drill" });
+  });
+});
+
+describe("blankFields", () => {
+  it("lists the empty fields", () => {
+    expect(blankFields({ name: "Saw", type: " ", toolGroup: "Saws", serial: "", accessories: "Case", condition: "Good" })).toEqual(["type", "serial"]);
   });
 });
 

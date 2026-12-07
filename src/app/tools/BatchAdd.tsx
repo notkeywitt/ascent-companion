@@ -8,7 +8,8 @@ import { assignedToolId, toolIdFromQr } from "@/lib/toolBatchRules";
 import { enqueue, newId, subscribeQueue, type QueueState } from "./batchQueue";
 
 /**
- * Batch add — catalog many tools fast on a phone. One camera stream stays open
+ * The tool camera — catalog many tools fast on a phone. It opens when Scan tool
+ * reads a sticker that is not on the list (`startId`). One camera stream stays open
  * the whole time, so no step waits for the camera to start:
  *
  *   Scan QR code → Take a clear picture of the tool → Take a clear picture of
@@ -52,10 +53,13 @@ type Loc = { state: "finding" } | { state: "none"; why: string } | { state: "fou
 export function BatchAdd({
   knownIds,
   sites,
+  startId = "",
   onClose,
 }: {
   knownIds: Set<string>;
   sites: Site[];
+  /** A sticker already read by Scan tool: skip the QR step and photograph it. */
+  startId?: string;
   onClose: (added: number) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -132,6 +136,16 @@ export function BatchAdd({
     },
     [say],
   );
+
+  // Scan tool read a sticker that is not on the list: start that tool at once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!startId || started.current) return;
+    started.current = true;
+    startItem(startId, "qr", knownIds.has(startId.toLowerCase()) ? "update" : "add");
+    // Once, when the camera opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onQr = useCallback(
     (text: string) => {

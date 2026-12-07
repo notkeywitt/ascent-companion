@@ -10,6 +10,7 @@ import { moveLoadWith } from "@/lib/toolTrailers";
 import {
   STALE_RUN_MINUTES,
   analysisDue,
+  fillBlanks,
   mergeFields,
   type BatchPhotoRole,
   type BatchToolFields,
@@ -27,10 +28,12 @@ import {
  *
  *   mode "add"     Apps Script createTool + updateToolPhoto — the same two
  *                  writes the Tools page's "Add tool" makes.
- *   mode "update"  a tool already on the list (a known QR scanned in Batch
- *                  add, or "Ask Claude" in its Edit dialog): updateTool with
+ *   mode "update"  a tool already on the list (a known QR scanned in the
+ *                  camera, or "Ask Claude" in its Edit dialog): updateTool with
  *                  only the fields Claude filled, plus a new photo if one was
- *                  taken. A blank answer never clears a value.
+ *                  taken. A blank answer never clears a value. A tool saved
+ *                  from the Add tool form (idSource "form") gets only the
+ *                  fields still blank on the list: what was typed wins.
  *
  * Each run holds its tools by `run_id`, so a run from a phone session and one
  * from the office Mac never close each other's tools.
@@ -62,7 +65,7 @@ export async function saveItem(input: {
     .values({
       id: input.id,
       toolId: input.toolId,
-      idSource: input.idSource === "assigned" ? "assigned" : "qr",
+      idSource: ["assigned", "form"].includes(input.idSource) ? input.idSource : "qr",
       mode: input.mode === "update" ? "update" : "add",
       location: input.location,
       status: "capturing",
@@ -193,7 +196,7 @@ export async function dueNow(): Promise<DueAnswer> {
 
 export interface BatchSummary {
   counts: Record<string, number>;
-  waiting: { id: string; toolId: string; mode: string; status: string; createdBy: string; createdAt: string; photos: number }[];
+  waiting: { id: string; toolId: string; mode: string; idSource: string; status: string; createdBy: string; createdAt: string; photos: number }[];
   problems: { id: string; toolId: string; mode: string; error: string; updatedAt: string }[];
   recentlyAdded: { id: string; toolId: string; mode: string; name: string; updatedAt: string }[];
   events: { kind: string; message: string; by: string; at: string }[];
@@ -215,6 +218,7 @@ export async function batchSummary(): Promise<BatchSummary> {
       id: toolBatchItems.id,
       toolId: toolBatchItems.toolId,
       mode: toolBatchItems.mode,
+      idSource: toolBatchItems.idSource,
       status: toolBatchItems.status,
       createdBy: toolBatchItems.createdBy,
       createdAt: toolBatchItems.createdAt,
@@ -437,7 +441,8 @@ export async function applyResult(itemId: string, fields: BatchToolFields, note:
 
   if (item.mode === "update") {
     if (sheet && !listed) return fail(`"${item.toolId}" is no longer on the Tools list.`);
-    const changes: Record<string, string> = mergeFields(currentOf(listed) ?? {}, fields);
+    const fill = item.idSource === "form" ? fillBlanks : mergeFields;
+    const changes: Record<string, string> = fill(currentOf(listed) ?? {}, fields);
     if (item.location && item.location !== listed?.location) changes.location = item.location;
     const changed = Object.keys(changes);
     if (changed.length) {

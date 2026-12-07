@@ -112,7 +112,12 @@ async function begin(ids) {
   for (const item of r.items) {
     const dir = path.join(OUT_DIR, safe(item.toolId));
     mkdirSync(dir, { recursive: true });
-    const mode = item.mode === "update" ? "UPDATE an existing tool" : "ADD a new tool";
+    const mode =
+      item.idSource === "form"
+        ? "FILL the blanks of a tool just added from the form"
+        : item.mode === "update"
+          ? "UPDATE an existing tool"
+          : "ADD a new tool";
     lines.push(`## itemId ${item.id} — toolId ${item.toolId} — ${mode}${item.idSource === "assigned" ? " (no QR; assigned id)" : ""} — by ${item.createdBy || "?"}, ${item.createdAt.slice(0, 16)}`);
     if (item.location) lines.push(`  GPS job site: ${item.location} (the app sets it; do not write a location)`);
     if (item.mode === "update") {

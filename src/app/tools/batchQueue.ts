@@ -12,7 +12,7 @@
  */
 
 export type BatchOp =
-  | { kind: "item"; id: string; toolId: string; idSource: "qr" | "assigned"; mode?: "add" | "update"; location?: string }
+  | { kind: "item"; id: string; toolId: string; idSource: "qr" | "assigned" | "form"; mode?: "add" | "update"; location?: string }
   | { kind: "location"; ids: string[]; location: string }
   | { kind: "photo"; itemId: string; id: string; role: "tool" | "serial" | "extra"; blob: Blob }
   | { kind: "done"; id: string }

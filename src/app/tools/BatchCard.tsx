@@ -7,19 +7,19 @@ import { batchPrompt } from "@/lib/toolBatchRules";
 import { subscribeQueue } from "./batchQueue";
 
 /**
- * The Tools page's batch card: tools captured with Batch add that wait for
- * Claude Code on the office Mac, what it added lately, and what it could not
- * do. Office and admin also get "Analyze Tools Batch", Retry / Discard, and
- * "Copy Claude prompt": pick waiting tools (or none = all), paste the prompt
- * into any Claude Code session on this repo — the phone app included — and the
- * /tool-batch skill does the rest.
- * Hidden when the batch is empty and nothing happened this week.
+ * "Waiting for Claude" — office and admin only. Every tool queued for Claude:
+ * new stickers photographed with the tool camera, tools saved from the Add tool
+ * form with blanks, and "Ask Claude to update". Analyze (asks the office Mac),
+ * Copy Claude prompt (pick waiting tools, or none = all; paste into any Claude
+ * Code session on this repo, the phone app included), Remove, and Retry /
+ * Discard for what Claude could not do. Hidden when nothing is waiting and
+ * nothing happened this week.
  */
 
 interface Summary {
   canAnalyze: boolean;
   counts: Record<string, number>;
-  waiting: { id: string; toolId: string; mode: string; status: string; createdBy: string; createdAt: string; photos: number }[];
+  waiting: { id: string; toolId: string; mode: string; idSource: string; status: string; createdBy: string; createdAt: string; photos: number }[];
   problems: { id: string; toolId: string; mode: string; error: string; updatedAt: string }[];
   recentlyAdded: { id: string; toolId: string; mode: string; name: string; updatedAt: string }[];
   events: { kind: string; message: string; by: string; at: string }[];
@@ -36,7 +36,13 @@ const EVENT_WORDS: Record<string, string> = {
   error: "Office Mac run failed",
 };
 
-export function BatchCard({ reloadKey }: { reloadKey: number }) {
+/** What Claude will do with a waiting tool, in the office's words. */
+function jobWords(w: { mode: string; idSource: string }): string {
+  if (w.idSource === "form") return "fill in the blanks";
+  return w.mode === "update" ? "update" : "new tool";
+}
+
+export function BatchCard({ reloadKey, names }: { reloadKey: number; names: Record<string, string> }) {
   const [s, setS] = useState<Summary | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -139,7 +145,7 @@ export function BatchCard({ reloadKey }: { reloadKey: number }) {
   const last = s.events[0];
   return (
     <Card className="mb-4">
-      <SectionHeading>Batch add</SectionHeading>
+      <SectionHeading>Waiting for Claude</SectionHeading>
       <MetaLine
         items={[
           onPhone ? `${onPhone} still uploading from this phone` : "",
@@ -158,7 +164,7 @@ export function BatchCard({ reloadKey }: { reloadKey: number }) {
       {s.canAnalyze && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={analyze} disabled={busy || !waiting}>
-            Analyze Tools Batch
+            Analyze
           </Button>
           <Button size="sm" variant="secondary" onClick={copyPrompt} disabled={!s.waiting.some((w) => w.status === "ready")}>
             {sel.size ? `Copy Claude prompt (${sel.size})` : "Copy Claude prompt"}
@@ -175,19 +181,20 @@ export function BatchCard({ reloadKey }: { reloadKey: number }) {
       )}
 
       {s.waiting.length > 0 && (
-        <details className="mt-3 text-sm">
-          <summary className="cursor-pointer text-xs text-neutral-500">
-            Waiting ({s.waiting.length}){s.canAnalyze ? " — tick tools for the prompt, or none for all" : ""}
-          </summary>
+        <div className="mt-3 text-sm">
+          {s.canAnalyze && <p className="text-xs text-neutral-500">Tick tools to copy a prompt for just those, or none for all.</p>}
           <div className="mt-1 divide-y divide-line-soft">
             {s.waiting.map((w) => {
               const row = (
                 <span className="min-w-0">
                   <span className="font-medium">{w.toolId}</span>
+                  {names[w.toolId.toLowerCase()] ? <span> · {names[w.toolId.toLowerCase()]}</span> : null}
                   <span className="text-xs text-neutral-500">
                     {" "}
-                    · {w.mode === "update" ? "update" : "new"} · {w.photos} photo{w.photos === 1 ? "" : "s"}
-                    {w.status === "capturing" ? " · still capturing" : ""} · {when(w.createdAt)}
+                    · {jobWords(w)}
+                    {w.photos ? ` · ${w.photos} photo${w.photos === 1 ? "" : "s"}` : ""}
+                    {w.status === "capturing" ? " · still taking photos" : ""} · {when(w.createdAt)}
+                    {w.createdBy ? ` · ${w.createdBy.split("@")[0]}` : ""}
                   </span>
                 </span>
               );
@@ -207,7 +214,7 @@ export function BatchCard({ reloadKey }: { reloadKey: number }) {
               );
             })}
           </div>
-        </details>
+        </div>
       )}
       {err && (
         <Banner tone="error" className="mt-3">
@@ -241,7 +248,7 @@ export function BatchCard({ reloadKey }: { reloadKey: number }) {
       {s.recentlyAdded.length > 0 && (
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer text-xs text-neutral-500">
-            Done from batches this week ({s.recentlyAdded.length})
+            Filled in by Claude this week ({s.recentlyAdded.length})
           </summary>
           <div className="mt-1 divide-y divide-line-soft">
             {s.recentlyAdded.map((a) => (

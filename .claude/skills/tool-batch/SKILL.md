@@ -1,6 +1,6 @@
 ---
 name: tool-batch
-description: Fill in the details of tools from their photos — new tools captured with Batch add on the Tools page, and tools already on the list that the office asked Claude to update. Read each tool's photos (the tool, its serial plate, any extras, its current Drive photo), work out its name, type, tool group, serial number, accessories and condition, and write it to the Tools list. Runs on its own from the office Mac (scripts/tool-batch/), or from a prompt copied on the Tools page into any Claude Code session, phone included. Use when the owner types /tool-batch, pastes a tool-batch prompt, or asks to "analyze the tool batch", "fill in the batch tools" or "process the tool photos".
+description: Fill in the details of tools from their photos — new tools captured with the Tools page camera, tools added from the Add tool form with fields left blank, and tools already on the list that the office asked Claude to update. Read each tool's photos (the tool, its serial plate, any extras, its current Drive photo), work out its name, type, tool group, serial number, accessories and condition, and write it to the Tools list. Runs on its own from the office Mac (scripts/tool-batch/), or from a prompt copied on the Tools page into any Claude Code session, phone included. Use when the owner types /tool-batch, pastes a tool-batch prompt, or asks to "analyze the tool batch", "fill in the batch tools" or "process the tool photos".
 argument-hint: "[itemId …]"
 ---
 
@@ -12,12 +12,16 @@ else is typed. The office can also ask Claude to update a tool already on the
 list. You read the photos and fill each tool in. The app writes it to the
 Tools list.
 
-Every tool is one of two modes:
+Every tool is one of these modes:
 
 - **ADD** — a new tool. The app creates it with your fields and its tool photo.
 - **UPDATE** — a tool already on the list. You see its current fields. The app
   writes only the fields you fill in that differ from them. A blank field keeps
   the current value. A new tool photo, if one was taken, replaces the old one.
+
+- **FILL** — an UPDATE for a tool someone just added from the Add tool form
+  and left fields blank. Fill only the blank fields. The app ignores any
+  field the person already filled in, so leave those "".
 
 The app sets each tool's Location from the phone's GPS. Never write a location.
 
@@ -58,7 +62,7 @@ Open every photo of the tool with Read. Then decide:
 | Field | What to write |
 |---|---|
 | `name` | Brand, model and what it is, as the catalog writes names. Look at `catalog.tools` for the pattern (e.g. "DeWalt DCD791 20V Drill"). Include the model number when the plate shows it. Required for ADD. |
-| `type` | One of the types in use, spelled exactly. Make a new type only when none fits, and say so in `note`. |
+| `type` | One of the types in use, spelled exactly, and one that tools in the same tool group already use (the Tools page offers only those). Make a new type only when none fits, and say so in `note`. |
 | `toolGroup` | One of the tool groups in use, or "" when unsure. |
 | `serial` | The serial number exactly as printed (S/N, SER, Serial). Not the model number, not a date code. "" when the plate is missing or unreadable — never guess a character. |
 | `accessories` | What is visibly with it: case, batteries, charger, blades, hoses. "" when nothing. |

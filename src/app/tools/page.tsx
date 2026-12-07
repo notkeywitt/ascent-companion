@@ -11,7 +11,9 @@ import { Banner, Button, Card, Checkbox, Dialog, Label, Loading, SectionHeading,
 import type { MapJob } from "@/lib/lopezMap";
 import { ToolLinks, putTrailer } from "./ToolLinks";
 import { BatchCard } from "./BatchCard";
-import { drainQueue } from "./batchQueue";
+import { drainQueue, enqueue, newId } from "./batchQueue";
+import { blankFields } from "@/lib/toolBatchRules";
+import { typeAfterGroupChange, typesForGroup } from "@/lib/toolTypes";
 import { isTrailerType } from "@/lib/toolSchedule";
 import { haversineKm, isShopLabel, nearestSite } from "@/lib/nearestSite";
 import { setUrlParam } from "@/lib/urlParam";
@@ -24,7 +26,7 @@ const QrScanner = dynamic(() => import("@/components/QrScanner").then((m) => m.Q
   loading: () => <Loading label="Starting scanner…" />,
 });
 
-// Batch add: a full-screen camera that also needs jsQR, so it loads on the tap.
+// The tool camera (a new sticker from Scan tool): full screen and needs jsQR, so it loads on the tap.
 const BatchAdd = dynamic(() => import("./BatchAdd").then((m) => m.BatchAdd), {
   ssr: false,
   loading: () => <Loading label="Starting camera…" />,
@@ -64,12 +66,13 @@ type EditableKey =
 
 const TEXT_FIELDS: { key: Exclude<EditableKey, "location">; label: string; wide?: boolean }[] = [
   { key: "name", label: "Name" },
+  { key: "toolGroup", label: "Tool group" },
   { key: "type", label: "Type" },
   { key: "condition", label: "Condition" },
-  { key: "toolGroup", label: "Tool group" },
   { key: "serial", label: "Serial number" },
   { key: "accessories", label: "Related accessories", wide: true },
 ];
+const FIELD_WORDS = Object.fromEntries(TEXT_FIELDS.map((f) => [f.key, f.label])) as Record<string, string>;
 
 const conditionClass = (c: string) => {
   const k = c.toLowerCase();
@@ -437,16 +440,18 @@ export default function ToolsPage() {
   const [createPhoto, setCreatePhoto] = useState(""); // downscaled data URL, if added
   const [creating, setCreating] = useState(false);
   const [createErr, setCreateErr] = useState("");
-  const [createDone, setCreateDone] = useState<{ tool: Tool; warn?: string } | null>(null);
+  const [createDone, setCreateDone] = useState<{ tool: Tool; warn?: string; fill?: string[] } | null>(null);
   const createSerialRef = useRef<HTMLInputElement>(null);
   const [createSerialBusy, setCreateSerialBusy] = useState(false);
   const [createSerialMsg, setCreateSerialMsg] = useState("");
+  const createSerialShot = useRef<Blob | null>(null); // the serial picture, kept for Claude
 
-  // ---- Batch add (phones only): QR → photos, details filled in later ---------
-  const [batchOpen, setBatchOpen] = useState(false);
-  const [batchKey, setBatchKey] = useState(0); // bumps to reload the batch card
+  // ---- The tool camera: a new sticker → photos, details filled in by Claude ----
+  const [batchStart, setBatchStart] = useState(""); // the sticker; "" = camera closed
+  const [batchKey, setBatchKey] = useState(0); // bumps to reload "Waiting for Claude"
   const [batchDone, setBatchDone] = useState("");
   const knownIds = useMemo(() => new Set(tools.map((t) => t.id.toLowerCase())), [tools]);
+  const toolNames = useMemo(() => Object.fromEntries(tools.map((t) => [t.id.toLowerCase(), t.name])), [tools]);
   // "Ask Claude to update": pick listed tools; Claude re-reads their photos.
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -471,7 +476,7 @@ export default function ToolsPage() {
         text:
           `${n} tool${n === 1 ? "" : "s"} queued for Claude to update.` +
           (skipped ? ` ${skipped} already waiting.` : "") +
-          " See the Batch add card.",
+          " See Waiting for Claude.",
       });
       setPicking(false);
       setPicked(new Set());
@@ -851,6 +856,7 @@ export default function ToolsPage() {
   function openNewTool(id: string, manual: boolean) {
     setNewForm(blankTool(id));
     setNewManual(manual);
+    createSerialShot.current = null;
     setCreatePhoto("");
     setCreateErr("");
     setCreateDone(null);
@@ -906,8 +912,9 @@ export default function ToolsPage() {
       setScanProjectId(found.location || "");
       locate();
     } else {
-      // Unknown sticker → register it as a new tool (id is the scanned value).
-      openNewTool(id, false);
+      // Unknown sticker → the tool camera: photos now, Claude fills the details in.
+      setBatchDone("");
+      setBatchStart(id);
     }
   }
 
@@ -955,6 +962,11 @@ export default function ToolsPage() {
   async function onScanCreateSerial(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !newForm) return;
+    downscaleToDataUrl(file)
+      .then((u) => fetch(u))
+      .then((r) => r.blob())
+      .then((b) => (createSerialShot.current = b))
+      .catch(() => undefined);
     setCreateSerialBusy(true);
     setCreateSerialMsg("");
     try {
@@ -984,8 +996,8 @@ export default function ToolsPage() {
       setCreateErr(`A tool with ID "${toolId}" already exists.`);
       return;
     }
-    if (!newForm.name.trim()) {
-      setCreateErr("Give the tool a name.");
+    if (!newForm.name.trim() && !createPhoto) {
+      setCreateErr("Give the tool a name, or add a photo so Claude can name it.");
       return;
     }
     setCreating(true);
@@ -1049,7 +1061,21 @@ export default function ToolsPage() {
           warn = (warn ? warn + " " : "") + "Tool added, but it did not go in the trailer — set it from Edit.";
         }
       }
-      setCreateDone({ tool: created, warn });
+      // 4. Anything left blank goes to Claude, who fills only those fields.
+      const fill = blankFields(newForm);
+      if (fill.length) {
+        try {
+          const itemId = newId();
+          await enqueue({ kind: "item", id: itemId, toolId, idSource: "form", mode: "update" });
+          const shot = createSerialShot.current;
+          if (shot) await enqueue({ kind: "photo", itemId, id: newId(), role: "serial", blob: shot });
+          await enqueue({ kind: "done", id: itemId });
+          setBatchKey((k) => k + 1);
+        } catch {
+          warn = (warn ? warn + " " : "") + "Claude was not asked to fill in the blanks. Use Ask Claude in Edit.";
+        }
+      }
+      setCreateDone({ tool: created, warn, fill: fill.map((k) => FIELD_WORDS[k]) });
     } catch (e) {
       setCreateErr(e instanceof Error ? e.message : "Could not add the tool.");
     } finally {
@@ -1064,19 +1090,6 @@ export default function ToolsPage() {
         title={toolsTitle("tools")}
         action={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="pad:hidden"
-              onClick={() => {
-                setBatchDone("");
-                setBatchOpen(true);
-              }}
-              // Capture needs no inventory; the list only warns about a repeated QR.
-              disabled={loading}
-            >
-              Batch add
-            </Button>
             <Button variant="secondary" size="sm" onClick={startAdd} disabled={loading || !!loadErr}>
               Add tool
             </Button>
@@ -1089,12 +1102,13 @@ export default function ToolsPage() {
         error={loadErr || undefined}
         notices={
           <>
-      {batchOpen && (
+      {batchStart && (
         <BatchAdd
           knownIds={knownIds}
           sites={projects}
+          startId={batchStart}
           onClose={(n) => {
-            setBatchOpen(false);
+            setBatchStart("");
             setBatchKey((k) => k + 1);
             if (n) setBatchDone(`${n} tool${n === 1 ? "" : "s"} captured.${crew ? "" : " Claude fills in the details later."}`);
           }}
@@ -1105,7 +1119,7 @@ export default function ToolsPage() {
           {batchDone}
         </Banner>
       )}
-      {!crew && <BatchCard reloadKey={batchKey} />}
+      {!crew && <BatchCard reloadKey={batchKey} names={toolNames} />}
 
       {scanErr && (
         <Banner tone="warning" className="mb-4">
@@ -1250,13 +1264,21 @@ export default function ToolsPage() {
                     </div>
                     {serialOcrMsg && <p className="mt-1 text-xs text-neutral-500">{serialOcrMsg}</p>}
                   </div>
-                ) : f.key === "condition" || f.key === "toolGroup" ? (
+                ) : f.key === "condition" || f.key === "toolGroup" || f.key === "type" ? (
                   <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
                     <Label>{f.label}</Label>
                     <OptionSelect
                       value={form[f.key]}
-                      options={f.key === "condition" ? conditionOpts : toolGroupOpts}
-                      onChange={(v) => setForm({ ...form, [f.key]: v })}
+                      options={
+                        f.key === "condition" ? conditionOpts : f.key === "type" ? typesForGroup(tools, form.toolGroup) : toolGroupOpts
+                      }
+                      onChange={(v) =>
+                        setForm(
+                          f.key === "toolGroup"
+                            ? { ...form, toolGroup: v, type: typeAfterGroupChange(tools, v, form.type) }
+                            : { ...form, [f.key]: v },
+                        )
+                      }
                     />
                   </div>
                 ) : (
@@ -1598,6 +1620,11 @@ export default function ToolsPage() {
                   </span>
                   {createDone.tool.locationLabel ? <> → {createDone.tool.locationLabel}</> : null}
                 </p>
+                {!!createDone.fill?.length && (
+                  <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
+                    Claude will fill in what was left blank: {createDone.fill.join(", ").toLowerCase()}.
+                  </p>
+                )}
                 {createDone.warn && (
                   <Banner tone="warning" className="mt-3">
                     {createDone.warn}
@@ -1621,7 +1648,7 @@ export default function ToolsPage() {
                 <h2 className="mb-1 text-lg font-bold">New tool</h2>
                 <p className="mb-3 text-xs text-neutral-500">
                   {newManual
-                    ? "Add its details to register it. Tap Scan QR to read the ID off its sticker, or keep the next free number."
+                    ? "Add a photo and whatever you know. Claude fills in anything you leave blank. Tap Scan QR to read the ID off its sticker, or keep the next free number."
                     : "This sticker isn't in the inventory yet — add its details to register it."}
                 </p>
 
@@ -1695,13 +1722,25 @@ export default function ToolsPage() {
                           <p className="mt-1 text-xs text-neutral-500">{createSerialMsg}</p>
                         )}
                       </div>
-                    ) : f.key === "condition" || f.key === "toolGroup" ? (
+                    ) : f.key === "condition" || f.key === "toolGroup" || f.key === "type" ? (
                       <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
                         <Label>{f.label}</Label>
                         <OptionSelect
                           value={newForm[f.key]}
-                          options={f.key === "condition" ? conditionOpts : toolGroupOpts}
-                          onChange={(v) => setNewForm({ ...newForm, [f.key]: v })}
+                          options={
+                            f.key === "condition"
+                              ? conditionOpts
+                              : f.key === "type"
+                                ? typesForGroup(tools, newForm.toolGroup)
+                                : toolGroupOpts
+                          }
+                          onChange={(v) =>
+                            setNewForm(
+                              f.key === "toolGroup"
+                                ? { ...newForm, toolGroup: v, type: typeAfterGroupChange(tools, v, newForm.type) }
+                                : { ...newForm, [f.key]: v },
+                            )
+                          }
                         />
                       </div>
                     ) : (
@@ -1769,7 +1808,7 @@ export default function ToolsPage() {
                   <Button
                     className="flex-1"
                     onClick={saveNewTool}
-                    disabled={creating || !newForm.name.trim() || !newForm.id.trim()}
+                    disabled={creating || (!newForm.name.trim() && !createPhoto) || !newForm.id.trim()}
                   >
                     {creating ? "Adding…" : "Add tool"}
                   </Button>
