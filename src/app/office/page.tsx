@@ -95,6 +95,7 @@ export default async function OfficePage({
           id: "details",
           title: "Ascent Details",
           col: 2,
+          phoneFirst: true,
           children: (
             <Suspense fallback={<Loading label="Loading details…" />}>
               <AscentDetailsSection />
@@ -136,6 +137,7 @@ export default async function OfficePage({
           id: "files",
           title: "Files",
           col: 3,
+          phoneFirst: true,
           trailing: <JtLink href={`${jobUrl}/files`} />,
           children: (
             <Suspense key={folder} fallback={<Loading label="Loading files…" />}>

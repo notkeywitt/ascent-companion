@@ -164,6 +164,8 @@ export interface HubCard {
   trailing?: ReactNode;
   /** The card draws its own frame and heading. */
   bare?: boolean;
+  /** On a phone, shown at the very top, above the Menu, wherever it is arranged. */
+  phoneFirst?: boolean;
   children: ReactNode;
 }
 
@@ -307,9 +309,11 @@ export function HubTemplate({
 /** One hub card: a heading that folds the card on a phone, then its body. */
 function HubCardSection({ card }: { card: HubCard }) {
   const [open, setOpen] = useState(true);
-  if (card.bare) return <section className="min-w-0">{card.children}</section>;
+  // A phone lays every card out in one list, so `order` can lift a card to the top.
+  const cls = `min-w-0 ${card.phoneFirst ? "order-first lg:order-none" : ""}`;
+  if (card.bare) return <section className={cls}>{card.children}</section>;
   return (
-    <section className="min-w-0">
+    <section className={cls}>
       <div className="lg:hidden">
         <SectionHeading trailing={card.trailing} open={open} onToggle={() => setOpen((o) => !o)}>
           {card.title}
