@@ -1,5 +1,11 @@
 [
  {
+  "sha": "2b77e1eb",
+  "date": "2026-12-08T20:48:52Z",
+  "title": "office details and files first on phones",
+  "plain": "On a phone, the Office Dashboard now opens with Ascent Details (with its documents) and Files at the very top, above the menu."
+ },
+ {
   "sha": "bb68a3a8",
   "date": "2026-12-08T20:33:16Z",
   "title": "office documents open the phone share sheet",
