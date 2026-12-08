@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   cleanDetailsInput,
   docProblem,
+  downloadName,
+  fileDisposition,
   percentTextToRate,
   rateLabel,
   rateToPercentText,
@@ -49,5 +51,20 @@ describe("docProblem", () => {
     expect(docProblem({ size: 5 * 1024 * 1024, type: "application/pdf" })).toMatch(/4 MB/);
     expect(docProblem({ size: 0, type: "application/pdf" })).toMatch(/empty/);
     expect(docProblem({ size: 10, type: "text/html" })).toMatch(/PDF/);
+  });
+});
+
+describe("document download names", () => {
+  it("names the file after the card, keeping the upload's extension", () => {
+    expect(downloadName("Reseller Permit", "scan_0042.PDF", "application/pdf")).toBe("Reseller Permit.PDF");
+    expect(downloadName("Insurance", "", "image/jpeg")).toBe("Insurance.jpg");
+    expect(downloadName("permit.pdf", "permit.pdf", "application/pdf")).toBe("permit.pdf");
+    expect(downloadName("  ", "a.png", "image/png")).toBe("Document.png");
+  });
+  it("saves as an attachment when asked", () => {
+    expect(fileDisposition("Reseller Permit.pdf", true)).toBe(
+      `attachment; filename="Reseller Permit.pdf"; filename*=UTF-8''Reseller%20Permit.pdf`,
+    );
+    expect(fileDisposition("a.pdf", false).startsWith("inline;")).toBe(true);
   });
 });

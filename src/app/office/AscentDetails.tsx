@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Banner, Button, Card, Input, ListCard, ListRow, SectionHeading } from "@/components/ui";
 import {
   DETAIL_FIELDS,
+  downloadName,
   rateLabel,
   rateToPercentText,
   type DetailValues,
@@ -178,8 +179,8 @@ export function AscentDetails({
             {documents.map((d) => (
               <ListRow
                 key={d.id}
-                href={`/api/office/documents/file?id=${d.id}`}
-                external
+                href={`/api/office/documents/file?id=${d.id}&download=1`}
+                download={downloadName(d.name, d.fileName, d.mime)}
                 wrap
                 label={d.name}
                 desc={`${d.fileName || "file"} · ${sizeLabel(d.size)} · ${d.uploadedAt.slice(0, 10)}`}

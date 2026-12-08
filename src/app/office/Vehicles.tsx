@@ -12,6 +12,7 @@ import {
   type VehicleValues,
 } from "@/lib/vehicleRules";
 import type { Vehicle } from "@/lib/vehicles";
+import { downloadName } from "@/lib/companyDetailsRules";
 
 /**
  * The Vehicles card on the Office dashboard: each company vehicle with its
@@ -268,8 +269,8 @@ function VehicleCard({
           {v.files.map((f) => (
             <ListRow
               key={f.id}
-              href={`/api/office/vehicles/files?id=${f.id}`}
-              external
+              href={`/api/office/vehicles/files?id=${f.id}&download=1`}
+              download={downloadName(f.name, f.fileName, f.mime)}
               wrap
               label={f.name}
               desc={`${f.fileName || "file"} · ${sizeLabel(f.size)} · ${dayLabel(f.uploadedAt.slice(0, 10))}`}

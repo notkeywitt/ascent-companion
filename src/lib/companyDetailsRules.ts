@@ -88,3 +88,30 @@ export function docProblem(file: { size: number; type: string }): string | null 
   if (!DOC_MIME.includes(file.type)) return "Use a PDF or a photo (JPG, PNG, HEIC, WebP).";
   return null;
 }
+
+const MIME_EXT: Record<string, string> = {
+  "application/pdf": ".pdf",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/heic": ".heic",
+  "image/webp": ".webp",
+};
+
+/**
+ * The name a document saves under: its card name ("Reseller Permit") plus the
+ * uploaded file's extension, so a phone keeps it as "Reseller Permit.pdf".
+ */
+export function downloadName(name: string, fileName: string, mime: string): string {
+  const ext = /\.[A-Za-z0-9]{1,5}$/.exec(fileName)?.[0] ?? MIME_EXT[mime] ?? "";
+  const base = name.replace(/[\\/:*?"<>|\r\n]+/g, " ").replace(/\s+/g, " ").trim() || "Document";
+  return base.toLowerCase().endsWith(ext.toLowerCase()) ? base : base + ext;
+}
+
+/**
+ * The Content-Disposition header for a stored file: `attachment` saves it under
+ * `name` (with a plain-ASCII fallback for old browsers), `inline` shows it.
+ */
+export function fileDisposition(name: string, download: boolean): string {
+  const ascii = name.replace(/[^\w .()-]/g, "_");
+  return `${download ? "attachment" : "inline"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
