@@ -20,6 +20,7 @@ import { Spinner } from "@/components/Spinner";
 import { StickyActionBar } from "@/components/StickyActionBar";
 import { Dialog } from "@/components/Dialog";
 import { FileDrop } from "@/components/FileDrop";
+import { SaveFileLink } from "@/components/SaveFileLink";
 
 // Spinner moved to its own module to keep ui → LinkPending a one-way import
 // (see components/Spinner.tsx). Re-exported so existing call sites are unchanged.
@@ -433,9 +434,9 @@ export function ListRow({
 
   if (href && download) {
     return (
-      <a href={href} download={download} className={base}>
+      <SaveFileLink href={href} name={download} className={base}>
         {inner}
-      </a>
+      </SaveFileLink>
     );
   }
   if (href && external) {
