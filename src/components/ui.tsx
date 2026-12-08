@@ -360,7 +360,9 @@ export function ListCard({ className = "", ...props }: React.HTMLAttributes<HTML
  * `wrap` lets the label wrap (and the description run to two lines) instead
  * of being cut off — for a row that carries a sentence, like a post's title,
  * rather than a page name. `external` marks an `href` on another website: it
- * opens in a new tab and the chevron becomes ↗.
+ * opens in a new tab and the chevron becomes ↗. `download` marks an `href`
+ * that is a file to save: the phone saves it under that name instead of
+ * opening a bare viewer, and the chevron becomes ↓.
  */
 export function ListRow({
   href,
@@ -372,6 +374,7 @@ export function ListRow({
   chevron,
   wrap = false,
   external = false,
+  download,
   selected = false,
   className = "",
 }: {
@@ -385,6 +388,8 @@ export function ListRow({
   chevron?: boolean;
   wrap?: boolean;
   external?: boolean;
+  /** The file name to save the link's file under. */
+  download?: string;
   /** The row whose record is open beside the list (<SplitView>). */
   selected?: boolean;
   className?: string;
@@ -414,7 +419,7 @@ export function ListRow({
           aria-hidden
           className="shrink-0 text-lg leading-none text-neutral-300 transition group-hover:text-accent dark:text-neutral-600"
         >
-          {external ? "↗" : "›"}
+          {download ? "↓" : external ? "↗" : "›"}
         </span>
       )}
     </>
@@ -426,6 +431,13 @@ export function ListRow({
     interactive ? "transition hover:bg-accent/5 dark:hover:bg-white/5" : ""
   } ${selected ? "bg-accent/10 dark:bg-white/10" : ""} ${className}`;
 
+  if (href && download) {
+    return (
+      <a href={href} download={download} className={base}>
+        {inner}
+      </a>
+    );
+  }
   if (href && external) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className={base}>

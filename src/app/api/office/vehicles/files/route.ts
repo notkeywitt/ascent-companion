@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@/auth";
-import { docProblem } from "@/lib/companyDetailsRules";
+import { docProblem, downloadName, fileDisposition } from "@/lib/companyDetailsRules";
 import { openJournal } from "@/lib/financialJournal";
 import {
   addVehicleFile,
@@ -16,7 +16,7 @@ import {
  * A vehicle's photo and documents, kept in the companion database. Gated by
  * the "office" view: office + admin. Never cached.
  *
- * GET ?id=  → one document, inline      GET ?photo=<vehicleId> → its photo
+ * GET ?id=  → one document, inline (&download=1 saves it under its name)     GET ?photo=<vehicleId> → its photo
  * POST multipart (vehicleId, kind = "photo" | "doc", name, file) → { ok }
  *   PDF or photo, 4 MB at most; a vehicle photo must be an image.
  * DELETE ?id= → { ok }                   DELETE ?photo=<vehicleId> → { ok }
@@ -26,11 +26,11 @@ export const dynamic = "force-dynamic";
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const SOURCE = "/api/office/vehicles/files";
 
-function inline(bytes: Buffer, mime: string, name: string) {
+function inline(bytes: Buffer, mime: string, name: string, download = false) {
   return new NextResponse(new Uint8Array(bytes), {
     headers: {
       "Content-Type": mime,
-      "Content-Disposition": `inline; filename="${name.replace(/[^\w .()-]/g, "_")}"`,
+      "Content-Disposition": fileDisposition(name, download),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-store",
     },
@@ -45,7 +45,8 @@ export async function GET(req: NextRequest) {
   }
   const found = await getVehicleFile(Number(q.get("id")));
   if (!found) return fail("No such file.", 404);
-  return inline(found.bytes, found.file.mime, found.file.fileName || found.file.name);
+  const name = downloadName(found.file.name, found.file.fileName, found.file.mime);
+  return inline(found.bytes, found.file.mime, name, q.get("download") === "1");
 }
 
 export async function POST(req: NextRequest) {
