@@ -457,8 +457,9 @@ export const DIGEST_SETTINGS = {
     },
   } satisfies DigestCheckSettings<JobTreadScheduleConfig>,
 
+  // Both email checks dropped (owner, 2026-12-09, docs/plans/NOTICES_SIMPLIFY.md).
   "email-signals": {
-    enabled: true,
+    enabled: false,
     config: {
       lookbackDays: 3,
       maxEmails: 20,
@@ -467,7 +468,7 @@ export const DIGEST_SETTINGS = {
   } satisfies DigestCheckSettings<EmailSignalsConfig>,
 
   "email-followups": {
-    enabled: true,
+    enabled: false,
     config: {
       lookbackDays: 7,
       minBusinessDays: 2,
