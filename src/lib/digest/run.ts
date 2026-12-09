@@ -26,7 +26,7 @@ import { companyDateParts } from "@/lib/billing";
 import { getPaveConfig, hasGrant } from "@/lib/config";
 import { CHECKS } from "./registry";
 import { resolveChecks } from "./overrides";
-import { applyDismissals, dismissalKey } from "./dismissals";
+import { applyDismissals } from "./dismissals";
 import { getInstructionTexts } from "./instructions";
 import { DIGEST_CATEGORIES, DIGEST_GLOBAL } from "./settings";
 import { report } from "@/lib/findings";
@@ -211,31 +211,17 @@ export function fallbackSummary(results: StoredCheckResult[]): string {
 }
 
 /**
- * The items the office works through (To-Do, Follow-ups) into the findings
- * inbox, one scope per check. A check that errored reports nothing, so its
- * rows stay; a dismissed item is not in the payload, so its row resolves and
- * keeps its dismissal. Never throws: the digest is already saved.
+ * The digest no longer copies anything into the findings inbox (owner,
+ * 2026-12-09, docs/plans/NOTICES_SIMPLIFY.md): to-dos live only in Home's to-do
+ * list, and the email items were dropped. This closes the copies earlier runs
+ * left open, one scope per To-Do / Follow-ups check; a dismissal on a row is
+ * kept. Delete it once Admin → Activity shows no open "digest" rows. Never
+ * throws: the digest is already saved.
  */
-async function reportToInbox(payload: DigestPayload): Promise<void> {
+async function closeInboxCopies(): Promise<void> {
   const dismissible = new Set(DIGEST_CATEGORIES.filter((c) => c.dismissible).map((c) => c.id));
   await Promise.allSettled(
-    payload.results
-      .filter((r) => r.status !== "error" && dismissible.has(r.category))
-      .map((r) =>
-        report(
-          "digest",
-          r.items.map((item) => ({
-            key: dismissalKey(r.id, item),
-            kind: r.id,
-            severity: r.status === "warning" ? ("warning" as const) : ("info" as const),
-            title: item.title,
-            link: item.sourceLink ?? "",
-            fixAction: item.fixAction ?? "",
-          })),
-          r.id,
-          payload.generatedAt,
-        ),
-      ),
+    CHECKS.filter((c) => dismissible.has(c.category)).map((c) => report("digest", [], c.id)),
   );
 }
 
@@ -257,7 +243,7 @@ export async function runDigest(now: Date = new Date()): Promise<DigestPayload> 
   ]);
   const payload = await computeDigest(now, checks, instructions, dismissed);
   await saveDigest(payload);
-  await reportToInbox(payload);
+  await closeInboxCopies();
   payload.log.push(`[${new Date().toISOString()}] ${await sunset}`);
   return payload;
 }

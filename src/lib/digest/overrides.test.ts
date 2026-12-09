@@ -17,11 +17,11 @@ describe("mergeSettings", () => {
   });
 
   it("an enabled override fully replaces the default", () => {
-    expect(DIGEST_SETTINGS["email-followups"].enabled).toBe(true);
-    const merged = mergeSettings({ "email-followups": { enabled: false } });
-    expect(merged["email-followups"].enabled).toBe(false);
+    expect(DIGEST_SETTINGS["jobtread-todos"].enabled).toBe(true);
+    const merged = mergeSettings({ "jobtread-todos": { enabled: false } });
+    expect(merged["jobtread-todos"].enabled).toBe(false);
     // Its config is untouched by an enabled-only override.
-    expect(merged["email-followups"].config).toEqual(DIGEST_SETTINGS["email-followups"].config);
+    expect(merged["jobtread-todos"].config).toEqual(DIGEST_SETTINGS["jobtread-todos"].config);
   });
 
   it("a config override merges key-by-key, not wholesale", () => {

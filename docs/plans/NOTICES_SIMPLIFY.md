@@ -1,6 +1,6 @@
 # Plan — simplify warnings, reminders and to-dos
 
-Status: draft — 2026-12-09 (waiting on the owner; nothing built yet)
+Status: in progress — 2026-12-09 (agreed; step 1 built)
 
 The owner's complaint: Needs attention, Before you send and the to-dos all
 overwhelm, are hard to understand and fix, and overlap. The LSWDD pay pop-up is
@@ -71,7 +71,8 @@ device; digest dismissals are a separate store; LSWDD's Later is per person.
 
 A card at the top of Home in the LSWDD style (title with date/amount, one line,
 one button, Later). On the due day or once overdue it also pops up app-wide,
-exactly as LSWDD does today. One pop-up at a time. Goes away by itself when done.
+exactly as LSWDD does today (owner: pop up on due dates only). One pop-up at a
+time. Goes away by itself when done.
 
 Candidates:
 - Pay LSWDD (exists — no change)
@@ -88,7 +89,10 @@ Candidates:
 Merge the warnings list, the work queues and the digest into one list. Each row
 names the work and opens the page where it is done. No per-item rows on Home.
 Same list wherever it is called Needs attention (Home, Office dashboard; the
-Bills hub shows its bill rows; field and lead see only their own rows).
+Bills hub shows its bill rows; field and lead see only their own rows). Office
+staff do NOT get the admin's list (owner): each row stays behind its page's own
+view, as today. Feature requests leave the list and become a count on Admin
+(owner).
 
 Rows, money-first:
 - Invoice problems for <month> (invoice review + Before you send, counted once)
@@ -109,8 +113,7 @@ row opens. The full warnings list stays reachable as "All warnings" for admin.
 ### 3. To-dos — only in the to-do list
 
 Stop copying JobTread to-dos, digest reminders and email items into warnings.
-Email items ("Waiting on a reply", "From your email") move to the Home Inbox
-card as a filter, or are dropped (owner's call). Crew activity is already the
+Email items ("Waiting on a reply", "From your email") are dropped (owner). Crew activity is already the
 Clocked in card. Then retire the digest section under Needs attention.
 
 ### Rules that apply to all three
@@ -126,9 +129,11 @@ Unchanged: announcements, toasts, the admin new-version banner.
 
 ## Build order (each step ships on its own)
 
-1. Take to-dos and email items out of the warnings list (`reportToInbox` in
-   `src/lib/digest/run.ts`: skip `jobtread-todos`, `digest-todos`,
-   `email-signals`, `email-followups`). Biggest cut, smallest change.
+1. **Done 2026-12-09.** The digest stops copying into the warnings list
+   (`closeInboxCopies` in `src/lib/digest/run.ts` resolves the old copies; delete
+   it once no "digest" rows stay open) and `email-signals` / `email-followups`
+   are off in `src/lib/digest/settings.ts`. Digest reminders still show in the
+   digest section until step 6 gives them a home.
 2. Stop the double counts: pre-send and invoice-review share one identity;
    `needs-project` / `uncaptured` / `stuck-vendors` / the Stuck queue roll into
    one row; drop the digest's `time-not-in-jobtread` and
@@ -145,10 +150,9 @@ Unchanged: announcements, toasts, the admin new-version banner.
 None of this adds a JobTread write or a new inline Fix; the two approved fixes
 (Approve bill, Mark done) move with their rows.
 
-## Open questions for the owner
+## Owner's answers (2026-12-09)
 
-1. Reminders: pop up only on the due day (card before that), or pop up every
-   day like LSWDD from the first day?
-2. Email follow-ups: move to the Inbox card, or drop?
-3. Feature requests: keep a row in Needs attention, or only a badge on Admin?
-4. Should office staff see the same Needs attention as admin, minus admin-only rows?
+1. Reminders pop up on the due date; a card before that.
+2. Email follow-ups: dropped.
+3. Feature requests: a count on Admin, not a Needs attention row.
+4. Office staff do not see the admin's Needs attention list.
