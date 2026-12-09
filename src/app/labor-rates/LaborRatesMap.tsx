@@ -4,8 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { toast } from "@/components/Toast";
 import { Banner, Button, Loading, inputCls } from "@/components/ui";
-import { laborRatesMapCsv } from "@/lib/laborRatesMapCsv";
-
+import { saveLaborRatesMapCsv } from "./mapCsvDownload";
 import { SHEET_RATES } from "./sheetRates";
 
 interface Job {
@@ -198,18 +197,6 @@ function JobCard({
   );
 }
 
-/** Save a CSV through the browser's download (a phone saves it to Files / Downloads). */
-function downloadCsv(filename: string, csv: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
 /** The Labor Rates Map: a card per job, grouped by Phase. Inside a job, codes group by division, collapsed. */
 export function LaborRatesMap() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
@@ -226,7 +213,7 @@ export function LaborRatesMap() {
       const [jobId, costCode] = key.split("|");
       return { jobId, costCode, hourlyRate };
     });
-    downloadCsv(`labor-rates-map-${new Date().toLocaleDateString("en-CA")}.csv`, laborRatesMapCsv(jobs, codesByJob, list));
+    saveLaborRatesMapCsv(jobs, codesByJob, list);
   }
 
   useEffect(() => {
