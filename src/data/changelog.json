@@ -1,5 +1,11 @@
 [
  {
+  "sha": "548e3c3a",
+  "date": "2026-12-08T23:01:58-05:00",
+  "title": "approve all includes labor, live reviewed check, bill arrows",
+  "plain": "On the Jobs page, Approve All now approves the month's labor along with the bills, the blue reviewed check on the job list updates right away, and the bill's button bar has previous and next arrows."
+ },
+ {
   "sha": "6263e6ed",
   "date": "2026-12-08T22:46:28-05:00",
   "title": "approve all in the jobs tools bar",
