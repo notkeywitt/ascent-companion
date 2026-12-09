@@ -132,6 +132,16 @@ async function patch(id: number, set: Partial<FindingRow>): Promise<void> {
   await db.update(findings).set(set).where(eq(findings.id, id));
 }
 
+/** Close every open row of a source that no longer reports (a retired
+ *  source). Dismissals are kept. A source that reports again reopens its rows. */
+export async function resolveSource(source: string, now = new Date().toISOString()): Promise<void> {
+  await ensureDb();
+  await rawDb().execute({
+    sql: "UPDATE findings SET resolved_at = ? WHERE source = ? AND resolved_at = ''",
+    args: [now, source],
+  });
+}
+
 /** Close one row by hand. A source that reports it again reopens it. */
 export const resolve = (id: number, now = new Date().toISOString()) => patch(id, { resolvedAt: now });
 

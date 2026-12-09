@@ -28,8 +28,7 @@ import { CHECKS } from "./registry";
 import { resolveChecks } from "./overrides";
 import { applyDismissals } from "./dismissals";
 import { getInstructionTexts } from "./instructions";
-import { DIGEST_CATEGORIES, DIGEST_GLOBAL } from "./settings";
-import { report } from "@/lib/findings";
+import { DIGEST_GLOBAL } from "./settings";
 import { refreshSunsetFindings } from "@/lib/sunsetFindings";
 import { readActiveDismissals, saveDigest } from "./store";
 import type { DigestCheck, DigestPayload, StoredCheckResult } from "./types";
@@ -211,21 +210,6 @@ export function fallbackSummary(results: StoredCheckResult[]): string {
 }
 
 /**
- * The digest no longer copies anything into the findings inbox (owner,
- * 2026-12-09, docs/plans/NOTICES_SIMPLIFY.md): to-dos live only in Home's to-do
- * list, and the email items were dropped. This closes the copies earlier runs
- * left open, one scope per To-Do / Follow-ups check; a dismissal on a row is
- * kept. Delete it once Admin → Activity shows no open "digest" rows. Never
- * throws: the digest is already saved.
- */
-async function closeInboxCopies(): Promise<void> {
-  const dismissible = new Set(DIGEST_CATEGORIES.filter((c) => c.dismissible).map((c) => c.id));
-  await Promise.allSettled(
-    CHECKS.filter((c) => dismissible.has(c.category)).map((c) => report("digest", [], c.id)),
-  );
-}
-
-/**
  * Run every enabled check and store the result as today's digest.
  *
  * The one real caller: reads live settings (defaults + any /admin overrides)
@@ -243,7 +227,6 @@ export async function runDigest(now: Date = new Date()): Promise<DigestPayload> 
   ]);
   const payload = await computeDigest(now, checks, instructions, dismissed);
   await saveDigest(payload);
-  await closeInboxCopies();
   payload.log.push(`[${new Date().toISOString()}] ${await sunset}`);
   return payload;
 }

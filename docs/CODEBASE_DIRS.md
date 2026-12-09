@@ -183,6 +183,11 @@ passes its rulings).
 means "nothing is wrong" and resolves every row. `key` must be stable between
 runs: use the record's id, never its title.
 
+**Retired sources** (`RETIRED` in `src/lib/findingSources.ts`, 2026-12-09):
+`needs-project`, `uncaptured` (one Needs attention count now), `pre-send` (the
+monthly review owns those rows), `digest` (to-dos stay in the to-do list). Their
+leftover rows are closed on each refresh. Do not report into them again.
+
 **To wire a source.** A source with no job of its own is one entry in `PULL`
 (`src/lib/findingSources.ts`); `refreshSources` runs each at most once a minute,
 6 s limit each, and a throw reports nothing. A source that already runs as a job

@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getPaveConfig, hasGrant } from "@/lib/config";
-import { report } from "@/lib/findings";
 import { parseYm } from "@/lib/invoiceReview/evidence";
-import { inboxRow } from "@/lib/invoiceReview/inbox";
 import { preSendCheck } from "@/lib/invoiceReview/preSend";
 
 /**
@@ -41,23 +39,6 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await preSendCheck(getPaveConfig(), jobId, parsed.year, parsed.month);
-    // Into the findings inbox, one scope per job and month. Every run of this
-    // route re-checks the job (the Jobs Hub board runs it on each month load),
-    // so a row clears here when its condition clears. What a failed read could
-    // not see is left as it was (`unread`); a failed job read keeps every row.
-    // The link opens the job and month on the hub, which re-runs this check.
-    await report(
-      "pre-send",
-      result.findings.map((f) => ({
-        ...inboxRow(f, result.ym, true),
-        dismissed: f.suppressedBy
-          ? { by: f.suppressedBy.by, reason: f.suppressedBy.reason, at: f.suppressedBy.at }
-          : undefined, // an inbox dismissal of a pre-send row stands
-      })),
-      `${result.ym}:${jobId}`,
-      undefined,
-      result.unread,
-    ).catch(() => {});
     return NextResponse.json(result);
   } catch (e) {
     return NextResponse.json(

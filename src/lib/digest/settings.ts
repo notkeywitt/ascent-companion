@@ -348,8 +348,10 @@ export const DIGEST_SETTINGS = {
     },
   } satisfies DigestCheckSettings<CrewActivityConfig>,
 
+  // Off (owner, 2026-12-09, docs/plans/NOTICES_SIMPLIFY.md): the same time
+  // problems are the "Time sync" warnings on Needs attention.
   "time-not-in-jobtread": {
-    enabled: true,
+    enabled: false,
     config: {
       windowDays: 7,
       toleranceMinutes: 2,
@@ -382,10 +384,10 @@ export const DIGEST_SETTINGS = {
     },
   } satisfies DigestCheckSettings<UncapturedBillsConfig>,
 
-  // The automatic invoice review's result, 1st to the 15th. ON: it is the
-  // only place the nightly review shows up without opening its page.
+  // The automatic invoice review's result, 1st to the 15th. Off (owner,
+  // 2026-12-09): the review's findings are already warnings on Needs attention.
   "invoice-review-window": {
-    enabled: true,
+    enabled: false,
     config: {
       maxItems: 15,
       includeWarnings: false,

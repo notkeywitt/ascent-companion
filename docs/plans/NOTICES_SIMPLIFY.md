@@ -1,6 +1,6 @@
 # Plan — simplify warnings, reminders and to-dos
 
-Status: in progress — 2026-12-09 (agreed; step 1 built)
+Status: in progress — 2026-12-09 (agreed; steps 1–2 built)
 
 The owner's complaint: Needs attention, Before you send and the to-dos all
 overwhelm, are hard to understand and fix, and overlap. The LSWDD pay pop-up is
@@ -134,10 +134,13 @@ Unchanged: announcements, toasts, the admin new-version banner.
    it once no "digest" rows stay open) and `email-signals` / `email-followups`
    are off in `src/lib/digest/settings.ts`. Digest reminders still show in the
    digest section until step 6 gives them a home.
-2. Stop the double counts: pre-send and invoice-review share one identity;
-   `needs-project` / `uncaptured` / `stuck-vendors` / the Stuck queue roll into
-   one row; drop the digest's `time-not-in-jobtread` and
-   `invoice-review-window` from the sheet.
+2. **Done 2026-12-09.** Bills with no job and bills that never pushed are one
+   Needs attention count, "Bills that can't reach JobTread" (the `stuck` row in
+   `homeAttention.ts`), not one warning per bill; Before you send no longer
+   writes warnings (the monthly review owns them); the digest's
+   `time-not-in-jobtread` and `invoice-review-window` checks are off. Retired
+   sources' old rows close on refresh (`RETIRED` in `findingSources.ts`).
+   Missing vendors and the billing month are still shown twice; step 4 fixes them.
 3. Rebuild Needs attention as the count-per-kind list (one loader feeding
    `TodayQueue`, the Home sheet, the Office card and the Bills hub). Item detail
    on the target pages.

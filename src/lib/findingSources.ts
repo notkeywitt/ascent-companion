@@ -17,7 +17,7 @@ import { billingMonthStale, companyDateParts, COMPANY_TZ } from "@/lib/billing";
 import { readBillingMonth } from "@/lib/billingMonth";
 import { monthLabel } from "@/lib/billingMonths";
 import { DIGEST_GLOBAL } from "@/lib/digest/settings";
-import { report, type FindingInput } from "@/lib/findings";
+import { report, resolveSource, type FindingInput } from "@/lib/findings";
 import { recentMonthlyCheckRuns } from "@/lib/invoiceReview/investigations";
 import { reviewWindow } from "@/lib/invoiceReview/schedule";
 import { DEFAULT_SETTINGS as REVIEW_SETTINGS } from "@/lib/invoiceReview/settings";
@@ -49,41 +49,6 @@ const PULL: PullSource[] = [
         subject: v.vendor,
         title: `${v.vendor}: ${v.count} bill${v.count === 1 ? "" : "s"} cannot reach JobTread${v.reason ? ` — ${v.reason}` : ""}`,
         link: "/email?section=stuck",
-      }));
-    },
-  },
-  {
-    // Bills held for a job decision: no job picked, so not in JobTread yet.
-    source: "needs-project",
-    load: async () => {
-      const r = await callAppsScriptOrThrow<{ items?: { expId: string; vendor?: string; amount?: number }[] }>(
-        { action: "listNeedsProject" },
-        { timeoutMs: TIMEOUT_MS },
-      );
-      return (r.items ?? []).map((b) => ({
-        key: b.expId,
-        kind: "needs-project",
-        subject: b.vendor || "Unknown vendor",
-        title: `${b.vendor || "Unknown vendor"} ${money(b.amount ?? 0)}: no job picked, so it is not in JobTread`,
-        link: "/needs-project",
-      }));
-    },
-  },
-  {
-    // Ingested bills that never reached JobTread: no job doc, not dismissed.
-    source: "uncaptured",
-    load: async () => {
-      const r = await callAppsScriptOrThrow<{
-        items?: { expId: string; vendor?: string; amount?: number; billingMonth?: number | null; billingYear?: number | null }[];
-      }>({ action: "listUncaptured" }, { timeoutMs: TIMEOUT_MS });
-      return (r.items ?? []).map((b) => ({
-        key: b.expId,
-        kind: "uncaptured",
-        subject: b.vendor || "Unknown vendor",
-        title: `${b.vendor || "Unknown vendor"} ${money(b.amount ?? 0)}${
-          b.billingMonth && b.billingYear ? ` (${b.billingMonth}/${b.billingYear})` : ""
-        }: ingested, never reached JobTread`,
-        link: "/needs-project",
       }));
     },
   },
@@ -146,6 +111,18 @@ const PULL: PullSource[] = [
   },
 ];
 
+/**
+ * Sources that stopped reporting (owner, 2026-12-09, docs/plans/NOTICES_SIMPLIFY.md),
+ * so nothing is counted twice. Their leftover open rows are closed here.
+ *   • needs-project, uncaptured — one count on Needs attention now, "Bills that
+ *     can't reach JobTread" (homeAttention.ts), not one warning per bill.
+ *   • pre-send — Before you send stays on the job's page; the monthly invoice
+ *     review owns the warnings for the same checks.
+ *   • digest — to-dos live in Home's to-do list; the email items were dropped.
+ * Delete this list once Admin → Activity shows no open rows for them.
+ */
+const RETIRED = ["needs-project", "uncaptured", "pre-send", "digest"];
+
 let lastRefresh = 0;
 
 /**
@@ -157,15 +134,16 @@ let lastRefresh = 0;
 export async function refreshSources(): Promise<void> {
   if (Date.now() - lastRefresh < MIN_GAP_MS) return;
   lastRefresh = Date.now();
-  await Promise.allSettled(
-    PULL.map(async (s) => {
+  await Promise.allSettled([
+    ...RETIRED.map((source) => resolveSource(source)),
+    ...PULL.map(async (s) => {
       const items = await Promise.race([
         s.load(),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS)),
       ]);
       await report(s.source, items);
     }),
-  );
+  ]);
 }
 
 export interface MacCheckStatus {
