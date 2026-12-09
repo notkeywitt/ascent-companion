@@ -1,5 +1,11 @@
 [
  {
+  "sha": "dfde61d1",
+  "date": "2026-12-09T03:18:21Z",
+  "title": "needs attention stops counting the same problem twice",
+  "plain": "Needs attention now counts each stuck bill and each invoice problem once, and stuck bills show as one line instead of one warning per bill."
+ },
+ {
   "sha": "57ca2faa",
   "date": "2026-12-09T03:12:07Z",
   "title": "to-dos and email leave the warnings list",
