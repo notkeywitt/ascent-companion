@@ -73,6 +73,23 @@ export const scanText = (pages: string[]) =>
 
 export const driveUrl = (id: string) => `https://drive.google.com/open?id=${encodeURIComponent(id)}`;
 
+/**
+ * A file's PDF bytes, only from inside the job folders tree (JOB_FOLDERS_DRIVE_ID).
+ * An Apps Script deploy that does not check rootId sends no `inTree`, so it fails closed.
+ */
+export const jobFoldersRoot = () => process.env.JOB_FOLDERS_DRIVE_ID?.trim() ?? "";
+
+export async function getJobFilePdf(id: string): Promise<{ name: string; data: string }> {
+  const rootId = jobFoldersRoot();
+  if (!rootId) throw new Error("Drive reading is not set up (JOB_FOLDERS_DRIVE_ID is empty).");
+  const pdf = await callAppsScriptOrThrow<{ name: string; data: string; inTree?: boolean }>(
+    { action: "getDriveFilePdf", id, rootId },
+    { timeoutMs: 120_000 },
+  );
+  if (pdf.inTree !== true) throw new Error("That file is not in the job folders, or the Apps Script side is not deployed yet.");
+  return pdf;
+}
+
 const list = (id: string) =>
   callAppsScriptOrThrow<{ item: DriveItem; children?: DriveItem[]; truncated?: boolean }>(
     { action: "listDriveFolder", id },
@@ -166,10 +183,7 @@ export async function readDriveFile(jobId: string, f: DriveFile, importedBy: str
     note = "Not read: only PDFs and Google Docs, Sheets and Slides are read. AscentBot sees its name and link.";
   } else {
     try {
-      const pdf = await callAppsScriptOrThrow<{ data: string }>(
-        { action: "getDriveFilePdf", id: f.id },
-        { timeoutMs: 120_000 },
-      );
+      const pdf = await getJobFilePdf(f.id);
       const bytes = new Uint8Array(Buffer.from(pdf.data, "base64"));
       const read = await extractPdfText(bytes);
       const links = await extractPdfLinks(bytes);

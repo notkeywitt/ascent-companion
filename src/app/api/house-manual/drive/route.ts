@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { callAppsScriptOrThrow } from "@/lib/appsScript";
 import { driveIdFromLink, specSections, type DriveItem } from "@/lib/houseManual";
-import { addJobSource, listJobSources, removeJobSource } from "@/lib/specDocs";
+import { addJobSource, getJobFilePdf, listJobSources, removeJobSource } from "@/lib/specDocs";
 import { importSpecPdf } from "@/lib/specImport";
 
 /**
@@ -59,10 +59,7 @@ export async function POST(req: NextRequest) {
   const fileId = driveIdFromLink(String(body.fileId ?? ""));
   if (!JOB_ID.test(jobId) || !fileId) return NextResponse.json({ error: "Send jobId and fileId." }, { status: 400 });
   try {
-    const file = await callAppsScriptOrThrow<{ name: string; data: string }>(
-      { action: "getDriveFilePdf", id: fileId },
-      { timeoutMs: 120_000 },
-    );
+    const file = await getJobFilePdf(fileId);
     const session = await auth();
     const { id, list } = await importSpecPdf({
       jobId,
