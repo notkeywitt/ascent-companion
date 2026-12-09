@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  amazonOrderError,
   amazonReportUrl,
   orderExtraLines,
   parseAmazonCsv,
@@ -154,5 +155,46 @@ describe("amazonReportUrl", () => {
     expect(amazonReportUrl("2026-09")).toContain("toDate.day=30&toDate.month=8&");
     expect(amazonReportUrl("2028-02")).toContain("toDate.day=29&toDate.month=1&");
     expect(amazonReportUrl("2027-01")).toContain("fromDate.month=0&fromDate.year=2027");
+  });
+});
+
+describe("amazonOrderError (security audit 24)", () => {
+  const ok = {
+    orderId: "111-1",
+    jobId: "J1",
+    billingMonth: 11,
+    billingYear: 2026,
+    tax: 1.5,
+    amount: 20,
+    lines: [
+      { name: "Screws", unitCost: 10, quantity: 2 },
+      { name: "Promotion applied", unitCost: -1.5, quantity: 1 },
+    ],
+  };
+  const bad = (patch: Record<string, unknown>) => amazonOrderError({ ...ok, ...patch });
+
+  it("passes a well-formed order, a promotion line and a NaN-turned-null tax", () => {
+    expect(amazonOrderError(ok)).toBeNull();
+    expect(bad({ tax: null, amount: null })).toBeNull();
+  });
+
+  it("refuses a bad job id, month or year", () => {
+    expect(bad({ jobId: 5 })).toContain("job id");
+    expect(bad({ billingMonth: 13 })).toContain("month");
+    expect(bad({ billingMonth: 0 })).toContain("month");
+    expect(bad({ billingMonth: 1.5 })).toContain("month");
+    expect(bad({ billingYear: 1999 })).toContain("year");
+    expect(bad({ billingYear: "2026" })).toContain("year");
+  });
+
+  it("refuses unbounded or non-numeric lines, and too many lines", () => {
+    expect(bad({ lines: [{ unitCost: 1e9, quantity: 1 }] })).toContain("unit cost");
+    expect(bad({ lines: [{ unitCost: "5", quantity: 1 }] })).toContain("unit cost");
+    expect(bad({ lines: [{ unitCost: 5, quantity: -1 }] })).toContain("quantity");
+    expect(bad({ lines: [{ unitCost: 5, quantity: 1e6 }] })).toContain("quantity");
+    expect(bad({ lines: "x" })).toContain("list");
+    expect(bad({ lines: Array.from({ length: 201 }, () => ({ unitCost: 1, quantity: 1 })) })).toContain("200");
+    expect(bad({ tax: -1 })).toContain("tax");
+    expect(amazonOrderError(null)).toContain("not an order");
   });
 });

@@ -39,7 +39,7 @@ export async function GET() {
 // POST /api/uncaptured
 //   { expId, lines?, jobId?, dateReceived? } → pushUncaptured    → { ok, docId, amount }
 //   { expId, dismiss: true }                 → dismissUncaptured → { ok, expId }
-//   { expId, delete: true }                  → forgetStuckBill   → { ok, expId, trashed, untagged }
+//   { expId, delete: true, confirm: true }   → forgetStuckBill   → { ok, expId, trashed, untagged }
 //   { expId, linkAccountId }                 → linkVendor        → { ok, vendorId, vendor, moved }
 export async function POST(req: NextRequest) {
   // Money-moving: office or admin by ROLE, not a per-user view grant (src/lib/officeOnly.ts).
@@ -69,12 +69,16 @@ export async function POST(req: NextRequest) {
     return res;
   }
 
-  // Destructive: the Apps Script handler refuses without confirm:true. We send it
-  // explicitly rather than defaulting it on, so an accidental POST can't delete.
+  // Destructive: the Apps Script handler refuses without confirm:true, and so
+  // does this route. The browser sends confirm only after the person confirms,
+  // so an accidental POST can't delete.
   // forgetStuckBill, not deleteUncaptured: it takes the "_JT Invoice" tag off the
   // email first. A bare delete left the tag on, and the next 15-minute scan
   // imported the bill again (Lopez Septic invoice 516, 2026-10-15).
   if (body.delete === true) {
+    if (body.confirm !== true) {
+      return NextResponse.json({ error: "Deleting needs confirm: true." }, { status: 400 });
+    }
     const res = await callAppsScriptResponse({ action: "forgetStuckBill", expId, confirm: true });
     revalidateTag("stuck-vendors");
     return res;

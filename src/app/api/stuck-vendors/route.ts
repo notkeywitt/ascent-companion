@@ -70,20 +70,21 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/stuck-vendors { expId }
+// POST /api/stuck-vendors { expId, confirm: true }
 //   → forgetStuckBill → { ok, expId, trashed, untagged }
 //
 // "Forget all about this one": takes the "_JT Invoice" tag off the source email,
 // deletes the Expenditure + lineItem rows and bins the PDF. Re-tagging the email
-// later captures it fresh. Destructive, so confirm:true is sent here explicitly —
-// the Apps Script handler refuses without it, and refuses a bill already in JobTread.
+// later captures it fresh. Destructive, so the browser must send confirm:true
+// and this route refuses without it. The Apps Script handler also refuses
+// without it, and refuses a bill already in JobTread.
 //
 // POST /api/stuck-vendors { expId, linkAccountId }
 //   → linkVendor → { ok, vendorId, vendor, moved }
 // The vendor is in JobTread under another name (components/LinkVendor.tsx).
 // Sheet only: learns the alias and moves the vendor's unpushed bills onto it.
 export async function POST(req: NextRequest) {
-  let body: { expId?: unknown; linkAccountId?: unknown } = {};
+  let body: { expId?: unknown; linkAccountId?: unknown; confirm?: unknown } = {};
   try {
     body = await req.json();
   } catch {
@@ -92,6 +93,10 @@ export async function POST(req: NextRequest) {
   const expId = String(body.expId ?? "").trim();
   if (!expId) return NextResponse.json({ error: "expId is required." }, { status: 400 });
   const linkAccountId = String(body.linkAccountId ?? "").trim();
+  // Forget is destructive: only on the browser's own confirm, never the server's.
+  if (!linkAccountId && body.confirm !== true) {
+    return NextResponse.json({ error: "Forgetting a bill needs confirm: true." }, { status: 400 });
+  }
   try {
     const res = linkAccountId
       ? await callAppsScriptOrThrow({ action: "linkVendor", expId, accountId: linkAccountId }, { timeoutMs: 50_000 })

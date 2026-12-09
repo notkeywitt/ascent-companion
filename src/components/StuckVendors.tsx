@@ -197,7 +197,7 @@ function ForgetVendorButton({ v, onDone }: { v: StuckVendor; onDone: () => void 
         const res = await fetch("/api/stuck-vendors", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ expId: b.expId }),
+          body: JSON.stringify({ expId: b.expId, confirm: true }),
         });
         const json = await res.json();
         if (!res.ok || json?.ok === false || json?.error) throw new Error(`${b.expId}: ${json?.error || "not forgotten"}`);
