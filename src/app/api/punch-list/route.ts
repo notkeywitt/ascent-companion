@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db, ensureDb } from "@/db";
 import { punchLists } from "@/db/schema";
@@ -50,11 +50,23 @@ export async function POST(req: NextRequest) {
   const by = session?.user?.email ?? "";
   const at = new Date().toISOString();
   await ensureDb();
-  const before = await read(jobId);
-  const state = applyPunchOp(before, op, by, at);
-  if (op.op === "sign" && state === before)
-    return NextResponse.json({ error: "Tick every item before signing off." }, { status: 409 });
-  const row = { jobId, value: JSON.stringify(state), updatedAt: at, updatedBy: by };
-  await db.insert(punchLists).values(row).onConflictDoUpdate({ target: punchLists.jobId, set: row });
-  return NextResponse.json({ state });
+  // Read, apply the one op, write guarded on `updated_at` (as /api/notes does). A write
+  // that lost a race to another phone re-reads and re-applies, so no tick is lost.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [cur] = await db.select().from(punchLists).where(eq(punchLists.jobId, jobId)).limit(1);
+    const before = cur ? asPunchState(JSON.parse(cur.value)) : emptyPunchState();
+    const state = applyPunchOp(before, op, by, at);
+    if (op.op === "sign" && state === before)
+      return NextResponse.json({ error: "Tick every item before signing off." }, { status: 409 });
+    const row = { jobId, value: JSON.stringify(state), updatedAt: at, updatedBy: by };
+    const saved = cur
+      ? await db
+          .update(punchLists)
+          .set(row)
+          .where(and(eq(punchLists.jobId, jobId), eq(punchLists.updatedAt, cur.updatedAt)))
+          .returning()
+      : await db.insert(punchLists).values(row).onConflictDoNothing().returning();
+    if (saved.length) return NextResponse.json({ state });
+  }
+  return NextResponse.json({ error: "Someone else is saving this punch list. Try again." }, { status: 409 });
 }

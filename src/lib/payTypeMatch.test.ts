@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultCostCode, defaultPayType, itemName, matchPayType } from "./payTypeMatch";
+import { clockPayType, defaultCostCode, defaultPayType, itemName, matchPayType } from "./payTypeMatch";
 
 const rules = [
   { jtUserId: "ty", jobId: "bunk", costCode: "", payType: "Berger Bunkhouse - Regular Pay" },
@@ -46,5 +46,19 @@ describe("defaultPayType", () => {
   it("takes a group's Regular Pay, else the person's first pay type", () => {
     expect(defaultPayType(["PM", "Berger Bunkhouse - Regular Pay"])).toBe("Berger Bunkhouse - Regular Pay");
     expect(defaultPayType(["Tile", "PM"])).toBe("Tile");
+  });
+});
+
+describe("clockPayType", () => {
+  const pick = { jtUserId: "ty", jobId: "bunk", costCode: "01 31 10" };
+  it("files the office's rule when the person holds that type", () => {
+    expect(clockPayType(rules, pick, ["Regular Pay", "Project Management"])).toBe("Project Management");
+  });
+  it("keeps a rule when the person's set is unread", () => {
+    expect(clockPayType(rules, pick, undefined)).toBe("Project Management");
+  });
+  it("falls back to Regular Pay for a stale rule or no rule", () => {
+    expect(clockPayType(rules, pick, ["Regular Pay"])).toBe("Regular Pay");
+    expect(clockPayType(rules, { ...pick, jobId: "other" }, ["Regular Pay", "Project Management"])).toBe("Regular Pay");
   });
 });

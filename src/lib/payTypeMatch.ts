@@ -68,6 +68,21 @@ export function defaultPayType(types: string[]): string {
 }
 
 /**
+ * The pay type the time clock files for this person, job and cost code: the
+ * office's rule when the person holds that type, else their Regular Pay.
+ * `types` undefined means their set could not be read, so a rule stands.
+ */
+export function clockPayType(
+  rules: Pick<PayTypeRule, "jtUserId" | "jobId" | "costCode" | "payType">[],
+  pick: { jtUserId: string; jobId: string; costCode: string },
+  types: string[] | undefined,
+): string {
+  const ruled = matchPayType(rules, pick);
+  if (ruled && (!types || types.includes(ruled))) return ruled;
+  return defaultPayType(types ?? []);
+}
+
+/**
  * An item's display name for the pickers: the line's own name, else the code's
  * name, with the cost code number removed when the name repeats it
  * ("01 31 20 - General Labor" → "General Labor").

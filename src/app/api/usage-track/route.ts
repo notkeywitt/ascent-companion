@@ -30,6 +30,10 @@ export async function POST(req: NextRequest) {
   const path = cleanPath((body as { path?: unknown }).path);
   if (!path) return new NextResponse(null, { status: 204 });
 
-  await recordView(email, path, viewIdForPath(path) ?? "");
+  // Record only real pages: a path that maps to a view, or Home. Anything else is junk from a caller.
+  const viewId = viewIdForPath(path);
+  if (!viewId && path !== "/") return new NextResponse(null, { status: 204 });
+
+  await recordView(email, path, viewId ?? "");
   return new NextResponse(null, { status: 204 });
 }

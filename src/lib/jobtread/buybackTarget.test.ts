@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pickBuybackTarget } from "./billIngestion";
+import { buybackUnitCost } from "./sunsetStatements";
 
 const EXT = "724560-BB";
 
@@ -42,5 +43,22 @@ describe("pickBuybackTarget", () => {
       expect(r.refuse).toContain("the line was not moved");
       expect(r.refuse).toContain(EXT);
     }
+  });
+});
+
+describe("buybackUnitCost (security audit 14)", () => {
+  it("moves the line's JobTread cost when the screen agrees", () => {
+    expect(buybackUnitCost({ lineCost: 123.456, legacyTax: 0 }, 123.46)).toEqual({ unitCost: 123.46 });
+  });
+
+  it("refuses a browser figure that differs from JobTread", () => {
+    const r = buybackUnitCost({ lineCost: 100, legacyTax: 0 }, 1000);
+    expect("refuse" in r && r.refuse).toContain("$100.00");
+    expect("refuse" in buybackUnitCost({ lineCost: 100, legacyTax: 0 }, Number.NaN)).toBe(true);
+  });
+
+  it("refuses a line it could not read, and a bill on the old tax field", () => {
+    expect("refuse" in buybackUnitCost({ lineCost: null, legacyTax: 0 }, 5)).toBe(true);
+    expect("refuse" in buybackUnitCost({ lineCost: 5, legacyTax: 1 }, 5)).toBe(true);
   });
 });

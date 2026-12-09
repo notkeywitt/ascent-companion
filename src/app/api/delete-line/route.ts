@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   const cfg = getPaveConfig();
   // The line must sit on docId, and docId is frozen once it is in QuickBooks —
   // see src/lib/qboLock.ts.
-  const locked = await qboLock(cfg, { docId, costItemIds: [costItemId] });
+  const locked = await qboLock(cfg, { docId, costItemIds: [costItemId], billOnly: true });
   if (locked) return locked;
   const j = await openJournal("/api/delete-line");
   const prior = await getLineJournalSnapshot(cfg, costItemId);

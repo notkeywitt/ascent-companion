@@ -510,6 +510,10 @@ function documentLineItems(
  * The caller journals the before-image: it already holds the lines this
  * removes, which is the snapshot CLAUDE.md requires of any path that deletes
  * one.
+ *
+ * A failure part-way does NOT throw. It stops, and the answer's `step` and
+ * `error` say how far it got (`replaceStoppedMessage`). No retry, no undo, no
+ * void: the office cleans up by hand (security audit #12).
  */
 export async function replaceBillLines(
   cfg: PaveConfig,
@@ -520,7 +524,7 @@ export async function replaceBillLines(
     taxAmount: number;
     salesTaxJobCostItemId?: string;
   },
-): Promise<{ created: number; deleted: number; tax: number }> {
+): Promise<ReplaceProgress & { tax: number; taxAmount: number }> {
   // Sales tax has exactly one home on a bill: the 88 80 00 line `setBillTax`
   // owns. An extracted line coded there would be created AND then rewritten by
   // that call, so fold any such line into the tax figure instead of creating it.
@@ -535,27 +539,92 @@ export async function replaceBillLines(
     newLines.push(l);
   }
 
-  let created = 0;
-  for (const l of newLines) {
-    await createLine(cfg, args.docId, {
-      name: l.name,
-      description: l.description ?? "",
-      unitCost: l.unitCost,
-      quantity: l.quantity,
-      jobCostItemId: l.jobCostItemId,
-      costCode: l.costCode,
-    });
-    created++;
+  const p = await runReplaceSteps(
+    newLines.map((l) => () =>
+      createLine(cfg, args.docId, {
+        name: l.name,
+        description: l.description ?? "",
+        unitCost: l.unitCost,
+        quantity: l.quantity,
+        jobCostItemId: l.jobCostItemId,
+        costCode: l.costCode,
+      }),
+    ),
+    args.deleteIds.map((id) => () => deleteLine(cfg, id)),
+  );
+  if (p.error) return { ...p, tax: 0, taxAmount };
+  try {
+    return { ...p, tax: await setBillTax(cfg, args.docId, taxAmount, args.salesTaxJobCostItemId), taxAmount };
+  } catch (e) {
+    return { ...p, step: "tax", error: e instanceof Error ? e.message : String(e), tax: 0, taxAmount };
   }
+}
 
-  let deleted = 0;
-  for (const id of args.deleteIds) {
-    await deleteLine(cfg, id);
-    deleted++;
+/** How far a line replace got. `error` is "" when every step took. */
+export interface ReplaceProgress {
+  created: number;
+  deleted: number;
+  toCreate: number;
+  toDelete: number;
+  /** The step that failed: "create", "delete" or "tax"; "" when none did. */
+  step: "" | "create" | "delete" | "tax";
+  error: string;
+}
+
+/** Run every create, then every delete, in order. Stops at the first failure
+ *  and counts what took. Pure apart from the steps it is given. */
+export async function runReplaceSteps(
+  creates: (() => Promise<unknown>)[],
+  deletes: (() => Promise<unknown>)[],
+): Promise<ReplaceProgress> {
+  const p: ReplaceProgress = {
+    created: 0,
+    deleted: 0,
+    toCreate: creates.length,
+    toDelete: deletes.length,
+    step: "create",
+    error: "",
+  };
+  try {
+    for (const c of creates) {
+      await c();
+      p.created++;
+    }
+    p.step = "delete";
+    for (const d of deletes) {
+      await d();
+      p.deleted++;
+    }
+    p.step = "";
+  } catch (e) {
+    p.error = e instanceof Error ? e.message : String(e);
   }
+  return p;
+}
 
-  const tax = await setBillTax(cfg, args.docId, taxAmount, args.salesTaxJobCostItemId);
-  return { created, deleted, tax };
+/** What the office reads when a replace stopped part-way: what the bill holds
+ *  now and what to fix by hand in JobTread. Pure. */
+export function replaceStoppedMessage(p: ReplaceProgress, taxAmount: number): string {
+  const why = ` (${p.error})`;
+  if (p.step === "tax") {
+    return (
+      `The lines were replaced (${p.deleted} old removed, ${p.created} new added), but the sales tax line was ` +
+      `not set${why}. Set the bill's sales tax to $${taxAmount.toFixed(2)} in JobTread.`
+    );
+  }
+  if (p.step === "create") {
+    if (p.created === 0) return `The replace failed before any line changed${why}. The bill is as it was.`;
+    return (
+      `The replace stopped part-way${why}: ${p.created} of ${p.toCreate} new line(s) were added and none of the ` +
+      `${p.toDelete} old line(s) were removed, so the bill counts both. In JobTread, delete the ${p.created} ` +
+      `new line(s), then upload the revised invoice again.`
+    );
+  }
+  return (
+    `The replace stopped part-way${why}: all ${p.toCreate} new line(s) were added, but only ${p.deleted} of the ` +
+    `${p.toDelete} old line(s) were removed. In JobTread, delete the ${p.toDelete - p.deleted} old line(s) still ` +
+    `on the bill, then set its sales tax to $${taxAmount.toFixed(2)}.`
+  );
 }
 
 /**

@@ -12,7 +12,7 @@ import {
 } from "@/lib/jobtread";
 import { salesTaxAmount } from "@/lib/billing";
 import { SALES_TAX_CSI } from "@/lib/salesTax";
-import { orderExternalId } from "@/lib/amazonImport";
+import { amazonOrderError, orderExternalId } from "@/lib/amazonImport";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { openJournal, type JournalEventInput } from "@/lib/financialJournal";
 import { kickJtSync } from "@/lib/appsScript";
@@ -113,6 +113,11 @@ export async function POST(req: NextRequest) {
   if (orders.length === 0) return NextResponse.json({ error: "No orders to create." }, { status: 400 });
   if (orders.length > MAX_ORDERS) {
     return NextResponse.json({ error: `Too many orders (max ${MAX_ORDERS}).` }, { status: 400 });
+  }
+  // Refuse the whole batch before any write when one order is malformed.
+  for (const [i, o] of orders.entries()) {
+    const bad = amazonOrderError(o);
+    if (bad) return NextResponse.json({ error: `Order ${i + 1} ${bad} Nothing was created.` }, { status: 400 });
   }
 
   const cfg = getPaveConfig();

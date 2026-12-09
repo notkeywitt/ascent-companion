@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { callAppsScript, callAppsScriptOrThrow } from "@/lib/appsScript";
 import { dbToolsBootstrap, mirrorToolWrite, toolsDbReads } from "@/lib/sheetTables";
 import { moveLoadWith } from "@/lib/toolTrailers";
+import { mayRenameTool, pickToolFields } from "@/lib/toolsApiRules";
 
 // Stay just under this route's maxDuration (60s) so a stall returns a readable
 // 504 rather than an opaque platform timeout.
@@ -94,14 +95,22 @@ export async function PATCH(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Body must be JSON." }, { status: 400 });
   }
-  const result = await callAppsScript({ ...body, action: "updateTool" }, TIMEOUT);
+  // Forward only the keys the Tools page sends. A new id (re-keying the tool) is office + admin.
+  const session = await auth();
+  const newToolId = String(body.newToolId ?? "").trim();
+  if (newToolId && !mayRenameTool(session?.user?.role)) {
+    return NextResponse.json({ error: "Only office or admin can change a tool's ID." }, { status: 403 });
+  }
+  const fields = pickToolFields(body.fields);
+  const result = await callAppsScript(
+    { action: "updateTool", toolId: body.toolId, fields, ...(newToolId ? { newToolId } : {}) },
+    TIMEOUT,
+  );
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
   revalidateTag(TOOLS_TAG); // the edit must show on the next bootstrap, not after the TTL
   await mirrorToolWrite(result.data, String(body.toolId ?? "").trim()); // Stage 7 copy; off by default
   // A trailer whose Location changed takes its load with it (lib/toolTrailers.ts).
-  const fields = (body.fields ?? {}) as Record<string, unknown>;
-  if (typeof fields.location === "string" && fields.location) {
-    const session = await auth();
+  if (fields.location) {
     const toolId = String(body.toolId ?? "");
     const projectId = fields.location;
     after(() => moveLoadWith(toolId, projectId, session?.user?.email ?? "").then(() => undefined));
@@ -116,7 +125,10 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Body must be JSON." }, { status: 400 });
   }
-  const result = await callAppsScript({ ...body, action: "updateToolPhoto" }, TIMEOUT);
+  const result = await callAppsScript(
+    { action: "updateToolPhoto", toolId: body.toolId, imageBase64: body.imageBase64, mimeType: body.mimeType },
+    TIMEOUT,
+  );
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
   revalidateTag(TOOLS_TAG);
   await mirrorToolWrite(result.data);
@@ -135,7 +147,10 @@ export async function PUT(req: NextRequest) {
   const session = await auth();
   const lastScanEmail = session?.user?.email ?? "";
 
-  const result = await callAppsScript({ ...body, action: "createTool", lastScanEmail }, TIMEOUT);
+  const result = await callAppsScript(
+    { action: "createTool", toolId: body.toolId, fields: pickToolFields(body.fields), lastScanEmail },
+    TIMEOUT,
+  );
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
   revalidateTag(TOOLS_TAG);
   await mirrorToolWrite(result.data);

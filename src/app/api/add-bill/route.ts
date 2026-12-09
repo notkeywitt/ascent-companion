@@ -22,6 +22,7 @@ import {
   sunsetDocName,
   getVendors,
   replaceBillLines,
+  replaceStoppedMessage,
   type BillType,
   type NewBillLine,
   type VendorRef,
@@ -96,6 +97,9 @@ import { setVendorBillType } from "@/lib/clientDirectory";
 export const maxDuration = 300;
 
 const MAX_BYTES = 15 * 1024 * 1024;
+/** The Drive invoicing tree's root: appscript `CONFIG.DRIVE.TIERED_ROOT_ID`.
+ *  A `folderLink` must sit under it. */
+const INVOICING_ROOT_ID = "1n-xPF7oqh6Gm7ya2jH_zpE0iGSta6oam";
 /**
  * What the extractor can actually read: a PDF, or one of Claude's vision image
  * types. HEIC/HEIF are deliberately NOT here — Claude vision does not accept
@@ -305,7 +309,23 @@ export async function POST(req: NextRequest) {
         item: DriveItem;
         children?: DriveItem[];
         truncated?: boolean;
-      }>({ action: "listDriveFolder", id: folderId }, { timeoutMs: 60_000 });
+        inTree?: boolean;
+      }>({ action: "listDriveFolder", id: folderId, rootId: INVOICING_ROOT_ID }, { timeoutMs: 60_000 });
+      // Only a folder inside the invoicing tree is read (security audit #17).
+      // Apps Script answers `inTree` once its listDriveFolder checks rootId.
+      // ponytail: refuses only an explicit `false` — the deployed Apps Script
+      // does not check rootId yet, and refusing `undefined` would stop every
+      // folder bill. Tighten to `!== true` once that Apps Script change deploys.
+      if (listing.inTree === false) {
+        return NextResponse.json(
+          {
+            error:
+              "That folder is not inside the invoicing folder in Drive, or the Apps Script side cannot " +
+              "check yet. Nothing was created.",
+          },
+          { status: 400 },
+        );
+      }
       if (!listing.item?.isFolder) {
         return NextResponse.json(
           { error: "That link is a file, not a folder. Paste the folder's link." },
@@ -976,6 +996,41 @@ export async function POST(req: NextRequest) {
         taxAmount,
         salesTaxJobCostItemId: billArgs.salesTaxJobCostItemId,
       });
+      // Stopped part-way: the row above says what was planned; this one says
+      // what happened. No retry, no undo — the office fixes it by hand.
+      if (rep.error) {
+        const message = replaceStoppedMessage(rep, rep.taxAmount);
+        await j.record([
+          {
+            action: "bill.lines.replace",
+            entity: "bill",
+            entityId: existing,
+            docId: existing,
+            jobId,
+            outcome: "error",
+            error: rep.error,
+            meta: {
+              source: "add-bill-replace",
+              step: rep.step,
+              created: rep.created,
+              toCreate: rep.toCreate,
+              deleted: rep.deleted,
+              toDelete: rep.toDelete,
+            },
+          },
+        ]);
+        return NextResponse.json(
+          {
+            error: message,
+            docId: existing,
+            created: rep.created,
+            deleted: rep.deleted,
+            toCreate: rep.toCreate,
+            toDelete: rep.toDelete,
+          },
+          { status: 502 },
+        );
+      }
 
       // The revised invoice REPLACES the scan on file, it does not join it. Two
       // PDFs on one bill misfile both: the mirror treats the FIRST pdf as the

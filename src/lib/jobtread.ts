@@ -176,6 +176,7 @@ export {
   isExpenseDoc,
   createVendorBill,
   replaceBillLines,
+  replaceStoppedMessage,
   createVendorEstimate,
   findNewJobBillByExternalId,
   getLastAmazonBillMonth,

@@ -16,7 +16,7 @@ export function FeatureRequestForm({
   onDone: () => void;
   className?: string;
 }) {
-  const [form, setForm] = useState({ title: "", detail: "", requester: "" });
+  const [form, setForm] = useState({ title: "", detail: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -32,7 +32,7 @@ export function FeatureRequestForm({
         body: JSON.stringify(form),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setForm({ title: "", detail: "", requester: "" });
+      setForm({ title: "", detail: "" });
       onDone();
     } catch {
       setError("The request did not save. Try again.");
@@ -55,12 +55,6 @@ export function FeatureRequestForm({
         onChange={(e) => setForm({ ...form, detail: e.target.value })}
         placeholder="Any details — where it goes, how it should work…"
         rows={3}
-        className={inputCls}
-      />
-      <input
-        value={form.requester}
-        onChange={(e) => setForm({ ...form, requester: e.target.value })}
-        placeholder="Your name"
         className={inputCls}
       />
       {error && <p className="text-[12px] text-danger">{error}</p>}

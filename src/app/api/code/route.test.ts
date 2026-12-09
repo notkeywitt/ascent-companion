@@ -5,6 +5,7 @@ const updateLine = vi.fn();
 const record = vi.fn();
 const linesOffDocument = vi.fn();
 const qboLock = vi.fn();
+const leavesOffJob = vi.fn();
 
 vi.mock("@/auth", () => ({ auth: async () => ({ user: { email: "a@b.c", role: "office" } }) }));
 vi.mock("@/lib/jobtread", () => ({ updateLine: (...a: unknown[]) => updateLine(...a), clearJobCostCaches: () => {} }));
@@ -14,6 +15,7 @@ vi.mock("@/lib/financialJournal", () => ({ openJournal: async () => ({ record })
 vi.mock("@/lib/qboLock", () => ({
   linesOffDocument: (...a: unknown[]) => linesOffDocument(...a),
   qboLock: (...a: unknown[]) => qboLock(...a),
+  leavesOffJob: (...a: unknown[]) => leavesOffJob(...a),
 }));
 vi.mock("@/db", () => ({ ensureDb: async () => {}, db: { insert: () => { throw new Error("no db"); } } }));
 vi.mock("@/db/schema", () => ({ savedBills: {} }));
@@ -28,6 +30,7 @@ beforeEach(() => {
   updateLine.mockResolvedValue(undefined);
   linesOffDocument.mockResolvedValue([]);
   qboLock.mockResolvedValue(null);
+  leavesOffJob.mockResolvedValue([]);
 });
 
 describe("/api/code", () => {
@@ -66,5 +69,22 @@ describe("/api/code", () => {
       ],
     });
     expect(record.mock.calls.map((c) => c[0][0].before)).toEqual(["A", "C"]);
+  });
+
+  it("refuses changes that are not a list with a 400, not a crash", async () => {
+    expect((await post({ docId: "d1", changes: { costItemId: "c1" } })).status).toBe(400);
+    expect((await post({ docId: "d1", changes: "x" })).status).toBe(400);
+    expect(updateLine).not.toHaveBeenCalled();
+  });
+
+  it("refuses a cost code from another job, and fails closed when it can't tell", async () => {
+    leavesOffJob.mockResolvedValue(["j9"]);
+    const r = await post({ docId: "d1", changes: [{ costItemId: "c1", jobCostItemId: "j9" }] });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toContain("j9");
+    expect(leavesOffJob).toHaveBeenCalledWith({}, { docId: "d1" }, ["j9"]);
+    leavesOffJob.mockResolvedValue(null);
+    expect((await post({ docId: "d1", changes: [{ costItemId: "c1", jobCostItemId: "j1" }] })).status).toBe(502);
+    expect(updateLine).not.toHaveBeenCalled();
   });
 });
