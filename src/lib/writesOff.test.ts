@@ -18,6 +18,8 @@ const ROUTES = [
   "historical-cost",
   "actions",
   "jt-sync",
+  // Phase 1 audit finding 4: the one route 2.11 missed.
+  "jobs-hub/scan-bills",
 ];
 
 const src = (r: string) => readFileSync(join(__dirname, "..", "app", "api", r, "route.ts"), "utf8");
