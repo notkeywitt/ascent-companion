@@ -1,6 +1,6 @@
 # Plan — simplify warnings, reminders and to-dos
 
-Status: **proposed, waiting on the owner** (2026-12-09). Nothing built yet.
+Status: draft — 2026-12-09 (waiting on the owner; nothing built yet)
 
 The owner's complaint: Needs attention, Before you send and the to-dos all
 overwhelm, are hard to understand and fix, and overlap. The LSWDD pay pop-up is
