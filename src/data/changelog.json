@@ -1,5 +1,17 @@
 [
  {
+  "sha": "3a9e5f5c",
+  "date": "2026-12-08T23:10:00-05:00",
+  "title": "timesheets add button and insert break",
+  "plain": "The Timesheets tab has an Add timesheet button, and Edit time can insert a break, splitting one entry into two around it."
+ },
+ {
+  "sha": "249843d0",
+  "date": "2026-12-08T23:09:28-05:00",
+  "title": "labor page close a pay period",
+  "plain": "The Labor page has a Close period button for a half month: it approves every entry in the period, drafts the time entries email with the CSV in Gmail, and lists each closed period with who closed it and a link to the draft."
+ },
+ {
   "sha": "548e3c3a",
   "date": "2026-12-08T23:01:58-05:00",
   "title": "approve all includes labor, live reviewed check, bill arrows",
