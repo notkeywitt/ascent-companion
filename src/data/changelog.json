@@ -1,5 +1,11 @@
 [
  {
+  "sha": "57ca2faa",
+  "date": "2026-12-09T03:12:07Z",
+  "title": "to-dos and email leave the warnings list",
+  "plain": "To-dos no longer show up as warnings under Needs attention, and the email follow-up items are gone."
+ },
+ {
   "sha": "9a5150d7",
   "date": "2026-12-09T02:56:49Z",
   "title": "plan to simplify warnings, reminders and to-dos",
