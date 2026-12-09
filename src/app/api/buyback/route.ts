@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
   const cfg = getPaveConfig();
   // The SOURCE bill is the one being changed (a line comes off it), so the
   // line must sit on it, and it must not be in QuickBooks — src/lib/qboLock.ts.
-  const locked = await qboLock(cfg, { docId: sourceDocId, costItemIds: [costItemId] });
+  const locked = await qboLock(cfg, { docId: sourceDocId, costItemIds: [costItemId], billOnly: true });
   if (locked) return locked;
   // Journalled (QBO_MONEY_AUDIT 2.9): which line moved, to which Shop bill.
   const journal = await openJournal("/api/buyback");

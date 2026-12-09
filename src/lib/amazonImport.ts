@@ -303,6 +303,49 @@ export function amazonReportUrl(ym: string): string {
   return `https://www.amazon.com/b2b/aba/reports?${q}`;
 }
 
+/** Most lines one order may send to /api/amazon-import. */
+export const MAX_ORDER_LINES = 200;
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * Why one order posted to /api/amazon-import is malformed, or null when it is
+ * well formed. Pure. A unit cost may be negative: a promotion is a negative
+ * line by design (orderExtraLines). Tax and amount may be null: the browser
+ * sends NaN as null, and the route already treats a missing one as zero.
+ */
+export function amazonOrderError(o: unknown): string | null {
+  if (!o || typeof o !== "object") return "is not an order.";
+  const r = o as Record<string, unknown>;
+  if (typeof r.orderId !== "string" || typeof r.jobId !== "string") return "needs a text order id and job id.";
+  if (r.costCode != null && typeof r.costCode !== "string") return "has a cost code that is not text.";
+  const month = r.billingMonth;
+  if (!Number.isInteger(month) || (month as number) < 1 || (month as number) > 12) {
+    return "needs a billing month from 1 to 12.";
+  }
+  const year = r.billingYear;
+  if (!Number.isInteger(year) || (year as number) < 2020 || (year as number) > 2100) {
+    return "needs a billing year from 2020 to 2100.";
+  }
+  if (r.tax != null && (!isNum(r.tax) || r.tax < 0)) return "has a tax that is not a number of zero or more.";
+  if (r.amount != null && !isNum(r.amount)) return "has an amount that is not a number.";
+  if (r.lines == null) return null;
+  if (!Array.isArray(r.lines)) return "has lines that are not a list.";
+  if (r.lines.length > MAX_ORDER_LINES) return `has more than ${MAX_ORDER_LINES} lines.`;
+  for (const [i, l] of r.lines.entries()) {
+    if (!l || typeof l !== "object") return `line ${i + 1} is malformed.`;
+    const line = l as Record<string, unknown>;
+    if (line.name != null && typeof line.name !== "string") return `line ${i + 1} has a name that is not text.`;
+    if (!isNum(line.quantity) || line.quantity < 0 || line.quantity > 10_000) {
+      return `line ${i + 1} needs a quantity from 0 to 10,000.`;
+    }
+    if (!isNum(line.unitCost) || Math.abs(line.unitCost) > 1_000_000) {
+      return `line ${i + 1} needs a unit cost within $1,000,000.`;
+    }
+  }
+  return null;
+}
+
 /**
  * Best-effort job guess from the PO Number the office typed at checkout, e.g.
  * "Berger - Bunkhouse". The part before the dash must appear in a job's

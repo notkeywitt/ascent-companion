@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { attachFileToDocument } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
+import { requireLiveBill } from "@/lib/qboLock";
 
 /**
  * Attach one invoice PDF to an Amazon bill just created by the batch importer.
@@ -42,11 +43,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "File is larger than 15 MB." }, { status: 400 });
   }
 
+  // Only onto a live vendor bill: not a client invoice, not a voided bill.
+  const cfg = getPaveConfig();
+  const refused = await requireLiveBill(cfg, { docId });
+  if (refused) return refused;
+
   const bytes = Buffer.from(await file.arrayBuffer());
   const name = file.name && file.name.toLowerCase().endsWith(".pdf") ? file.name : `${docId}.pdf`;
 
   try {
-    const { id } = await attachFileToDocument(getPaveConfig(), docId, bytes, "application/pdf", name);
+    const { id } = await attachFileToDocument(cfg, docId, bytes, "application/pdf", name);
     return NextResponse.json({ ok: true, fileId: id });
   } catch (e) {
     return NextResponse.json(

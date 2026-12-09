@@ -244,7 +244,7 @@ export function UncapturedBills({ jobId }: { jobId?: string } = {}) {
       )
     )
       return;
-    post(it.expId, { delete: true }, "Delete failed");
+    post(it.expId, { delete: true, confirm: true }, "Delete failed");
   }
 
   // ── First load. Stay silent — this queue only shows itself when there's

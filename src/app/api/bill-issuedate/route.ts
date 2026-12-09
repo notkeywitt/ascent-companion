@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   }
   const cfg = getPaveConfig();
   // Frozen once it is in QuickBooks — see src/lib/qboLock.ts.
-  const locked = await qboLock(cfg, { docId });
+  const locked = await qboLock(cfg, { docId, billOnly: true });
   if (locked) return locked;
   try {
     // The issue date IS the billing period in JobTread, so this is one of the
