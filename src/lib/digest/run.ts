@@ -29,6 +29,7 @@ import { resolveChecks } from "./overrides";
 import { applyDismissals } from "./dismissals";
 import { getInstructionTexts } from "./instructions";
 import { DIGEST_GLOBAL } from "./settings";
+import { report } from "@/lib/findings";
 import { refreshSunsetFindings } from "@/lib/sunsetFindings";
 import { readActiveDismissals, saveDigest } from "./store";
 import type { DigestCheck, DigestPayload, StoredCheckResult } from "./types";
@@ -210,6 +211,31 @@ export function fallbackSummary(results: StoredCheckResult[]): string {
 }
 
 /**
+ * Draft bills past the cutoff into the findings store (source "draft-bills"),
+ * where Needs attention counts them (owner, 2026-12-09). A check that errored
+ * reports nothing, so its rows stay; a check that is off reports none. Never
+ * throws: the digest is already saved.
+ */
+async function reportDraftBills(payload: DigestPayload): Promise<void> {
+  const r = payload.results.find((x) => x.id === "draft-bills-past-cutoff");
+  if (r?.status === "error") return;
+  await report(
+    "draft-bills",
+    (r?.items ?? []).map((item) => {
+      const docId = (item.key ?? "").replace(/^bill:/, "");
+      return {
+        key: item.key ?? item.title,
+        kind: "draft-past-cutoff",
+        title: item.title,
+        link: docId ? `/bill/${docId}` : (item.sourceLink ?? ""),
+      };
+    }),
+    "",
+    payload.generatedAt,
+  ).catch(() => {});
+}
+
+/**
  * Run every enabled check and store the result as today's digest.
  *
  * The one real caller: reads live settings (defaults + any /admin overrides)
@@ -227,6 +253,7 @@ export async function runDigest(now: Date = new Date()): Promise<DigestPayload> 
   ]);
   const payload = await computeDigest(now, checks, instructions, dismissed);
   await saveDigest(payload);
+  await reportDraftBills(payload);
   payload.log.push(`[${new Date().toISOString()}] ${await sunset}`);
   return payload;
 }

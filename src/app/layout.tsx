@@ -10,7 +10,7 @@ import { FlockSaver } from "@/components/FlockSaver";
 import { CopyProvider } from "@/components/CopyProvider";
 import { CopyInPlace } from "@/components/CopyInPlace";
 import { StuckVendorPopup, StuckVendorsProvider } from "@/components/StuckVendors";
-import { LswddPayReminder } from "@/components/LswddPayReminder";
+import { RemindersPopup } from "@/components/Reminders";
 import { BillMoveProvider } from "@/components/BillMove";
 import { NoticeCenter } from "@/components/Notices";
 import { NewVersionNotice } from "@/components/NewVersionNotice";
@@ -250,8 +250,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <TabBar />
               </Suspense>
               <StuckVendorPopup />
-              {/* "Pay LSWDD by <day>" — see LswddPayReminder. */}
-              {session?.user && <LswddPayReminder />}
+              {/* Reminders with a date ("Pay LSWDD by Monday") pop up on their due date. */}
+              {session?.user && <RemindersPopup />}
               </div>
               {/* The floating time clock — desktop only, while you are on the
                   clock. Outside #app-shell. */}

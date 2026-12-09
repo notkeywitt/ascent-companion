@@ -570,7 +570,7 @@ export const VIEWS: ViewDef[] = [
   { id: "notices", label: "Notices", group: "Office", paths: ["/api/admin/notices"] },
   // The one inbox for every warning (OVERHAUL_PLAN Phase 5, 2026-11-13).
   // /api/findings also snoozes and dismisses, so it rides the same gate.
-  { id: "attention", label: "Needs Attention", group: "Office", paths: ["/api/findings"] },
+  { id: "attention", label: "Needs Attention", group: "Office", paths: ["/attention", "/api/findings"] },
   // System
   // Bulk-writes a real JobTread draft bill — admin only, not office (unlike
   // every other Financials view). The API prefix is listed alongside so a
@@ -606,7 +606,7 @@ export const VIEWS: ViewDef[] = [
   // calls it has no session at all, so it is PUBLIC in middleware and does its
   // own authentication (a cron bearer secret, or an admin session). See that
   // route. So "Refresh now" stays ADMIN-ONLY even though the card is shared —
-  // the card hides that button for everyone else (see DigestFindings.tsx).
+  // the card hides that button for everyone else (see CreateTodo.tsx).
   // /api/todos rides the same gate: it reads and CREATES JobTread to-dos for
   // the card, so it must not be reachable by a role the card is hidden from.
   { id: "digest", label: "To Dos", group: "System", paths: ["/api/digest", "/api/todos"] },
@@ -911,6 +911,7 @@ export function isPublicPath(pathname: string): boolean {
  */
 export const SIGNED_IN_API: { path: string; why: string }[] = [
   { path: "/api/attention", why: "Today's counts; gates each queue by its own view" },
+  { path: "/api/reminders", why: "Home's reminder card and pop-up; gates each reminder by its own view" },
   { path: "/api/notices", why: "every role's notices" },
   { path: "/api/notices/dismiss", why: "a reader dismisses their own notice" },
   { path: "/api/version", why: "the new-version notice; build id only" },

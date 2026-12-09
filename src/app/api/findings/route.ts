@@ -1,25 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { eq } from "drizzle-orm";
-
 import { auth } from "@/auth";
-import { db } from "@/db";
-import { digestTodos } from "@/db/schema";
-import { todoIdFromKey } from "@/lib/digest/dismissals";
+import { canSeeKind } from "@/lib/attentionKinds";
 import { dismiss, get, isHidden, list, restore, snooze } from "@/lib/findings";
-import { macCheckStatus, refreshSources } from "@/lib/findingSources";
+import { refreshSources } from "@/lib/findingSources";
+import { nextCompanyMidnight } from "@/lib/reminders";
+import { resolveAllowedViews } from "@/lib/views";
 import { readDispositions } from "@/lib/invoiceReview/dispositions";
 import { liftRuling, recordRuling } from "@/lib/invoiceReview/rulings";
 import type { FindingDisposition, FindingKind } from "@/lib/invoiceReview/types";
 
 /**
- * The inbox behind /attention. Gated by the `attention` view (lib/views.ts).
+ * The warnings behind /attention. Gated by the `attention` view (lib/views.ts),
+ * and each kind by its own view (lib/attentionKinds): office sees the kinds
+ * whose pages it can open, admin sees every kind.
  *
- * GET  → { rows, macCheck }. Every open finding the reader may see, each with
- *        `hidden` (snoozed or dismissed) and, for invoice review, the Mac
- *        check's `verdict`. Pull sources are refreshed first.
+ * GET  → { rows }. Every open finding the reader may see, each with `hidden`
+ *        (snoozed by this reader, or dismissed) and, for invoice review, the
+ *        Mac check's `verdict`. Pull sources are refreshed first.
  * POST { id, action: "snooze" | "dismiss" | "restore" } → { ok }.
- *        Writes the companion database only. Never JobTread.
+ *        snooze = Later: hidden from this reader only, until the next company
+ *        midnight, on every device. dismiss = "Not a problem": hidden from
+ *        everyone. Writes the companion database only. Never JobTread.
  *
  * An invoice review finding keeps its dismissal in `invoice_review_rulings`,
  * so the review page and its accuracy figures agree with the inbox: dismiss
@@ -28,13 +30,21 @@ import type { FindingDisposition, FindingKind } from "@/lib/invoiceReview/types"
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-const SNOOZE_MS = 24 * 60 * 60 * 1000;
-const DISMISS_REASON = "Dismissed in Needs attention";
+const DISMISS_REASON = "Marked not a problem in Needs attention";
+
+/** The reader's email and which kinds they may see. */
+async function reader() {
+  const user = (await auth())?.user;
+  const email = (user?.email ?? "").toLowerCase();
+  const views = user ? resolveAllowedViews(user.role, user.viewsAllow, user.viewsDeny, user.roleBase) : new Set<string>();
+  const admin = user?.role === "admin";
+  return { email, sees: (source: string) => canSeeKind(source, (v) => views.has(v), admin) };
+}
 
 export async function GET() {
-  const email = ((await auth())?.user?.email ?? "").toLowerCase();
+  const { email, sees } = await reader();
   await refreshSources();
-  const rows = await list({ reader: email, hidden: true });
+  const rows = (await list({ reader: email, hidden: true })).filter((r) => sees(r.source));
 
   // The Mac check's verdicts join on (month, key): scope + key here.
   const months = [...new Set(rows.filter((r) => r.source === "invoice-review").map((r) => r.scope))];
@@ -48,24 +58,23 @@ export async function GET() {
       hidden: isHidden(r),
       verdict: r.source === "invoice-review" ? (verdicts.get(r.scope)?.get(r.key) ?? null) : null,
     })),
-    macCheck: await macCheckStatus(),
   });
 }
 
 export async function POST(req: NextRequest) {
-  const email = ((await auth())?.user?.email ?? "").toLowerCase();
+  const { email, sees } = await reader();
   if (!email) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
   const row = await get(Number(body.id));
-  // A per-user row belongs to its reader alone.
-  if (!row || (row.scope.includes("@") && row.scope !== email)) {
+  // A per-user row belongs to its reader alone; a kind the reader may not see is not theirs to change.
+  if (!row || (row.scope.includes("@") && row.scope !== email) || !sees(row.source)) {
     return NextResponse.json({ error: "No such finding" }, { status: 404 });
   }
   const review = row.source === "invoice-review";
 
   if (body.action === "snooze") {
-    await snooze(row.id, new Date(Date.now() + SNOOZE_MS).toISOString());
+    await snooze(row.id, nextCompanyMidnight(), email);
   } else if (body.action === "dismiss") {
     if (review) {
       await recordRuling({
@@ -78,13 +87,6 @@ export async function POST(req: NextRequest) {
       });
     }
     await dismiss(row.id, email, DISMISS_REASON);
-    // The office's own reminder lives only in digest_todos: dismissing it
-    // there means done, the same as the digest's Dismiss button.
-    const todoId = row.source === "digest" ? todoIdFromKey(row.key) : null;
-    if (todoId !== null) {
-      const now = new Date().toISOString();
-      await db.update(digestTodos).set({ status: "done", completedAt: now, updatedAt: now }).where(eq(digestTodos.id, todoId));
-    }
   } else if (body.action === "restore") {
     // Lifts a ruling on this one finding. A wider ruling (a whole job or
     // customer) is lifted on the review page; the next run dismisses again.

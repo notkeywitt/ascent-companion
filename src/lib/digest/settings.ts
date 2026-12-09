@@ -348,7 +348,7 @@ export const DIGEST_SETTINGS = {
     },
   } satisfies DigestCheckSettings<CrewActivityConfig>,
 
-  // Off (owner, 2026-12-09, docs/plans/NOTICES_SIMPLIFY.md): the same time
+  // Off (owner, 2026-12-09, the findings section of docs/CODEBASE_DIRS.md): the same time
   // problems are the "Time sync" warnings on Needs attention.
   "time-not-in-jobtread": {
     enabled: false,
@@ -459,7 +459,7 @@ export const DIGEST_SETTINGS = {
     },
   } satisfies DigestCheckSettings<JobTreadScheduleConfig>,
 
-  // Both email checks dropped (owner, 2026-12-09, docs/plans/NOTICES_SIMPLIFY.md).
+  // Both email checks dropped (owner, 2026-12-09, the findings section of docs/CODEBASE_DIRS.md).
   "email-signals": {
     enabled: false,
     config: {

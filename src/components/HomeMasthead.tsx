@@ -50,8 +50,7 @@ export interface MastheadMonth {
   override: string;
 }
 
-/** `notices`: Home's banners, drawn compact in the band between the date and the
- *  billing month (owner, 2026-11-02). `month`: the server's read, which saves
+/** `month`: the server's read, which saves
  *  the fetch; without it (the /widget page) the masthead reads it itself.
  *  `backdrop`: drawn behind the whole line — the office Home's year ribbon
  *  (owner, 2026-11-15). It fills the band and takes no taps.
@@ -59,7 +58,6 @@ export interface MastheadMonth {
  *  2026-11-15). `pinned`: the band stays under the app header from `pad` up,
  *  so the Jobs page keeps the picked job's name in view. */
 export function HomeMasthead({
-  notices,
   month,
   backdrop,
   title,
@@ -67,7 +65,6 @@ export function HomeMasthead({
   pinned = false,
   slim = false,
 }: {
-  notices?: React.ReactNode;
   month?: MastheadMonth;
   backdrop?: React.ReactNode;
   title?: React.ReactNode;
@@ -204,11 +201,6 @@ export function HomeMasthead({
           </p>
         )}
       </div>
-
-      {notices && (
-        // Empty when every banner is quiet: each one renders nothing then.
-        <div className="relative order-3 flex min-w-0 flex-1 flex-col items-center gap-1.5 self-center empty:hidden">{notices}</div>
-      )}
 
       {shows && (
         <div className="relative order-2 shrink-0">

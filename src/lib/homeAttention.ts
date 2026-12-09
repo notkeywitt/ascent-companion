@@ -1,29 +1,31 @@
 import { auth } from "@/auth";
-import { db, ensureDb } from "@/db";
-import { featureRequests } from "@/db/schema";
 import { callAppsScript } from "@/lib/appsScript";
-import { getPaveConfig, hasGrant } from "@/lib/config";
 import { countOpenMarks } from "@/lib/billDeletions";
+import { canSeeKind, kindHref, kindLabel, WARNING_KINDS } from "@/lib/attentionKinds";
 import { list as listFindings } from "@/lib/findings";
 import { refreshSources } from "@/lib/findingSources";
-import { monthLabel } from "@/lib/billingMonths";
-import { previousMonth } from "@/lib/homeFacts";
-import { getLastAmazonBillMonth } from "@/lib/jobtread";
 import { listRequests } from "@/lib/leaveService";
 import { resolveAllowedViews } from "@/lib/views";
 
 /**
- * NEEDS ATTENTION — every queue waiting on the reader, counted on the server in
- * one request (/api/attention). Home's count and TodayQueue both read it.
+ * NEEDS ATTENTION — one row per kind of work waiting on the reader, each with
+ * its count, counted on the server in one request (/api/attention). Home's
+ * count, its sheet, the Office dashboard's card, the Bills hub and the lead /
+ * field "Needs you" all read it (owner, 2026-12-09).
  *
- * Warnings live in the findings inbox (src/lib/findings.ts). The rows left here
- * are work queues. Whether they move too is open with the owner. If they do, swap
- * `loadAttention` and keep the row shape; nothing else reads the queues.
+ * Two kinds of row, one list, sorted money first (`order`):
+ *   • work queues — `SOURCES` below, each counted from its own list;
+ *   • warnings — the findings store (lib/findings), one row per source with
+ *     its count. The plain names, gates and links are `WARNING_KINDS`
+ *     (lib/attentionKinds). The items themselves are on the page a row opens.
  *
- * Each source is gated by the view whose page its row opens, checked here
- * because no middleware sits between this function and the reads. A source
- * that fails or runs past TIMEOUT_MS is left out: no row is the honest answer
- * to "could not check".
+ * Reminders with a date (pay LSWDD, imports, the billing month, send day,
+ * missing vendors) are not here: they are the reminder card (lib/reminders).
+ *
+ * Each row is gated by the view whose page it opens, checked here because no
+ * middleware sits between this function and the reads. A source that fails or
+ * runs past TIMEOUT_MS is left out: no row is the honest answer to "could not
+ * check".
  */
 
 export interface AttentionRow {
@@ -35,6 +37,8 @@ export interface AttentionRow {
   /** Requisitions only: the open ReqIDs, so the browser can count the ones
    *  this device has not seen (lib/requisitionsSeen keeps that per device). */
   ids?: string[];
+  /** A warnings row, not a work queue: its items carry Later and ✕. */
+  warning?: boolean;
 }
 
 const TIMEOUT_MS = 8_000;
@@ -44,6 +48,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 type Source = {
   key: string;
   view: string;
+  /** Sort position, shared with WARNING_KINDS: money first. */
+  order: number;
   /** Office and admin only: a count of everyone's items is office work. */
   officeOnly?: boolean;
   /** Admin only: work only an admin can do. */
@@ -55,25 +61,13 @@ type Source = {
 
 const SOURCES: Source[] = [
   {
-    // The findings inbox (lib/findings). When every queue below reports into
-    // the store, this row is the whole list: delete the others.
-    key: "findings",
-    view: "attention",
-    label: "Warnings",
-    href: "/office",
-    load: async (email) => {
-      await refreshSources();
-      const n = (await listFindings({ reader: email })).length;
-      return { count: n, detail: `${plural(n, "open warning")}` };
-    },
-  },
-  {
     // Every ingested bill that is not in JobTread, counted once: the ones held
     // for a job decision (often a Sunset "Sold-To" with more than one job) and
     // the ones that never pushed. Both lists are on Inbox → Stuck. They used to
     // be a "Stuck" row plus one warning per bill (owner, 2026-12-09).
     key: "stuck",
     view: "needs-project",
+    order: 20,
     label: "Bills that can't reach JobTread",
     href: "/email?section=stuck",
     load: async () => {
@@ -92,6 +86,7 @@ const SOURCES: Source[] = [
   {
     key: "to-log",
     view: "email",
+    order: 30,
     officeOnly: true,
     label: "Invoices to log",
     href: "/email",
@@ -105,6 +100,7 @@ const SOURCES: Source[] = [
   {
     key: "time-off",
     view: "time-off-admin",
+    order: 70,
     label: "Time off to approve",
     href: "/payroll?section=timeoff",
     load: async () => {
@@ -115,6 +111,7 @@ const SOURCES: Source[] = [
   {
     key: "requisitions",
     view: "requisitions",
+    order: 80,
     officeOnly: true,
     label: "Requisitions",
     href: "/requisitions?status=Requested",
@@ -131,42 +128,11 @@ const SOURCES: Source[] = [
     },
   },
   {
-    // Month-end imports nothing else announces (were the masthead reminders).
-    key: "amazon",
-    view: "amazon-import",
-    label: "Amazon import",
-    href: "/amazon-import",
-    load: async () => {
-      const prev = previousMonth();
-      const last = hasGrant() ? await getLastAmazonBillMonth(getPaveConfig()) : prev;
-      return last < prev ? { count: 1, detail: `Import Amazon for ${monthLabel(prev)}` } : { count: 0, detail: "" };
-    },
-  },
-  {
-    key: "lswdd",
-    view: "lswdd",
-    label: "LSWDD import",
-    href: "/lswdd",
-    // Dealt with = pushed to JobTread or dismissed; read by charge date, so
-    // September's statement (arriving in October) counts as September.
-    load: async () => {
-      const prev = previousMonth();
-      const r = await callAppsScript<{ statements?: { lines?: { chargeDate?: string; status?: string }[] }[]; error?: string }>(
-        { action: "lswddList", includePushed: true },
-      );
-      if (r.error || r.data?.error) throw new Error(r.error || r.data?.error);
-      let last = "";
-      for (const st of r.data?.statements ?? [])
-        for (const l of st.lines ?? [])
-          if (l.status && l.status !== "Staged" && (l.chargeDate ?? "") > last) last = l.chargeDate ?? "";
-      return last.slice(0, 7) < prev ? { count: 1, detail: `Import LSWDD for ${monthLabel(prev)}` } : { count: 0, detail: "" };
-    },
-  },
-  {
     // Bills office and lead marked for deletion; only an admin deletes them
     // (owner, 2026-12-01).
     key: "bill-deletions",
     view: "bill-deletions",
+    order: 90,
     adminOnly: true,
     label: "Bills to delete",
     href: "/bill-deletions",
@@ -175,39 +141,57 @@ const SOURCES: Source[] = [
       return { count: n, detail: `${plural(n, "bill")} marked for deletion` };
     },
   },
-  {
-    key: "feedback",
-    view: "requests",
-    officeOnly: true,
-    label: "Feature Requests",
-    href: "/requests",
-    load: async () => {
-      await ensureDb();
-      const rows = await db.select({ status: featureRequests.status }).from(featureRequests);
-      const n = rows.filter((r) => r.status === "open").length;
-      return { count: n, detail: `${plural(n, "request")} open` };
-    },
-  },
 ];
 
 function withTimeout<T>(p: Promise<T>): Promise<T> {
   return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS))]);
 }
 
-/** The reader's queues with something in them, in SOURCES order. */
+/** One row per warnings source the reader may see, with its open count. */
+async function warningRows(email: string, can: (v: string) => boolean, admin: boolean): Promise<(AttentionRow & { order: number })[]> {
+  const anyKind = admin || Object.values(WARNING_KINDS).some((k) => can(k.view));
+  if (!anyKind) return [];
+  await refreshSources();
+  const by = new Map<string, { n: number; scopes: Set<string> }>();
+  for (const r of await listFindings({ reader: email })) {
+    if (!canSeeKind(r.source, can, admin)) continue;
+    const g = by.get(r.source) ?? { n: 0, scopes: new Set<string>() };
+    g.n += 1;
+    g.scopes.add(r.scope);
+    by.set(r.source, g);
+  }
+  return [...by].map(([source, g]) => {
+    const k = WARNING_KINDS[source];
+    return {
+      key: `w:${source}`,
+      label: kindLabel(source),
+      href: kindHref(source, [...g.scopes]),
+      count: g.n,
+      detail: k ? plural(g.n, k.noun[0], k.noun[1]) : plural(g.n, "warning"),
+      warning: true,
+      order: k?.order ?? 999,
+    };
+  });
+}
+
+/** The reader's waiting work, one row per kind, money first. */
 export async function loadAttention(): Promise<AttentionRow[]> {
   const user = (await auth())?.user;
   if (!user || user.revoked) return [];
   const views = resolveAllowedViews(user.role, user.viewsAllow, user.viewsDeny, user.roleBase);
-  const office = user.role === "admin" || user.role === "office";
-  const email = user.email ?? "";
-  const mine = SOURCES.filter(
-    (s) => views.has(s.view) && (!s.officeOnly || office) && (!s.adminOnly || user.role === "admin"),
-  );
-  const settled = await Promise.allSettled(mine.map((s) => withTimeout(s.load(email))));
-  return mine.flatMap((s, i) => {
+  const can = (v: string) => views.has(v);
+  const admin = user.role === "admin";
+  const office = admin || user.role === "office";
+  const email = (user.email ?? "").toLowerCase();
+  const mine = SOURCES.filter((s) => can(s.view) && (!s.officeOnly || office) && (!s.adminOnly || admin));
+  const [settled, warnings] = await Promise.all([
+    Promise.allSettled(mine.map((s) => withTimeout(s.load(email)))),
+    withTimeout(warningRows(email, can, admin)).catch(() => []),
+  ]);
+  const queues = mine.flatMap((s, i) => {
     const r = settled[i];
     if (r.status !== "fulfilled" || r.value.count <= 0) return [];
-    return [{ key: s.key, label: s.label, href: s.href, ...r.value }];
+    return [{ key: s.key, label: s.label, href: s.href, order: s.order, ...r.value }];
   });
+  return [...queues, ...warnings].sort((a, b) => a.order - b.order).map(({ order: _order, ...row }) => row);
 }

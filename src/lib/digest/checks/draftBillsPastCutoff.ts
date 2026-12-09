@@ -99,6 +99,7 @@ export const draftBillsPastCutoffCheck = defineCheck<DraftBillsPastCutoffConfig>
       total += amount;
       const label = `${MONTHS[m] ?? m} ${y}`;
       items.push({
+        key: `bill:${b.id}`,
         title: `${b.fromName || b.subject || b.name || "Untitled bill"} — ${money(amount)}`,
         detail:
           `Still a draft, but its billing month (${label}) closed on the ${cutoffDay}th of the following month. ` +

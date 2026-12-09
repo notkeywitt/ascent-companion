@@ -1,24 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useAccess } from "@/components/AccessProvider";
 import { fixTarget, type FixTarget } from "@/components/findingFix";
 import { toast } from "@/components/Toast";
 import { Banner, Button, Chip, EmptyState, Loading, MetaLine, Notice, SectionHeading, type BannerTone, type ChipTone } from "@/components/ui";
 import type { FindingRow } from "@/lib/findings";
-import type { MacCheckStatus } from "@/lib/findingSources";
+import { WARNING_KINDS } from "@/lib/attentionKinds";
 import { forgetFact } from "@/lib/homeFacts";
 import { lswddApprovalTarget } from "@/lib/lswddPay";
 import type { FindingDisposition } from "@/lib/invoiceReview/types";
 
 /**
- * THE INBOX — every open finding in the store (lib/findings), one `Notice`
- * each: what is wrong, a link to where the fix lives, Later (hide for a day)
- * and ✕ (dismiss). Reads and writes /api/findings.
+ * THE WARNINGS — every open finding the reader may see (lib/findings), one
+ * `Notice` each: what is wrong, Fix (the page where the fix lives), Later
+ * (hidden from you until tomorrow, on every device) and ✕ "Not a problem"
+ * (hidden from everyone). Reads and writes /api/findings.
  *
- * Two readers: the /attention page draws all of it, and the office Home's
- * "Needs attention" sheet draws the first `limit` rows with a link to the rest.
+ * Drawn by the /attention page, which a Needs attention row opens filtered to
+ * its kind (`source`). Needs attention itself shows counts, never these rows.
  *
  * Two kinds of row carry an inline fix (findingFix.ts): Approve bill and Mark
  * done. Each calls the write route its own page calls, behind that route's
@@ -28,7 +28,8 @@ import type { FindingDisposition } from "@/lib/invoiceReview/types";
 
 type Row = FindingRow & { hidden: boolean; verdict: FindingDisposition | null };
 
-/** A source's heading. A source with no entry shows its id. */
+/** A source's heading, for history too (Admin → Activity): the plain names of
+ *  lib/attentionKinds first, then the retired sources' old names. */
 export const SOURCE_LABEL: Record<string, string> = {
   "invoice-review": "Invoice review",
   "stuck-vendors": "Stuck vendors",
@@ -45,6 +46,8 @@ export const SOURCE_LABEL: Record<string, string> = {
   "lswdd-pay": "LSWDD payment",
   notices: "Notices",
   supplies: "Supplies running low",
+  reminders: "Reminders",
+  ...Object.fromEntries(Object.entries(WARNING_KINDS).map(([k, v]) => [k, v.label])),
 };
 
 const TONE: Record<string, BannerTone> = { error: "error", warning: "warning", info: "info" };
@@ -104,9 +107,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: 
 const dayTime = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export function FindingsInbox({ limit }: { limit?: number }) {
+export function FindingsInbox({ source: only }: { source?: string }) {
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [mac, setMac] = useState<MacCheckStatus | null>(null);
   const [error, setError] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [folded, setFolded] = useState<Set<string>>(new Set());
@@ -124,13 +126,12 @@ export function FindingsInbox({ limit }: { limit?: number }) {
       const r = await fetch("/api/findings", { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) throw new Error(j?.error ?? String(r.status));
-      setRows(j.rows ?? []);
-      setMac(j.macCheck ?? null);
+      setRows(((j.rows ?? []) as Row[]).filter((r) => !only || r.source === only));
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load");
     }
-  }, []);
+  }, [only]);
 
   useEffect(() => {
     load();
@@ -147,7 +148,7 @@ export function FindingsInbox({ limit }: { limit?: number }) {
       }).catch(() => null);
       if (!r?.ok) toast("Could not save", { tone: "error" });
       else if (action !== "restore")
-        toast(action === "snooze" ? "Hidden until tomorrow" : "Dismissed", {
+        toast(action === "snooze" ? "Hidden for you until tomorrow" : "Marked not a problem for everyone", {
           action: { label: "Undo", onClick: () => act(id, "restore") },
         });
       forgetFact("attention"); // Home's count re-reads.
@@ -178,26 +179,16 @@ export function FindingsInbox({ limit }: { limit?: number }) {
     }
   };
 
-  if (error) return <Banner tone="error">Needs attention did not load: {error}</Banner>;
+  if (error) return <Banner tone="error">The warnings did not load: {error}</Banner>;
   if (!rows) return <Loading />;
 
   const open = rows.filter((r) => !r.hidden && !fixed.has(r.id));
   const hidden = rows.filter((r) => r.hidden);
-  const shown = limit ? open.slice(0, limit) : open;
+  const shown = open;
   const sources = [...new Set(shown.map((r) => r.source))];
 
   return (
     <div className="space-y-5">
-      {mac?.late && (
-        <Notice
-          tone="warning"
-          title="The Mac check has not run today"
-          action={{ label: "Open the review", href: `/invoice-review?ym=${mac.ym}` }}
-        >
-          A run is due today. {mac.lastRunAt ? `It last finished ${dayTime(mac.lastRunAt)}.` : "It has not finished a run this month."}
-        </Notice>
-      )}
-
       {open.length === 0 && <EmptyState>Nothing needs attention.</EmptyState>}
 
       {sources.map((source) => {
@@ -213,11 +204,6 @@ export function FindingsInbox({ limit }: { limit?: number }) {
                   return n;
                 })
               }
-              trailing={
-                source === "invoice-review" && mac?.lastRunAt ? (
-                  <span className="text-[12px] text-neutral-500">Mac check ran {dayTime(mac.lastRunAt)}</span>
-                ) : undefined
-              }
             >
               {SOURCE_LABEL[source] ?? source} · {open.filter((r) => r.source === source).length}
             </SectionHeading>
@@ -232,6 +218,7 @@ export function FindingsInbox({ limit }: { limit?: number }) {
                   action={r.link ? { label: "Fix", href: r.link } : undefined}
                   onSnooze={() => act(r.id, "snooze")}
                   onDismiss={() => act(r.id, "dismiss")}
+                  dismissLabel="Not a problem (hides it for everyone)"
                 >
                   {r.title.includes("\n") && <p className="text-[13px]">{r.title.slice(r.title.indexOf("\n") + 1)}</p>}
                   <MetaLine items={[`Since ${day(r.firstSeenAt)}`, r.verdict && <Chip tone={VERDICT[r.verdict.verdict].tone}>{VERDICT[r.verdict.verdict].label}</Chip>]} />
@@ -249,13 +236,7 @@ export function FindingsInbox({ limit }: { limit?: number }) {
         );
       })}
 
-      {limit && open.length > shown.length && (
-        <Link href="/office" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2">
-          See all {open.length}
-        </Link>
-      )}
-
-      {!limit && hidden.length > 0 && (
+      {hidden.length > 0 && (
         <section className="space-y-2">
           <SectionHeading onToggle={() => setShowHidden((v) => !v)} open={showHidden}>
             Hidden · {hidden.length}
@@ -264,8 +245,8 @@ export function FindingsInbox({ limit }: { limit?: number }) {
             hidden.map((r) => (
               <Notice key={r.id} tone="neutral" title={r.title} action={{ label: "Restore", onClick: () => act(r.id, "restore") }}>
                 {r.dismissedBy
-                  ? `Dismissed by ${r.dismissedBy}${r.dismissReason ? `: ${r.dismissReason}` : ""}`
-                  : `Hidden until ${dayTime(r.snoozedUntil)}`}
+                  ? `Marked not a problem by ${r.dismissedBy}${r.dismissedAt ? ` on ${day(r.dismissedAt)}` : ""}`
+                  : `Hidden for you until ${dayTime(r.snoozedUntil)}`}
               </Notice>
             ))}
         </section>

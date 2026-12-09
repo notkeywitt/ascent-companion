@@ -1090,6 +1090,18 @@ export const findings = sqliteTable("findings", {
 
 export type FindingRow = typeof findings.$inferSelect;
 
+/** A reader's own Later on a finding (owner, 2026-12-09): hidden from that
+ *  reader only, on every device, until `until`. */
+export const findingSnoozes = sqliteTable(
+  "finding_snoozes",
+  {
+    findingId: integer("finding_id").notNull(),
+    email: text("email").notNull(),
+    until: text("until").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.findingId, t.email] })],
+);
+
 /**
  * MISTAKES THE REVIEW DIDN'T CATCH — the training set.
  *

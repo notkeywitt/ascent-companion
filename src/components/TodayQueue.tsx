@@ -1,23 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Chip, CountBadge, ListCard, ListRow, MetaLine, SectionHeading } from "@/components/ui";
 import { cached } from "@/lib/homeFacts";
 import type { AttentionRow } from "@/lib/homeAttention";
 import { countNewRequisitions } from "@/lib/requisitionsSeen";
 
 /**
- * TODAY — what needs this person, one row per queue, each with its count.
+ * NEEDS ATTENTION — what needs this person, one row per kind of work, each
+ * with its count, money first (lib/homeAttention). Every row opens the page
+ * where that work is done; the items are there, not here.
  *
  * THE SOURCE is `loadAttention` below: one request to /api/attention, which
- * counts every queue on the server and gates each by its own view
- * (lib/homeAttention). If the work queues move to the findings inbox, only
- * that function changes; the rows keep their shape. Cached per tab for a few minutes,
- * because Today is opened many times a day and some counts are slow.
+ * counts every queue and every kind of warning on the server and gates each by
+ * its own view. Cached per tab for a few minutes, because Home is opened many
+ * times a day and some counts are slow.
  *
- * Two readers: the lead and field Home draws `TodayQueue` (a "Needs you"
- * section), and the office Home's "Needs attention" button opens
- * `AttentionList` in a sheet.
+ * Readers: the lead and field Home (`TodayQueue`, "Needs you"), the office
+ * Home's "Needs attention" sheet, the Office dashboard's card and the Bills hub
+ * (`AttentionList`).
  */
 
 const MIN = 60_000;
@@ -46,6 +48,17 @@ export function useAttention(): { rows: AttentionRow[]; done: boolean } {
   return state;
 }
 
+/** The Office dashboard's card: the same list as Home, and every warning under it. */
+export function NeedsAttentionCard() {
+  const { rows, done } = useAttention();
+  return (
+    <>
+      <AttentionList rows={rows} done={done} />
+      <AllWarningsLink />
+    </>
+  );
+}
+
 export function TodayQueue() {
   const { rows, done } = useAttention();
   if (done && rows.length === 0) return null;
@@ -57,7 +70,16 @@ export function TodayQueue() {
   );
 }
 
-export function AttentionList({ rows, done }: { rows: AttentionRow[]; done: boolean }) {
+/** The warnings page, every kind at once — under the list for whoever may open it. */
+export function AllWarningsLink({ onPick }: { onPick?: () => void }) {
+  return (
+    <Link href="/attention" onClick={onPick} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2">
+      See every warning
+    </Link>
+  );
+}
+
+export function AttentionList({ rows, done, onPick }: { rows: AttentionRow[]; done: boolean; onPick?: () => void }) {
   if (rows.length === 0) return <MetaLine items={[done ? "Nothing waiting." : "Checking…"]} />;
   return (
     <ListCard>
@@ -68,6 +90,7 @@ export function AttentionList({ rows, done }: { rows: AttentionRow[]; done: bool
           <ListRow
             key={r.key}
             href={r.href}
+            onClick={onPick}
             label={r.label}
             desc={r.detail}
             badge={

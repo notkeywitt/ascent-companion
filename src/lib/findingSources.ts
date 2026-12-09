@@ -12,10 +12,7 @@
  * stay as they were. An empty array means "nothing is wrong" and resolves them.
  */
 import { ensureDb, rawDb } from "@/db";
-import { callAppsScriptOrThrow } from "@/lib/appsScript";
-import { billingMonthStale, companyDateParts, COMPANY_TZ } from "@/lib/billing";
-import { readBillingMonth } from "@/lib/billingMonth";
-import { monthLabel } from "@/lib/billingMonths";
+import { companyDateParts, COMPANY_TZ } from "@/lib/billing";
 import { DIGEST_GLOBAL } from "@/lib/digest/settings";
 import { report, resolveSource, type FindingInput } from "@/lib/findings";
 import { recentMonthlyCheckRuns } from "@/lib/invoiceReview/investigations";
@@ -35,23 +32,6 @@ const TIMEOUT_MS = 6_000;
 const MIN_GAP_MS = 60_000;
 
 const PULL: PullSource[] = [
-  {
-    // Bills that reached the sheet and cannot push: no JobTread vendor matches.
-    source: "stuck-vendors",
-    load: async () => {
-      const r = await callAppsScriptOrThrow<{ vendors?: { vendor: string; reason?: string; count: number }[] }>(
-        { action: "listStuckVendors" },
-        { timeoutMs: TIMEOUT_MS },
-      );
-      return (r.vendors ?? []).map((v) => ({
-        key: v.vendor.trim().toLowerCase(),
-        kind: "stuck-vendor",
-        subject: v.vendor,
-        title: `${v.vendor}: ${v.count} bill${v.count === 1 ? "" : "s"} cannot reach JobTread${v.reason ? ` — ${v.reason}` : ""}`,
-        link: "/email?section=stuck",
-      }));
-    },
-  },
   {
     // Bills flagged "needs review": a fix the app cannot make itself.
     source: "flagged-bills",
@@ -87,24 +67,6 @@ const PULL: PullSource[] = [
       })),
   },
   {
-    // Past the 10th with the billing month still behind the calendar: the red
-    // month on Home's masthead. Keyed by the stale month.
-    source: "billing-month",
-    load: async () => {
-      const { ym } = await readBillingMonth();
-      if (!billingMonthStale(new Date(), ym)) return [];
-      return [
-        {
-          key: ym,
-          kind: "billing-month-stale",
-          subject: ym,
-          title: `The billing month is still ${monthLabel(ym)}. New bills file into it until someone switches it on Home.`,
-          link: "/",
-        },
-      ];
-    },
-  },
-  {
     // Shop and office supplies at or under their reorder level (src/lib/supplies.ts).
     source: "supplies",
     load: async () => (await lowSupplies()).map(lowFinding),
@@ -112,16 +74,18 @@ const PULL: PullSource[] = [
 ];
 
 /**
- * Sources that stopped reporting (owner, 2026-12-09, docs/plans/NOTICES_SIMPLIFY.md),
+ * Sources that stopped reporting (owner, 2026-12-09, the findings section of docs/CODEBASE_DIRS.md),
  * so nothing is counted twice. Their leftover open rows are closed here.
  *   • needs-project, uncaptured — one count on Needs attention now, "Bills that
  *     can't reach JobTread" (homeAttention.ts), not one warning per bill.
  *   • pre-send — Before you send stays on the job's page; the monthly invoice
  *     review owns the warnings for the same checks.
  *   • digest — to-dos live in Home's to-do list; the email items were dropped.
+ *   • stuck-vendors, billing-month, lswdd-pay — reminders now (lib/reminders),
+ *     the card on Home and the pop-up on the due date.
  * Delete this list once Admin → Activity shows no open rows for them.
  */
-const RETIRED = ["needs-project", "uncaptured", "pre-send", "digest"];
+const RETIRED = ["needs-project", "uncaptured", "pre-send", "digest", "stuck-vendors", "billing-month", "lswdd-pay"];
 
 let lastRefresh = 0;
 

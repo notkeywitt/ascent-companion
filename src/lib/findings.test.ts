@@ -125,4 +125,31 @@ describe("findings store", () => {
     expect(k.find((s) => s.source === "invoice-review")).toMatchObject({ seen: 1, open: 0, selfResolved: 0, closed: 1 });
     expect(k.find((s) => s.source === "other-src")).toMatchObject({ open: 1, closed: 0 });
   });
+
+  it("keeps Later to the person who chose it, on every read of theirs", async () => {
+    const f = await import("./findings");
+    await f.report("later", [{ key: "k", title: "Shared" }]);
+    const [row] = await f.list({ source: "later" });
+    await f.snooze(row.id, "2999-01-01T00:00:00.000Z", "A@x.com");
+    expect(await f.list({ source: "later", reader: "a@x.com" })).toHaveLength(0);
+    expect(await f.list({ source: "later", reader: "b@x.com" })).toHaveLength(1);
+    const mine = await f.list({ source: "later", reader: "a@x.com", hidden: true });
+    expect(f.isHidden(mine[0])).toBe(true);
+    // A dismissal is for everyone; restore clears both.
+    await f.dismiss(row.id, "b@x.com");
+    expect(await f.list({ source: "later", reader: "b@x.com" })).toHaveLength(0);
+    await f.restore(row.id);
+    expect(await f.list({ source: "later", reader: "a@x.com" })).toHaveLength(1);
+  });
+
+  it("closes every open row of a retired source and keeps its dismissals", async () => {
+    const f = await import("./findings");
+    await f.report("retired", [{ key: "a", title: "A" }, { key: "b", title: "B" }], "s1");
+    await f.report("retired", [{ key: "c", title: "C" }], "s2");
+    const b = (await f.list({ source: "retired" })).find((r) => r.key === "b")!;
+    await f.dismiss(b.id, "a@x.com");
+    await f.resolveSource("retired");
+    expect(await f.list({ source: "retired", hidden: true })).toHaveLength(0);
+    expect(await f.dismissedKeys("retired")).toEqual(new Set(["b"]));
+  });
 });

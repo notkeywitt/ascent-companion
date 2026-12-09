@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,12 +8,37 @@ import { usePathname } from "next/navigation";
 import { useAccess } from "@/components/AccessProvider";
 import { useUsed } from "@/components/HomeActions";
 import { toast } from "@/components/Toast";
+import { CountBadge } from "@/components/ui";
+import { cached } from "@/lib/homeFacts";
 
 /**
  * Admin's Feature Request circle (owner, 2026-11-14), on every page
  * (owner, 2026-11-21). It opens the request form in a sheet. Mounted once in
  * `app/layout.tsx`. The /requests page has its own form, so the circle hides there.
+ * Its badge counts the open requests (owner, 2026-12-09: the count lives here,
+ * not in Needs attention).
  */
+
+/** Open feature requests, cached per tab for ten minutes. A failed read is 0. */
+function useOpenRequests(on: boolean): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let alive = true;
+    cached("open-requests", 10 * 60_000, async () => {
+      const r = await fetch("/api/feature-requests", { cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      const rows = ((await r.json()).requests ?? []) as { status: string }[];
+      return rows.filter((x) => x.status === "open").length;
+    })
+      .then((c) => alive && setN(c))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [on]);
+  return n;
+}
 
 // Loaded on first use, like the Home sheet it came from.
 const Sheet = dynamic(() => import("@/components/Sheet").then((m) => m.Sheet), { ssr: false });
@@ -27,18 +52,21 @@ export function FeatureRequestFab() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const used = useUsed(open);
+  const shows = role === "admin" && can("requests") && path !== "/requests";
+  const openCount = useOpenRequests(shows);
 
-  if (role !== "admin" || !can("requests") || path === "/requests") return null;
+  if (!shows) return null;
 
   return (
     <>
       <button
         type="button"
-        aria-label="New feature request"
+        aria-label={openCount ? `New feature request (${openCount} open)` : "New feature request"}
         onClick={() => setOpen(true)}
         className="fixed bottom-[calc(var(--tabbar-h)+1rem)] right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-fg shadow-lg transition hover:bg-accent-hover active:scale-95"
       >
         <RequestMark />
+        {openCount > 0 && <CountBadge n={openCount} className="absolute -right-1 -top-1" />}
       </button>
 
       {used && (
@@ -56,7 +84,7 @@ export function FeatureRequestFab() {
             onClick={() => setOpen(false)}
             className="mt-3 block min-h-11 py-2 text-[12px] font-semibold text-accent"
           >
-            See all requests
+            {openCount ? `See all requests (${openCount} open)` : "See all requests"}
           </Link>
         </Sheet>
       )}

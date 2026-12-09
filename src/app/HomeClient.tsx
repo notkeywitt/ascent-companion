@@ -4,12 +4,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ListCard, ListRow, SectionHeading, btn } from "@/components/ui";
 import { useAccess } from "@/components/AccessProvider";
-import { StuckVendorBanner } from "@/components/StuckVendors";
 import { HomeJobBoard } from "@/components/HomeJobBoard";
 import { FieldHome } from "@/components/FieldHome";
 import { HomeLeadBoard } from "@/components/HomeLeadBoard";
 import { HomeMasthead, type MastheadMonth } from "@/components/HomeMasthead";
 import { OfficeHome } from "@/components/OfficeHome";
+import { RemindersCard } from "@/components/Reminders";
 import { TodayQueue } from "@/components/TodayQueue";
 import { YearRibbon } from "@/components/YearRibbon";
 import type { HomeLayout } from "@/lib/homeWidgets";
@@ -51,12 +51,6 @@ function Home({ month, layout }: { month: MastheadMonth; layout: HomeLayout }) {
 /** FIELD and LEAD. */
 function CrewHome({ month }: { month: MastheadMonth }) {
   const access = useAccess();
-  // Home's notices, up in the masthead (owner, 2026-11-02). Each self-hides.
-  const notices = (
-    <>
-      <StuckVendorBanner compact />
-    </>
-  );
 
   return (
     <main className="w-full max-w-2xl px-4 pb-10 pt-3 pad:max-w-none pad:pt-5 pad:px-7">
@@ -66,9 +60,11 @@ function CrewHome({ month }: { month: MastheadMonth }) {
           screen is a foot tall and the same band costs nothing, so the masthead
           below draws the heading — and stands the billing month on it, which is
           the fact this office checks before it opens anything. */}
-      <HomeMasthead notices={notices} month={month} />
+      <HomeMasthead month={month} />
 
-      {/* What needs this person — one row per queue, each with its count. */}
+      {/* Reminders with a date, then what needs this person — one row per kind
+          of work, each with its count. */}
+      <RemindersCard />
       <TodayQueue />
 
       {/* Budget + calendar position for the work in flight — a card per active
