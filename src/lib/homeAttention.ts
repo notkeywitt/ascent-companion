@@ -68,17 +68,25 @@ const SOURCES: Source[] = [
     },
   },
   {
-    // Ingested bills held for a job decision (often a Sunset "Sold-To" with
-    // more than one job). Not in JobTread until a job is picked in Inbox → Stuck.
+    // Every ingested bill that is not in JobTread, counted once: the ones held
+    // for a job decision (often a Sunset "Sold-To" with more than one job) and
+    // the ones that never pushed. Both lists are on Inbox → Stuck. They used to
+    // be a "Stuck" row plus one warning per bill (owner, 2026-12-09).
     key: "stuck",
     view: "needs-project",
-    label: "Stuck",
+    label: "Bills that can't reach JobTread",
     href: "/email?section=stuck",
     load: async () => {
-      const r = await callAppsScript<{ ok?: boolean; items?: unknown[]; error?: string }>({ action: "listNeedsProject" });
-      if (r.error || !r.data?.ok) throw new Error(r.error || r.data?.error || "listNeedsProject failed");
-      const n = (r.data.items ?? []).length;
-      return { count: n, detail: `${plural(n, "bill")} with no job` };
+      type Items = { ok?: boolean; items?: { expId?: string }[]; error?: string };
+      const [held, never] = await Promise.all([
+        callAppsScript<Items>({ action: "listNeedsProject" }),
+        callAppsScript<Items>({ action: "listUncaptured" }),
+      ]);
+      for (const [r, name] of [[held, "listNeedsProject"], [never, "listUncaptured"]] as const)
+        if (r.error || !r.data?.ok) throw new Error(r.error || r.data?.error || `${name} failed`);
+      const ids = new Set([...(held.data?.items ?? []), ...(never.data?.items ?? [])].map((b) => b.expId ?? ""));
+      const n = ids.size;
+      return { count: n, detail: `${plural(n, "bill")} not in JobTread` };
     },
   },
   {
