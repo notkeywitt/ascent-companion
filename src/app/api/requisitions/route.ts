@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 
 import { auth } from "@/auth";
 import { callAppsScript } from "@/lib/appsScript";
+import { requireOfficeOrAdmin } from "@/lib/officeOnly";
 import { mirrorRequisitionWrite, requisitionsDbWrites } from "@/lib/sheetTables";
 
 // Stage 7 copy, off by default (lib/sheetTables.ts). After the reply, because
@@ -90,7 +91,9 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Body must be JSON." }, { status: 400 });
   }
 
-  // The office-only gate is enforced by Apps Script against this session email.
+  // Office-only, twice: by companion role here, and by Apps Script against this session email.
+  const denied = await requireOfficeOrAdmin();
+  if (denied) return denied;
   const session = await auth();
   const requesterEmail = session?.user?.email ?? "";
 
