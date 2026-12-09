@@ -7,7 +7,7 @@ import { ocrScanWithClaude } from "@/lib/claudeExtract";
 import { driveIdFromLink } from "@/lib/houseManual";
 import { getFileById, type PaveConfig } from "@/lib/jobtread";
 import { extractPdfText } from "@/lib/pdfLinks";
-import { findSnippets, pageText, scanText } from "@/lib/specDocs";
+import { findSnippets, jobFoldersRoot, pageText, scanText } from "@/lib/specDocs";
 
 /**
  * AscentBot's file reader: open ONE file — a Drive file (from search_drive), a
@@ -100,7 +100,7 @@ async function textOf(bytes: Uint8Array): Promise<{ pages: number; text: string;
 }
 
 async function fetchDrive(id: string): Promise<Omit<Read, "key"> | string> {
-  const rootId = process.env.JOB_FOLDERS_DRIVE_ID?.trim();
+  const rootId = jobFoldersRoot();
   if (!rootId) return "Drive reading is not set up (JOB_FOLDERS_DRIVE_ID is empty).";
   const pdf = await callAppsScriptOrThrow<{ name?: string; data: string; inTree?: boolean }>(
     { action: "getDriveFilePdf", id, rootId },
