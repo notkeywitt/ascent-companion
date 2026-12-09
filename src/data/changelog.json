@@ -1,5 +1,11 @@
 [
  {
+  "sha": "2a394d40",
+  "date": "2026-12-08T23:23:19-05:00",
+  "title": "sops numbered steps, before you start, owner, review date, step warnings",
+  "plain": "SOP sections are now numbered steps you can add, remove and reorder. Each SOP also has a Before you start box, an owner, a last-reviewed date (flagged after a year), and optional warnings above a step."
+ },
+ {
   "sha": "3a9e5f5c",
   "date": "2026-12-08T23:10:00-05:00",
   "title": "timesheets add button and insert break",
