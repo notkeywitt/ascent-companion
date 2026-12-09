@@ -448,7 +448,7 @@ export function ListRow({
   }
   if (href) {
     return (
-      <Link href={href} className={`relative ${base}`}>
+      <Link href={href} onClick={onClick} className={`relative ${base}`}>
         {inner}
         <LinkPendingOverlay spinnerClassName="h-5 w-5" />
       </Link>
@@ -824,6 +824,7 @@ export function Notice({
   action,
   onSnooze,
   onDismiss,
+  dismissLabel = "Dismiss",
   className = "",
   children,
 }: {
@@ -832,6 +833,8 @@ export function Notice({
   action?: { label: string; onClick?: () => void; href?: string; busy?: boolean };
   onSnooze?: () => void;
   onDismiss?: () => void;
+  /** What ✕ does, for its tooltip and screen readers. */
+  dismissLabel?: string;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -870,8 +873,8 @@ export function Notice({
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Dismiss"
-          title="Dismiss"
+          aria-label={dismissLabel}
+          title={dismissLabel}
           className="-my-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control opacity-70 hover:opacity-100"
         >
           ✕

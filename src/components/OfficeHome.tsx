@@ -21,7 +21,8 @@ import { KloiCastButton } from "@/components/KloiCast";
 import { toggleKloi, useKloi } from "@/lib/kloi";
 import { toast } from "@/components/Toast";
 import { useAccess } from "@/components/AccessProvider";
-import { AttentionList, useAttention } from "@/components/TodayQueue";
+import { AllWarningsLink, AttentionList, useAttention } from "@/components/TodayQueue";
+import { RemindersCard } from "@/components/Reminders";
 import { HomeActions, useUsed } from "@/components/HomeActions";
 import { HubLeadsCard } from "@/components/HubLeadsCard";
 import { InvoicingWidget } from "@/app/invoicing-summary/InvoicingWidget";
@@ -75,24 +76,16 @@ import {
  * widget mounts.
  */
 
-// Loaded on first use, to keep Home's first load small: the sheet (Base UI),
-// the stored digest and the to-do form (it carries the job picker).
+// Loaded on first use, to keep Home's first load small: the sheet (Base UI)
+// and the to-do form (it carries the job picker).
 const LopezMap = dynamic(() => import("@/components/LopezMap").then((m) => m.LopezMap));
 const Sheet = dynamic(() => import("@/components/Sheet").then((m) => m.Sheet), { ssr: false });
-const DigestFindings = dynamic(
-  () => import("@/components/DigestFindings").then((m) => m.DigestFindings),
-  { ssr: false },
-);
-const FindingsInbox = dynamic(
-  () => import("@/components/FindingsInbox").then((m) => m.FindingsInbox),
-  { ssr: false },
-);
 // The Add bill form, for the Inbox widget's Log invoice pop-up.
 const AddBillForm = dynamic(
   () => import("@/app/add-bill/AddBillForm").then((m) => m.AddBillForm),
   { ssr: false },
 );
-const CreateTodo = dynamic(() => import("@/components/DigestFindings").then((m) => m.CreateTodo), {
+const CreateTodo = dynamic(() => import("@/components/CreateTodo").then((m) => m.CreateTodo), {
   ssr: false,
 });
 
@@ -166,6 +159,8 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
 
   return (
     <div className="space-y-4">
+      {/* Reminders with a date ("Pay LSWDD by Monday"), above everything. */}
+      <RemindersCard className="" />
       {desktop && (
         <div className="flex items-stretch gap-2">
           <NeedsAttention />
@@ -292,11 +287,8 @@ function NeedsAttention() {
       </button>
       {used && (
         <Sheet open={open} onClose={() => setOpen(false)} title="Needs attention">
-          <div className="space-y-6">
-            {can("attention") && <FindingsInbox limit={5} />}
-            <AttentionList rows={rows.filter((r) => r.key !== "findings")} done={done} />
-            {can("digest") && <DigestFindings />}
-          </div>
+          <AttentionList rows={rows} done={done} onPick={() => setOpen(false)} />
+          {can("attention") && <AllWarningsLink onPick={() => setOpen(false)} />}
         </Sheet>
       )}
     </>

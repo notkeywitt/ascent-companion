@@ -33,7 +33,7 @@ import { AscentDetails } from "./AscentDetails";
 import { Vehicles } from "./Vehicles";
 import { OfficeImages } from "./OfficeImages";
 import { auth } from "@/auth";
-import { FindingsInbox } from "@/components/FindingsInbox";
+import { NeedsAttentionCard } from "@/components/TodayQueue";
 import { NoticesAdmin } from "@/components/NoticesAdmin";
 import { HubTemplate } from "@/components/templates";
 import { readHubLayout } from "@/lib/homeLayoutStore";
@@ -89,7 +89,7 @@ export default async function OfficePage({
       menu={OFFICE_MENU}
       saved={await readHubLayout("office", email)}
       cards={[
-        { id: "attention", title: "Needs attention", col: 0, view: "attention", children: <FindingsInbox /> },
+        { id: "attention", title: "Needs attention", col: 0, view: "attention", children: <NeedsAttentionCard /> },
         { id: "notices", title: "Notices", col: 1, view: "notices", children: <NoticesAdmin /> },
         {
           id: "details",

@@ -12,7 +12,7 @@ import {
 import { JtLink } from "@/components/JtLink";
 import { LinkVendor } from "@/components/LinkVendor";
 import { useAccess } from "@/components/AccessProvider";
-import { Banner, Button, Dialog, Input, Notice, btn } from "@/components/ui";
+import { Button, Dialog, Input, Notice, btn } from "@/components/ui";
 import { money } from "@/lib/money";
 
 /**
@@ -41,12 +41,11 @@ import { money } from "@/lib/money";
  *
  * Three exports, one fetch:
  *   StuckVendorsProvider — mounted in the root layout; fetches once per load.
- *   StuckVendorPopup     — modal, also in the layout, so the warning finds you
- *                          on whatever page you opened. Dismissible for the
- *                          session, but a NEW unmatched vendor re-opens it (the
- *                          dismissal is keyed to the vendor list, not the day).
- *   StuckVendorBanner    — permanent card on the Home launcher, so dismissing
- *                          the popup hides the interruption, not the problem.
+ *   StuckVendorPopup     — the fix-it modal, also in the layout. It opens only
+ *                          from the banner's "Open pop-up"; the reminder card
+ *                          (lib/reminders, "vendors") is what tells you.
+ *   StuckVendorBanner    — the card on Inbox → Stuck, where the reminder's
+ *                          button lands.
  *
  * Gated on the `email` view — the same gate as /api/stuck-vendors, so nobody
  * sees a warning about a queue they have no access to fix.
@@ -111,14 +110,6 @@ const StuckVendorsContext = createContext<StuckVendorsValue>(EMPTY);
 export function useStuckVendors(): StuckVendorsValue {
   return useContext(StuckVendorsContext);
 }
-
-/** Session key for the popup dismissal, keyed to WHICH vendors are stuck. */
-const DISMISS_KEY = "ascent.stuckVendors.dismissed";
-const signatureOf = (vendors: StuckVendor[]) =>
-  vendors
-    .map((v) => v.vendor.toLowerCase())
-    .sort()
-    .join("|");
 
 /* ---------------------------------------------------------------- provider */
 
@@ -383,42 +374,11 @@ function StuckVendorRow({ v, onCreated }: { v: StuckVendor; onCreated: () => voi
 
 export function StuckVendorPopup() {
   const { vendors, billCount, refresh, reopenTick } = useStuckVendors();
-  const [dismissedSig, setDismissedSig] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
-
-  // "Open pop-up" on the banner: drop the session dismissal and show it again.
-  useEffect(() => {
-    if (reopenTick === 0) return;
-    try {
-      sessionStorage.removeItem(DISMISS_KEY);
-    } catch {
-      /* storage blocked — the in-memory reset below still reopens it */
-    }
-    setDismissedSig(null);
-  }, [reopenTick]);
-
-  // Read the session dismissal after mount — sessionStorage doesn't exist during
-  // SSR, and reading it in render would hydrate-mismatch.
-  useEffect(() => {
-    try {
-      setDismissedSig(sessionStorage.getItem(DISMISS_KEY));
-    } catch {
-      /* private mode / storage blocked — just show the popup */
-    }
-    setReady(true);
-  }, []);
-
-  const sig = signatureOf(vendors);
-  const open = ready && vendors.length > 0 && dismissedSig !== sig;
-
-  const dismiss = useCallback(() => {
-    try {
-      sessionStorage.setItem(DISMISS_KEY, sig);
-    } catch {
-      /* ignore — falls back to re-showing on the next navigation */
-    }
-    setDismissedSig(sig);
-  }, [sig]);
+  // Opened by the Stuck page's banner ("Open pop-up"), never on its own: the
+  // reminder card is what tells you (lib/reminders, owner 2026-12-09).
+  const [openTick, setOpenTick] = useState(0);
+  const open = reopenTick > 0 && openTick !== reopenTick && vendors.length > 0;
+  const dismiss = useCallback(() => setOpenTick(reopenTick), [reopenTick]);
 
   if (!open) return null;
 
@@ -484,50 +444,14 @@ export function StuckVendorPopup() {
 /* ------------------------------------------------------------------ banner */
 
 /**
- * The persistent half — a card on the Home launcher. Dismissing the popup should
- * stop the interruption, not hide the problem, so this stays until the vendors
- * actually exist in JobTread.
+ * The card on Inbox → Stuck. It stays until the vendors actually exist in
+ * JobTread.
  */
-/** `compact`: one line, for Home's masthead (owner, 2026-11-02). */
-export function StuckVendorBanner({ compact = false }: { compact?: boolean } = {}) {
+export function StuckVendorBanner() {
   const { vendors, billCount, loading, error, refresh, reopen } = useStuckVendors();
   const access = useAccess();
 
   if (!access.can("email")) return null;
-  if (compact) {
-    if (error)
-      return (
-        <div className="rounded-control bg-neutral-100 px-3 py-1.5 text-xs text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
-          Couldn’t check for unmatched vendors.{" "}
-          <button type="button" onClick={refresh} className="font-semibold underline">
-            Retry
-          </button>
-        </div>
-      );
-    if (vendors.length === 0) return null;
-    return (
-      <Banner tone="warning" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 !px-3 !py-1.5 !text-xs">
-        <span className="font-semibold">
-          {vendors.length === 1 ? "1 vendor isn’t in JobTread" : `${vendors.length} vendors aren’t in JobTread`} —{" "}
-          {billCount} bill{billCount === 1 ? "" : "s"} stuck
-        </span>
-        {vendors.map((x) => (
-          <span key={x.vendor} title={x.reason || undefined} className="opacity-90">
-            {x.vendor} · <ForgetVendorButton v={x} onDone={refresh} />
-          </span>
-        ))}
-        <button type="button" onClick={reopen} className="font-semibold underline">
-          Open pop-up
-        </button>
-        <JtLink href={JT_VENDORS_URL} className="font-semibold underline">
-          JobTread Vendors ↗
-        </JtLink>
-        <button type="button" onClick={refresh} disabled={loading} className="underline opacity-80 disabled:opacity-50">
-          {loading ? "Checking…" : "Refresh"}
-        </button>
-      </Banner>
-    );
-  }
   if (error) {
     return (
       <div className="mb-4 rounded-card bg-neutral-100 px-4 py-3 text-xs text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">

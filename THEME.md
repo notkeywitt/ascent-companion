@@ -95,6 +95,11 @@ Moved here from `CLAUDE.md` so they load only for UI work.
 - **No second heading in a section.** A page embedded under a tab keeps its
   title for screen readers only and drops its description. The tab names it.
 - **The first screen shows the list.** Tools and settings fold, or sit below it.
+- **A new alert is a reminder, a warning or a to-do — never a fourth kind.**
+  Something with a date is a reminder (`src/lib/reminders.ts`), something to fix
+  is a warning counted once in Needs attention (`src/lib/attentionKinds.ts`), a
+  task is a to-do. No new pop-up, banner or count of its own. The rules: the
+  findings section of `docs/CODEBASE_DIRS.md`.
 - **A warning is a `Notice` or a `Banner`, never a hand-tinted box.** Do not
   write `bg-amber-50` or `bg-red-50` boxes. About 27 pages still carry old ones;
   convert a page's boxes when you edit that page.

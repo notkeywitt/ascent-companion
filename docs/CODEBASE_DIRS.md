@@ -161,7 +161,16 @@ including edge middleware.
 | `leaveLast.ts` ⟂ | Puts PTO and Sick Time at the bottom of a job's Work list on the time clock. |
 | `safetyTopics.ts` ⟂ | The safety meeting topic catalog — a year-plus of weekly talks picked for a small residential crew, each with its own talking points so it works with no signal. |
 
-### `src/lib/findings.ts` — the warnings inbox (`/attention`)
+### `src/lib/findings.ts` — the warnings (`/attention`)
+
+**Three kinds, one rule each** (owner, 2026-12-09; the LSWDD pay pop-up is the
+model): a thing with a DATE is a reminder (`src/lib/reminders.ts`: card on
+Home, pop-up from its due date); a thing to FIX is a warning here, counted as
+one Needs attention row per kind (`src/lib/attentionKinds.ts`); a to-do lives
+only in Home's to-do list and never becomes a warning. Later = hidden from that
+person until the next company midnight, on every device (`finding_snoozes`);
+✕ "Not a problem" = hidden from everyone, with who and when. Labels say what to
+do, not which system found it. Red only for overdue or money at risk.
 
 Every warning in the app is one row in table `findings`. A row's identity is
 `(source, scope, key)`. `scope` is `""` for a company-wide source, a billing
@@ -172,7 +181,7 @@ month (`2026-11`) for invoice review, or the reader's email for a per-user row.
 |---|---|
 | `report(source, items, scope = "", …, keep?)` | Upserts every item. Resolves every open row of that source and scope that is not in `items`. A resolved row reported again reopens and keeps its first-seen date. `keep` names kinds and subjects whose open rows stay as they are (a partial read; `unreadParts` in `invoiceReview/inbox.ts` builds it). |
 | `list({ source?, scope?, reader?, hidden? })` | Open rows, worst first. Leaves out snoozed, dismissed and closed-month rows unless `hidden`. |
-| `snooze(id, untilIso)` · `dismiss(id, by, reason?)` · `restore(id)` · `resolve(id)` | Hide until a time · hide for good (the row still tracks last-seen and still auto-resolves) · undo both · close one row by hand. |
+| `snooze(id, untilIso, email)` · `dismiss(id, by, reason?)` · `restore(id)` · `resolve(id)` · `resolveSource(source)` | Later for one person (no email: the row's own column, for everyone) · hide for good from everyone (the row still tracks last-seen and still auto-resolves) · undo the dismissal and every Later · close one row by hand · close every open row of a retired source. |
 
 An item is `{ key, title, kind?, subject?, severity?, link?, fixAction?, dismissed? }`.
 `severity` is `error`, `warning` (default) or `info`. `link` is where Fix goes.
@@ -185,35 +194,38 @@ runs: use the record's id, never its title.
 
 **Retired sources** (`RETIRED` in `src/lib/findingSources.ts`, 2026-12-09):
 `needs-project`, `uncaptured` (one Needs attention count now), `pre-send` (the
-monthly review owns those rows), `digest` (to-dos stay in the to-do list). Their
-leftover rows are closed on each refresh. Do not report into them again.
+monthly review owns those rows; Before you send stays on the job's page),
+`digest` (to-dos stay in the to-do list; the email checks are off),
+`stuck-vendors`, `billing-month`, `lswdd-pay` (reminders now). Their leftover
+rows are closed on each refresh. Do not report into them again.
 
 **To wire a source.** A source with no job of its own is one entry in `PULL`
 (`src/lib/findingSources.ts`); `refreshSources` runs each at most once a minute,
 6 s limit each, and a throw reports nothing. A source that already runs as a job
 (a cron, a save, a button) calls `report` as its last step instead (invoice
-review: `run.ts`). Then add its heading to `SOURCE_LABEL`
-(`src/components/FindingsInbox.tsx`) and delete its row from `SOURCES`
-(`src/lib/homeAttention.ts`), or Home counts it twice. `/api/findings` is office
-and admin only; field and lead read their own rows through `NoticeCenter` and
-the LSWDD pop-up.
+review: `run.ts`; draft bills past the cutoff: `digest/run.ts`). Then give it
+an entry in `WARNING_KINDS` (`src/lib/attentionKinds.ts`: plain name, the view
+that gates it, where its row opens), or only admin sees it, under its id. Never
+report the same problem from two sources. `/api/findings` needs the
+`attention` view and shows each reader only the kinds they may see.
 
 **Inline fixes.** `fixAction` keys a Fix button that acts in place
 (`src/components/findingFix.ts`). The owner approved two on 2026-11-16: approve
 a bill, mark a to-do done. Each new one needs its own sign-off.
 
-**Four dismissal stores stay outside `findings`, on purpose** (owner, 2026-11-15):
+**Three dismissal stores stay outside `findings`, on purpose** (owner, 2026-11-15):
 Apps Script `dismissUncaptured` / `dismissNeedsProject` (the sheet stamp is
 what takes the bill out of the Apps Script queues); `ascent.presend.v1:<ym>:<jobId>`
-(a per-device cache of the last pre-send run); `timeBug.dismissedOn` (hides the
-clock widget, not a warning); `ascent.stuckVendors.dismissed` (one person's
-"Later"; a snooze in the store would hide the rows from every office user).
+(a per-device cache of the last pre-send run, on the job's page);
+`timeBug.dismissedOn` (hides the clock widget, not a warning).
 `requisitions.seenReqId` is a "new" marker, not a dismissal.
 
-**Open (owner):** whether Home's work-queue rows in `homeAttention.ts` (drafts,
-to-log, time-off, requisitions, amazon, lswdd, feedback) move into findings,
-and whether `sheet-tracking-tab-off` is a real signal (it compares a filled
-month block with live rows, so it depends on Apps Script timing).
+**Work queues stay counts** (owner, 2026-12-09): Home's queue rows in
+`homeAttention.ts` (bills that can't reach JobTread, to-log, time off,
+requisitions, bills to delete) are counted from their own lists and do not move
+into findings. **Open (owner):** whether `sheet-tracking-tab-off` is a real
+signal (it compares a filled month block with live rows, so it depends on Apps
+Script timing).
 
 ### `src/lib/invoiceReview/` — the monthly client-invoice review
 
@@ -476,8 +488,8 @@ Grouped by domain; each folder is `…/route.ts`.
   age a boundary invoice a day early), `stage/*`, `invoice-review` (GET runs a month's
   client-invoice review, or `?format=brief` for the paste-into-Claude version;
   POST records or lifts one standing ruling), `lswdd` (`bills` GET — the newest
-  statement's bills and pay state, read by `/lswdd` and the pay reminder pop-up
-  `src/components/LswddPayReminder.tsx`; deadline rule in `src/lib/lswddPay.ts`),
+  statement's bills and pay state, read by `/lswdd`; the pay reminder is in
+  `src/lib/reminders.ts`; deadline rule in `src/lib/lswddPay.ts`),
   `amazon-import/*`,
   `sunset-statements/*`, `sunset-duplicates`, `sunset-expense`,
   `sunset-statement-bills` (Create Bills: one draft Bill per unpaid statement on the Office job),
@@ -590,9 +602,8 @@ Grouped by domain; each folder is `…/route.ts`.
   its grouping, the selection and the recode drawer, in one place so the two
   can't drift again; money stays the caller's, since the two pages legitimately
   differ on what a code has left), `Donut`, `SignaturePad`, `QrScanner`, `CopyButton`,
-  `Spinner`, `DigestFindings` (the stored morning digest, opened under
-  Needs attention on Home, and `CreateTodo`, Home's new-to-do form; no
-  hardcoded tabs),
+  `Spinner`, `CreateTodo` (Home's new-to-do form), `Reminders` (the reminder
+  card and pop-up, lib/reminders),
   `HomeJobBoard` (the board across the top of Home: a budget donut + calendar
   position per active job for office/admin, one wide panel for a lead's own job;
   the ROLE decides which, server-side in `/api/home/board`. Each card also

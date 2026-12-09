@@ -89,6 +89,11 @@
    "writes": true
   },
   {
+   "route": "/attention",
+   "file": "src/app/attention/page.tsx",
+   "writes": true
+  },
+  {
    "route": "/bill-clone",
    "file": "src/app/bill-clone/page.tsx",
    "writes": true
@@ -418,10 +423,6 @@
    "to": "/email"
   },
   {
-   "from": "/attention",
-   "to": "/office"
-  },
-  {
    "from": "/coding",
    "to": "/"
   },
@@ -503,6 +504,11 @@
   },
   {
    "from": "/",
+   "to": "/attention",
+   "kind": "link"
+  },
+  {
+   "from": "/",
    "to": "/bill-search",
    "kind": "link"
   },
@@ -523,11 +529,6 @@
   },
   {
    "from": "/",
-   "to": "/invoice-review",
-   "kind": "link"
-  },
-  {
-   "from": "/",
    "to": "/job-board",
    "kind": "link"
   },
@@ -544,11 +545,6 @@
   {
    "from": "/",
    "to": "/lopezrocks",
-   "kind": "link"
-  },
-  {
-   "from": "/",
-   "to": "/lswdd",
    "kind": "link"
   },
   {
@@ -728,11 +724,6 @@
   },
   {
    "from": "/admin",
-   "to": "/invoice-review",
-   "kind": "link"
-  },
-  {
-   "from": "/admin",
    "to": "/job-board/[id]",
    "kind": "link"
   },
@@ -755,11 +746,6 @@
    "from": "/admin",
    "to": "/logs",
    "kind": "strip"
-  },
-  {
-   "from": "/admin",
-   "to": "/office",
-   "kind": "link"
   },
   {
    "from": "/admin",
@@ -854,6 +840,11 @@
   {
    "from": "/bills-hub",
    "to": "/amazon-import",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
+   "to": "/attention",
    "kind": "link"
   },
   {
@@ -1343,17 +1334,17 @@
   },
   {
    "from": "/office",
+   "to": "/attention",
+   "kind": "link"
+  },
+  {
+   "from": "/office",
    "to": "/bill/[docId]",
    "kind": "link"
   },
   {
    "from": "/office",
    "to": "/handbook",
-   "kind": "link"
-  },
-  {
-   "from": "/office",
-   "to": "/invoice-review",
    "kind": "link"
   },
   {
@@ -1692,7 +1683,7 @@
   },
   {
    "from": "/widget",
-   "to": "/invoice-review",
+   "to": "/attention",
    "kind": "link"
   },
   {
@@ -1709,11 +1700,6 @@
    "from": "/widget",
    "to": "/mileage-tracker",
    "kind": "push"
-  },
-  {
-   "from": "/widget",
-   "to": "/office",
-   "kind": "link"
   },
   {
    "from": "/widget",

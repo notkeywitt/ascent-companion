@@ -17,8 +17,11 @@
  * review, the reader's email for a per-user finding, "" for the rest. A scope
  * that holds an "@" belongs to that reader alone (`list` hides it from others).
  *
- * The reader's own state is three columns: snoozed until, dismissed by, and
- * resolved. `list` hides a snoozed or dismissed row unless asked.
+ * The row's state is three columns: snoozed until, dismissed by, and
+ * resolved. Later is per person (table `finding_snoozes`, owner 2026-12-09):
+ * one reader's Later hides the row from that reader only, on every device. A
+ * dismissal (✕ "Not a problem") hides it from everyone. `list` hides a snoozed
+ * or dismissed row unless asked.
  *
  * How to wire a source: the findings section of docs/CODEBASE_DIRS.md.
  */
@@ -146,15 +149,36 @@ export async function resolveSource(source: string, now = new Date().toISOString
 export const resolve = (id: number, now = new Date().toISOString()) => patch(id, { resolvedAt: now });
 
 /** Hide one row until `until` (ISO time). */
-export const snooze = (id: number, until: string) => patch(id, { snoozedUntil: until });
+export async function snooze(id: number, until: string, email = ""): Promise<void> {
+  if (!email) return patch(id, { snoozedUntil: until });
+  await ensureDb();
+  await rawDb().execute({
+    sql:
+      "INSERT INTO finding_snoozes (finding_id, email, until) VALUES (?, ?, ?) " +
+      "ON CONFLICT (finding_id, email) DO UPDATE SET until = excluded.until",
+    args: [id, email.toLowerCase(), until],
+  });
+}
+
+/** The reader's own Laters still running: finding id → until. */
+async function snoozesFor(email: string, now: string): Promise<Map<number, string>> {
+  if (!email) return new Map();
+  const res = await rawDb().execute({
+    sql: "SELECT finding_id, until FROM finding_snoozes WHERE email = ? AND until > ?",
+    args: [email.toLowerCase(), now],
+  });
+  return new Map(res.rows.map((r) => [Number(r.finding_id), String(r.until)]));
+}
 
 /** Hide one row for good. It stays dismissed if the source reports it again. */
 export const dismiss = (id: number, by: string, reason = "", now = new Date().toISOString()) =>
   patch(id, { dismissedBy: by, dismissedAt: now, dismissReason: reason });
 
-/** Undo a snooze and a dismissal. */
-export const restore = (id: number) =>
-  patch(id, { snoozedUntil: "", dismissedBy: "", dismissedAt: "", dismissReason: "" });
+/** Undo a dismissal and every snooze on the row. */
+export async function restore(id: number): Promise<void> {
+  await patch(id, { snoozedUntil: "", dismissedBy: "", dismissedAt: "", dismissReason: "" });
+  await rawDb().execute({ sql: "DELETE FROM finding_snoozes WHERE finding_id = ?", args: [id] });
+}
 
 export async function get(id: number): Promise<FindingRow | undefined> {
   await ensureDb();
@@ -183,8 +207,9 @@ export const isClosedRow = (r: { source: string; scope: string }, now = new Date
  * The open rows, worst first, then newest first. Rows of a closed billing
  * month (`isClosedRow`) are left out.
  *
- * `reader` hides the per-user rows of other people. `hidden: true` returns
- * the snoozed and dismissed rows as well.
+ * `reader` hides the per-user rows of other people, and counts the reader's
+ * own Laters (each returned row's `snoozedUntil` is the later of the row's and
+ * the reader's). `hidden: true` returns the snoozed and dismissed rows as well.
  */
 export async function list(
   opts: { source?: string; scope?: string; reader?: string; hidden?: boolean } = {},
@@ -202,7 +227,12 @@ export async function list(
     );
   const at = new Date();
   const now = at.toISOString();
+  const mine = await snoozesFor(opts.reader ?? "", now);
   return rows
+    .map((r) => {
+      const until = mine.get(r.id) ?? "";
+      return until > r.snoozedUntil ? { ...r, snoozedUntil: until } : r;
+    })
     .filter((r) => !r.scope.includes("@") || r.scope === opts.reader)
     .filter((r) => !isClosedRow(r, at))
     .filter((r) => opts.hidden || !isHidden(r, now))

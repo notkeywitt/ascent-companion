@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1k66-16ejsic";
+export const SCHEMA_FINGERPRINT = "1kee-ca1nap";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1794,6 +1794,15 @@ async function applySchema() {
     `CREATE UNIQUE INDEX IF NOT EXISTS findings_source_scope_key_idx ON findings (source, scope, key)`,
   );
   await getClient().execute(`CREATE INDEX IF NOT EXISTS findings_open_idx ON findings (resolved_at, source)`);
+  // Later is per person (owner, 2026-12-09): one row per finding per reader.
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS finding_snoozes (
+      finding_id INTEGER NOT NULL,
+      email TEXT NOT NULL,
+      until TEXT NOT NULL,
+      PRIMARY KEY (finding_id, email)
+    )
+  `);
   // Seed from the invoice review's memory: open findings, last two months.
   // OR IGNORE makes a re-run a no-op.
   await getClient().execute(`
