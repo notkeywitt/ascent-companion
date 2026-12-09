@@ -1,5 +1,17 @@
 [
  {
+  "sha": "62d88d6a",
+  "date": "2026-12-09T12:37:43-05:00",
+  "title": "labor page: pay rate check panel, wrong cost code, multi-select, day period, tidy toolbar",
+  "plain": "The Labor page explains each pay rate flag and lets you accept it per entry or correct the check, catches time filed on the wrong cost code, adds tick boxes with select all, a Day period, and a tidier full-width toolbar."
+ },
+ {
+  "sha": "63d8e3e3",
+  "date": "2026-12-09T12:36:38-05:00",
+  "title": "labor page: pay rate check panel, wrong cost code, multi-select, day period, tidy toolbar",
+  "plain": "The Labor page explains each pay rate flag and lets you accept it per entry or correct the check, catches time filed on the wrong cost code, adds tick boxes with select all, a Day period, and a tidier full-width toolbar."
+ },
+ {
   "sha": "a07a3b53",
   "date": "2026-12-09T16:16:48Z",
   "title": "claude.md: no formatter runs",
