@@ -10,6 +10,7 @@ import {
   originalEnd,
   parseHours,
   placeBlocks,
+  splitForBreak,
   stackStart,
 } from "./weekGrid";
 
@@ -136,5 +137,18 @@ describe("calendar layout", () => {
   it("widens the hour range to fit early and late entries", () => {
     expect(hourRange([])).toEqual({ from: 6, to: 18 });
     expect(hourRange([{ start: 330, end: 1170 }])).toEqual({ from: 5, to: 20 });
+  });
+});
+
+describe("splitForBreak", () => {
+  it("cuts a break out of the middle and refuses one that spills over", () => {
+    expect(splitForBreak("2026-09-28T07:00", "2026-09-28T15:30", "12:00", 30)).toEqual({
+      breakStart: "2026-09-28T12:00",
+      breakEnd: "2026-09-28T12:30",
+    });
+    expect(splitForBreak("2026-09-28T07:00", "2026-09-28T15:30", "15:15", 30)).toBeNull();
+    expect(splitForBreak("2026-09-28T07:00", "2026-09-28T15:30", "07:00", 30)).toBeNull();
+    expect(splitForBreak("2026-09-28T07:00", "2026-09-28T15:30", "12:00", 0)).toBeNull();
+    expect(splitForBreak("2026-09-28T22:00", "2026-09-29T04:00", "01:00", 30)?.breakEnd).toBe("2026-09-29T01:30");
   });
 });
