@@ -7,7 +7,7 @@
  * /api/tracking-sheet (op "sync"). Read by /api/month-actions for the Tracking
  * Sheets all-jobs cards.
  */
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db, ensureDb } from "@/db";
 import { monthActionRuns, type MonthActionRunRow } from "@/db/schema";
@@ -25,7 +25,10 @@ export type MonthAction =
   | "invoicing-email"
   /** The job's month is closed after its invoice went out (scope = jtJobId).
    *  Locks the month in the app; Unlock deletes the stamp. */
-  | "job-closed";
+  | "job-closed"
+  /** A half-month pay period closed on the Labor page (scope = "a" | "b",
+   *  note = the Gmail draft link). */
+  | "labor-closed";
 
 /**
  * Stamp one run, replacing the last stamp for the same action, scope and month.
@@ -58,6 +61,12 @@ export async function recordMonthAction(
 export async function listMonthActions(ym: string): Promise<MonthActionRunRow[]> {
   await ensureDb();
   return db.select().from(monthActionRuns).where(eq(monthActionRuns.ym, ym));
+}
+
+/** Every stamp of one action, newest first. */
+export async function listMonthActionsOf(action: MonthAction): Promise<MonthActionRunRow[]> {
+  await ensureDb();
+  return db.select().from(monthActionRuns).where(eq(monthActionRuns.action, action)).orderBy(desc(monthActionRuns.at));
 }
 
 /** One stamp, or undefined. */
