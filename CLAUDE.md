@@ -67,6 +67,10 @@ hook says so. A cloud session on a `claude/*` branch is already isolated.
 **Ship when a change is done.** Do not wait to be asked. Name each file this
 change touched; leave edits you did not make, and name those files to the owner.
 
+**Never run Prettier or any other formatter on a file.** Much of the code is
+not in Prettier's layout, so it rewrites lines you did not mean to touch. Match
+the style of the lines around your edit by hand.
+
 ```
 npm run ship -- --by "<model in use>" "<short lowercase message>" "<one plain sentence>" <file> <file>…
 ```
