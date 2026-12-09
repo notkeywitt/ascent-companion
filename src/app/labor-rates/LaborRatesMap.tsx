@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { toast } from "@/components/Toast";
 import { Banner, Button, Loading, inputCls } from "@/components/ui";
+import { laborRatesMapCsv } from "@/lib/laborRatesMapCsv";
 
 import { SHEET_RATES } from "./sheetRates";
 
@@ -48,12 +49,15 @@ function JobCard({
   onSaved,
   fillTick,
   onFilled,
+  onCodes,
 }: {
   job: Job;
   rates: Rates;
   onSaved: (codes: string[], rate: number | null) => void;
   fillTick: number;
   onFilled: (count: number) => void;
+  /** The job's codes once read ([] if the read failed), for the CSV download. */
+  onCodes: (codes: Code[]) => void;
 }) {
   const [codes, setCodes] = useState<Code[] | null>(null);
   const [err, setErr] = useState("");
@@ -62,8 +66,20 @@ function JobCard({
   useEffect(() => {
     fetch(`/api/labor-rates/map?jobId=${encodeURIComponent(job.id)}`)
       .then((r) => r.json())
-      .then((b) => (b.error ? setErr(b.error) : setCodes(b.codes as Code[])))
-      .catch((e) => setErr(e instanceof Error ? e.message : "Failed to load"));
+      .then((b) => {
+        if (b.error) {
+          setErr(b.error);
+          onCodes([]);
+        } else {
+          setCodes(b.codes as Code[]);
+          onCodes(b.codes as Code[]);
+        }
+      })
+      .catch((e) => {
+        setErr(e instanceof Error ? e.message : "Failed to load");
+        onCodes([]);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job.id]);
 
   const divisions = useMemo(() => {
@@ -182,6 +198,18 @@ function JobCard({
   );
 }
 
+/** Save a CSV through the browser's download (a phone saves it to Files / Downloads). */
+function downloadCsv(filename: string, csv: string) {
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 /** The Labor Rates Map: a card per job, grouped by Phase. Inside a job, codes group by division, collapsed. */
 export function LaborRatesMap() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
@@ -189,6 +217,17 @@ export function LaborRatesMap() {
   const [err, setErr] = useState("");
   const [fillTick, setFillTick] = useState(0);
   const [filled, setFilled] = useState<number | null>(null);
+  const [codesByJob, setCodesByJob] = useState<Record<string, Code[]>>({});
+  const allRead = !!jobs && jobs.every((j) => codesByJob[j.id]);
+
+  function exportCsv() {
+    if (!jobs) return;
+    const list = Object.entries(rates).map(([key, hourlyRate]) => {
+      const [jobId, costCode] = key.split("|");
+      return { jobId, costCode, hourlyRate };
+    });
+    downloadCsv(`labor-rates-map-${new Date().toLocaleDateString("en-CA")}.csv`, laborRatesMapCsv(jobs, codesByJob, list));
+  }
 
   useEffect(() => {
     Promise.all([
@@ -220,18 +259,23 @@ export function LaborRatesMap() {
         time page picks the employee&apos;s pay type at this rate. Labor › Check pay rates fixes entries already logged,
         and adds a pay type named for the rate (like &ldquo;Labor $85&rdquo;) to anyone who doesn&apos;t have one.
       </p>
-      {jobs && jobs.some((j) => SHEET_RATES[j.id]) && (
+      {jobs && (
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setFilled(0);
-              setFillTick((t) => t + 1);
-            }}
-          >
-            Fill blanks from tracking sheets
+          <Button variant="secondary" size="sm" disabled={!allRead} onClick={exportCsv}>
+            {allRead ? "Download CSV" : "Reading budgets…"}
           </Button>
+          {jobs.some((j) => SHEET_RATES[j.id]) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setFilled(0);
+                setFillTick((t) => t + 1);
+              }}
+            >
+              Fill blanks from tracking sheets
+            </Button>
+          )}
           {filled !== null && (
             <span className="text-xs text-neutral-500">
               Filled {filled} rate{filled === 1 ? "" : "s"} from the sheets&apos; Service Cost Reference tabs. Set rates are not changed.
@@ -252,6 +296,7 @@ export function LaborRatesMap() {
                 rates={rates}
                 fillTick={fillTick}
                 onFilled={(n) => setFilled((f) => (f ?? 0) + n)}
+                onCodes={(codes) => setCodesByJob((m) => ({ ...m, [j.id]: codes }))}
                 onSaved={(codes, rate) =>
                   setRates((r) => {
                     const next = { ...r };
