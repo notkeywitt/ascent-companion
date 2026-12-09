@@ -7,13 +7,16 @@ import {
   getJobBudget,
   getOrgTimeEntryTypeNames,
   getOrgUsers,
+  getTimeEntryJournalSnapshot,
   getUserTimeEntries,
   jtIsoToOrgLocal,
   orgLocalToJtIso,
 } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { openJournal } from "@/lib/financialJournal";
-import { rosterForRole } from "@/lib/payRates";
+import { canSeePayRates, rosterForRole } from "@/lib/payRates";
+import { clockPayType } from "@/lib/payTypeMatch";
+import { listClockPayTypeRules } from "@/lib/payTypeRules";
 import { clockOf, overlappingEntry } from "@/lib/timeProblems";
 
 /**
@@ -74,6 +77,8 @@ interface CreateBody {
   /** Org-local "HH:MM"; may be on the NEXT day, which is inferred from the start. */
   endTime?: string;
   notes?: string;
+  /** The entry this one is the second half of (the board's Split). */
+  splitOf?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -125,11 +130,36 @@ export async function POST(req: NextRequest) {
   // JobTread or strands the entry, so check the pair here — same guard the job
   // move in the sibling POST uses.
   const leaves = await getJobBudget(getPaveConfig(), jobId);
-  if (!leaves.some((b) => b.id === costItemId)) {
+  const leaf = leaves.find((b) => b.id === costItemId);
+  if (!leaf) {
     return NextResponse.json(
       { error: "That cost code doesn't belong to the job you picked." },
       { status: 400 },
     );
+  }
+
+  // THE LABOR RATE is the office's, as on the edit route: the pay type sets
+  // what the hours cost. Below office, a new entry files the pay type the time
+  // clock would pick. The second half of a split may keep the type of the
+  // entry it was cut from, when that entry is this person's.
+  const session = await auth();
+  const role = (session?.user as { role?: string } | undefined)?.role ?? "";
+  if (!canSeePayRates(role)) {
+    const splitOf = body.splitOf?.trim() ?? "";
+    const [rules, users, split] = await Promise.all([
+      listClockPayTypeRules(userId),
+      getOrgUsers(getPaveConfig()).catch(() => []),
+      splitOf ? getTimeEntryJournalSnapshot(getPaveConfig(), splitOf) : null,
+    ]);
+    const types = users.find((u) => u.id === userId)?.types?.map((t) => t.name);
+    const allowed = clockPayType(rules, { jtUserId: userId, jobId, costCode: leaf.number }, types);
+    const splitType = split && split.userId === userId ? split.type : "";
+    if (payType !== allowed && payType !== splitType) {
+      return NextResponse.json(
+        { error: `Only the office can pick the pay type. Here it is "${allowed}".` },
+        { status: 403 },
+      );
+    }
   }
 
   // One person can't work two shifts at once. An overlap means this hour is
@@ -166,10 +196,9 @@ export async function POST(req: NextRequest) {
   // Attribution comes from the session, never the body — same rule as the
   // sibling POST and /api/code — and it is recorded, because a hand-entered
   // time entry adds labor cost to a job with no other trace of who added it.
-  const session = await auth();
   const j = await openJournal("/api/time-entry/create", {
     email: (session?.user?.email ?? "").trim().toLowerCase(),
-    role: (session?.user as { role?: string } | undefined)?.role ?? "",
+    role,
   });
   const entry = { userId, jobId, costItemId, type: payType, startedAt, endedAt, notes };
 

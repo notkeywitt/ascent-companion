@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq, or } from "drizzle-orm";
 import { getAllBillsForMonth } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant } from "@/lib/config";
+import { monthParams } from "@/lib/billing";
 import { db, ensureDb } from "@/db";
 import { savedBills } from "@/db/schema";
 
@@ -17,9 +18,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
   }
   const p = req.nextUrl.searchParams;
-  const now = new Date();
-  const year = Number(p.get("year")) || now.getFullYear();
-  const month = Number(p.get("month")) || now.getMonth() + 1;
+  const ym = monthParams(p);
+  if (!ym) return NextResponse.json({ error: "year and month must be a real month." }, { status: 400 });
+  const { year, month } = ym;
   const includeInvoiced = p.get("includeInvoiced") === "1";
   const includeDrafts = p.get("includeDrafts") !== "0"; // drafts on by default
 
