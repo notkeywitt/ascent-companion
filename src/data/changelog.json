@@ -1,5 +1,11 @@
 [
  {
+  "sha": "a07a3b53",
+  "date": "2026-12-09T16:16:48Z",
+  "title": "claude.md: no formatter runs",
+  "plain": "Claude sessions no longer reformat whole files when making a small change."
+ },
+ {
   "sha": "a42bfc5f",
   "date": "2026-12-09T16:13:50Z",
   "title": "labor rates map: download csv",
