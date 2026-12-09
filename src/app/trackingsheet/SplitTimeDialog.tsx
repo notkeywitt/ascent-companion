@@ -198,6 +198,7 @@ export function SplitTimeDialog({
         jobId: b.job?.id ?? jobId,
         costItemId: b.leafId,
         payType: entry.type,
+        splitOf: entry.id,
         date: d.toISOString().slice(0, 10),
         startTime: split.b.start,
         endTime: split.b.end,

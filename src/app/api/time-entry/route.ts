@@ -10,6 +10,7 @@ import {
 } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { diffFields, openJournal } from "@/lib/financialJournal";
+import { entryForRole } from "@/lib/payRates";
 
 /**
  * ONE time entry, edited in place — the write behind Tracking Sheets'
@@ -270,7 +271,12 @@ export async function POST(req: NextRequest) {
         session?.user?.email ?? "",
       ),
     );
-    return NextResponse.json({ previewed: false, wrote: true, entry: res });
+    // The answer carries the new rate and cost: office information.
+    return NextResponse.json({
+      previewed: false,
+      wrote: true,
+      entry: entryForRole(res, (session?.user as { role?: string } | undefined)?.role),
+    });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error";
     await j.record(

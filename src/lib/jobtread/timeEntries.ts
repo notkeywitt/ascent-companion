@@ -296,6 +296,7 @@ export async function getTimeEntryJournalSnapshot(
   isApproved: boolean | null;
   notes: string;
   userName: string;
+  userId: string;
   /** The pay type (labor rate) name — a writable field, so a before-value. */
   type: string;
 } | null> {
@@ -312,7 +313,7 @@ export async function getTimeEntryJournalSnapshot(
         isApproved: {},
         notes: {},
         type: {},
-        user: { name: {} },
+        user: { id: {}, name: {} },
         job: { id: {}, name: {} },
         costItem: { id: {}, costCode: { number: {} } },
       },
@@ -332,6 +333,7 @@ export async function getTimeEntryJournalSnapshot(
       isApproved: typeof t.isApproved === "boolean" ? t.isApproved : null,
       notes: t.notes ?? "",
       userName: t.user?.name ?? "",
+      userId: t.user?.id ?? "",
       type: t.type ?? "",
     };
   } catch {

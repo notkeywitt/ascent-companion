@@ -44,6 +44,12 @@ export async function POST(req: NextRequest) {
   const url = String(body.url || "").trim();
   if (!url) return NextResponse.json({ error: "A tracking sheet URL is required." }, { status: 400 });
 
+  // Apps Script opens whatever sheet id this holds with its own grants. Which
+  // sheet is a tracking sheet is not knowable here, so only the shape is checked.
+  if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(url)) {
+    return NextResponse.json({ error: "Paste a Google Sheets link (docs.google.com/spreadsheets/d/...)." }, { status: 400 });
+  }
+
   const jtJobId = String(body.jtJobId || "").trim();
   if (!jtJobId) return NextResponse.json({ error: "A job is required." }, { status: 400 });
 

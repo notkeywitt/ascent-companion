@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
 import { getVendorAddresses, getVendors } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant } from "@/lib/config";
+import { sessionRole } from "@/lib/officeOnly";
 
 // Shared Data Cache for the org's vendor accounts (reference data, not editable via the
 // Companion). 30-min window matches the existing in-memory ref TTL, but is shared across
@@ -32,6 +33,11 @@ export async function GET() {
   }
   try {
     const vendors = await getCachedVendors();
+    // The address is for the office's search box. Field and lead get names and ids only.
+    const role = await sessionRole();
+    if (role === "field" || role === "lead") {
+      return NextResponse.json({ vendors: vendors.map((v) => ({ id: v.id, name: v.name })) });
+    }
     return NextResponse.json({ vendors });
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Unknown error";

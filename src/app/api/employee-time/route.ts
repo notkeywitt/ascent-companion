@@ -234,10 +234,9 @@ export async function POST(req: NextRequest) {
 
   // Idempotency key: the phone generates one UUID per logical entry and resends
   // it on every retry. Bad service drops our RESPONSE, not the work, so a retry
-  // must reconcile to the same row — never a second one. Fall back to a per-
-  // request id only for older clients that don't send one (no dedupe, old
-  // behavior). See the reserve-first flow below.
-  const clientKey = (body.clientKey ?? "").trim() || `te-${crypto.randomUUID()}`;
+  // must reconcile to the same row — never a second one. An older client that
+  // sends none gets a key built from the entry itself (below), so its retry
+  // dedupes too. See the reserve-first flow below.
 
   // WHOSE time this is. `userId` used to go straight to createTimeEntry, which
   // meant anyone could log hours against anyone. It now goes through the one
@@ -262,6 +261,9 @@ export async function POST(req: NextRequest) {
   const endLocal = toLocalStamp(body.endTime ?? "");
   const startedAt = orgLocalToJtIso(startLocal);
   const endedAt = orgLocalToJtIso(endLocal);
+  // One person cannot work the same job over the same span twice, so these
+  // four name the entry when the phone sends no key.
+  const clientKey = (body.clientKey ?? "").trim() || `te-${userId}-${jobId}-${startedAt}-${endedAt}`;
 
   if (!jobId) return NextResponse.json({ ok: false, error: "Pick a job." }, { status: 400 });
   if (!costItemId) return NextResponse.json({ ok: false, error: "Pick a cost code." }, { status: 400 });

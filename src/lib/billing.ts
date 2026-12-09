@@ -55,6 +55,25 @@ export function parseBillingYm(ym: string | null | undefined): BillingPeriod | n
   return { billingMonthNum: month, billingYear: Number(m[1]) };
 }
 
+/**
+ * A route's `?year=&month=`. A missing part is today's; a part that is not a
+ * real month (month 1–12, year 2000–2100, whole numbers) makes it null — the
+ * route answers 400 rather than reading JobTread for month 13.
+ */
+export function monthParams(
+  p: URLSearchParams,
+  now = new Date(),
+): { year: number; month: number } | null {
+  const y = p.get("year") ?? String(now.getFullYear());
+  const m = (p.get("month") ?? String(now.getMonth() + 1)).padStart(2, "0");
+  const ok = /^(\d{4})-(\d{2})$/.exec(`${y}-${m}`);
+  if (!ok) return null;
+  const year = Number(ok[1]);
+  const month = Number(ok[2]);
+  if (month < 1 || month > 12 || year < 2000 || year > 2100) return null;
+  return { year, month };
+}
+
 /** The last day of a billing month, "2026-10-31": the issue date of every
  *  non-Sunset bill and of the month's client invoice. */
 export function billingMonthEnd(p: BillingPeriod): string {

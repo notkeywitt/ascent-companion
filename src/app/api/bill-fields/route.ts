@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
   // changed rather than a row per field sent.
   const cfg = getPaveConfig();
   // Frozen once it is in QuickBooks — see src/lib/qboLock.ts.
-  const locked = await qboLock(cfg, { docId });
+  const locked = await qboLock(cfg, { docId, billOnly: true });
   if (locked) return locked;
   // Push to QuickBooks ON for a finished document: admin + confirmed amount.
   const pushOn = turnsPushOn(fields);

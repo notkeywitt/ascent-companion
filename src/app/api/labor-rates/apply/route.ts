@@ -65,6 +65,8 @@ export async function POST(req: NextRequest) {
     if (!id) return NextResponse.json({ error: "membershipId is required" }, { status: 400 });
     membershipIds = [id];
     setTypes = normMany(body.types);
+    // "set" replaces the whole list: an empty/malformed `types` would delete every pay type.
+    if (!setTypes.length) return NextResponse.json({ error: "types must list at least one pay type" }, { status: 400 });
   } else {
     membershipIds = (Array.isArray(body.membershipIds) ? body.membershipIds : [])
       .map((x: unknown) => String(x ?? "").trim())

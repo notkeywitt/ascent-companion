@@ -39,7 +39,8 @@ export async function POST(req: NextRequest) {
 
   const cfg = getPaveConfig();
   // A bill already in QuickBooks is voided there, by hand — see src/lib/qboLock.ts.
-  const locked = await qboLock(cfg, { docId });
+  // billOnly: a client invoice, or a bill already void, is refused.
+  const locked = await qboLock(cfg, { docId, billOnly: true });
   if (locked) return locked;
   const current = await getBillJournalSnapshot(cfg, docId);
   if (!current) return NextResponse.json({ error: "Could not read this bill from JobTread. Try again." }, { status: 502 });

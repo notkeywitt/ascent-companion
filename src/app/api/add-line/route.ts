@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
 
   const cfg = getPaveConfig();
   // Frozen once it is in QuickBooks — see src/lib/qboLock.ts.
-  const locked = await qboLock(cfg, { docId });
+  const locked = await qboLock(cfg, { docId, billOnly: true });
   if (locked) return locked;
   const j = await openJournal("/api/add-line");
   const line = {
