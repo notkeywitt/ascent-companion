@@ -1,5 +1,59 @@
 [
  {
+  "sha": "bd2f0669",
+  "date": "2026-12-08T23:26:41-05:00",
+  "title": "bill routes refuse invoices and void bills, re-codes stay on the job, buyback uses jobtread's amount, amazon import validates, forget needs the browser's confirm",
+  "plain": "Bill edits now refuse a voided bill or a client invoice, and a cost code from another job is refused instead of saved."
+ },
+ {
+  "sha": "1b773172",
+  "date": "2026-12-08T23:24:41-05:00",
+  "title": "add time starts on regular pay",
+  "plain": "Add time now starts on the person's Regular Pay type."
+ },
+ {
+  "sha": "0e855ff7",
+  "date": "2026-12-08T23:24:03-05:00",
+  "title": "time and pay security fixes: lead pay type on new entries, hide per-person labor cost below office, month checks, stable time-entry key",
+  "plain": "Leads now add time at the employee's usual pay type, and below office the labor lists show per-code labor, not each person's cost."
+ },
+ {
+  "sha": "16d01991",
+  "date": "2026-12-08T23:23:39-05:00",
+  "title": "lock down tools, mileage, requisitions, ocr, vendors and usage routes",
+  "plain": "Field and lead accounts can no longer queue Claude runs, change tool IDs, edit other drivers' trips, or see vendor addresses."
+ },
+ {
+  "sha": "1fe2f2b0",
+  "date": "2026-12-08T23:22:44-05:00",
+  "title": "folder bills keep working until apps script checks the invoicing tree",
+  "plain": "Add Bill from a Drive folder keeps working while the invoicing-folder check waits on Apps Script."
+ },
+ {
+  "sha": "76106c55",
+  "date": "2026-12-08T23:22:18-05:00",
+  "title": "add-bill replace reports a part-way stop, folder bills read only the invoicing tree",
+  "plain": "When replacing a bill's lines stops part-way, Add Bill now says how many lines were added and removed and what to fix in JobTread, and a Drive folder bill must come from the invoicing folder."
+ },
+ {
+  "sha": "de9fe128",
+  "date": "2026-12-08T23:21:41-05:00",
+  "title": "limit drive file reads to the job folders, lock down staged lead files, fix feature request input",
+  "plain": "Feature requests now record who is signed in, and Drive files outside the job folders can no longer be read into House Manual or Specs."
+ },
+ {
+  "sha": "0867aa71",
+  "date": "2026-12-08T23:21:18-05:00",
+  "title": "harden pay-rate apply, sheet month, scheduler GETs, form validation and checklist saves",
+  "plain": "Two people saving the same precon checklist, punch list or spec list at once no longer overwrite each other, and bad input is refused."
+ },
+ {
+  "sha": "96a32d09",
+  "date": "2026-12-08T23:19:39-05:00",
+  "title": "check for bills obeys the writes switch",
+  "plain": "Check for Bills no longer imports bills on a preview copy of the app."
+ },
+ {
   "sha": "2a394d40",
   "date": "2026-12-08T23:23:19-05:00",
   "title": "sops numbered steps, before you start, owner, review date, step warnings",
