@@ -3,12 +3,12 @@
  *
  *   GET ?dataset=tools|mileage|requisitions → the sheet against the DB table:
  *        { ok, dataset, sheet, db, missingFromDb, notOnSheet, changed }
- *   GET ?dataset=tools|mileage&backfill=1 → copy the sheet into the table,
+ *   POST ?dataset=tools|mileage|requisitions → copy the sheet into the table,
  *        then answer with the same check.
  *
- * A GET that writes, on purpose: the owner runs it by opening a URL. The copy
- * is sheet → companion DB only, it is safe to repeat, and nothing reads the
- * table yet. It writes nothing to the sheet and nothing to JobTread.
+ * The backfill is a POST, so a link or an image tag on another site cannot run
+ * it. The copy is sheet → companion DB only, it is safe to repeat, and nothing
+ * reads the table yet. It writes nothing to the sheet and nothing to JobTread.
  *
  * Mileage needs the signed-in person to be on Apps Script's mileage admin list
  * (MLG_ADMIN_EMAILS in ascent-appscript/Mileage.js); anyone else gets only
@@ -31,14 +31,16 @@ import {
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export async function GET(req: NextRequest) {
+export const GET = (req: NextRequest) => run(req, false);
+export const POST = (req: NextRequest) => run(req, true);
+
+async function run(req: NextRequest, backfill: boolean) {
   const session = await auth();
   const email = (session?.user?.email ?? "").toLowerCase();
   if (!(session?.user?.role === "admin" || envAllowed().includes(email))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const dataset = req.nextUrl.searchParams.get("dataset");
-  const backfill = req.nextUrl.searchParams.get("backfill") === "1";
   try {
     if (dataset === "tools") {
       if (backfill) await syncTools();

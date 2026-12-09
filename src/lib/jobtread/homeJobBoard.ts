@@ -1059,7 +1059,9 @@ export async function getMembershipRates(
   const r = await pave(cfg, {
     membership: { $: { id: membershipId }, id: {}, timeEntryTypes: { name: {}, hourlyRate: {} } },
   });
-  return (r?.membership?.timeEntryTypes ?? []) as PayType[];
+  // A missing membership must not read as "no pay types": callers write the result back.
+  if (!r?.membership) throw new Error(`Membership ${membershipId} was not found.`);
+  return (r.membership.timeEntryTypes ?? []) as PayType[];
 }
 
 /**
