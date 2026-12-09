@@ -403,6 +403,8 @@ export interface CodingCardCtl {
   /** The Jobs page's wide layout: the bill's own buttons (Link to Task, Bill/Expense, Flag,
       Bill actions, Mark reviewed) ride in a bar above the card instead of inside it. */
   actionsBar?: boolean;
+  /** The bar's ‹ › arrows: the bill before and after this one in the list (missing = none). */
+  step?: { prev?: () => void; next?: () => void };
   /** A host's own action, shown in the actions list above Void. */
   extraActions?: React.ReactNode;
 
@@ -1149,6 +1151,26 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
         {bill && actionsBar && (
           <Card pad={false} className="mb-2 shrink-0">
             <div className="flex min-h-11 flex-wrap items-center gap-1.5 px-3 py-2">
+              {ctl.step && (
+                <span className="flex items-center">
+                  <IconButton
+                    label="Previous bill"
+                    disabled={!ctl.step.prev}
+                    onClick={ctl.step.prev}
+                    className="!h-7 !w-7 text-base"
+                  >
+                    ‹
+                  </IconButton>
+                  <IconButton
+                    label="Next bill"
+                    disabled={!ctl.step.next}
+                    onClick={ctl.step.next}
+                    className="!h-7 !w-7 text-base"
+                  >
+                    ›
+                  </IconButton>
+                </span>
+              )}
               {typeToggle}
               <BillTaskLink
                 docId={bill.id}

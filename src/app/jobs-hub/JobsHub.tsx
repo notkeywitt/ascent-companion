@@ -264,6 +264,18 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
     };
   }, [seesMoney, ym, monthRefresh]);
 
+  // The open job's board says when its last bill is marked (or unmarked)
+  // Reviewed, so the blue check moves without a reload.
+  const onAllReviewed = useCallback((jobId: string, all: boolean) => {
+    setAllReviewed((prev) => {
+      if (prev.has(jobId) === all) return prev;
+      const next = new Set(prev);
+      if (all) next.add(jobId);
+      else next.delete(jobId);
+      return next;
+    });
+  }, []);
+
   // Each client job's month: bills and labor, sales tax and warranty out.
   const ranked = useMemo(
     () =>
@@ -799,7 +811,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
              work on load and says so. */
           ym && (
             <Suspense fallback={null}>
-              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onScopeChange: setRingScope, focusBill, onFocusBillDone: () => setFocusBill(null), laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
+              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onAllReviewed, onScopeChange: setRingScope, focusBill, onFocusBillDone: () => setFocusBill(null), laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
             </Suspense>
           )
         ) : tab === "plans" ? (

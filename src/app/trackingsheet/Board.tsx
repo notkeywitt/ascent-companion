@@ -3,6 +3,7 @@
 import { APPROVE_SEND_NOTE, approveSendConfirm, approveSendLabel, approveSendTitle } from "@/lib/approveCopy";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "@/components/Toast";
 import { setUrlParam } from "@/lib/urlParam";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -389,6 +390,8 @@ export interface BoardEmbed {
   /** Called when the job's to-be-invoiced figure CHANGES after it first loads
    *  (labor moved off, a bill voided), so the Jobs page re-reads its list. */
   onFigureChange?: () => void;
+  /** A bill's Reviewed mark changed: is every bill on this job's month reviewed now? (the job list's blue check) */
+  onAllReviewed?: (jobId: string, all: boolean) => void;
   /** Told when the rings switch between This Month and All Time, so the Jobs
    *  page can hide what only a month uses (its month picker and Sync). */
   onScopeChange?: (scope: "month" | "job") => void;
@@ -1075,6 +1078,47 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    *  and becomes "create the invoice". A month with no bills at all is not
    *  approved, it is empty — so it keeps the (disabled) Approve button. */
   const allApproved = (data?.bills?.length ?? 0) > 0 && draftBills.length === 0;
+  /** The Tools bar's Approve All also approves the month's labor (owner, 2026-12-08):
+   *  every finished, unapproved entry. A running entry has no hours to approve yet. */
+  const [approveWithLabor, setApproveWithLabor] = useState(false);
+  const [laborApproving, setLaborApproving] = useState(false);
+  const laborToApprove = useMemo(
+    () => monthTime.filter((t) => !t.isApproved && t.endedAt !== null),
+    [monthTime],
+  );
+  const approveAll = async () => {
+    if (approveWithLabor && laborToApprove.length > 0) {
+      setLaborApproving(true);
+      try {
+        const r = await fetch("/api/labor-review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ approvals: laborToApprove.map((t) => t.id) }),
+        });
+        const j = await r.json();
+        if (j.error) setApproveMsg({ tone: "error", text: `Labor: ${j.error}` });
+        else if (j.previewed) toast(j.message ?? "Writes are off. No labor was approved.");
+        else {
+          const done = (j.approved ?? []) as { id: string; ok: boolean; error?: string }[];
+          const ok = done.filter((x) => x.ok).map((x) => x.id);
+          const failed = done.filter((x) => !x.ok);
+          if (ok.length > 0) markTimeApproved(ok);
+          if (failed.length > 0)
+            setApproveMsg({
+              tone: "error",
+              text: `Labor: ${ok.length} of ${done.length} approved. ${failed.length} failed: ${failed[0].error ?? "unknown error"}`,
+            });
+          else toast(`Approved ${ok.length} time ${ok.length === 1 ? "entry" : "entries"}.`);
+        }
+      } catch (e) {
+        setApproveMsg({ tone: "error", text: `Labor: ${e instanceof Error ? e.message : "Failed to approve"}` });
+      } finally {
+        setLaborApproving(false);
+      }
+    }
+    if (draftBills.length > 0) await approveDraftBills();
+    else setApproveOpen(false);
+  };
   /** Does the bottom action row carry an Approve button? It needs the role AND a
    *  loaded month — the check button beside it needs neither. */
   const showApprove = canApprove && !!data && !loading && !closed;
@@ -1277,6 +1321,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    * request is best-effort, same as the bill page.
    */
   const toggleReviewed = async (docId: string, reviewed: boolean) => {
+    const after = (data?.bills ?? []).map((b) => (b.id === docId ? { ...b, reviewed } : b));
+    embed?.onAllReviewed?.(jobId, after.length > 0 && after.every((b) => b.reviewed));
     setData((d) =>
       d ? { ...d, bills: d.bills.map((b) => (b.id === docId ? { ...b, reviewed } : b)) } : d,
     );
@@ -1302,6 +1348,13 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     // Previous / Next row over it (owner, 2026-11-01).
     hideLabel: Boolean(embed),
     actionsBar: wide,
+    step:
+      wide && openIndex >= 0
+        ? {
+            prev: openIndex > 0 ? () => stepBill(-1) : undefined,
+            next: openIndex < orderedBills.length - 1 ? () => stepBill(1) : undefined,
+          }
+        : undefined,
     // The board is one job, so its Phase answers for every bill on it.
     // A staged type shows as the bill's type until Save writes it.
     bill: openBill
@@ -2071,6 +2124,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           <Button
             onClick={() => {
               setApproveMsg(null);
+              setApproveWithLabor(false);
               setApproveOpen(true);
             }}
             disabled={draftBills.length === 0 || dirty || syncing || approving}
@@ -2336,11 +2390,14 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             />
             {/* Approve All, once every draft bill on the job is reviewed (owner,
                 2026-12-08). The same confirm as the closing actions' Approve. */}
-            {showApprove && draftBills.length > 0 && draftBills.every((b) => b.reviewed) && (
+            {showApprove &&
+              (draftBills.length > 0 || laborToApprove.length > 0) &&
+              draftBills.every((b) => b.reviewed) && (
               <Button
                 size="xs"
                 onClick={() => {
                   setApproveMsg(null);
+                  setApproveWithLabor(true);
                   setApproveOpen(true);
                 }}
                 disabled={dirty || syncing || approving}
@@ -2952,9 +3009,15 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     )}
     {approveOpen && (
       <Dialog
-        busy={approving}
+        busy={approving || laborApproving}
         onClose={() => setApproveOpen(false)}
-        title={approveSendTitle(draftBills.length)}
+        title={
+          approveWithLabor && laborToApprove.length > 0
+            ? draftBills.length > 0
+              ? "Approve bills and labor"
+              : "Approve labor"
+            : approveSendTitle(draftBills.length)
+        }
         description={
           <>
             {billingMonths().find((o) => o.value === ym)?.label ?? ym}
@@ -2971,18 +3034,24 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               variant="secondary"
               className="min-h-11 w-full"
               onClick={() => setApproveOpen(false)}
-              disabled={approving}
+              disabled={approving || laborApproving}
             >
               Cancel
             </Button>
             <Button
               className="min-h-11 w-full"
-              onClick={approveDraftBills}
-              disabled={approving || draftBills.length === 0}
+              onClick={() => void approveAll()}
+              disabled={
+                approving ||
+                laborApproving ||
+                (draftBills.length === 0 && !(approveWithLabor && laborToApprove.length > 0))
+              }
             >
-              {approving
+              {approving || laborApproving
                 ? "Approving…"
-                : approveSendConfirm(draftBills.length)}
+                : approveWithLabor && laborToApprove.length > 0
+                  ? "Approve all"
+                  : approveSendConfirm(draftBills.length)}
             </Button>
           </div>
         }
@@ -3032,6 +3101,19 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               {money(billsCostTotal(draftBills))}
             </span>
           </div>
+          {approveWithLabor && laborToApprove.length > 0 && (
+            <div className="mt-4 border-t border-line pt-3 dark:border-neutral-700">
+              <SectionLabel className="mb-2">Labor</SectionLabel>
+              <p className="text-sm">
+                {laborToApprove.length} time {laborToApprove.length === 1 ? "entry" : "entries"} ·{" "}
+                {laborToApprove.reduce((s, t) => s + t.hours, 0).toFixed(1)}h ·{" "}
+                {money(laborToApprove.reduce((s, t) => s + t.cost, 0))}
+              </p>
+              <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                Marks these hours approved in JobTread and changes nothing else.
+              </p>
+            </div>
+          )}
           {data && !data.writesEnabled && (
             <p className="mt-2 text-[11px] text-warn">
               Writes are disabled on this deployment — this will preview only.
