@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ef77a066",
+  "date": "2026-12-09T17:46:45Z",
+  "title": "labor page: download rates map in tools",
+  "plain": "The Labor page's Tools card has a Download rates map button that saves every job's cost codes and hourly rates as a CSV."
+ },
+ {
   "sha": "62d88d6a",
   "date": "2026-12-09T12:37:43-05:00",
   "title": "labor page: pay rate check panel, wrong cost code, multi-select, day period, tidy toolbar",
