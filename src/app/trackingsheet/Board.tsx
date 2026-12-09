@@ -2334,6 +2334,21 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               onClick={() => setLaborSortOpen((o) => !o)}
               label="Group bills and labor"
             />
+            {/* Approve All, once every draft bill on the job is reviewed (owner,
+                2026-12-08). The same confirm as the closing actions' Approve. */}
+            {showApprove && draftBills.length > 0 && draftBills.every((b) => b.reviewed) && (
+              <Button
+                size="xs"
+                onClick={() => {
+                  setApproveMsg(null);
+                  setApproveOpen(true);
+                }}
+                disabled={dirty || syncing || approving}
+                title={dirty ? "Save staged coding changes to JobTread first" : undefined}
+              >
+                Approve All
+              </Button>
+            )}
             {embed?.onAddNote && (
               <Button size="xs" variant="outline" onClick={embed.onAddNote}>
                 Add note
