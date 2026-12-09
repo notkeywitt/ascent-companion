@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getOrgTimeEntriesForMonth } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant } from "@/lib/config";
+import { monthParams } from "@/lib/billing";
+import { sessionRole } from "@/lib/officeOnly";
+import { entryForRole } from "@/lib/payRates";
 import { db, ensureDb } from "@/db";
 import { flaggedTimeEntries } from "@/db/schema";
 
@@ -19,12 +22,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
   }
   const p = req.nextUrl.searchParams;
-  const now = new Date();
-  const year = Number(p.get("year")) || now.getFullYear();
-  const month = Number(p.get("month")) || now.getMonth() + 1;
+  const ym = monthParams(p);
+  if (!ym) return NextResponse.json({ error: "year and month must be a real month." }, { status: 400 });
+  const { year, month } = ym;
 
   try {
-    const entries = await getOrgTimeEntriesForMonth(getPaveConfig(), year, month);
+    const [entries, role] = await Promise.all([
+      getOrgTimeEntriesForMonth(getPaveConfig(), year, month),
+      sessionRole(),
+    ]);
 
     // Best-effort: a DB hiccup leaves the list loading, just without flags.
     const flagged = new Set<string>();
@@ -40,6 +46,8 @@ export async function GET(req: NextRequest) {
     }
 
     const timeEntries = entries
+      // Below office the cost reads 0: one entry's cost is the person's rate.
+      .map((t) => entryForRole(t, role))
       .map((t) => ({
         id: t.id,
         employee: t.employee,

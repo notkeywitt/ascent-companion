@@ -12,6 +12,7 @@ import {
   getJobTimeEntriesForMonth,
 } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
+import { monthParams } from "@/lib/billing";
 import { getMonthAction } from "@/lib/monthActions";
 
 /**
@@ -46,14 +47,11 @@ export async function GET(req: NextRequest) {
   const jobId = p.get("jobId")?.trim();
   if (!jobId) return NextResponse.json({ error: "Pass jobId" }, { status: 400 });
 
-  const year = Number(p.get("year")) || undefined;
-  const month = Number(p.get("month")) || undefined;
+  const ym = monthParams(p);
+  if (!ym) return NextResponse.json({ error: "year and month must be a real month." }, { status: 400 });
+  const { year: y, month: m } = ym;
   const includeDrafts = p.get("includeDrafts") !== "0"; // drafts on by default
   const includeInvoiced = p.get("includeInvoiced") === "1";
-
-  const now = new Date();
-  const y = year ?? now.getFullYear();
-  const m = month ?? now.getMonth() + 1;
 
   try {
     const cfg = getPaveConfig();

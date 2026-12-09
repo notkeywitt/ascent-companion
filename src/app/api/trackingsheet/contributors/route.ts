@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getJobCostContributors } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant } from "@/lib/config";
+import { sessionRole } from "@/lib/officeOnly";
+import { laborByCodeForRole } from "@/lib/payRates";
 
 /**
  * Read-only: the individual vendor-bill lines and time entries behind every
@@ -18,8 +20,9 @@ export async function GET(req: NextRequest) {
 
   try {
     const cfg = getPaveConfig();
-    const contributors = await getJobCostContributors(cfg, jobId);
-    return NextResponse.json(contributors);
+    const [contributors, role] = await Promise.all([getJobCostContributors(cfg, jobId), sessionRole()]);
+    // Below office, labor comes summed per code: one person's cost is their rate.
+    return NextResponse.json({ ...contributors, time: laborByCodeForRole(contributors.time, role) });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
