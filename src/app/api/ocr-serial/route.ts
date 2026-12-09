@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { ocrSerialWithClaude } from "@/lib/claudeExtract";
+import { ocrImageProblem } from "@/lib/ocrImageRules";
 
 // Read a tool's serial number off a phone photo. The browser sends a downscaled
 // image (data URL); we hand the bytes to Claude vision (same engine the invoice
@@ -27,7 +28,8 @@ export async function POST(req: NextRequest) {
   const mimeType = String(body.mimeType || (sniff ? sniff[1] : "image/jpeg"));
   const b64 = dataUrl.includes("base64,") ? dataUrl.split("base64,")[1] : dataUrl;
   const bytes = Buffer.from(b64, "base64");
-  if (!bytes.length) return NextResponse.json({ error: "Empty image." }, { status: 400 });
+  const problem = ocrImageProblem(mimeType, bytes.length);
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
   try {
     const serial = await ocrSerialWithClaude(bytes, mimeType);

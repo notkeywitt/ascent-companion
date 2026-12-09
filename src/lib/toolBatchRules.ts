@@ -168,3 +168,14 @@ export function batchPrompt(itemIds: string[], toolIds: string[] = []): string {
     itemIds.length ? `Start with: node scripts/tool-batch/agent.mjs begin ${itemIds.join(" ")}` : "Start with: node scripts/tool-batch/agent.mjs begin",
   ].join("\n");
 }
+
+/**
+ * May this person cancel, finish or add photos to a batch item? Its creator may;
+ * so may the office (`canAnalyze`). An item with no recorded creator is the
+ * office's only.
+ */
+export function mayTouchBatchItem(createdBy: string, email: string, canAnalyze: boolean): boolean {
+  if (canAnalyze) return true;
+  const mine = email.trim().toLowerCase();
+  return !!mine && createdBy.trim().toLowerCase() === mine;
+}

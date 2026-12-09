@@ -8,6 +8,7 @@ import {
   cleanFields,
   fillBlanks,
   isAssignedId,
+  mayTouchBatchItem,
   mergeFields,
   toolIdFromQr,
 } from "./toolBatchRules";
@@ -109,5 +110,14 @@ describe("batchPrompt", () => {
     expect(p.startsWith("/tool-batch")).toBe(true);
     expect(p).toContain("agent.mjs begin a1 b2");
     expect(batchPrompt([])).toContain("All tools waiting");
+  });
+});
+
+describe("mayTouchBatchItem", () => {
+  it("lets the creator and the office touch an item, nobody else", () => {
+    expect(mayTouchBatchItem("a@x.com", "A@x.com", false)).toBe(true);
+    expect(mayTouchBatchItem("a@x.com", "b@x.com", false)).toBe(false);
+    expect(mayTouchBatchItem("a@x.com", "b@x.com", true)).toBe(true);
+    expect(mayTouchBatchItem("", "", false)).toBe(false);
   });
 });
