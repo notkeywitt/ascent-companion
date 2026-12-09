@@ -42,6 +42,7 @@ import { TimeEntriesEmailButton } from "@/app/employee-time/TimeEntriesEmailButt
 import { EntryPanel } from "./EntryPanel";
 import { rateChanges, type CodeRate, type RateChange } from "@/lib/laborRateMatch";
 import { RateEntryFix, RateSummary } from "./RateCheckPanel";
+import { downloadLaborRatesMap } from "@/app/labor-rates/mapCsvDownload";
 
 /** What Check pay rates reads once per press. */
 interface RateCheckData {
@@ -385,6 +386,18 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const addCount = [...toAdd.values()].reduce((n, a) => n + a.userIds.size, 0);
 
   /** Read what the check needs. Returns how many entries it flags, or null on an error. */
+  const [mapCsv, setMapCsv] = useState(false);
+  async function downloadMap() {
+    setMapCsv(true);
+    try {
+      await downloadLaborRatesMap();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not download the rates map.", { tone: "error" });
+    } finally {
+      setMapCsv(false);
+    }
+  }
+
   async function loadCheck(): Promise<number | null> {
     const [m, p, r] = await Promise.all([
       fetch("/api/labor-rates/map", { cache: "no-store" }).then((x) => x.json()),
@@ -955,6 +968,15 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
           </Button>
           <Button size="xs" variant="secondary" onClick={() => setImporting(true)}>
             Import labor
+          </Button>
+          <Button
+            size="xs"
+            variant="secondary"
+            onClick={() => void downloadMap()}
+            disabled={mapCsv}
+            title="Download every job's cost codes and hourly rates from the Labor Rates Map as a CSV"
+          >
+            {mapCsv ? "Reading budgets…" : "Download rates map"}
           </Button>
           <Button
             size="xs"
