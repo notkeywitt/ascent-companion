@@ -9,7 +9,9 @@ import {
   Banner,
   Button,
   Card,
+  Checkbox,
   EmptyState,
+  quietInputCls,
   Loading,
   MetaLine,
   PageHeader,
@@ -34,11 +36,19 @@ import type { Entry as WeekEntry, User } from "@/app/employee-time/WeekCompare";
 import type { CostCodeDefault, PayTypeRule } from "@/lib/payTypeMatch";
 import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
 import { laborOptions, type TimeEntryRow } from "@/app/trackingsheet/TimeCodingCard";
-import { TimeFilterStrip, TimeGroupSwitch, useTimeFilters } from "@/components/TimeEntryList";
+import { TimeFilterRow, TimeGroupSwitch, TimeRecodeCard, useTimeFilters } from "@/components/TimeEntryList";
 import { LaborImport } from "@/app/labor-import/LaborImport";
 import { TimeEntriesEmailButton } from "@/app/employee-time/TimeEntriesEmailButton";
 import { EntryPanel } from "./EntryPanel";
-import { rateChanges, type RateChange } from "@/lib/laborRateMatch";
+import { rateChanges, type CodeRate, type RateChange } from "@/lib/laborRateMatch";
+import { RateEntryFix, RateSummary } from "./RateCheckPanel";
+
+/** What Check pay rates reads once per press. */
+interface RateCheckData {
+  rates: CodeRate[];
+  members: { userId: string; membershipId: string; name: string; types: { name: string; hourlyRate: number }[]; ratesReadable?: boolean }[];
+  rules: PayTypeRule[];
+}
 import { hoursLabel } from "@/app/trackingsheet/boardMath";
 
 /**
@@ -93,7 +103,7 @@ interface CostDetail {
   divisions: { codes: CostCode[] }[];
 }
 
-const KIND_LABEL: Record<PeriodKind, string> = { week: "Week", half: "Half month", month: "Month" };
+const KIND_LABEL: Record<PeriodKind, string> = { day: "Day", week: "Week", half: "Half month", month: "Month" };
 
 const dayLabel = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
@@ -232,13 +242,32 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   /* ---- labor budget per job, read only when the budget columns are on ---- */
   const [budgets, setBudgets] = useState<Record<string, Map<string, CostCode> | "error">>({});
 
-  // Check pay rates: the first press fills `changes` (rows highlight), the second assigns them.
-  const [changes, setChanges] = useState<Map<string, RateChange> | null>(null);
-
   const shown = useMemo(
     () => (entries ?? []).filter((e) => !jobId || e.jobId === jobId),
     [entries, jobId],
   );
+
+  // Check pay rates: pressing it reads the map, the employees' pay types and
+  // the office's pay-type rules; the flagged entries (`changes`) follow from
+  // them, so a fix or an accepted entry drops off the list at once.
+  const [check, setCheck] = useState<RateCheckData | null>(null);
+  // Every cost code the period's time uses (numbers are org-wide), for the wrong-code check.
+  const codesInUse = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of entries ?? []) if (e.code && e.codeName) m.set(e.code, e.codeName);
+    return [...m].map(([number, name]) => ({ number, name }));
+  }, [entries]);
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setCheck(null);
+    setSkipped(new Set());
+  }, [from, kind]);
+  const changes = useMemo(() => {
+    if (!check) return null;
+    const m = rateChanges(shown, check.rates, check.members, check.rules, codesInUse);
+    for (const id of skipped) m.delete(id);
+    return m;
+  }, [check, shown, skipped, codesInUse]);
 
   // The Tracking Sheet's own filters and Group switch. Job (the page's
   // original job → employee → code layout) stays the default.
@@ -285,94 +314,233 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
 
   const belowXl = useIsBelowXl();
   const [openId, setOpenId] = useState("");
+  // Ticked entries: the right column then shows the bulk card. Code and rate
+  // changes wait in `staged` for Save; approving writes at once.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [staged, setStaged] = useState<Map<string, { costItemId?: string; type?: string }>>(new Map());
+  const [savingBulk, setSavingBulk] = useState(false);
+  useEffect(() => {
+    setSelected(new Set());
+    setStaged(new Map());
+  }, [from, kind, jobId]);
+  const stage = (patch: { costItemId?: string; type?: string }) =>
+    setStaged((m) => {
+      const next = new Map(m);
+      for (const id of selected) next.set(id, { ...next.get(id), ...patch });
+      return next;
+    });
+  async function saveBulk() {
+    setSavingBulk(true);
+    let done = 0;
+    try {
+      for (const [id, patch] of staged) {
+        const r = await fetch("/api/time-entry", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, ...patch }),
+        });
+        const b = await r.json().catch(() => ({}));
+        if (b.error || b.previewed) {
+          toast(b.error || b.message, { tone: "error" });
+          break;
+        }
+        done++;
+        setStaged((m) => {
+          const next = new Map(m);
+          next.delete(id);
+          return next;
+        });
+      }
+      if (done) toast(`Saved ${done} ${done === 1 ? "entry" : "entries"} in JobTread.`);
+      setBudgets({});
+      reload();
+    } finally {
+      setSavingBulk(false);
+    }
+  }
   const [adding, setAdding] = useState("");
   const [importing, setImporting] = useState(false);
   const [emailing, setEmailing] = useState(false);
-  // JobTread membership id by user id, from the check's employee list (adding a pay type needs it).
-  const [membershipOf, setMembershipOf] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState(false);
   const [approving, setApproving] = useState("");
-  useEffect(() => setChanges(null), [entries]);
-  const assignable = [...(changes ?? [])].filter(([, c]) => c.type);
-  const userOfEntry = useMemo(() => new Map(shown.map((e) => [e.id, e.userId])), [shown]);
-  // The pay types the second press adds: name → { rate, the employees who get it }.
-  const toAdd = useMemo(() => {
-    const out = new Map<string, { rate: number; userIds: Set<string> }>();
-    for (const [id, c] of changes ?? []) {
-      const userId = userOfEntry.get(id);
-      if (!c.add || !c.type || !userId) continue;
-      const a = out.get(c.type) ?? { rate: c.rate, userIds: new Set<string>() };
-      a.userIds.add(userId);
-      out.set(c.type, a);
-    }
-    return out;
-  }, [changes, userOfEntry]);
+  const assignable = [...(changes ?? [])].filter(([, c]) => c.type || c.moveTo);
+  // The pay types to add before assigning `ids`: name → { rate, the employees who get it }.
+  const toAddFor = useCallback(
+    (ids: string[]) => {
+      const userOf = new Map(shown.map((e) => [e.id, e.userId]));
+      const out = new Map<string, { rate: number; userIds: Set<string> }>();
+      for (const id of ids) {
+        const c = changes?.get(id);
+        const userId = userOf.get(id);
+        if (!c?.add || !c.type || !userId) continue;
+        const a = out.get(c.type) ?? { rate: c.rate, userIds: new Set<string>() };
+        a.userIds.add(userId);
+        out.set(c.type, a);
+      }
+      return out;
+    },
+    [changes, shown],
+  );
+  const toAdd = toAddFor(assignable.map(([id]) => id));
   const addCount = [...toAdd.values()].reduce((n, a) => n + a.userIds.size, 0);
+
+  /** Read what the check needs. Returns how many entries it flags, or null on an error. */
+  async function loadCheck(): Promise<number | null> {
+    const [m, p, r] = await Promise.all([
+      fetch("/api/labor-rates/map", { cache: "no-store" }).then((x) => x.json()),
+      fetch("/api/labor-rates/members", { cache: "no-store" }).then((x) => x.json()),
+      fetch("/api/labor-rates/rules", { cache: "no-store" }).then((x) => x.json()),
+    ]);
+    if (m.error || p.error || r.error) {
+      toast(m.error || p.error || r.error, { tone: "error" });
+      return null;
+    }
+    const data: RateCheckData = { rates: m.rates ?? [], members: p.members ?? [], rules: r.rules ?? [] };
+    setCheck(data);
+    return rateChanges(shown, data.rates, data.members, data.rules, codesInUse).size;
+  }
 
   async function checkRates() {
     setChecking(true);
     try {
       if (!changes) {
-        const [m, p] = await Promise.all([
-          fetch("/api/labor-rates/map", { cache: "no-store" }).then((r) => r.json()),
-          fetch("/api/labor-rates/members", { cache: "no-store" }).then((r) => r.json()),
-        ]);
-        if (m.error || p.error) return toast(m.error || p.error, { tone: "error" });
-        const members: { userId: string; membershipId: string }[] = p.members ?? [];
-        setMembershipOf(Object.fromEntries(members.map((x) => [x.userId, x.membershipId])));
-        const found = rateChanges(shown, m.rates, p.members ?? []);
-        setChanges(found);
-        if (found.size === 0) toast("Every entry already has its map rate.");
+        if ((await loadCheck()) === 0) toast("Every entry already has its map rate.");
         return;
       }
-      if (!writes) return toast("Writes are off, so rates are not sent to JobTread.", { tone: "error" });
-      // First add the pay types employees lack, one call per new pay type. The
-      // route reads each person's current list and adds to it, so none is lost.
-      const userOf = Object.fromEntries(Object.entries(membershipOf).map(([u, mId]) => [mId, u]));
-      const failed = new Set<string>(); // "userId|pay type" that could not be added
-      let added = 0;
-      for (const [name, a] of toAdd) {
-        const ids = [...a.userIds].map((u) => membershipOf[u]).filter(Boolean);
-        for (const u of a.userIds) if (!membershipOf[u]) failed.add(`${u}|${name}`);
-        if (!ids.length) continue;
-        const r = await fetch("/api/labor-rates/apply", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: "applyRate", membershipIds: ids, rate: { name, hourlyRate: a.rate } }),
-        });
-        const b = await r.json();
-        if (b.error || b.previewed) return toast(b.error || b.message, { tone: "error" });
-        for (const res of (b.results ?? []) as { membershipId: string; ok: boolean; error?: string }[]) {
-          if (res.ok) added++;
-          else {
-            failed.add(`${userOf[res.membershipId]}|${name}`);
-            toast(res.error || `Could not add ${name}.`, { tone: "error" });
-          }
+      await assign(assignable.map(([id]) => id));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  /** Accept flagged entries: add the pay types employees lack, then move each entry to its new pay type. */
+  async function assign(ids: string[]) {
+    if (!writes) return toast("Writes are off, so rates are not sent to JobTread.", { tone: "error" });
+    const membershipOf = new Map((check?.members ?? []).map((x) => [x.userId, x.membershipId]));
+    const userOfEntry = new Map(shown.map((e) => [e.id, e.userId]));
+    // First add the pay types employees lack, one call per new pay type. The
+    // route reads each person's current list and adds to it, so none is lost.
+    const failed = new Set<string>(); // "userId|pay type" that could not be added
+    let added = 0;
+    for (const [name, a] of toAddFor(ids)) {
+      const users = [...a.userIds];
+      for (const u of users) if (!membershipOf.get(u)) failed.add(`${u}|${name}`);
+      const mIds = users.map((u) => membershipOf.get(u)).filter((x): x is string => !!x);
+      if (!mIds.length) continue;
+      const userOf = new Map(users.map((u) => [membershipOf.get(u), u]));
+      const r = await fetch("/api/labor-rates/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "applyRate", membershipIds: mIds, rate: { name, hourlyRate: a.rate } }),
+      });
+      const b = await r.json();
+      if (b.error || b.previewed) return toast(b.error || b.message, { tone: "error" });
+      for (const res of (b.results ?? []) as { membershipId: string; ok: boolean; error?: string }[]) {
+        if (res.ok) added++;
+        else {
+          failed.add(`${userOf.get(res.membershipId)}|${name}`);
+          toast(res.error || `Could not add ${name}.`, { tone: "error" });
         }
       }
-      let done = 0;
-      for (const [id, c] of assignable) {
-        if (c.add && failed.has(`${userOfEntry.get(id)}|${c.type}`)) continue;
-        const r = await fetch("/api/time-entry", {
+    }
+    let done = 0;
+    const budgetOf = new Map<string, BudgetLeaf[]>(); // jobId → its budget lines, read once
+    for (const id of ids) {
+      const c = changes?.get(id);
+      let body: Record<string, string>;
+      if (c?.moveTo) {
+        // A wrong cost code: move the entry to the role's line on the same job.
+        const e = shown.find((x) => x.id === id);
+        if (!e) continue;
+        if (!budgetOf.has(e.jobId)) {
+          const b = await fetch(`/api/time-entry?jobId=${encodeURIComponent(e.jobId)}`, { cache: "no-store" })
+            .then((x) => x.json())
+            .catch(() => ({}));
+          budgetOf.set(e.jobId, (b.budget ?? []) as BudgetLeaf[]);
+        }
+        const lines = (budgetOf.get(e.jobId) ?? []).filter((l) => l.number === c.moveTo?.number);
+        const line = lines.find((l) => /labor/i.test(l.costType ?? "")) ?? lines[0];
+        if (!line) {
+          toast(`${e.jobName} has no ${c.moveTo.number} ${c.moveTo.name} line in its budget, so ${e.employee}'s entry was not moved.`, {
+            tone: "error",
+          });
+          continue;
+        }
+        body = { id, costItemId: line.id };
+      } else {
+        if (!c?.type || (c.add && failed.has(`${userOfEntry.get(id)}|${c.type}`))) continue;
+        body = { id, type: c.type };
+      }
+      const r = await fetch("/api/time-entry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const b = await r.json();
+      if (b.error) {
+        toast(b.error, { tone: "error" });
+        break;
+      }
+      done++;
+    }
+    const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+    const fixed = `${done} ${done === 1 ? "entry" : "entries"}`;
+    if (done || added)
+      toast(
+        added
+          ? `Added ${plural(added, "pay type")} and fixed ${fixed} in JobTread.`
+          : `Fixed ${fixed} in JobTread.`,
+      );
+    reload();
+    // Re-read the pay types, so one just added counts as held.
+    if (added) await loadCheck();
+  }
+
+  async function acceptOne(id: string) {
+    setChecking(true);
+    try {
+      await assign([id]);
+      setOpenId("");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  /** The fixes for a wrong flag. Each saves to the companion database, never JobTread. */
+  async function fixCheck(e: Entry, fix: "keep" | "dropRule" | "map", rate: number | null = null) {
+    if (!check) return;
+    setChecking(true);
+    try {
+      let res: Response;
+      if (fix === "keep") {
+        res = await fetch("/api/labor-rates/rules", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id, type: c.type }),
+          body: JSON.stringify({ jtUserId: e.userId, jobId: e.jobId, jobName: e.jobName, costCode: e.code, payType: e.type }),
         });
-        const b = await r.json();
-        if (b.error) {
-          toast(b.error, { tone: "error" });
-          break;
-        }
-        done++;
+      } else if (fix === "dropRule") {
+        const rule = check.rules.find((r) => r.jtUserId === e.userId && r.jobId === e.jobId && r.costCode === e.code);
+        if (!rule) return;
+        res = await fetch(`/api/labor-rates/rules?id=${rule.id}`, { method: "DELETE" });
+      } else {
+        res = await fetch("/api/labor-rates/map", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: e.jobId, costCode: e.code, hourlyRate: rate }),
+        });
       }
-      const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-      if (done || added)
-        toast(
-          added
-            ? `Added ${plural(added, "pay type")} and assigned ${plural(done, "rate")} in JobTread.`
-            : `Assigned ${plural(done, "rate")} in JobTread.`,
-        );
-      reload();
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok || b.error) return toast(b.error || `HTTP ${res.status}`, { tone: "error" });
+      await loadCheck();
+      toast(
+        fix === "keep"
+          ? `Saved. ${e.employee} stays on ${e.type} for ${e.jobName} · ${e.code}.`
+          : fix === "dropRule"
+            ? `Removed ${e.employee}'s rule for ${e.jobName} · ${e.code}.`
+            : rate === null
+              ? `Removed the map rate for ${e.jobName} · ${e.code}.`
+              : `The map rate for ${e.jobName} · ${e.code} is now ${money(rate)}/h.`,
+      );
     } finally {
       setChecking(false);
     }
@@ -470,19 +638,96 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
         : [],
     [openEntry, leaves],
   );
+  const openChange = openEntry ? changes?.get(openEntry.id) : undefined;
   const entryPanel = openRow && openEntry && (
-    <EntryPanel
-      key={openRow.id}
-      entry={openRow}
-      jobId={openEntry.jobId}
-      codeOptions={openOptions}
-      writes={writes}
-      onSaved={() => {
-        setOpenId("");
-        setBudgets({});
-        reload();
+    <div className="space-y-3">
+      {openChange && (
+        <RateEntryFix
+          entry={openEntry}
+          change={openChange}
+          writes={writes}
+          busy={checking}
+          onAccept={() => void acceptOne(openEntry.id)}
+          onKeep={() => void fixCheck(openEntry, "keep")}
+          onDropRule={() => void fixCheck(openEntry, "dropRule")}
+          onMapRate={(rate) => void fixCheck(openEntry, "map", rate)}
+          onSkip={() => setSkipped((s) => new Set(s).add(openEntry.id))}
+        />
+      )}
+      <EntryPanel
+        key={openRow.id}
+        entry={openRow}
+        jobId={openEntry.jobId}
+        codeOptions={openOptions}
+        writes={writes}
+        onSaved={() => {
+          setOpenId("");
+          setBudgets({});
+          reload();
+        }}
+        onClose={() => setOpenId("")}
+      />
+    </div>
+  );
+  const shownIds = jobs.flatMap(([, list]) => list.map((e) => e.id));
+  const picked = shown.filter((e) => selected.has(e.id));
+  const pickedJobs = [...new Set(picked.map((e) => e.jobId))];
+  useEffect(() => {
+    if (pickedJobs.length === 1) loadLeaves(pickedJobs[0]);
+  }, [pickedJobs.length === 1 ? pickedJobs[0] : "", loadLeaves]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bulkPanel = picked.length > 0 && (
+    <div className="space-y-2">
+      {pickedJobs.length > 1 && (
+        <Banner tone="info" className="!py-1.5 !text-xs">
+          These entries are on {pickedJobs.length} jobs. Select one job&apos;s entries to change their cost code.
+        </Banner>
+      )}
+      <TimeRecodeCard
+        entries={picked.map((e) => ({ ...e, minutes: Math.round(e.hours * 60) }))}
+        jobId={pickedJobs.length === 1 ? pickedJobs[0] : undefined}
+        codeOptions={
+          pickedJobs.length === 1 && leaves[pickedJobs[0]]
+            ? laborOptions(leaves[pickedJobs[0]], picked.map((e) => e.costItemId))
+            : []
+        }
+        leafOf={(t) => staged.get(t.id)?.costItemId ?? t.costItemId ?? ""}
+        onPick={(leafId) => leafId && pickedJobs.length === 1 && stage({ costItemId: leafId })}
+        typeOf={(t) => staged.get(t.id)?.type ?? t.type}
+        onPickRate={(type) => type && stage({ type })}
+        isStaged={(t) => staged.has(t.id)}
+        onUndo={(id) =>
+          setStaged((m) => {
+            const next = new Map(m);
+            next.delete(id);
+            return next;
+          })
+        }
+        onApproved={(ids) =>
+          setEntries((xs) => xs?.map((x) => (ids.includes(x.id) ? { ...x, isApproved: true } : x)) ?? xs)
+        }
+        writes={writes}
+      />
+      {staged.size > 0 && (
+        <Button className="w-full" onClick={() => void saveBulk()} disabled={!writes || savingBulk}>
+          {savingBulk ? "Saving…" : `Save ${staged.size} ${staged.size === 1 ? "change" : "changes"} to JobTread`}
+        </Button>
+      )}
+    </div>
+  );
+  const rateSummary = changes && changes.size > 0 && (
+    <RateSummary
+      changes={changes}
+      entries={shown}
+      toAdd={[...toAdd].map(([name, a]) => ({
+        name,
+        rate: a.rate,
+        who: [...a.userIds].map((u) => shown.find((e) => e.userId === u)?.employee ?? u),
+      }))}
+      onOpen={(id) => {
+        const e = shown.find((x) => x.id === id);
+        setOpenId(id);
+        if (e) loadLeaves(e.jobId);
       }}
-      onClose={() => setOpenId("")}
     />
   );
 
@@ -495,7 +740,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const viewToggle = calendar && (
     <Segmented
       label="Labor view"
-      className="mb-4"
+      className={view === "calendar" ? "mb-4" : ""}
       value={view}
       onChange={setView}
       options={[
@@ -534,44 +779,62 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   }
 
   return (
-    <main className="w-full max-w-7xl px-4 pad:px-7 pb-24 pt-6">
+    <main className="w-full px-4 pad:px-7 pb-24 pt-6">
       <PageHeader title="Labor" />
-      {viewToggle}
 
-      <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+      <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_30rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_36rem]">
       <div className="min-w-0">
-      {/* ---- the period and the job ---- */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Segmented
-          label="Review period"
-          value={kind}
-          onChange={setKind}
-          options={PERIOD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
-        />
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" aria-label="Previous period" onClick={() => setAnchor(stepAnchor(kind, anchor, -1))}>
-            ←
-          </Button>
-          <span className="min-w-[10rem] text-center text-sm font-semibold tabular-nums">
-            {periodLabel(kind, from, to)}
-          </span>
-          <Button variant="ghost" size="sm" aria-label="Next period" onClick={() => setAnchor(stepAnchor(kind, anchor, 1))}>
-            →
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setAnchor(todayOrg())}>
-            Today
-          </Button>
+      {/* ---- the toolbar: WHAT (job) and WHEN (period) on one line, then the filters ---- */}
+      <Card pad={false} className="mb-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 lg:flex-nowrap">
+          <div className="w-full min-w-0 sm:w-64 lg:shrink-0">
+            <JobPicker
+              value={jobId}
+              onChange={setJobId}
+              onSelect={setPickedJob}
+              onResolved={setPickedJob}
+              allDescription="Every job's time in the period"
+              showPhaseFilter
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <Button variant="ghost" size="xs" aria-label="Previous period" onClick={() => setAnchor(stepAnchor(kind, anchor, -1))}>
+              ‹
+            </Button>
+            {kind === "day" ? (
+              <input
+                type="date"
+                aria-label="Pick a day"
+                value={anchor}
+                onChange={(e) => isIsoDay(e.target.value) && setAnchor(e.target.value)}
+                className={`${quietInputCls} py-1.5 text-sm font-semibold`}
+              />
+            ) : (
+              <span className="whitespace-nowrap px-1 text-center text-sm font-semibold tabular-nums">
+                {periodLabel(kind, from, to)}
+              </span>
+            )}
+            <Button variant="ghost" size="xs" aria-label="Next period" onClick={() => setAnchor(stepAnchor(kind, anchor, 1))}>
+              ›
+            </Button>
+            <Button variant="secondary" size="xs" className="ml-1" onClick={() => setAnchor(todayOrg())}>
+              Today
+            </Button>
+          </div>
+          <Segmented
+            label="Review period"
+            className="lg:ml-auto"
+            value={kind}
+            onChange={setKind}
+            options={PERIOD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+          />
         </div>
-      </div>
+        {entries && <TimeFilterRow filters={filters} className="border-t border-line-soft px-4 py-2.5" />}
+      </Card>
 
       {error && (
         <Banner tone="error" className="mb-3">
           {error}
-        </Banner>
-      )}
-      {entries && !writes && (
-        <Banner tone="warning" className="mb-3">
-          Writes are off, so edits and new time are not sent to JobTread.
         </Banner>
       )}
 
@@ -579,34 +842,43 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
         <Loading label="Loading the period's labor…" />
       ) : (
         <>
-        <div className="mb-3 max-w-sm">
-          <JobPicker
-            value={jobId}
-            onChange={setJobId}
-            onSelect={setPickedJob}
-            onResolved={setPickedJob}
-            allDescription="Every job's time in the period"
-            showPhaseFilter
-          />
-        </div>
-          <MetaLine
-            className="mb-3"
-            items={[
-              `${filters.visible.length} ${filters.visible.length === 1 ? "entry" : "entries"}`,
-              hoursLabel(totalHours),
-              money(totalCost),
-              unapproved ? <span className="text-warn">{unapproved} not approved</span> : "all approved",
-            ]}
-          />
-          <div className="mb-3 overflow-hidden rounded-card border border-line">
-            <div className="flex flex-wrap items-center gap-2 bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
-              <span className="text-[10px] uppercase tracking-wide text-neutral-400">Group</span>
-              <TimeGroupSwitch filters={filters} withJob />
-            </div>
-            <TimeFilterStrip filters={filters} hideGroup />
+          {/* ---- the results line: what's shown, then how it's arranged ---- */}
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <MetaLine
+              className="mr-auto text-[13px]"
+              items={[
+                `${filters.visible.length} ${filters.visible.length === 1 ? "entry" : "entries"}`,
+                hoursLabel(totalHours),
+                money(totalCost),
+                unapproved ? <span className="text-warn">{unapproved} not approved</span> : "all approved",
+                !writes && (
+                  <span className="text-warn" title="Edits and new time are not sent to JobTread from this copy of the app">
+                    JobTread saving off
+                  </span>
+                ),
+              ]}
+            />
+            <TimeGroupSwitch filters={filters} withJob />
+            {viewToggle}
           </div>
           {jobs.length === 0 && (
             <EmptyState>No time in this period. Pick a job above to add time to it.</EmptyState>
+          )}
+          {shownIds.length > 0 && (
+            <div className="mb-2 flex items-center gap-3 px-3 text-xs text-neutral-500 dark:text-neutral-400">
+              <Checkbox
+                checked={shownIds.every((id) => selected.has(id))}
+                onChange={() =>
+                  setSelected(shownIds.every((id) => selected.has(id)) ? new Set() : new Set(shownIds))
+                }
+                label={selected.size > 0 ? `${selected.size} selected` : `Select all shown (${shownIds.length})`}
+              />
+              {selected.size > 0 && (
+                <button type="button" onClick={() => setSelected(new Set())} className="font-semibold text-accent">
+                  Clear
+                </button>
+              )}
+            </div>
           )}
           <div className="space-y-4">
             {jobs.map(([jid, list, label]) => (
@@ -619,6 +891,15 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                 budget={showBudget ? budgets[jid] ?? new Map() : null}
                 leaves={leaves[jid]}
                 openId={openId}
+                selected={selected}
+                staged={staged}
+                onToggle={(id) =>
+                  setSelected((s) => {
+                    const next = new Set(s);
+                    if (!next.delete(id)) next.add(id);
+                    return next;
+                  })
+                }
                 changes={changes}
                 adding={!!jid && adding === jid}
                 approving={approving}
@@ -632,6 +913,8 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                 }}
                 onCancelAdd={() => setAdding("")}
                 onApprove={approve}
+                accepting={checking}
+                onAccept={(e) => void acceptOne(e.id)}
                 onSaved={() => {
                   setBudgets({});
                   reload();
@@ -645,13 +928,19 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       </div>
 
       {/* ---- the right column: a small utility menu over the entry's details ---- */}
-      <aside className="order-first space-y-3 xl:sticky xl:top-4 xl:order-none">
-        <Card className="flex flex-wrap items-center gap-2 !py-2">
-          <span className="mr-auto text-xs font-semibold uppercase tracking-wide text-neutral-500">
-            Tools
-          </span>
+      <aside className="sticky-below-header order-first space-y-3 xl:sticky xl:order-none">
+        <Card className="space-y-2 !py-2">
+          <div className="flex flex-wrap items-center gap-2">
           {changes && (
-            <Button size="xs" variant="ghost" onClick={() => setChanges(null)} disabled={checking}>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => {
+                setCheck(null);
+                setSkipped(new Set());
+              }}
+              disabled={checking}
+            >
               Cancel
             </Button>
           )}
@@ -659,7 +948,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
             {checking
               ? "Working…"
               : changes && changes.size
-                ? `Assign ${assignable.length} rates${addCount ? `, add ${addCount} pay ${addCount === 1 ? "type" : "types"}` : ""}`
+                ? `Accept all ${assignable.length}${addCount ? `, add ${addCount} pay ${addCount === 1 ? "type" : "types"}` : ""}`
                 : "Check pay rates"}
           </Button>
           <Button size="xs" variant="secondary" onClick={() => setImporting(true)}>
@@ -684,7 +973,11 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
               {closing || "Close period"}
             </Button>
           )}
-          <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Tools</span>
+            <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+          </div>
         </Card>
         {closed.length > 0 && (
           <Card>
@@ -711,8 +1004,10 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
             </ul>
           </Card>
         )}
-        {!belowXl &&
-          (entryPanel || (
+        {bulkPanel}
+        {!bulkPanel && belowXl && rateSummary}
+        {!bulkPanel && !belowXl &&
+          (entryPanel || rateSummary || (
             <Card>
               <p className="text-sm font-semibold">Details</p>
               <p className="mt-1 text-xs text-neutral-500">Select a time entry to see and edit it here.</p>
@@ -836,6 +1131,9 @@ function JobCard({
   budget,
   leaves,
   openId,
+  selected,
+  staged,
+  onToggle,
   changes,
   adding,
   approving,
@@ -843,6 +1141,8 @@ function JobCard({
   onAdd,
   onCancelAdd,
   onApprove,
+  accepting,
+  onAccept,
   onSaved,
   ym,
 }: {
@@ -853,6 +1153,9 @@ function JobCard({
   budget: Map<string, CostCode> | "error" | null;
   leaves: BudgetLeaf[] | undefined;
   openId: string;
+  selected: Set<string>;
+  staged: Map<string, unknown>;
+  onToggle: (id: string) => void;
   changes: Map<string, RateChange> | null;
   adding: boolean;
   approving: string;
@@ -860,6 +1163,8 @@ function JobCard({
   onAdd: () => void;
   onCancelAdd: () => void;
   onApprove: (e: Entry) => void;
+  accepting: boolean;
+  onAccept: (e: Entry) => void;
   onSaved: () => void;
   ym: string;
 }) {
@@ -960,11 +1265,11 @@ function JobCard({
           </div>
           {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => (
             <div key={key}>
-              <div className="flex items-baseline gap-2 px-3 pb-1 pt-2 text-xs">
-                <span className="min-w-0 flex-1 truncate font-semibold text-neutral-600 dark:text-neutral-300">
+              <div className="flex items-baseline gap-2 px-3 pb-1 pt-3 text-sm">
+                <span className="min-w-0 flex-1 truncate font-semibold">
                   {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
                 </span>
-                <span className="tabular-nums text-neutral-500 dark:text-neutral-400">
+                <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
                   {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
                 </span>
               </div>
@@ -974,11 +1279,16 @@ function JobCard({
                     key={e.id}
                     entry={e}
                     open={openId === e.id}
+                    selected={selected.has(e.id)}
+                    staged={staged.has(e.id)}
+                    onToggle={() => onToggle(e.id)}
                     change={changes?.get(e.id)}
                     writes={writes}
                     approving={approving === e.id}
+                    accepting={accepting}
                     onOpen={() => onOpen(e)}
                     onApprove={() => onApprove(e)}
+                    onAccept={() => onAccept(e)}
                   />
                 ))}
               </div>
@@ -995,19 +1305,29 @@ function JobCard({
 function EntryRow({
   entry: e,
   open,
+  selected,
+  staged,
+  onToggle,
   change,
   writes,
   approving,
+  accepting,
   onOpen,
   onApprove,
+  onAccept,
 }: {
   entry: Entry;
   open: boolean;
+  selected: boolean;
+  staged: boolean;
+  onToggle: () => void;
   change?: RateChange;
   writes: boolean;
   approving: boolean;
+  accepting: boolean;
   onOpen: () => void;
   onApprove: () => void;
+  onAccept: () => void;
 }) {
   return (
     <div
@@ -1029,7 +1349,13 @@ function EntryRow({
             : "hover:bg-neutral-50 dark:hover:bg-white/5"
       }`}
     >
-      <span className="font-medium">{dayLabel(e.date)}</span>
+      <span className="flex items-center gap-2 text-neutral-600 dark:text-neutral-300">
+        <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
+          <Checkbox checked={selected} onChange={onToggle} aria-label="Select this entry" />
+        </span>
+        {dayLabel(e.date)}
+        {staged && <span className="text-[11px] font-semibold text-accent">changed</span>}
+      </span>
       <span className="text-right tabular-nums md:order-none md:text-left md:text-neutral-500">
         <span className="md:hidden">
           {hoursLabel(e.hours)} · {money(e.cost)}
@@ -1042,9 +1368,11 @@ function EntryRow({
         {e.hourlyRate ? ` @ ${money(e.hourlyRate)}/h` : ""}
         {change && (
           <b className="block text-warn">
-            {change.type
-              ? `→ ${change.type} @ ${money(change.rate)}/h${change.add ? " (new pay type)" : ""}`
-              : `→ ${money(change.rate)}/h: ${change.why ?? "no pay type at that rate"}`}
+            {change.moveTo
+              ? `Wrong cost code? → ${change.moveTo.number} ${change.moveTo.name}`
+              : change.type
+                ? `→ ${change.type} @ ${money(change.rate)}/h${change.add ? " (new pay type)" : ""}`
+                : `→ ${Number.isFinite(change.rate) ? `${money(change.rate)}/h: ` : ""}${change.why ?? "no pay type at that rate"}`}
           </b>
         )}
       </span>
@@ -1054,6 +1382,24 @@ function EntryRow({
         {e.notes || <span className="text-neutral-400">No note</span>}
       </span>
       <span className="col-span-2 flex items-center justify-end gap-2 md:col-span-1">
+        {(change?.type || change?.moveTo) && (
+          <Button
+            size="xs"
+            variant="secondary"
+            title={
+              change.moveTo
+                ? `Move this entry to ${change.moveTo.number} ${change.moveTo.name} in JobTread`
+                : `Move this entry to ${change.type} at ${money(change.rate)}/h in JobTread`
+            }
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onAccept();
+            }}
+            disabled={!writes || accepting}
+          >
+            {change.moveTo ? "Move code" : "Accept rate"}
+          </Button>
+        )}
         {e.isApproved ? (
           <span className="text-xs text-ok">✓ Approved</span>
         ) : (

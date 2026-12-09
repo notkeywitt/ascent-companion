@@ -4,6 +4,9 @@ import { monthsTouched, periodLabel, periodOf, stepAnchor } from "./laborPeriod"
 describe("laborPeriod", () => {
   it("weeks run Monday to Sunday", () => {
     // 2026-11-14 is a Saturday.
+    expect(periodOf("day", "2026-11-14")).toEqual({ from: "2026-11-14", to: "2026-11-14" });
+    expect(stepAnchor("day", "2026-11-30", 1)).toBe("2026-12-01");
+    expect(periodLabel("day", "2026-11-10", "2026-11-10")).toBe("Tue, Nov 10, 2026");
     expect(periodOf("week", "2026-11-14")).toEqual({ from: "2026-11-09", to: "2026-11-15" });
     expect(periodOf("week", "2026-11-09")).toEqual({ from: "2026-11-09", to: "2026-11-15" });
     expect(periodOf("week", "2026-11-15")).toEqual({ from: "2026-11-09", to: "2026-11-15" });

@@ -12,7 +12,9 @@ import {
   Label,
   Segmented,
   Select,
+  quietInputCls,
 } from "@/components/ui";
+import { Menu, MenuItem, MenuSeparator } from "@/components/Menu";
 import { CostCodeSelect, type Option } from "@/components/CostCodeSelect";
 import { JtLink } from "@/components/JtLink";
 import { jtTimeUrl } from "@/lib/jtLinks";
@@ -260,6 +262,8 @@ export function useTimeFilters(
     const weeks = new Map<string, number>();
     for (const t of entries) {
       names.add(t.employee);
+      // With employees picked, the code and date lists hold only their entries' values.
+      if (employees.size > 0 && !employees.has(t.employee)) continue;
       const c = codeOf(t);
       if (!codes.has(c)) codes.set(c, t.codeName);
       const d = dayOfEntry(t);
@@ -283,7 +287,7 @@ export function useTimeFilters(
     };
     // codeOf is a fresh closure each render; entries is the real trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries]);
+  }, [entries, employees]);
 
   const range = rangeOfSelection(day, from, to);
   const rangeOn = Boolean(range && (range.from || range.to));
@@ -434,6 +438,127 @@ export function TimeGroupSwitch({
 export function timeFilterCount(f: TimeFilters): number {
   return (
     (f.employees.size > 0 ? 1 : 0) + (f.code ? 1 : 0) + (f.day || f.rangeOn ? 1 : 0) + (f.reviewed ? 1 : 0)
+  );
+}
+
+/**
+ * The filters as ONE quiet row: an Employees drop-down (ticks, so several can
+ * be picked), then cost code, reviewed and date. For a page that already has a
+ * toolbar above its list (Labor), where a wall of name chips would crowd it.
+ */
+export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFilters; className?: string }) {
+  const quiet = `${quietInputCls} min-w-0 max-w-full py-1.5 pr-8 text-sm`;
+  const who =
+    f.employees.size === 0
+      ? "Everyone"
+      : f.employees.size === 1
+        ? [...f.employees][0]
+        : `${[...f.employees][0]} +${f.employees.size - 1}`;
+  return (
+    <div className={className}>
+      <div className="flex flex-wrap items-center gap-2">
+        {f.present.employees.length > 0 && (
+          <Menu
+            align="start"
+            className="max-h-80"
+            trigger={
+              <button
+                type="button"
+                className={`${quietInputCls} inline-flex items-center gap-1.5 py-1.5 text-sm ${
+                  f.employees.size ? "font-semibold text-accent" : ""
+                }`}
+              >
+                <span className="max-w-[12rem] truncate">{who}</span>
+                <span aria-hidden className="text-[10px] text-neutral-400">▾</span>
+              </button>
+            }
+          >
+            <MenuItem closeOnClick={false} onClick={() => f.setEmployees(new Set())}>
+              <span className="w-4 text-accent">{f.employees.size === 0 ? "✓" : ""}</span>
+              Everyone
+            </MenuItem>
+            <MenuSeparator />
+            {f.present.employees.map((e) => (
+              <MenuItem key={e} closeOnClick={false} onClick={() => f.toggleEmployee(e)}>
+                <span className="w-4 text-accent">{f.employees.has(e) ? "✓" : ""}</span>
+                {e}
+              </MenuItem>
+            ))}
+          </Menu>
+        )}
+        <select aria-label="Cost code" value={f.code} onChange={(e) => f.setCode(e.target.value)} className={`${quiet} w-60`}>
+          <option value="">All cost codes</option>
+          {f.present.codes.map((c) => (
+            <option key={c.number || UNCODED} value={c.number || UNCODED}>
+              {c.number ? `${c.number} ${c.name}` : "Uncoded"}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Reviewed"
+          value={f.reviewed}
+          onChange={(e) => f.setReviewed(e.target.value as "" | "yes" | "no")}
+          className={`${quiet} w-44`}
+        >
+          <option value="">Reviewed or not</option>
+          <option value="yes">Reviewed</option>
+          <option value="no">Not reviewed</option>
+        </select>
+        <select aria-label="Date" value={f.day} onChange={(e) => f.pickDate(e.target.value)} className={`${quiet} w-52`}>
+          <option value="">All dates</option>
+          <optgroup label="A range">
+            <option value={CUSTOM_RANGE}>Custom range…</option>
+            {f.present.weeks.map((w) => (
+              <option key={w.from} value={`${WEEK}${w.from}:${w.to}`}>
+                Week of {shortDay(w.from)} – {shortDay(w.to)} · {w.count}
+              </option>
+            ))}
+          </optgroup>
+          {f.present.days.length > 0 && (
+            <optgroup label="One day">
+              {f.present.days.map((d) => (
+                <option key={d.day} value={d.day}>
+                  {dayLabel(d.day)} · {d.count}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        {(f.on || f.day) && (
+          <Button variant="ghost" size="xs" onClick={f.clear}>
+            Clear filters
+          </Button>
+        )}
+      </div>
+      {f.range && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <input
+            aria-label="From"
+            type="date"
+            value={f.from}
+            onChange={(e) => {
+              f.pickDate(CUSTOM_RANGE);
+              f.setFrom(e.target.value);
+            }}
+            className={`${quietInputCls} py-1.5`}
+          />
+          <span className="text-neutral-400">to</span>
+          <input
+            aria-label="To"
+            type="date"
+            value={f.to}
+            onChange={(e) => {
+              f.pickDate(CUSTOM_RANGE);
+              f.setTo(e.target.value);
+            }}
+            className={`${quietInputCls} py-1.5`}
+          />
+          {f.from && f.to && f.from > f.to && (
+            <span className="text-xs font-semibold text-warn">From is after To, so nothing matches.</span>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
