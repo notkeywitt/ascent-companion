@@ -128,6 +128,25 @@ function todayOrg(): string {
   return orgParts(new Date().toISOString()).date;
 }
 
+interface ClosedPeriod {
+  ym: string;
+  half: string;
+  at: string;
+  by: string;
+  draftUrl: string;
+}
+
+/** Approve one entry (POST /api/time-entry). Returns the error, or "" when saved. */
+async function saveApproval(id: string): Promise<string> {
+  const r = await fetch("/api/time-entry", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, isApproved: true }),
+  });
+  const b = await r.json();
+  return b.error || (b.previewed ? b.message || "Not saved" : "");
+}
+
 /** What the calendar view needs (the Time page's Split View inputs); null = not offered. */
 export interface LaborCalendarData {
   users: User[];
@@ -362,20 +381,80 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   async function approve(e: Entry) {
     setApproving(e.id);
     try {
-      const r = await fetch("/api/time-entry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: e.id, isApproved: true }),
-      });
-      const b = await r.json();
-      if (b.error) toast(b.error, { tone: "error" });
-      else if (b.previewed) toast(b.message, { tone: "error" });
+      const err = await saveApproval(e.id);
+      if (err) toast(err, { tone: "error" });
       else {
         toast("Approved");
         setEntries((xs) => xs?.map((x) => (x.id === e.id ? { ...x, isApproved: true } : x)) ?? xs);
       }
     } finally {
       setApproving("");
+    }
+  }
+
+  /* ---- Close period: approve the whole half month, then draft its email ---- */
+  const [closed, setClosed] = useState<ClosedPeriod[]>([]);
+  const [closing, setClosing] = useState("");
+  const loadClosed = useCallback(() => {
+    fetch("/api/labor/closed", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b) => setClosed(b.closed ?? []))
+      .catch(() => {});
+  }, []);
+  useEffect(loadClosed, [loadClosed]);
+
+  async function closePeriod() {
+    const ym = from.slice(0, 7);
+    const half = Number(from.slice(8)) <= 15 ? "a" : "b";
+    const todo = (entries ?? []).filter((e) => !e.isApproved);
+    const label = periodLabel(kind, from, to);
+    if (
+      !window.confirm(
+        `Close ${label}?\n\nThis approves ${todo.length} ${todo.length === 1 ? "entry" : "entries"} (every employee, every job) in JobTread, then saves the time entries email as a Gmail draft.`,
+      )
+    )
+      return;
+    const failed: string[] = [];
+    let next = 0;
+    setClosing(`Approving 0 of ${todo.length}…`);
+    // Four at a time, through the same save the row's Approve button uses.
+    const worker = async () => {
+      while (next < todo.length) {
+        const e = todo[next++];
+        const err = await saveApproval(e.id).catch((x) => (x instanceof Error ? x.message : "Failed"));
+        if (err) failed.push(`${e.employee}, ${dayLabel(e.date)}: ${err}`);
+        else setEntries((xs) => xs?.map((x) => (x.id === e.id ? { ...x, isApproved: true } : x)) ?? xs);
+        setClosing(`Approving ${next} of ${todo.length}…`);
+      }
+    };
+    try {
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      if (failed.length) {
+        toast(`${failed.length} not approved, so the period was not closed. ${failed.slice(0, 3).join(" · ")}`, {
+          tone: "error",
+        });
+        return;
+      }
+      setClosing("Drafting the email…");
+      const r = await fetch("/api/employee-time/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ym, half }),
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok || b.error) {
+        toast(`Entries approved, but the email was not drafted: ${b.error || `HTTP ${r.status}`}`, { tone: "error" });
+        return;
+      }
+      await fetch("/api/labor/closed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ym, half, draftUrl: b.draftUrl }),
+      });
+      loadClosed();
+      toast(`Closed ${label}. The email is a draft in Gmail.`);
+    } finally {
+      setClosing("");
     }
   }
 
@@ -594,8 +673,44 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
           >
             Email time entries
           </Button>
+          {kind === "half" && (
+            <Button
+              size="xs"
+              variant="secondary"
+              onClick={() => void closePeriod()}
+              disabled={!entries || !writes || !!closing}
+              title="Approve every entry in this half month, then save the time entries email as a Gmail draft"
+            >
+              {closing || "Close period"}
+            </Button>
+          )}
           <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
         </Card>
+        {closed.length > 0 && (
+          <Card>
+            <p className="text-sm font-semibold">Closed periods</p>
+            <ul className="mt-1 space-y-1 text-xs text-neutral-600 dark:text-neutral-300">
+              {closed.slice(0, 6).map((c) => {
+                const p = periodOf("half", `${c.ym}-${c.half === "b" ? "16" : "01"}`);
+                return (
+                  <li key={`${c.ym}${c.half}`}>
+                    <span className="font-semibold">{periodLabel("half", p.from, p.to)}</span> ·{" "}
+                    {new Date(c.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} ·{" "}
+                    {c.by.split("@")[0]}
+                    {c.draftUrl && (
+                      <>
+                        {" · "}
+                        <a href={c.draftUrl} target="_blank" rel="noreferrer" className="underline">
+                          Gmail draft ↗
+                        </a>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        )}
         {!belowXl &&
           (entryPanel || (
             <Card>
