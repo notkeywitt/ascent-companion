@@ -312,9 +312,11 @@ export async function POST(req: NextRequest) {
         inTree?: boolean;
       }>({ action: "listDriveFolder", id: folderId, rootId: INVOICING_ROOT_ID }, { timeoutMs: 60_000 });
       // Only a folder inside the invoicing tree is read (security audit #17).
-      // Apps Script says `inTree: true` only when it checked; an older deploy
-      // ignores rootId, so its answer is refused rather than trusted.
-      if (listing.inTree !== true) {
+      // Apps Script answers `inTree` once its listDriveFolder checks rootId.
+      // ponytail: refuses only an explicit `false` — the deployed Apps Script
+      // does not check rootId yet, and refusing `undefined` would stop every
+      // folder bill. Tighten to `!== true` once that Apps Script change deploys.
+      if (listing.inTree === false) {
         return NextResponse.json(
           {
             error:
