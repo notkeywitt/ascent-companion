@@ -112,10 +112,11 @@ export function RateSummary({
         <ul className="mt-1 divide-y divide-line">
           {[...groups.values()].map((g) => (
             <li key={g.label}>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={() => onOpen(g.ids[0])}
-                className="flex w-full items-baseline gap-2 py-1.5 text-left text-xs hover:bg-neutral-50 dark:hover:bg-white/5"
+                className="w-full justify-start whitespace-normal px-0 text-left font-normal text-neutral-800 dark:text-neutral-200"
               >
                 <span className="min-w-0 flex-1">
                   {g.label}
@@ -126,7 +127,7 @@ export function RateSummary({
                   </span>
                 </span>
                 <span className="tabular-nums">{signed(g.cost)}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

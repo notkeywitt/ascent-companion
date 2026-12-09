@@ -10,6 +10,7 @@ import {
   FilterChip,
   IconButton,
   Label,
+  QuietInput,
   Segmented,
   Select,
   quietInputCls,
@@ -462,15 +463,16 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
             align="start"
             className="max-h-80"
             trigger={
-              <button
-                type="button"
-                className={`${quietInputCls} inline-flex items-center gap-1.5 py-1.5 text-sm ${
-                  f.employees.size ? "font-semibold text-accent" : ""
+              <Button
+                variant="ghost"
+                size="sm"
+                className={`bg-neutral-100 dark:bg-white/10 ${
+                  f.employees.size ? "text-accent" : "font-normal text-neutral-900 dark:text-neutral-100"
                 }`}
               >
                 <span className="max-w-[12rem] truncate">{who}</span>
                 <span aria-hidden className="text-[10px] text-neutral-400">▾</span>
-              </button>
+              </Button>
             }
           >
             <MenuItem closeOnClick={false} onClick={() => f.setEmployees(new Set())}>
@@ -532,27 +534,31 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
       </div>
       {f.range && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-          <input
-            aria-label="From"
-            type="date"
-            value={f.from}
-            onChange={(e) => {
-              f.pickDate(CUSTOM_RANGE);
-              f.setFrom(e.target.value);
-            }}
-            className={`${quietInputCls} py-1.5`}
-          />
+          <span className="w-44">
+            <QuietInput
+              aria-label="From"
+              type="date"
+              value={f.from}
+              onChange={(e) => {
+                f.pickDate(CUSTOM_RANGE);
+                f.setFrom(e.target.value);
+              }}
+              className="py-1.5"
+            />
+          </span>
           <span className="text-neutral-400">to</span>
-          <input
-            aria-label="To"
-            type="date"
-            value={f.to}
-            onChange={(e) => {
-              f.pickDate(CUSTOM_RANGE);
-              f.setTo(e.target.value);
-            }}
-            className={`${quietInputCls} py-1.5`}
-          />
+          <span className="w-44">
+            <QuietInput
+              aria-label="To"
+              type="date"
+              value={f.to}
+              onChange={(e) => {
+                f.pickDate(CUSTOM_RANGE);
+                f.setTo(e.target.value);
+              }}
+              className="py-1.5"
+            />
+          </span>
           {f.from && f.to && f.from > f.to && (
             <span className="text-xs font-semibold text-warn">From is after To, so nothing matches.</span>
           )}

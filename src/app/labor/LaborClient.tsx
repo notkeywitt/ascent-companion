@@ -11,7 +11,7 @@ import {
   Card,
   Checkbox,
   EmptyState,
-  quietInputCls,
+  QuietInput,
   Loading,
   MetaLine,
   PageHeader,
@@ -802,13 +802,15 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
               ‹
             </Button>
             {kind === "day" ? (
-              <input
-                type="date"
-                aria-label="Pick a day"
-                value={anchor}
-                onChange={(e) => isIsoDay(e.target.value) && setAnchor(e.target.value)}
-                className={`${quietInputCls} py-1.5 text-sm font-semibold`}
-              />
+              <span className="w-40">
+                <QuietInput
+                  type="date"
+                  aria-label="Pick a day"
+                  value={anchor}
+                  onChange={(e) => isIsoDay(e.target.value) && setAnchor(e.target.value)}
+                  className="py-1.5 font-semibold"
+                />
+              </span>
             ) : (
               <span className="whitespace-nowrap px-1 text-center text-sm font-semibold tabular-nums">
                 {periodLabel(kind, from, to)}
@@ -874,9 +876,9 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                 label={selected.size > 0 ? `${selected.size} selected` : `Select all shown (${shownIds.length})`}
               />
               {selected.size > 0 && (
-                <button type="button" onClick={() => setSelected(new Set())} className="font-semibold text-accent">
+                <Button variant="ghost" size="xs" onClick={() => setSelected(new Set())}>
                   Clear
-                </button>
+                </Button>
               )}
             </div>
           )}
