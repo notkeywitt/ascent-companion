@@ -43,8 +43,21 @@ export async function POST(req: NextRequest) {
 
   // Writes the sign-in rows, the Drive roster PDF and the meeting record; stay
   // just under this route's maxDuration (120s). A write, so never retried.
+  // Forward only the keys the page sends (and Apps Script reads), nothing else from the browser.
+  const attendees = (Array.isArray(body.attendees) ? body.attendees : []).map((a) => {
+    const o = (a ?? {}) as Record<string, unknown>;
+    return { name: o.name, position: o.position, signaturePng: o.signaturePng };
+  });
   const res = await callAppsScriptResponse(
-    { ...body, action: "saveSafetyMeeting" },
+    {
+      action: "saveSafetyMeeting",
+      date: body.date,
+      topic: body.topic,
+      admin: body.admin,
+      points: body.points,
+      attendees,
+      submitId: body.submitId,
+    },
     { timeoutMs: 110_000 },
   );
   // A clean failure may be resent; an unknown outcome (timeout throw) stays blocked.

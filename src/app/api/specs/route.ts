@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db, ensureDb } from "@/db";
 import { specFiles, specLists } from "@/db/schema";
@@ -109,13 +109,22 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Send id, index and status." }, { status: 400 });
   }
   await ensureDb();
-  const [row] = await db.select().from(specLists).where(eq(specLists.id, id)).limit(1);
-  if (!row) return NextResponse.json({ error: "That list is gone." }, { status: 404 });
-  const list = JSON.parse(row.value) as SpecList;
-  if (index < 0 || index >= list.rows.length) {
-    return NextResponse.json({ error: "No such row." }, { status: 400 });
+  // spec_lists has no updated_at column (and no schema change here), so the guard is the stored
+  // JSON itself: the write lands only if `value` is still what this read saw. Else re-read, re-apply.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [row] = await db.select().from(specLists).where(eq(specLists.id, id)).limit(1);
+    if (!row) return NextResponse.json({ error: "That list is gone." }, { status: 404 });
+    const list = JSON.parse(row.value) as SpecList;
+    if (index < 0 || index >= list.rows.length) {
+      return NextResponse.json({ error: "No such row." }, { status: 400 });
+    }
+    list.rows[index].status = status;
+    const saved = await db
+      .update(specLists)
+      .set({ value: JSON.stringify(list) })
+      .where(and(eq(specLists.id, id), eq(specLists.value, row.value)))
+      .returning({ id: specLists.id });
+    if (saved.length) return NextResponse.json({ ok: true });
   }
-  list.rows[index].status = status;
-  await db.update(specLists).set({ value: JSON.stringify(list) }).where(eq(specLists.id, id));
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ error: "Someone else is saving this list. Try again." }, { status: 409 });
 }

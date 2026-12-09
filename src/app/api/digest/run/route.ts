@@ -71,8 +71,9 @@ async function startScheduledReview(
  * requirement, not the authorization — do not relax the checks below without
  * also thinking about who can then trigger an org-wide JobTread sweep.
  *
- * GET is accepted as well, because some schedulers only issue GETs; it is the
- * same code path with the same credentials.
+ * GET is accepted as well, because some schedulers only issue GETs (Vercel
+ * Cron). It takes the scheduler bearer secret only, never a session: a GET
+ * skips the cross-site check, so a session may start a run by POST alone.
  *
  * THE INVOICE REVIEW RIDES ALONG. On a review day (src/lib/invoiceReview/
  * schedule.ts — early looks on the 5th and 8th, then nightly from the 11th to
@@ -104,7 +105,10 @@ function secretMatches(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-async function authorize(req: NextRequest): Promise<{ ok: true; who: string } | { ok: false; status: number }> {
+async function authorize(
+  req: NextRequest,
+  allowSession: boolean,
+): Promise<{ ok: true; who: string } | { ok: false; status: number }> {
   // 1. Scheduler credential.
   const expected = (process.env.DIGEST_CRON_SECRET || process.env.CRON_SECRET || "").trim();
   const header = req.headers.get("authorization") ?? "";
@@ -114,6 +118,9 @@ async function authorize(req: NextRequest): Promise<{ ok: true; who: string } | 
       ? { ok: true, who: "scheduler" }
       : { ok: false, status: 401 };
   }
+
+  // A GET skips the cross-site check, so a session may start a run only by POST.
+  if (!allowSession && !noAuthConfigured()) return { ok: false, status: 401 };
 
   // 2. Admin session (the "Refresh now" button).
   const session = await auth();
@@ -130,8 +137,8 @@ async function authorize(req: NextRequest): Promise<{ ok: true; who: string } | 
   return { ok: false, status: session?.user ? 403 : 401 };
 }
 
-async function handle(req: NextRequest) {
-  const authorized = await authorize(req);
+async function handle(req: NextRequest, allowSession: boolean) {
+  const authorized = await authorize(req, allowSession);
   if (!authorized.ok) {
     return NextResponse.json(
       { error: authorized.status === 403 ? "Forbidden" : "Unauthorized" },
@@ -179,10 +186,10 @@ async function handle(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  return handle(req);
+  return handle(req, true);
 }
 
-/** Same path, for schedulers that only issue GETs (Vercel Cron among them). */
+/** For schedulers that only issue GETs (Vercel Cron among them). Bearer secret only: no session. */
 export async function GET(req: NextRequest) {
-  return handle(req);
+  return handle(req, false);
 }

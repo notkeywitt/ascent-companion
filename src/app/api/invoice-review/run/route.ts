@@ -67,6 +67,7 @@ function secretMatches(provided: string, expected: string): boolean {
 
 async function authorize(
   req: NextRequest,
+  allowSession: boolean,
 ): Promise<{ ok: true; who: string } | { ok: false; status: number }> {
   // 1. Scheduler credential. Vercel Cron sends this automatically when
   //    CRON_SECRET is set on the project.
@@ -76,6 +77,9 @@ async function authorize(
   if (bearer) {
     return secretMatches(bearer, expected) ? { ok: true, who: "cron" } : { ok: false, status: 401 };
   }
+
+  // A GET skips the cross-site check, so a session may start a run only by POST.
+  if (!allowSession && !noAuthConfigured()) return { ok: false, status: 401 };
 
   // 2. An admin session — the manual "run it now" path.
   const session = await auth();
@@ -92,8 +96,8 @@ async function authorize(
   return { ok: false, status: session?.user ? 403 : 401 };
 }
 
-async function handle(req: NextRequest) {
-  const authorized = await authorize(req);
+async function handle(req: NextRequest, allowSession: boolean) {
+  const authorized = await authorize(req, allowSession);
   if (!authorized.ok) {
     return NextResponse.json(
       { error: authorized.status === 403 ? "Forbidden" : "Unauthorized" },
@@ -160,11 +164,10 @@ async function handle(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  return handle(req);
+  return handle(req, true);
 }
 
-/** Accepted as well, because some schedulers only issue GETs. Same code path,
- *  same credentials. */
+/** For schedulers that only issue GETs. Bearer secret only: a session may start a run by POST alone. */
 export async function GET(req: NextRequest) {
-  return handle(req);
+  return handle(req, false);
 }
