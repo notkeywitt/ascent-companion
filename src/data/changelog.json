@@ -1,5 +1,11 @@
 [
  {
+  "sha": "6263e6ed",
+  "date": "2026-12-08T22:46:28-05:00",
+  "title": "approve all in the jobs tools bar",
+  "plain": "On the Jobs page's wide layout, an Approve All button appears in the filter bar once every draft bill on the job is marked reviewed."
+ },
+ {
   "sha": "914d93ee",
   "date": "2026-12-09T03:36:37Z",
   "title": "one needs attention list, reminders like lswdd, digest retired",
