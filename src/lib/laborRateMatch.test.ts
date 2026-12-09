@@ -31,6 +31,47 @@ describe("labor rates map", () => {
     ]);
   });
 
+  it("puts the employee's own rule for the job + code ahead of the map", () => {
+    // Casey bills Studio's Project Management at $110 (Gormley Studio - Principal); the map
+    // says $95, and Casey also holds Burgess - Principal at $95. Without the rule the check
+    // moves the entry to Burgess; with it, the entry is left alone.
+    const members = [
+      {
+        userId: "c",
+        types: [
+          { name: "Gormley Studio - Principal", hourlyRate: 110 },
+          { name: "Burgess - Principal", hourlyRate: 95 },
+        ],
+      },
+    ];
+    const map = [{ jobId: "j", costCode: "01", hourlyRate: 95 }];
+    const e = [
+      { ...row("1", "c", "01", 110), type: "Gormley Studio - Principal" },
+      { ...row("2", "c", "01", 95), type: "Burgess - Principal" },
+    ];
+    expect(rateChanges(e, map, members).get("1")).toEqual({ rate: 95, type: "Burgess - Principal", add: false });
+    const rule = { jtUserId: "c", jobId: "j", costCode: "01", payType: "Gormley Studio - Principal" };
+    expect([...rateChanges(e, map, members, [rule])]).toEqual([
+      ["2", { rate: 110, type: "Gormley Studio - Principal", add: false, rule: true }],
+    ]);
+  });
+
+  it("flags a role's time on another role's cost code, unless the employee's rule allows it", () => {
+    const codes = [
+      { number: "01 31 00", name: "Principal" },
+      { number: "01 31 10", name: "Project Management" },
+    ];
+    const at = (type: string, code: string, codeName: string) => ({ ...row("1", "c", code, 95), type, codeName });
+    const principal = { number: "01 31 00", name: "Principal" };
+    expect(rateChanges([at("Moon Spring Pole Barn - Principal", "01 31 10", "Project Management")], [], [], [], codes).get("1"))
+      .toEqual({ rate: 95, type: null, add: false, moveTo: principal });
+    // PM fits Project Management by its initials; Regular Pay names no role.
+    expect(rateChanges([at("Gormley - PM", "01 31 10", "Project Management")], [], [], [], codes).size).toBe(0);
+    expect(rateChanges([at("Regular Pay", "01 31 10", "Project Management")], [], [], [], codes).size).toBe(0);
+    const rule = { jtUserId: "c", jobId: "j", costCode: "01 31 10", payType: "Berger - Principal" };
+    expect(rateChanges([at("Berger - Principal", "01 31 10", "Project Management")], [], [], [rule], codes).size).toBe(0);
+  });
+
   it("names an added pay type for its rate", () => {
     expect(mapPayTypeName(85)).toBe("Labor $85");
     expect(mapPayTypeName(85.5)).toBe("Labor $85.50");
