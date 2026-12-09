@@ -1,5 +1,11 @@
 [
  {
+  "sha": "914d93ee",
+  "date": "2026-12-09T03:36:37Z",
+  "title": "one needs attention list, reminders like lswdd, digest retired",
+  "plain": "Needs attention is now one short list with a count per kind of work, dated jobs like paying LSWDD or the month-end imports come as reminder cards that pop up on their due date, Later now hides things just for you until tomorrow, and the morning digest section is gone from Home."
+ },
+ {
   "sha": "dfde61d1",
   "date": "2026-12-09T03:18:21Z",
   "title": "needs attention stops counting the same problem twice",
