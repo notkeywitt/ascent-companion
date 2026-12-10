@@ -76,6 +76,8 @@ export interface InvoiceDraftPlan {
 
 // The same rounding as the preview's fee (getUninvoicedBills).
 const r2 = (n: number) => Math.round(n * 100 + 1e-6) / 100;
+/** Pave refuses an "in" list longer than 100 ids, so split it. */
+const by100 = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
 const isCsi = (code: string) => /^\d{2} \d{2} \d{2}$/.test(code);
 const dayOf = (startedAt: string) => new Date(startedAt).toLocaleDateString("en-CA", { timeZone: COMPANY_TZ });
 const dayLabel = (day: string) =>
@@ -258,17 +260,21 @@ export async function readInvoiceRefs(
   timeEntryIds: string[],
 ): Promise<Map<string, RefNode[]>> {
   const refs = { referencedDocuments: { nodes: { id: {}, type: {}, status: {} } } };
-  const read = (conn: "documents" | "timeEntries", ids: string[], size: number) =>
-    ids.length
-      ? pageAll<any>(cfg, {
+  const read = async (conn: "documents" | "timeEntries", ids: string[], size: number) => {
+    const pages = await Promise.all(
+      by100(ids).map((chunk) =>
+        pageAll<any>(cfg, {
           label: `job.${conn} (invoice references)`,
           size,
           query: (args) => ({
-            job: { $: { id: jobId }, [conn]: { $: { where: ["id", "in", ids], ...args }, nextPage: {}, nodes: { id: {}, ...refs } } },
+            job: { $: { id: jobId }, [conn]: { $: { where: ["id", "in", chunk], ...args }, nextPage: {}, nodes: { id: {}, ...refs } } },
           }),
           pick: (r) => r?.job?.[conn],
-        })
-      : Promise.resolve([]);
+        }),
+      ),
+    );
+    return pages.flat();
+  };
   // referencedDocuments nested in a paged connection 413s above 50 (invoiceStaging.ts).
   const rows = [...(await read("documents", billIds, 25)), ...(await read("timeEntries", timeEntryIds, 50))];
   return new Map(
@@ -293,15 +299,23 @@ export async function readInvoiceDraftSource(
     new Set((uninvoiced.lines.find((l) => l.key === "time")?.timeEntries ?? []).flatMap((t) => (t.costItemId ? [t.costItemId] : []))),
   );
   const lineNodes = { id: {}, name: {}, description: {}, quantity: {}, unitCost: {}, cost: {}, isTaxable: {}, costCode: { id: {}, number: {}, name: {} }, costType: { id: {} }, unit: { id: {} } };
-  const linesOf = (where: unknown, extra: Record<string, unknown>) =>
-    pageAll<any>(cfg, {
-      label: "job.costItems (draft invoice lines)",
-      query: (args) => ({ job: { $: { id: jobId }, costItems: { $: { where, ...args }, nextPage: {}, nodes: { ...lineNodes, ...extra } } } }),
-      pick: (r) => r?.job?.costItems,
-    });
+  const linesOf = async (field: unknown, ids: string[], extra: Record<string, unknown>) => {
+    const pages = await Promise.all(
+      by100(ids).map((chunk) =>
+        pageAll<any>(cfg, {
+          label: "job.costItems (draft invoice lines)",
+          query: (args) => ({
+            job: { $: { id: jobId }, costItems: { $: { where: [field, "in", chunk], ...args }, nextPage: {}, nodes: { ...lineNodes, ...extra } } },
+          }),
+          pick: (r) => r?.job?.costItems,
+        }),
+      ),
+    );
+    return pages.flat();
+  };
   const [rawLines, rawLeaves, head] = await Promise.all([
-    billIds.length ? linesOf([["document", "id"], "in", billIds], { jobCostItem: { id: {} }, document: { id: {} } }) : [],
-    leafIds.length ? linesOf(["id", "in", leafIds], {}) : [],
+    billIds.length ? linesOf(["document", "id"], billIds, { jobCostItem: { id: {} }, document: { id: {} } }) : [],
+    leafIds.length ? linesOf("id", leafIds, {}) : [],
     pave(cfg, {
       organization: { $: { id: cfg.orgId }, name: {}, address: {} },
       job: {
