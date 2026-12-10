@@ -1,5 +1,17 @@
 [
  {
+  "sha": "53f76d5d",
+  "date": "2026-12-10T17:54:55Z",
+  "title": "bills: split line on the bills page",
+  "plain": "The Split button on a bill line now also shows on the Bills page; the second line is added when you press Save, and Discard drops it."
+ },
+ {
+  "sha": "a2ee1528",
+  "date": "2026-12-10T17:52:15Z",
+  "title": "bills: split a line into two joined lines",
+  "plain": "Split on a bill line now makes two joined lines in place, half each; change either quantity and the other takes the rest, so the pair always adds up to the original to the cent."
+ },
+ {
   "sha": "069eeaff",
   "date": "2026-12-10T16:54:01Z",
   "title": "tracking sheets: update draft invoice in place",
