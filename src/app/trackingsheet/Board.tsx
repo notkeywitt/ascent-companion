@@ -2097,32 +2097,44 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         }
       >
       {embed?.actions}
+      {/* Once the month has a draft invoice it is updated in place (same
+          number), never created a second time — and that stays on offer even
+          when the draft already holds the whole month, which is exactly when
+          the reconcile banner reads green ("ready to send"). Staged coding
+          blocks it: the draft would carry the OLD cost codes, so save first. */}
+      {showApprove &&
+        draftInvoice &&
+        (dirty ? (
+          <Button disabled title="Save staged coding changes to JobTread first" className="min-h-11">
+            Update draft invoice
+          </Button>
+        ) : (
+          <InvoiceUpdateButton
+            jobId={jobId}
+            ym={ym}
+            month={monthLabel(ym)}
+            number={draftInvoice.number}
+            writes={canWrite}
+            onUpdated={() => void load({ preserveStaged: true })}
+          />
+        ))}
       {showApprove &&
         (allApproved ? (
           /* Every bill is approved: the next step is the month's draft
              invoice. Staged coding still blocks it: an invoice built now would
              carry the OLD cost codes, so save first. Hidden once the reconcile
              banner above is already green — an invoice exists and holds the
-             whole month, so this would only raise a duplicate one. The month
-             CLOSES on Invoice Status, after the invoice is sent
-             (./CloseMonth). */
-          reconReady ? null : dirty ? (
+             whole month, so this would only raise a duplicate one — and once a
+             draft exists (Update, above). The month CLOSES on Invoice Status,
+             after the invoice is sent (./CloseMonth). */
+          reconReady || draftInvoice ? null : dirty ? (
             <Button
               disabled
               title="Save staged coding changes to JobTread first"
               className="min-h-11"
             >
-              {draftInvoice ? "Update draft invoice" : "Create draft invoice"}
+              Create draft invoice
             </Button>
-          ) : draftInvoice ? (
-            <InvoiceUpdateButton
-              jobId={jobId}
-              ym={ym}
-              month={monthLabel(ym)}
-              number={draftInvoice.number}
-              writes={canWrite}
-              onUpdated={() => void load({ preserveStaged: true })}
-            />
           ) : (
             <InvoiceDraftButton
               jobId={jobId}
@@ -2147,18 +2159,6 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             {approveSendLabel(draftBills.length)}
           </Button>
         ))}
-      {/* Bills still in coding: the draft can still be brought up to date
-          with the approved ones as they come in. */}
-      {showApprove && !allApproved && draftInvoice && !dirty && (
-        <InvoiceUpdateButton
-          jobId={jobId}
-          ym={ym}
-          month={monthLabel(ym)}
-          number={draftInvoice.number}
-          writes={canWrite}
-          onUpdated={() => void load({ preserveStaged: true })}
-        />
-      )}
       </div>
     </>
   );
