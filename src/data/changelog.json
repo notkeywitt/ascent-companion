@@ -1,5 +1,11 @@
 [
  {
+  "sha": "819b4209",
+  "date": "2026-12-10T18:07:18-05:00",
+  "title": "invoice review: bills on the draft are not still to invoice",
+  "plain": "On a draft invoice, the Invoicing review no longer counts the bills already on that draft as still to invoice, so the app and JobTread figures agree."
+ },
+ {
   "sha": "2f02e2a1",
   "date": "2026-12-10T18:04:32-05:00",
   "title": "draft invoice: keep id batches typed",
