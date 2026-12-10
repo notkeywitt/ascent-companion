@@ -261,20 +261,19 @@ export async function readInvoiceRefs(
 ): Promise<Map<string, RefNode[]>> {
   const refs = { referencedDocuments: { nodes: { id: {}, type: {}, status: {} } } };
   const read = async (conn: "documents" | "timeEntries", ids: string[], size: number) => {
-    const out: any[] = [];
-    for (const chunk of by100(ids)) {
-      out.push(
-        ...(await pageAll<any>(cfg, {
+    const pages = await Promise.all(
+      by100(ids).map((chunk) =>
+        pageAll<any>(cfg, {
           label: `job.${conn} (invoice references)`,
           size,
           query: (args) => ({
             job: { $: { id: jobId }, [conn]: { $: { where: ["id", "in", chunk], ...args }, nextPage: {}, nodes: { id: {}, ...refs } } },
           }),
           pick: (r) => r?.job?.[conn],
-        })),
-      );
-    }
-    return out;
+        }),
+      ),
+    );
+    return pages.flat();
   };
   // referencedDocuments nested in a paged connection 413s above 50 (invoiceStaging.ts).
   const rows = [...(await read("documents", billIds, 25)), ...(await read("timeEntries", timeEntryIds, 50))];
@@ -301,19 +300,18 @@ export async function readInvoiceDraftSource(
   );
   const lineNodes = { id: {}, name: {}, description: {}, quantity: {}, unitCost: {}, cost: {}, isTaxable: {}, costCode: { id: {}, number: {}, name: {} }, costType: { id: {} }, unit: { id: {} } };
   const linesOf = async (field: unknown, ids: string[], extra: Record<string, unknown>) => {
-    const out: any[] = [];
-    for (const chunk of by100(ids)) {
-      out.push(
-        ...(await pageAll<any>(cfg, {
+    const pages = await Promise.all(
+      by100(ids).map((chunk) =>
+        pageAll<any>(cfg, {
           label: "job.costItems (draft invoice lines)",
           query: (args) => ({
             job: { $: { id: jobId }, costItems: { $: { where: [field, "in", chunk], ...args }, nextPage: {}, nodes: { ...lineNodes, ...extra } } },
           }),
           pick: (r) => r?.job?.costItems,
-        })),
-      );
-    }
-    return out;
+        }),
+      ),
+    );
+    return pages.flat();
   };
   const [rawLines, rawLeaves, head] = await Promise.all([
     billIds.length ? linesOf(["document", "id"], billIds, { jobCostItem: { id: {} }, document: { id: {} } }) : [],
