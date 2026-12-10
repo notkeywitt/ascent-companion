@@ -86,7 +86,6 @@ export function InvoiceUpdateButton({
       const j = await call({ invoiceId: preview.invoiceId, fingerprint: preview.fingerprint, keep, confirm: true });
       if (j.wrote) {
         setDone(j.result);
-        onUpdated();
       } else {
         setPreviewOnly(true);
       }
@@ -97,7 +96,10 @@ export function InvoiceUpdateButton({
     }
   };
 
+  // On close, not on update: the board's re-read can hide this button (the
+  // month fully invoiced), which would take the result off screen.
   const close = () => {
+    if (done) onUpdated();
     setOpen(false);
     setPreview(null);
     setDone(null);

@@ -47,14 +47,16 @@ export function InvoiceDraftButton({
       const j = await res.json();
       if (!res.ok || j?.error) throw new Error(j?.error || `Request failed (${res.status})`);
       setMade({ url: j.url, price: j.price, previewed: j.previewed });
-      if (j.wrote) onCreated();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Create failed.");
     } finally {
       setBusy(false);
     }
   };
+  // On close, not on create: the board then swaps this button for Update
+  // draft invoice, which would take the result and its link off screen.
   const close = () => {
+    if (made && !made.previewed) onCreated();
     setOpen(false);
     setMade(null);
     setError("");

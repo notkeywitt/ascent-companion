@@ -490,6 +490,9 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   // Lifted out of the reconcile rectangle so the header can show the same
   // authoritative "to be invoiced" figure without fetching it twice.
   const [recon, setRecon] = useState<Recon | null>(null);
+  /** Bumped after a draft invoice is created or updated: re-reads the month's
+   *  invoices, so Create draft invoice turns into Update draft invoice. */
+  const [reconNonce, setReconNonce] = useState(0);
   // Tell the Jobs page when the figure moves, not when it first arrives: the
   // list beside it read the same month on load and is only stale after a write.
   const figure = recon ? toBeInvoiced(recon) : null;
@@ -1974,6 +1977,10 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    * one. The month CLOSES on Invoice Status, after the invoice is sent
    * (./CloseMonth). `small` is the bills' toolbar size.
    */
+  const afterInvoice = () => {
+    void load({ preserveStaged: true });
+    setReconNonce((n) => n + 1);
+  };
   const invoiceAction = (small = false) =>
     reconReady ? null : dirty ? (
       <Button
@@ -1992,7 +1999,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         number={draftInvoice.number}
         writes={canWrite}
         small={small}
-        onUpdated={() => void load({ preserveStaged: true })}
+        onUpdated={afterInvoice}
       />
     ) : (
       <InvoiceDraftButton
@@ -2002,7 +2009,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         jobTitle={jobTitle}
         writes={canWrite}
         small={small}
-        onCreated={() => void load({ preserveStaged: true })}
+        onCreated={afterInvoice}
       />
     );
 
@@ -2164,7 +2171,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           month={monthLabel(ym)}
           number={draftInvoice.number}
           writes={canWrite}
-          onUpdated={() => void load({ preserveStaged: true })}
+          onUpdated={afterInvoice}
         />
       )}
       </div>
@@ -3451,7 +3458,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           check's own sentences off that page (2026-11-01). */}
       {jobId && !loading && (
         <div className={embed ? "hidden" : "order-last mt-4 lg:order-none lg:mb-4 lg:mt-0"}>
-          <InvoiceReconcile jobId={jobId} ym={ym} onData={setRecon} />
+          <InvoiceReconcile key={reconNonce} jobId={jobId} ym={ym} onData={setRecon} />
         </div>
       )}
 
