@@ -1,5 +1,11 @@
 [
  {
+  "sha": "069eeaff",
+  "date": "2026-12-10T16:54:01Z",
+  "title": "tracking sheets: update draft invoice in place",
+  "plain": "Tracking Sheets has a new Update draft invoice button that brings the month's draft invoice up to date with the latest bills and labor while keeping its invoice number."
+ },
+ {
   "sha": "b9c9f0c2",
   "date": "2026-12-10T07:50:45-05:00",
   "title": "labor rates map: use filedrop for csv upload",
