@@ -1,5 +1,17 @@
 [
  {
+  "sha": "2f02e2a1",
+  "date": "2026-12-10T18:04:32-05:00",
+  "title": "draft invoice: keep id batches typed",
+  "plain": "Create draft invoice now works on jobs with more than 100 time entries or bills in the month."
+ },
+ {
+  "sha": "b1bb4b9e",
+  "date": "2026-12-10T18:03:11-05:00",
+  "title": "draft invoice: split id lists over 100",
+  "plain": "Create draft invoice now works on jobs with more than 100 time entries or bills in the month."
+ },
+ {
   "sha": "904a5861",
   "date": "2026-12-10T17:52:10-05:00",
   "title": "invoice preview: round time per day like jobtread",
