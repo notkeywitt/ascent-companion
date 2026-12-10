@@ -1,5 +1,17 @@
 [
  {
+  "sha": "b9c9f0c2",
+  "date": "2026-12-10T07:50:45-05:00",
+  "title": "labor rates map: use filedrop for csv upload",
+  "plain": "Labor Rates Map now shows one job at a time with a Customer - Job picker, and you can upload an edited rates CSV to change many rates at once."
+ },
+ {
+  "sha": "bdd60a29",
+  "date": "2026-12-10T07:50:08-05:00",
+  "title": "labor rates map: job picker, customer names, csv upload",
+  "plain": "Labor Rates Map now shows one job at a time with a Customer - Job picker, and you can upload an edited rates CSV to change many rates at once."
+ },
+ {
   "sha": "b0c41dc0",
   "date": "2026-12-10T07:38:13-05:00",
   "title": "add document: vendor ranking counts bills only",
