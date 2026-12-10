@@ -118,3 +118,52 @@ export function sunsetMonthPlan(recon: Record<string, MonthReconcile>, monthKey:
   }
   return { expIds, docIds: [...docIds], notGreen, partsListed, statementTotal: Math.round(statementTotal * 100) / 100 };
 }
+
+/** One of a statement's documents, as JobTread holds its payment. */
+export interface StatementDocPayment {
+  cost: number;
+  amountPaid: number;
+  balance: number;
+  status: string;
+}
+
+/**
+ * The documents a statement's paid check reads: every bill and credit behind
+ * its printed lines. null when the statement cannot be judged paid this way —
+ * it was not read line by line, it does not reconcile, or the reconcile is old
+ * enough to leave a split invoice's other parts out.
+ */
+export function statementPaidDocIds(rc: MonthReconcile | undefined): string[] | null {
+  if (!rc?.hasLineItems) return null;
+  if (!reconcileState({ extractedAt: "", net: "", total: "" }, rc).reconciled) return null;
+  const matched = rc.match?.matched ?? [];
+  if (!matched.length || matched.some((m) => !m.docIds)) return null;
+  return matched.flatMap((m) => m.docIds ?? []).filter(Boolean);
+}
+
+/**
+ * Paid through its own invoices (owner, 2026-12-10). The bookkeeper pays a
+ * statement in QuickBooks with one check over the statement's invoices, its
+ * return and discount credits taken off. The statement's Office-job bill stays
+ * out of QuickBooks, so it is never paid and cannot say so. A statement is paid
+ * when it reconciles and every invoice on it is paid in full in JobTread
+ * (QuickBooks sends the payments back). Credits do not count: the app applies
+ * them itself. A statement of credits only has no invoice to pay, so it is
+ * never marked paid here; the office marks it by hand.
+ */
+export function statementPaidByInvoices(
+  rc: MonthReconcile | undefined,
+  docs: ReadonlyMap<string, StatementDocPayment>,
+): boolean {
+  const ids = statementPaidDocIds(rc);
+  if (!ids) return false;
+  let bills = 0;
+  for (const id of ids) {
+    const d = docs.get(id);
+    if (!d) return false;
+    if (d.cost < 0.005) continue;
+    if (d.status === "draft" || !statementBillPaid(d)) return false;
+    bills++;
+  }
+  return bills > 0;
+}

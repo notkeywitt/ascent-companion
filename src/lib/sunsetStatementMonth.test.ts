@@ -7,6 +7,7 @@ import {
   statementMonthKey,
   sunsetMonthFixes,
   sunsetMonthPlan,
+  statementPaidByInvoices,
 } from "./sunsetStatementMonth";
 import { defaultPushToQuickBooks } from "./jobtread/billIngestion";
 
@@ -104,5 +105,40 @@ describe("isSunsetStatementBill", () => {
   it("does not take an invoice number", () => {
     expect(isSunsetStatementBill("715451")).toBe(false);
     expect(isSunsetStatementBill("22PfZeNdFq6u")).toBe(false);
+  });
+});
+
+describe("statementPaidByInvoices", () => {
+  // Gormley, Nov 2026: invoices and return credits, one check from the bookkeeper.
+  const rc = (over: object = {}) => ({
+    month: "11", year: "2026", invoiceCount: 2, creditCount: 1, netTotal: 572.18, hasLineItems: true, statementTotal: 572.18,
+    match: { matched: [{ docId: "a", docIds: ["a"] }, { docId: "b", docIds: ["b", "b-bb"] }, { docId: "cr", docIds: ["cr"] }], missing: [], mismatched: [], extra: [] },
+    ...over,
+  });
+  const paid = (cost: number) => ({ cost, amountPaid: cost, balance: 0, status: "approved" });
+  const docs = (over: Record<string, object> = {}) =>
+    new Map(Object.entries({ a: paid(161.04), b: paid(762.48), "b-bb": paid(39.99), cr: paid(-207.96), ...over }) as [string, ReturnType<typeof paid>][]);
+
+  it("is paid when every invoice on a green statement is paid", () => {
+    expect(statementPaidByInvoices(rc(), docs())).toBe(true);
+  });
+  it("is not paid while one invoice still owes", () => {
+    expect(statementPaidByInvoices(rc(), docs({ "b-bb": { cost: 39.99, amountPaid: 0, balance: 39.99, status: "pending" } }))).toBe(false);
+  });
+  it("leaves the credits out: an unapplied credit does not hold it back", () => {
+    expect(statementPaidByInvoices(rc(), docs({ cr: { cost: -207.96, amountPaid: 0, balance: -207.96, status: "pending" } }))).toBe(true);
+  });
+  it("is not paid when an invoice was not found in JobTread", () => {
+    const d = docs();
+    d.delete("a");
+    expect(statementPaidByInvoices(rc(), d)).toBe(false);
+  });
+  it("never marks a credit-balance statement with nothing to pay", () => {
+    const onlyCredit = rc({ match: { matched: [{ docId: "cr", docIds: ["cr"] }], missing: [], mismatched: [], extra: [] } });
+    expect(statementPaidByInvoices(onlyCredit, docs())).toBe(false);
+  });
+  it("does not judge a statement that is off, or a reconcile without split parts", () => {
+    expect(statementPaidByInvoices(rc({ netTotal: 560 }), docs())).toBe(false);
+    expect(statementPaidByInvoices(rc({ match: { matched: [{ docId: "a" }], missing: [], mismatched: [], extra: [] } }), docs())).toBe(false);
   });
 });
