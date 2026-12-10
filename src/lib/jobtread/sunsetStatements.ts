@@ -962,7 +962,10 @@ export async function getUninvoicedBills(
     ),
   };
 
-  return { customer, job, lines, total, invoice };
+  // The invoice carries each day's time rounded to the cent, so the total must
+  // too: raw hourly pay (e.g. 381.0833…) otherwise drifts the total by a cent.
+  const timeRounded = Array.from(timeByDayItem.values()).reduce((s, n) => s + r2(n), 0);
+  return { customer, job, lines, total: total - timeCost + timeRounded, invoice };
 }
 
 /** One job's roster row for the month-wide Invoicing preview. `billTotal` is
