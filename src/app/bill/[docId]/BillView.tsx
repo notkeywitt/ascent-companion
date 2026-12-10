@@ -46,6 +46,7 @@ import { QboPushConfirmDialog } from "@/components/QboPushConfirm";
 import { postSplitBill } from "@/lib/splitBillClient";
 import { hubHref } from "@/lib/hubUrl";
 import { useAccess } from "@/components/AccessProvider";
+import { useLineOps } from "@/app/trackingsheet/useLineOps";
 
 interface Line {
   id: string;
@@ -272,6 +273,9 @@ export function BillView({
   const [edits, setEdits] = useState<
     Record<string, { name?: string; quantity?: string; unitCost?: string }>
   >({});
+  /** Only split lines stage here (BillCodingCard's Split): Save adds their
+   *  second halves. The page's other line actions still write at once. */
+  const lineOps = useLineOps();
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
   const [writes, setWrites] = useState(false);
@@ -373,6 +377,7 @@ export function BillView({
     // starts clean (and keeps `dirtyRef` honest for the revalidation below).
     setPicked({});
     setEdits({});
+    lineOps.clear();
     setRestored(null);
     if (cached) applyBill(cached);
     setLoading(!cached);
@@ -548,7 +553,8 @@ export function BillView({
   // regardless); this only drives the bar's label and the Discard button.
   // A staged merge counts as one change however many lines it folds
   // together — it is one decision, and the bar counts decisions.
-  const changeCount = pendingCount + (taxChanged ? 1 : 0) + (combinePending ? 1 : 0);
+  const changeCount =
+    pendingCount + (taxChanged ? 1 : 0) + (combinePending ? 1 : 0) + lineOps.count;
 
   // Warn before leaving with unsaved edits (the same changes the sticky Save bar counts)
   // — covers refresh/close, in-app links, and Back/Forward. A reminder that
@@ -1047,7 +1053,8 @@ export function BillView({
       allLineChanges.length === 0 &&
       !taxChanged &&
       !(needsTaxMigration && linesEditable) &&
-      !combinePending
+      !combinePending &&
+      lineOps.count === 0
     ) {
       setSaveMsg("Nothing to save.");
       return;
@@ -1105,6 +1112,11 @@ export function BillView({
           return;
         }
       }
+      // 2b) The second halves of split lines (the only thing this page stages
+      //     in lineOps; delete, add and buyback still write at once here).
+      //     After the line writes, so the first half has already taken its
+      //     share. A failed add stays staged for the next Save.
+      const ops = lineOps.count ? await lineOps.run() : { failures: [] as string[] };
       // 3) Clear edits and re-read JobTread's truth (its stored tax-inclusive costs), which
       //    the display de-taxes back to exactly the pre-tax amounts the office typed.
       setPicked({});
@@ -1140,6 +1152,8 @@ export function BillView({
       setSaveMsg(
         combineErr
           ? `Saved the lines, but the merge failed. ${combineErr}`
+          : ops.failures.length
+            ? `Saved, but a split line was not added: ${ops.failures.join("; ")} Save again to retry.`
           : failed
             ? `Saved, ${failed} line(s) failed.`
             : "Saved.",
@@ -1404,7 +1418,9 @@ export function BillView({
     approveBill: writes ? () => void approveBill() : undefined,
     approvingBill: approving,
     onVoided: () => router.push(embedded ? "/bills" : backHref),
-    approveBlocked: null,
+    // Approving locks the lines, so a split's second line must be saved first.
+    lineOps: lineOps.view,
+    approveBlocked: lineOps.count ? "Save the split line first." : null,
 
     isCombinable: (l) => {
       const real = lineById(l.id);
@@ -1896,6 +1912,7 @@ export function BillView({
                     setCombinePending(null);
                     setCombineMsg("");
                     setSelected([]);
+                    lineOps.clear();
                     setRestored(null);
                     // Discard is the office saying "I don't want this work" — so
                     // the saved draft goes with it, on every device.

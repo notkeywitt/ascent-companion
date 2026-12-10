@@ -378,7 +378,9 @@ export interface CodingCardCtl {
       `onVoided` is the host's own after-save hook. */
   stageVoid?: () => void;
   /** The staged delete / add / buyback / void, so the rows can say so
-      (useLineOps.ts). Absent on a host that still writes those at once. */
+      (useLineOps.ts). The bill page passes it for split lines only: it still
+      writes delete, add and buyback at once (no `stageVoid` there). Absent =
+      no Split. */
   lineOps?: LineOpsView;
   /** Why approving is blocked right now (staged coding not yet synced), else
       null. Approving locks a draft's descriptions and quantities in JobTread,
@@ -1792,7 +1794,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             }
                             disabled={deletingLineId === l.id}
                             aria-label={gone ? "Undo delete" : "Delete line"}
-                            title={gone ? "Keep this line" : lineOps ? "Delete this line when you save" : "Delete this line"}
+                            title={gone ? "Keep this line" : stageVoid ? "Delete this line when you save" : "Delete this line"}
                             className="shrink-0 rounded-chip p-1 text-neutral-400 transition hover:bg-red-50 hover:text-danger disabled:opacity-40 dark:hover:bg-red-950/40"
                           >
                             {gone ? (
