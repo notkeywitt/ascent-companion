@@ -11,12 +11,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls: Record<string, unknown>[] = [];
 let refRows: { id: string; referencedDocuments: { nodes: { id: string; type: string; status: string }[] } }[] = [];
 let updateAnswer: Record<string, unknown> | Error = { updateDocument: { document: { id: "NEW", status: "draft", qboIsIgnored: true } } };
+let savedIssueDate: string | null = "2026-11-30";
 
 vi.mock("./core", () => ({
   pave: vi.fn(async (_cfg: unknown, q: Record<string, unknown>) => {
     calls.push(q);
     if ("createDocument" in q) return { createDocument: { createdDocument: { id: "NEW" } } };
+    if ("document" in q) return { document: { issueDate: savedIssueDate } };
     if ("updateDocument" in q) {
+      const u = (q.updateDocument as { $: { issueDate?: string } }).$;
+      if (u.issueDate) return { updateDocument: { document: { issueDate: savedIssueDate === "stuck" ? null : u.issueDate } } };
       if (updateAnswer instanceof Error) throw updateAnswer;
       return updateAnswer;
     }
@@ -31,7 +35,7 @@ vi.mock("./sunsetStatements", () => ({ getUninvoicedBills: vi.fn() }));
 import { missingInvoiceRefs, sendInvoiceDraft, strandedDraftMessage, type InvoiceDraftPlan } from "./invoiceDraft";
 
 const cfg = { grantKey: "k", orgId: "o" } as never;
-const plan: InvoiceDraftPlan = { input: { type: "customerInvoice" }, billIds: ["B1", "B2"], timeEntryIds: ["T1"], price: 1234.5 };
+const plan: InvoiceDraftPlan = { input: { type: "customerInvoice", issueDate: "2026-11-30" }, billIds: ["B1", "B2"], timeEntryIds: ["T1"], price: 1234.5 };
 const ref = (id: string, inv: string) => ({ id, referencedDocuments: { nodes: [{ id: inv, type: "customerInvoice", status: "draft" }] } });
 
 function journal() {
@@ -43,6 +47,26 @@ beforeEach(() => {
   calls.length = 0;
   refRows = [];
   updateAnswer = { updateDocument: { document: { id: "NEW", status: "draft", qboIsIgnored: true } } };
+  savedIssueDate = "2026-11-30";
+});
+
+describe("sendInvoiceDraft — issue date", () => {
+  const allRefs = () => [ref("B1", "NEW"), ref("B2", "NEW"), ref("T1", "NEW")];
+  it("sets the billing month's last day when JobTread dropped it", async () => {
+    refRows = allRefs();
+    savedIssueDate = null;
+    const j = journal();
+    const made = await sendInvoiceDraft(cfg, "JOB1", plan, { journal: j as never });
+    expect(made.warning).toBeUndefined();
+    expect(calls.find((q) => "updateDocument" in q)).toMatchObject({ updateDocument: { $: { id: "NEW", issueDate: "2026-11-30" } } });
+    expect(j.rows[1]).toMatchObject({ action: "invoice.issueDate.set", before: null, after: "2026-11-30" });
+  });
+  it("warns the office when the date still does not hold", async () => {
+    refRows = allRefs();
+    savedIssueDate = "stuck";
+    const made = await sendInvoiceDraft(cfg, "JOB1", plan, { journal: journal() as never });
+    expect(made.warning).toMatch(/Set it to 2026-11-30/);
+  });
 });
 
 describe("sendInvoiceDraft", () => {

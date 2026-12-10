@@ -394,6 +394,36 @@ export async function prepareInvoiceDraft(
 }
 
 /**
+ * JobTread sometimes saves a new draft invoice with no issue date, though
+ * createDocument sent one (Car Barn and Studio, 2026-12-10). The issue date IS
+ * the billing month, so read it back and set it once when it is missing.
+ * Returns a message for the office when it still does not hold.
+ */
+async function ensureIssueDate(
+  cfg: PaveConfig,
+  id: string,
+  want: string,
+  journal: InvoiceDraftJournal | undefined,
+  base: { entity: string; jobId: string },
+): Promise<string | undefined> {
+  if (!want) return undefined;
+  const stillMissing = `JobTread did not keep the issue date on this draft. Set it to ${want} in JobTread before you send it.`;
+  try {
+    const r = await pave(cfg, { document: { $: { id }, issueDate: {} } });
+    if (r?.document?.issueDate === want) return undefined;
+    const before = r?.document?.issueDate ?? null;
+    const u = await pave(cfg, { updateDocument: { $: { id, issueDate: want }, document: { $: { id }, issueDate: {} } } });
+    const now = u?.updateDocument?.document?.issueDate ?? null;
+    await journal?.record([
+      { ...base, action: "invoice.issueDate.set", entityId: id, docId: id, field: "issueDate", before, beforeSource: "read", after: want, ...(now === want ? {} : { outcome: "error", error: `read back ${now}` }) },
+    ]);
+    return now === want ? undefined : stillMissing;
+  } catch {
+    return stillMissing;
+  }
+}
+
+/**
  * The journal rows the draft write produces. Kept to the minimum shape of
  * `Journal.record` (src/lib/financialJournal.ts) so this file needs no DB.
  */
@@ -456,7 +486,7 @@ export async function sendInvoiceDraft(
      *  path). Tried first; "don't push" + left as draft only if it fails. */
     deleteDraft?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   } = {},
-): Promise<{ id: string; url: string; price: number }> {
+): Promise<{ id: string; url: string; price: number; warning?: string }> {
   const journal = opts.journal;
   const base = { entity: "invoice", jobId };
   let id: string | undefined;
@@ -501,7 +531,10 @@ export async function sendInvoiceDraft(
   } catch (e) {
     why = `The draft invoice was created, but its references could not be checked (${e instanceof Error ? e.message : e}).`;
   }
-  if (!why) return { id, url, price: plan.price };
+  if (!why) {
+    const warning = await ensureIssueDate(cfg, id, String(plan.input.issueDate ?? ""), journal, base);
+    return { id, url, price: plan.price, ...(warning ? { warning } : {}) };
+  }
 
   // 1. Delete it (Batch 2, owner 2026-12-02): a leftover draft would block the
   //    next try, because the double-create guard refuses while it holds the bills.
