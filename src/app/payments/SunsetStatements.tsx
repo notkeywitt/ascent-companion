@@ -42,7 +42,7 @@ interface Statement {
   extractedAt: string;
   status: string;
   paidAt: string;
-  /** "JobTread" when the list route marked it paid off its Office-job bill. */
+  /** "JobTread" when JobTread shows it paid: its Office-job bill, or every invoice on it. */
   paidBy?: string;
   /** Its bill on the Office job (Create Bills), or null when it has none. */
   bill?: { docId: string; status: string; name: string; amountPaid: number; balance: number; paidAt: string } | null;
@@ -517,6 +517,14 @@ export function SunsetStatements({ embedded = false }: { embedded?: boolean } = 
         setMonths(mo);
         setStale(st);
         snapRecon = { at: Date.now(), recon: next, live, months: mo, stale: st };
+        // Statements this read found paid through their invoices: show them paid now.
+        const paidNow = new Set<string>((json.paidNow as string[]) ?? []);
+        if (paidNow.size) {
+          const at = new Date().toISOString();
+          setItems((rows) =>
+            rows.map((r) => (paidNow.has(r.expId) ? { ...r, status: "paid", paidAt: at, paidBy: "JobTread" } : r)),
+          );
+        }
         // This pull saw every bill written since the last one, so the staleness
         // signal is spent — the next return visit needn't refresh for them.
         clearTouchedBills();

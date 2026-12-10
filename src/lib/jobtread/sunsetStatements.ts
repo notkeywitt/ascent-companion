@@ -384,6 +384,9 @@ export interface SunsetMonthInvoice {
   name: string;
   /** True = "don't push to QuickBooks". */
   qboIsIgnored: boolean;
+  /** Paid so far (QuickBooks payments come back here), and what is still owed. */
+  amountPaid: number;
+  balance: number;
 }
 
 /**
@@ -397,6 +400,8 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
     id: string;
     externalId?: string | null;
     cost?: number | string;
+    amountPaid?: number | string;
+    balance?: number | string;
     status?: string;
     name?: string;
     qboIsIgnored?: boolean;
@@ -425,7 +430,7 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
                 ...args,
               },
               nextPage: {},
-              nodes: { id: {}, externalId: {}, cost: {}, status: {}, name: {}, qboIsIgnored: {}, job: { id: {}, name: {} } },
+              nodes: { id: {}, externalId: {}, cost: {}, amountPaid: {}, balance: {}, status: {}, name: {}, qboIsIgnored: {}, job: { id: {}, name: {} } },
             },
           },
         }),
@@ -444,6 +449,8 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
       status: String(d.status ?? ""),
       name: String(d.name ?? ""),
       qboIsIgnored: d.qboIsIgnored === true,
+      amountPaid: Number(d.amountPaid) || 0,
+      balance: Number(d.balance) || 0,
     }));
 }
 
