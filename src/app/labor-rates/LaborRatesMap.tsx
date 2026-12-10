@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { FileDrop } from "@/components/FileDrop";
 import { toast } from "@/components/Toast";
 import { Banner, Button, Loading, Select, inputCls } from "@/components/ui";
 import { planMapUpload, type MapUploadChange } from "@/lib/laborRatesMapCsv";
@@ -302,14 +303,13 @@ export function LaborRatesMap() {
           <Button variant="secondary" size="sm" disabled={downloading} onClick={() => void exportCsv()}>
             {downloading ? "Reading budgets…" : "Download CSV"}
           </Button>
-          <Button variant="secondary" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
-            {uploading ? "Saving…" : "Upload CSV"}
-          </Button>
-          <input
+          <FileDrop
             ref={fileRef}
-            type="file"
             accept=".csv,text/csv"
-            className="hidden"
+            disabled={uploading}
+            label={uploading ? "Saving…" : "Upload CSV"}
+            hint="Drop an edited rates file here, or click to choose"
+            className="min-h-0 py-1.5"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void uploadCsv(f);
