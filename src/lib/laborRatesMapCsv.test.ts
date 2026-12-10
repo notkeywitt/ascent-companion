@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { laborRatesMapCsv } from "./laborRatesMapCsv";
+import { laborRatesMapCsv, planMapUpload } from "./laborRatesMapCsv";
 
 const lines = (csv: string) => csv.trimEnd().split("\r\n");
 
@@ -40,5 +40,29 @@ describe("laborRatesMapCsv", () => {
     ]);
     expect(lines(csv)).toContain("Construction,Car Barn,j1,99 99 99,,70");
     expect(lines(csv)).toContain("No phase,(job not on the list),gone,01 31 10,,80");
+  });
+});
+
+describe("planMapUpload", () => {
+  const csv = [
+    "Phase,Job,Job ID,Cost code,Cost code name,Rate per hour",
+    "Active,Studio,j1,01 31 00,Principal,$110",
+    'Active,Studio,j1,06 10 00,"Rough Carpentry, Framing",85',
+    "Active,Studio,j1,01 00 00,General Requirements,",
+    "Active,Studio,j1,01 31 10,Project Management,abc",
+    "Active,Studio,j1,01 31 00,Principal,120",
+  ].join("\r\n");
+
+  it("returns only real changes, clears blanks, skips bad and repeated rows", () => {
+    const { changes, skipped } = planMapUpload(csv, { "j1|01 31 00": 110, "j1|01 00 00": 85 });
+    expect(changes).toEqual([
+      { jobId: "j1", costCode: "06 10 00", hourlyRate: 85 },
+      { jobId: "j1", costCode: "01 00 00", hourlyRate: null },
+    ]);
+    expect(skipped).toHaveLength(2);
+  });
+
+  it("refuses a file without the needed columns", () => {
+    expect(() => planMapUpload("Job,Rate\nA,1", {})).toThrow(/Job ID/);
   });
 });

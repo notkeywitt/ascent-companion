@@ -1,8 +1,10 @@
 /**
  * The Labor Rates Map as a CSV, for the page's "Download CSV" button: one row
  * per job + clock-in cost code, rate blank where none is set yet, so the office
- * can check every rate against the contract outside the app.
+ * can check every rate against the contract outside the app. The same file,
+ * edited, uploads back (`planMapUpload`).
  */
+import { parseCsv } from "./leaveImport";
 
 export interface MapCsvJob {
   id: string;
@@ -105,4 +107,42 @@ export function laborRatesMapCsv(
     ]),
   ];
   return lines.map((cells) => cells.map(field).join(",")).join("\r\n") + "\r\n";
+}
+
+export interface MapUploadChange {
+  jobId: string;
+  costCode: string;
+  /** null clears the rate. */
+  hourlyRate: number | null;
+}
+
+/**
+ * An uploaded map CSV (the download's columns; only Job ID, Cost code and Rate
+ * per hour are read) → the rates that change. A blank rate clears that code.
+ * Rows the file leaves out are not touched; a row already at its rate is not a change.
+ */
+export function planMapUpload(
+  text: string,
+  current: Record<string, number>,
+): { changes: MapUploadChange[]; skipped: string[] } {
+  const [header, ...rows] = parseCsv(text);
+  const col = (name: string) => (header ?? []).findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
+  const [iJob, iCode, iRate] = [col("Job ID"), col("Cost code"), col("Rate per hour")];
+  if (iJob < 0 || iCode < 0 || iRate < 0) throw new Error("The file needs the columns Job ID, Cost code and Rate per hour.");
+  const changes: MapUploadChange[] = [];
+  const skipped: string[] = [];
+  const seen = new Set<string>();
+  rows.forEach((r, i) => {
+    const jobId = (r[iJob] ?? "").trim();
+    const costCode = (r[iCode] ?? "").trim();
+    if (!jobId || !costCode) return;
+    const raw = (r[iRate] ?? "").replace(/[$,\s]/g, "");
+    const rate = raw === "" ? null : Number(raw);
+    if (rate !== null && !(rate >= 0)) return void skipped.push(`Row ${i + 2}: "${r[iRate]}" is not a rate.`);
+    const key = `${jobId}|${costCode}`;
+    if (seen.has(key)) return void skipped.push(`Row ${i + 2}: ${costCode} is listed twice for this job; the first row is used.`);
+    seen.add(key);
+    if ((current[key] ?? null) !== rate) changes.push({ jobId, costCode, hourlyRate: rate });
+  });
+  return { changes, skipped };
 }
