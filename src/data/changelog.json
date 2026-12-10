@@ -1,5 +1,11 @@
 [
  {
+  "sha": "a76090d6",
+  "date": "2026-12-10T04:40:32Z",
+  "title": "sunset statements: paid when every invoice on it is paid",
+  "plain": "A Sunset statement now shows Paid on its own once every invoice on it is paid in JobTread, matching how the bookkeeper pays one check per statement."
+ },
+ {
   "sha": "ef77a066",
   "date": "2026-12-09T17:46:45Z",
   "title": "labor page: download rates map in tools",
