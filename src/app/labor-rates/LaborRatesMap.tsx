@@ -2,14 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { FileDrop } from "@/components/FileDrop";
 import { toast } from "@/components/Toast";
-import { Banner, Button, Loading, inputCls } from "@/components/ui";
-import { saveLaborRatesMapCsv } from "./mapCsvDownload";
+import { Banner, Button, Loading, Select, inputCls } from "@/components/ui";
+import { planMapUpload, type MapUploadChange } from "@/lib/laborRatesMapCsv";
+import { downloadLaborRatesMap } from "./mapCsvDownload";
 import { SHEET_RATES } from "./sheetRates";
 
 interface Job {
   id: string;
   name: string;
+  customer?: string;
   phase: string | null;
 }
 interface Code {
@@ -48,15 +51,12 @@ function JobCard({
   onSaved,
   fillTick,
   onFilled,
-  onCodes,
 }: {
   job: Job;
   rates: Rates;
   onSaved: (codes: string[], rate: number | null) => void;
   fillTick: number;
   onFilled: (count: number) => void;
-  /** The job's codes once read ([] if the read failed), for the CSV download. */
-  onCodes: (codes: Code[]) => void;
 }) {
   const [codes, setCodes] = useState<Code[] | null>(null);
   const [err, setErr] = useState("");
@@ -65,20 +65,8 @@ function JobCard({
   useEffect(() => {
     fetch(`/api/labor-rates/map?jobId=${encodeURIComponent(job.id)}`)
       .then((r) => r.json())
-      .then((b) => {
-        if (b.error) {
-          setErr(b.error);
-          onCodes([]);
-        } else {
-          setCodes(b.codes as Code[]);
-          onCodes(b.codes as Code[]);
-        }
-      })
-      .catch((e) => {
-        setErr(e instanceof Error ? e.message : "Failed to load");
-        onCodes([]);
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      .then((b) => (b.error ? setErr(b.error) : setCodes(b.codes as Code[])))
+      .catch((e) => setErr(e instanceof Error ? e.message : "Failed to load"));
   }, [job.id]);
 
   const divisions = useMemo(() => {
@@ -136,10 +124,7 @@ function JobCard({
     });
 
   return (
-    <div className="overflow-hidden rounded-card border border-line bg-white dark:bg-ink-raised">
-      <div className="border-b border-line-soft bg-neutral-50 px-3 py-2 text-sm font-semibold dark:border-neutral-800/70 dark:bg-white/5">
-        {job.name}
-      </div>
+    <>
       {err ? (
         <p className="px-3 py-2 text-xs text-danger">{err}</p>
       ) : !codes ? (
@@ -193,27 +178,90 @@ function JobCard({
           })}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
-/** The Labor Rates Map: a card per job, grouped by Phase. Inside a job, codes group by division, collapsed. */
+const jobLabel = (j: Job) => (j.customer ? `${j.customer} - ${j.name}` : j.name);
+
+/** The Labor Rates Map: one card, with a job picker grouped by Phase. Inside a job, codes group by division, collapsed. */
 export function LaborRatesMap() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [rates, setRates] = useState<Rates>({});
   const [err, setErr] = useState("");
+  const [jobId, setJobId] = useState("");
   const [fillTick, setFillTick] = useState(0);
   const [filled, setFilled] = useState<number | null>(null);
-  const [codesByJob, setCodesByJob] = useState<Record<string, Code[]>>({});
-  const allRead = !!jobs && jobs.every((j) => codesByJob[j.id]);
+  const [downloading, setDownloading] = useState(false);
 
-  function exportCsv() {
-    if (!jobs) return;
-    const list = Object.entries(rates).map(([key, hourlyRate]) => {
-      const [jobId, costCode] = key.split("|");
-      return { jobId, costCode, hourlyRate };
-    });
-    saveLaborRatesMapCsv(jobs, codesByJob, list);
+  async function exportCsv() {
+    setDownloading(true);
+    try {
+      await downloadLaborRatesMap();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Download failed", { tone: "error" });
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  // Upload: the download's CSV, edited. Only the rows whose rate differs are saved.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  async function uploadCsv(file: File) {
+    setUploading(true);
+    try {
+      const { changes, skipped } = planMapUpload(await file.text(), rates);
+      if (changes.length === 0) {
+        toast(skipped.length ? `No rates changed. ${skipped.join(" ")}` : "No rates changed — the file matches the map.");
+        return;
+      }
+      const jobsTouched = new Set(changes.map((c) => c.jobId)).size;
+      const cleared = changes.filter((c) => c.hourlyRate === null).length;
+      const ask =
+        `Change ${changes.length} rate${changes.length === 1 ? "" : "s"} on ${jobsTouched} job${jobsTouched === 1 ? "" : "s"}` +
+        (cleared ? ` (${cleared} cleared)` : "") +
+        "?" +
+        (skipped.length ? `\n\nSkipped:\n${skipped.join("\n")}` : "");
+      if (!confirm(ask)) return;
+      const groups = new Map<string, MapUploadChange[]>();
+      for (const c of changes) {
+        const k = `${c.jobId}|${c.hourlyRate}`;
+        groups.set(k, [...(groups.get(k) ?? []), c]);
+      }
+      let saved = 0;
+      for (const list of groups.values()) {
+        const { jobId: id, hourlyRate } = list[0];
+        const r = await fetch("/api/labor-rates/map", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: id, costCodes: list.map((c) => c.costCode), hourlyRate }),
+        });
+        const b = await r.json().catch(() => ({ error: "Save failed" }));
+        if (b.error) throw new Error(`${b.error} (saved ${saved} of ${changes.length})`);
+        saved += list.length;
+        setRates((cur) => {
+          const next = { ...cur };
+          for (const c of list) {
+            if (hourlyRate === null) delete next[`${id}|${c.costCode}`];
+            else next[`${id}|${c.costCode}`] = hourlyRate;
+          }
+          return next;
+        });
+      }
+      toast(`Saved ${saved} rate${saved === 1 ? "" : "s"} from the file.`, { tone: "success" });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Upload failed", { tone: "error" });
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  function pickJob(id: string) {
+    setJobId(id);
+    setFillTick(0); // a fill asked for on one job never runs on the next
+    setFilled(null);
   }
 
   useEffect(() => {
@@ -231,12 +279,14 @@ export function LaborRatesMap() {
 
   const phases = useMemo(() => {
     const m = new Map<string, Job[]>();
-    for (const j of [...(jobs ?? [])].sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const j of [...(jobs ?? [])].sort((a, b) => jobLabel(a).localeCompare(jobLabel(b)))) {
       const p = j.phase || "No phase";
       m.set(p, [...(m.get(p) ?? []), j]);
     }
     return [...m].sort(([a], [b]) => (a === "No phase" ? 1 : b === "No phase" ? -1 : a.localeCompare(b)));
   }, [jobs]);
+
+  const job = jobs?.find((j) => j.id === jobId) ?? phases[0]?.[1][0];
 
   return (
     <section className="mb-8 w-full">
@@ -244,14 +294,28 @@ export function LaborRatesMap() {
       <p className="mb-3 text-xs text-neutral-500">
         What each job pays per hour for each cost code an employee can clock in under (Labor, Allowance). On clock-in, the
         time page picks the employee&apos;s pay type at this rate. Labor › Check pay rates fixes entries already logged,
-        and adds a pay type named for the rate (like &ldquo;Labor $85&rdquo;) to anyone who doesn&apos;t have one.
+        and adds a pay type named for the rate (like &ldquo;Labor $85&rdquo;) to anyone who doesn&apos;t have one. To change
+        many rates at once, download the CSV, edit the rates, and upload it: only rates that differ are saved, and a
+        blank rate clears that cost code.
       </p>
       {jobs && (
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <Button variant="secondary" size="sm" disabled={!allRead} onClick={exportCsv}>
-            {allRead ? "Download CSV" : "Reading budgets…"}
+          <Button variant="secondary" size="sm" disabled={downloading} onClick={() => void exportCsv()}>
+            {downloading ? "Reading budgets…" : "Download CSV"}
           </Button>
-          {jobs.some((j) => SHEET_RATES[j.id]) && (
+          <FileDrop
+            ref={fileRef}
+            accept=".csv,text/csv"
+            disabled={uploading}
+            label={uploading ? "Saving…" : "Upload CSV"}
+            hint="Drop an edited rates file here, or click to choose"
+            className="min-h-0 py-1.5"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void uploadCsv(f);
+            }}
+          />
+          {job && SHEET_RATES[job.id] && (
             <Button
               variant="secondary"
               size="sm"
@@ -260,45 +324,52 @@ export function LaborRatesMap() {
                 setFillTick((t) => t + 1);
               }}
             >
-              Fill blanks from tracking sheets
+              Fill blanks from this job&apos;s tracking sheet
             </Button>
           )}
           {filled !== null && (
             <span className="text-xs text-neutral-500">
-              Filled {filled} rate{filled === 1 ? "" : "s"} from the sheets&apos; Service Cost Reference tabs. Set rates are not changed.
+              Filled {filled} rate{filled === 1 ? "" : "s"} from the sheet&apos;s Service Cost Reference tab. Set rates are not changed.
             </span>
           )}
         </div>
       )}
       {err && <Banner tone="error">{err}</Banner>}
       {!jobs && !err && <Loading label="Loading jobs…" />}
-      {phases.map(([phase, list]) => (
-        <div key={phase} className="mb-4">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">{phase}</h3>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {list.map((j) => (
-              <JobCard
-                key={j.id}
-                job={j}
-                rates={rates}
-                fillTick={fillTick}
-                onFilled={(n) => setFilled((f) => (f ?? 0) + n)}
-                onCodes={(codes) => setCodesByJob((m) => ({ ...m, [j.id]: codes }))}
-                onSaved={(codes, rate) =>
-                  setRates((r) => {
-                    const next = { ...r };
-                    for (const code of codes) {
-                      if (rate === null) delete next[`${j.id}|${code}`];
-                      else next[`${j.id}|${code}`] = rate;
-                    }
-                    return next;
-                  })
-                }
-              />
-            ))}
+      {job && (
+        <div className="max-w-2xl overflow-hidden rounded-card border border-line bg-white dark:bg-ink-raised">
+          <div className="border-b border-line-soft bg-neutral-50 px-3 py-2 dark:border-neutral-800/70 dark:bg-white/5">
+            <Select aria-label="Job" value={job.id} onChange={(e) => pickJob(e.target.value)} className="font-semibold">
+              {phases.map(([phase, list]) => (
+                <optgroup key={phase} label={phase}>
+                  {list.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {jobLabel(j)}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </Select>
           </div>
+          <JobCard
+            key={job.id}
+            job={job}
+            rates={rates}
+            fillTick={fillTick}
+            onFilled={(n) => setFilled((f) => (f ?? 0) + n)}
+            onSaved={(codes, rate) =>
+              setRates((r) => {
+                const next = { ...r };
+                for (const code of codes) {
+                  if (rate === null) delete next[`${job.id}|${code}`];
+                  else next[`${job.id}|${code}`] = rate;
+                }
+                return next;
+              })
+            }
+          />
         </div>
-      ))}
+      )}
     </section>
   );
 }
