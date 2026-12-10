@@ -1,5 +1,11 @@
 [
  {
+  "sha": "8b904e66",
+  "date": "2026-12-10T23:19:46Z",
+  "title": "tracking sheets: show update draft invoice once the draft holds the month",
+  "plain": "The Update draft invoice button now shows on a job's Tracking Sheet whenever the month has a draft invoice, including when the draft already holds every bill and hour."
+ },
+ {
   "sha": "819b4209",
   "date": "2026-12-10T18:07:18-05:00",
   "title": "invoice review: bills on the draft are not still to invoice",
