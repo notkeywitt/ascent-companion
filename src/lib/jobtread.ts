@@ -120,6 +120,7 @@ export {
   deleteLine,
   combineLines,
   BILL_LINE_IS_TAXABLE,
+  getVendorBillCounts,
 } from "./jobtread/homeJobBoard";
 export type {
   VendorRef,

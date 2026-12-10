@@ -318,6 +318,42 @@ export async function _getVendorsUncached(cfg: PaveConfig): Promise<VendorRef[]>
 }
 
 /**
+ * vendor account id → how many vendor bills it has had in the last 12 months,
+ * for ordering the Add Document vendor picker (most used first). A flat read of
+ * bill ids and their vendor only, so it stays light.
+ */
+export function getVendorBillCounts(cfg: PaveConfig): Promise<Record<string, number>> {
+  return cachedRef(`vendorbillcounts:${cfg.orgId}`, 30 * 60_000, async () => {
+    const from = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+    const nodes = await pageAll<any>(cfg, {
+      label: "organization.documents (vendor bill counts)",
+      size: 100,
+      query: (args) => ({
+        organization: {
+          $: { id: cfg.orgId },
+          id: {},
+          documents: {
+            $: {
+              where: { and: [["type", "vendorBill"], ["status", "in", ["draft", "pending", "approved"]], ["issueDate", ">=", from]] },
+              ...args,
+            },
+            nextPage: {},
+            nodes: { id: {}, account: { id: {} } },
+          },
+        },
+      }),
+      pick: (r) => r?.organization?.documents,
+    });
+    const counts: Record<string, number> = {};
+    for (const n of nodes) {
+      const id = n.account?.id;
+      if (id) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
+  });
+}
+
+/**
  * vendor account id → its street address(es), for the header search box.
  *
  * A vendor's address is a JobTread Location on its account, the same record a

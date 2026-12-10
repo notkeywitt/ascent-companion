@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
-import { getVendorAddresses, getVendors } from "@/lib/jobtread";
+import { getVendorAddresses, getVendorBillCounts, getVendors } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant } from "@/lib/config";
 import { sessionRole } from "@/lib/officeOnly";
 
@@ -13,11 +13,17 @@ import { sessionRole } from "@/lib/officeOnly";
 const getCachedVendors = unstable_cache(
   async () => {
     const cfg = getPaveConfig();
-    const [vendors, addresses] = await Promise.all([
+    const [vendors, addresses, counts] = await Promise.all([
       getVendors(cfg),
       getVendorAddresses(cfg).catch(() => ({}) as Record<string, string>),
+      getVendorBillCounts(cfg).catch(() => ({}) as Record<string, number>),
     ]);
-    return vendors.map((v) => (addresses[v.id] ? { ...v, address: addresses[v.id] } : v));
+    // `uses` = bills in the last year; the Add Document picker lists the top 16 first.
+    return vendors.map((v) => ({
+      ...v,
+      uses: counts[v.id] ?? 0,
+      ...(addresses[v.id] ? { address: addresses[v.id] } : {}),
+    }));
   },
   ["api-vendors-with-address"],
   {
