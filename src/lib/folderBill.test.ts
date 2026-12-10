@@ -14,6 +14,9 @@ describe("parseFolderFileName", () => {
     expect(parseFolderFileName("26 40 00 - 2,358.71 - towel_warmer.pdf")?.amount).toBe(2358.71);
     expect(parseFolderFileName("26 10 00 - 500 - panel.pdf")?.amount).toBe(500);
   });
+  it("reads a minus amount as a credit", () => {
+    expect(parseFolderFileName("26 10 00 - -14.12 - Moon Spring Mech Room Panel Makeup.pdf")?.amount).toBe(-14.12);
+  });
   it("refuses a name that is not in the pattern", () => {
     expect(parseFolderFileName("scan0001.pdf")).toBeNull();
     expect(parseFolderFileName("26 20 00 - abc - thing.pdf")).toBeNull();
@@ -31,6 +34,11 @@ describe("buildFolderBill", () => {
     expect(b.lines.map((l) => l.csi)).toEqual(["26 20 00", "26 40 00"]);
     expect(b.total).toBe(0.3);
     expect(b.skipped).toEqual(["notes.txt"]);
+    expect(b.mixed).toBe(false);
+  });
+  it("flags charges and credits in one folder", () => {
+    expect(buildFolderBill([{ name: "26 10 00 - -1 - a.pdf" }, { name: "26 10 00 - 2 - b.pdf" }]).mixed).toBe(true);
+    expect(buildFolderBill([{ name: "26 10 00 - -1 - a.pdf" }, { name: "26 10 00 - -2 - b.pdf" }]).total).toBe(-3);
   });
 });
 
