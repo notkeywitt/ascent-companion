@@ -325,7 +325,7 @@ export async function _getVendorsUncached(cfg: PaveConfig): Promise<VendorRef[]>
 export function getVendorBillCounts(cfg: PaveConfig): Promise<Record<string, number>> {
   return cachedRef(`vendorbillcounts:${cfg.orgId}`, 30 * 60_000, async () => {
     const from = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
-    const nodes = await pageAll<any>(cfg, {
+    const nodes = await pageAll<{ id: string; account?: { id?: string } }>(cfg, {
       label: "organization.documents (vendor bill counts)",
       size: 100,
       query: (args) => ({
