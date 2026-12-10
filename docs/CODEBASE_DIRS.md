@@ -25,6 +25,8 @@ including edge middleware.
 | `jobtread/documentAccess.ts` | Document access: the people listed on a document. |
 | `jobtread/jobDeposits.ts` | Job deposits (read only): `getJobDepositInputs`. Rules in `deposits.ts`. |
 | `jobtread/depositDraws.ts` | Deposit draws (write): a draft invoice's single Deposit line. |
+| `jobtread/invoiceDraft.ts` | "Create draft invoice" (write): the month's client invoice as a draft, lines and references in one create. |
+| `jobtread/invoiceDraftUpdate.ts` | "Update draft invoice" (write): the same draft rebuilt in place (same number), its references brought in line, every step re-read. |
 | `jobtread/clientInvoiceRefs.ts` | Client invoice references: the Invoicing Package email's QBO links and PDFs. |
 | `jobtread/depositChecks.ts` | Deposit checks (Home → Deposit checks): file upload to a job folder (and `uploadFileToFolder`, a job or customer folder), invoices for a payment, recording invoice payments. |
 | `jobtread/leadResearch.ts` | Lead research's one read: a customer, its primary location, its newest job and the custom field values of all three (`getResearchSubject`). |
