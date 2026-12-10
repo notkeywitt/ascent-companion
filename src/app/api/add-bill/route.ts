@@ -76,7 +76,7 @@ import { setVendorBillType } from "@/lib/clientDirectory";
  *   vendorId    optional JT account override (skip/replace the model's match)
  *   billType    "Bill" | "Expense" (already paid) — omitted = the vendor's
  *               "Bill Type" custom field, else Bill. Sunset is always a Bill
- *               (a Sunset credit is a Credit), whatever this says.
+ *               (a bill that totals below zero is a Credit), whatever this says.
  *   saveAsVendorDefault  "1" = also make the picked billType the vendor's
  *               default. Without it the vendor's default is never changed.
  *   folderLink  a Google Drive FOLDER link in place of `file`: the folder's
@@ -349,6 +349,16 @@ export async function POST(req: NextRequest) {
           { status: 422 },
         );
       }
+      if (built.mixed) {
+        return NextResponse.json(
+          {
+            error:
+              "The folder has both charges and credits (a minus amount). Put the credits in their " +
+              "own folder and add them separately. Nothing was created.",
+          },
+          { status: 422 },
+        );
+      }
       if (built.skipped.length) {
         warnings.push(
           `${built.skipped.length} file(s) in the folder were left off because the name is not ` +
@@ -436,10 +446,11 @@ export async function POST(req: NextRequest) {
     // ---- 4. dates + Vendor Bill Number — both anchored to the upload moment ---
     const isSunset = isSunsetVendor(vendor);
     // Bill or Expense: the upload's pick, else the vendor's default. Sunset is
-    // always a Bill (owner, 2026-11-18), and a Sunset credit is a JobTread
-    // Credit (appscript enforces the same). A pick becomes the new default,
-    // after the create, only when the form sent saveAsVendorDefault.
-    let sunsetCredit = isSunset && sunsetDocName(Number(extracted.Amount) || 0) === "Credit";
+    // always a Bill (owner, 2026-11-18). A bill that totals below zero, any
+    // vendor, is a JobTread Credit (owner, 2026-12-10; appscript does the same
+    // for Sunset). A pick becomes the new default, after the create, only when
+    // the form sent saveAsVendorDefault.
+    let isCredit = sunsetDocName(Number(extracted.Amount) || 0) === "Credit";
     let billType: BillType = "Bill";
     let vendorDefault: BillType | null = null;
     if (!isSunset) {
@@ -451,6 +462,8 @@ export async function POST(req: NextRequest) {
       if (typedBillType === "Bill" || typedBillType === "Expense") billType = typedBillType;
       else if (vendorDefault) billType = vendorDefault;
     }
+    // A Credit pushes as a bill; JobTread files the negative bill as a vendor credit.
+    if (isCredit) billType = "Bill";
     const arrival = new Date();
     // The billing month set on the home page overrides the 10th cutoff for
     // everything but Sunset (src/lib/billingMonth.ts).
@@ -636,7 +649,7 @@ export async function POST(req: NextRequest) {
     if (sunsetSplit?.mixed) {
       lines = sunsetSplit.purchases;
       billType = "Bill";
-      sunsetCredit = false;
+      isCredit = false;
       warnings.push(
         `${returnLines.length} return line${returnLines.length === 1 ? "" : "s"} split onto ` +
           `their own Credit (${sunsetCreditExternalId(billNumber)}).`,
@@ -649,6 +662,7 @@ export async function POST(req: NextRequest) {
       ? Math.round((lines.reduce((s, l) => s + (Number(l.unitCost) || 0) * (Number(l.quantity) || 0), 0) + taxAmount) * 100) / 100
       : Number(extracted.Amount) || 0;
 
+    if (isCredit) warnings.push("The total is below zero, so this was filed as a Credit.");
     const codes = [...new Set(lines.map((l) => l.costCode).filter(Boolean))].join(", ");
     const billArgs = {
       jobId,
@@ -659,10 +673,10 @@ export async function POST(req: NextRequest) {
       issueDate: dates.issueDate,
       // An Expense is already paid and a Credit has no terms — each is due the
       // day it is issued.
-      dueDate: billType === "Expense" || sunsetCredit ? dates.issueDate : dates.dueDate,
+      dueDate: billType === "Expense" || isCredit ? dates.issueDate : dates.dueDate,
       dueDays: dates.dueDays,
       billType,
-      docName: sunsetCredit ? "Credit" : undefined,
+      docName: isCredit ? "Credit" : undefined,
       taxAmount,
       // The budget leaf the sales-tax line codes to. Undefined when this job's
       // budget has no 88 80 00 leaf — the line then lands uncoded on purpose.
@@ -1120,6 +1134,7 @@ export async function POST(req: NextRequest) {
     if (
       saveAsVendorDefault &&
       !isSunset &&
+      !isCredit &&
       (typedBillType === "Bill" || typedBillType === "Expense") &&
       typedBillType !== vendorDefault
     ) {
