@@ -17,6 +17,7 @@ export function InvoiceDraftButton({
   month,
   jobTitle,
   writes,
+  small = false,
   onCreated,
 }: {
   jobId: string;
@@ -25,6 +26,8 @@ export function InvoiceDraftButton({
   month: string;
   jobTitle: string;
   writes: boolean;
+  /** The bills' toolbar size. */
+  small?: boolean;
   onCreated: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -59,7 +62,7 @@ export function InvoiceDraftButton({
 
   return (
     <>
-      <Button variant="secondary" className="min-h-11" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size={small ? "xs" : undefined} className={small ? "" : "min-h-11"} onClick={() => setOpen(true)}>
         Create draft invoice
       </Button>
       {open && (

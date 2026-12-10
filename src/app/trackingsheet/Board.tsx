@@ -1965,6 +1965,47 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    * Rendered nothing until we've read whether the job has a sheet, so the label
    * is never wrong. `cls` carries whatever width the row it sits in wants.
    */
+  /**
+   * Every bill is approved: the next step is the month's draft invoice, in the
+   * closing actions and in place of the bills' Approve All. Staged coding still
+   * blocks it: an invoice built now would carry the OLD cost codes, so save
+   * first. Hidden once the reconcile banner is already green — an invoice
+   * exists and holds the whole month, so this would only raise a duplicate
+   * one. The month CLOSES on Invoice Status, after the invoice is sent
+   * (./CloseMonth). `small` is the bills' toolbar size.
+   */
+  const invoiceAction = (small = false) =>
+    reconReady ? null : dirty ? (
+      <Button
+        disabled
+        size={small ? "xs" : undefined}
+        title="Save staged coding changes to JobTread first"
+        className={small ? "" : "min-h-11"}
+      >
+        {draftInvoice ? "Update draft invoice" : "Create draft invoice"}
+      </Button>
+    ) : draftInvoice ? (
+      <InvoiceUpdateButton
+        jobId={jobId}
+        ym={ym}
+        month={monthLabel(ym)}
+        number={draftInvoice.number}
+        writes={canWrite}
+        small={small}
+        onUpdated={() => void load({ preserveStaged: true })}
+      />
+    ) : (
+      <InvoiceDraftButton
+        jobId={jobId}
+        ym={ym}
+        month={monthLabel(ym)}
+        jobTitle={jobTitle}
+        writes={canWrite}
+        small={small}
+        onCreated={() => void load({ preserveStaged: true })}
+      />
+    );
+
   const trackingSheetAction = (cls: string) => {
     if (!canTrack || !trackingChecked) return null;
     if (trackingTarget) {
@@ -2099,40 +2140,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       {embed?.actions}
       {showApprove &&
         (allApproved ? (
-          /* Every bill is approved: the next step is the month's draft
-             invoice. Staged coding still blocks it: an invoice built now would
-             carry the OLD cost codes, so save first. Hidden once the reconcile
-             banner above is already green — an invoice exists and holds the
-             whole month, so this would only raise a duplicate one. The month
-             CLOSES on Invoice Status, after the invoice is sent
-             (./CloseMonth). */
-          reconReady ? null : dirty ? (
-            <Button
-              disabled
-              title="Save staged coding changes to JobTread first"
-              className="min-h-11"
-            >
-              {draftInvoice ? "Update draft invoice" : "Create draft invoice"}
-            </Button>
-          ) : draftInvoice ? (
-            <InvoiceUpdateButton
-              jobId={jobId}
-              ym={ym}
-              month={monthLabel(ym)}
-              number={draftInvoice.number}
-              writes={canWrite}
-              onUpdated={() => void load({ preserveStaged: true })}
-            />
-          ) : (
-            <InvoiceDraftButton
-              jobId={jobId}
-              ym={ym}
-              month={monthLabel(ym)}
-              jobTitle={jobTitle}
-              writes={canWrite}
-              onCreated={() => void load({ preserveStaged: true })}
-            />
-          )
+          invoiceAction()
         ) : (
           <Button
             onClick={() => {
@@ -2414,7 +2422,10 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               label="Group bills and labor"
             />
             {/* Approve All, once every draft bill on the job is reviewed (owner,
-                2026-12-08). The same confirm as the closing actions' Approve. */}
+                2026-12-08). The same confirm as the closing actions' Approve.
+                Once every bill is approved it becomes the invoice button
+                (owner, 2026-12-10), unless labor is still waiting. */}
+            {showApprove && allApproved && laborToApprove.length === 0 && invoiceAction(true)}
             {showApprove &&
               (draftBills.length > 0 || laborToApprove.length > 0) &&
               draftBills.every((b) => b.reviewed) && (

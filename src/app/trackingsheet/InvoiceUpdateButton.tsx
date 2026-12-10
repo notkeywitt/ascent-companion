@@ -30,6 +30,7 @@ export function InvoiceUpdateButton({
   month,
   number,
   writes,
+  small = false,
   onUpdated,
 }: {
   jobId: string;
@@ -39,6 +40,8 @@ export function InvoiceUpdateButton({
   /** The draft's JobTread number, when the board knows it. */
   number: number | string | null;
   writes: boolean;
+  /** The bills' toolbar size. */
+  small?: boolean;
   onUpdated: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -120,7 +123,7 @@ export function InvoiceUpdateButton({
 
   return (
     <>
-      <Button variant="secondary" className="min-h-11" onClick={start}>
+      <Button variant="secondary" size={small ? "xs" : undefined} className={small ? "" : "min-h-11"} onClick={start}>
         Update draft invoice
       </Button>
       {open && (

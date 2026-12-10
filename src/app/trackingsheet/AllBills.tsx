@@ -18,7 +18,6 @@ import { BillPopup } from "./BillPopup";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import { billingMonths } from "@/lib/billingMonths";
 import {
-  DraftBudgetRail,
   DraftCodingPanel,
   useBillEditor,
   useIsWide,
@@ -35,12 +34,9 @@ import { useHandwriting } from "./useHandwriting";
  * not a list of jobs to drill into.
  *
  * From the `xl` breakpoint up this becomes a two-pane workbench — the list on
- * the left (three columns counting the budget rail), the selected bill's own
- * coding card on the right — the same Budget | bills | Coding shape the
- * needs-coding queue uses (DraftWorkbench.tsx), reused as-is: each bill still
- * carries its own job, so the side columns load that job's budget per
- * selection rather than one shared budget. Below `xl` there's no room for a
- * third column, so a row instead opens the bill's own full page.
+ * the left, the selected bill's own coding card on the right — the needs-coding
+ * queue's panels (DraftWorkbench.tsx), reused as-is, without its budget rail.
+ * Below `xl` a row instead opens the bill's own full page.
  *
  * GROUP BY JOB (the default, owner 2026-11-10) cuts the month into one folded
  * pane per job. GROUP BY VENDOR does the same per vendor — how you check a
@@ -708,14 +704,14 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
       {!loading && !error && pick && listSection}
 
       {!loading && !error && !pick && (
-        // One column on a phone (the list alone), three from xl — the same
-        // Budget | bills | Coding shape as the job workbench and the
-        // needs-coding queue. `self-start` is what lets a sticky grid item
-        // scroll within its row instead of stretching to the row's height.
-        <SplitGrid>
-          <section className="hidden min-w-0 xl:block xl:sticky sticky-below-header xl:self-start">
-            <DraftBudgetRail editor={editor} sel={sel} />
-          </section>
+        // One column on a phone (the list alone), bills | Coding from xl. No
+        // budget column with no job picked (owner, 2026-12-10): the first
+        // panel is closed to nothing, but stays in the grid so the other two
+        // keep their tracks (SplitGrid). `self-start` is what lets a sticky
+        // grid item scroll within its row instead of stretching to the row's
+        // height.
+        <SplitGrid hideFirst>
+          <div className="hidden xl:block" />
 
           {listSection}
 

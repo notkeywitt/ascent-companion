@@ -20,6 +20,7 @@ import dynamic from "next/dynamic";
 import { DraftInvoicingEmail } from "@/components/PackageEmail";
 import { CheckForBills } from "@/components/CheckForBills";
 import { ApproveAllBills } from "@/components/ApproveAllBills";
+import { CreateAllInvoices } from "@/components/CreateAllInvoices";
 import { SheetSyncButton } from "@/components/SheetSyncSettings";
 import { monthJobRows, monthWarrantyRow, useMonthJobs } from "@/app/trackingsheet/MonthJobDonuts";
 import { WARRANTY_SLICE_KEY } from "@/lib/warranty";
@@ -734,6 +735,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 <div className="flex shrink-0 flex-col items-center gap-2 border-t border-line-soft pt-3">
                   <div className="flex flex-wrap items-start justify-center gap-2">
                     <DraftInvoicingEmail ym={ym} />
+                    <CreateAllInvoices ym={ym} />
                     <ApproveAllBills ym={ym} />
                   </div>
                   <div ref={setSyncResultSlot} className="w-full text-center empty:hidden" />
