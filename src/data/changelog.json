@@ -1,5 +1,17 @@
 [
  {
+  "sha": "b0c41dc0",
+  "date": "2026-12-10T07:38:13-05:00",
+  "title": "add document: vendor ranking counts bills only",
+  "plain": "The Add Document vendor picker's most-used list now counts only real bills, so card and cash expense vendors like Amazon or Isabell's no longer take a spot."
+ },
+ {
+  "sha": "b3aaef27",
+  "date": "2026-12-10T07:38:03-05:00",
+  "title": "add bill: credits from any vendor, minus amounts in folder names",
+  "plain": "A bill that totals below zero is now filed as a Credit for any vendor, and a folder file named with a minus amount (like '26 10 00 - -14.12 - ...') is read as a credit."
+ },
+ {
   "sha": "0ed885db",
   "date": "2026-12-10T07:14:54-05:00",
   "title": "add document: busiest vendors first in picker",
