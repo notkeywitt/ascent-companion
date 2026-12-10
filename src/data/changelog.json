@@ -1,5 +1,11 @@
 [
  {
+  "sha": "904a5861",
+  "date": "2026-12-10T17:52:10-05:00",
+  "title": "invoice preview: round time per day like jobtread",
+  "plain": "The invoice preview total now rounds each day's time to the cent, so Create draft invoice no longer stops on a one-cent mismatch."
+ },
+ {
   "sha": "53f76d5d",
   "date": "2026-12-10T17:54:55Z",
   "title": "bills: split line on the bills page",
