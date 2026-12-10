@@ -30,6 +30,7 @@ import { JobPicker, WORKING_PHASES, jobAddress } from "@/components/JobPicker";
 import { useBillMove } from "@/components/BillMove";
 import { JtLink } from "@/components/JtLink";
 import { InvoiceDraftButton } from "./InvoiceDraftButton";
+import { InvoiceUpdateButton } from "./InvoiceUpdateButton";
 import { sheetWriteBlocked } from "@/lib/monthClose";
 import { SplitGrid } from "@/components/SplitGrid";
 import { CostDonuts, type CostDonutRow } from "./CostDonuts";
@@ -1125,6 +1126,9 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   /** The reconcile banner reads green: an invoice already holds the whole
    *  month, so "Create Invoice in JobTread" would only raise a duplicate. */
   const reconReady = !!recon && reconStatus(recon).good;
+  // The month's draft client invoice, once one holds any of its bills or time:
+  // it is updated in place (same number), never created a second time.
+  const draftInvoice = recon?.invoices.find((i) => i.status === "draft") ?? null;
 
   /**
    * What a cost code has left, for the chip on every row. Unlike Labor Review's,
@@ -2108,8 +2112,17 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               title="Save staged coding changes to JobTread first"
               className="min-h-11"
             >
-              Create draft invoice
+              {draftInvoice ? "Update draft invoice" : "Create draft invoice"}
             </Button>
+          ) : draftInvoice ? (
+            <InvoiceUpdateButton
+              jobId={jobId}
+              ym={ym}
+              month={monthLabel(ym)}
+              number={draftInvoice.number}
+              writes={canWrite}
+              onUpdated={() => void load({ preserveStaged: true })}
+            />
           ) : (
             <InvoiceDraftButton
               jobId={jobId}
@@ -2134,6 +2147,18 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             {approveSendLabel(draftBills.length)}
           </Button>
         ))}
+      {/* Bills still in coding: the draft can still be brought up to date
+          with the approved ones as they come in. */}
+      {showApprove && !allApproved && draftInvoice && !dirty && (
+        <InvoiceUpdateButton
+          jobId={jobId}
+          ym={ym}
+          month={monthLabel(ym)}
+          number={draftInvoice.number}
+          writes={canWrite}
+          onUpdated={() => void load({ preserveStaged: true })}
+        />
+      )}
       </div>
     </>
   );

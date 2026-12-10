@@ -151,6 +151,13 @@ export type {
   InvoiceDraftSource,
   InvoiceDraftPlan,
 } from "./jobtread/invoiceDraft";
+export {
+  findJobDraftInvoices,
+  readDraftInvoice,
+  prepareDraftUpdate,
+  sendDraftUpdate,
+} from "./jobtread/invoiceDraftUpdate";
+export type { DraftUpdatePlan, DraftUpdateResult, OffLine } from "./jobtread/invoiceDraftUpdate";
 export type {
   StageLine,
   MonthlyStaging,
