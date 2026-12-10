@@ -1,5 +1,17 @@
 [
  {
+  "sha": "0ed885db",
+  "date": "2026-12-10T07:14:54-05:00",
+  "title": "add document: busiest vendors first in picker",
+  "plain": "On Add Document, the vendor list now starts with your 16 most-used vendors (by bills in the last year) in A–Z order, followed by every other vendor A–Z."
+ },
+ {
+  "sha": "4f9e8495",
+  "date": "2026-12-10T07:14:31-05:00",
+  "title": "add document: busiest vendors first in picker",
+  "plain": "On Add Document, the vendor list now starts with your 16 most-used vendors (by bills in the last year) in A–Z order, followed by every other vendor A–Z."
+ },
+ {
   "sha": "a76090d6",
   "date": "2026-12-10T04:40:32Z",
   "title": "sunset statements: paid when every invoice on it is paid",
