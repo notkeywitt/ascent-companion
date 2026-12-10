@@ -89,8 +89,8 @@ async function relay(u: URLSearchParams) {
       status: 200,
       headers: {
         "Content-Type": g.headers.get("Content-Type") || "image/png",
-        // A trip's route never changes — cache aggressively.
-        "Cache-Control": "public, max-age=604800, immutable",
+        // A trip's route never changes — cache it in the browser only (private).
+        "Cache-Control": "private, max-age=604800, immutable",
       },
     });
   } catch (e) {

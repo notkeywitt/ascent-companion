@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import { getMonthCostByJob } from "@/lib/monthCostByJob";
 import { getPaveConfig, hasGrant } from "@/lib/config";
+import { monthParams } from "@/lib/billing";
 
 // Two org-wide walks (the month's bill lines and time entries).
 export const maxDuration = 60;
@@ -22,11 +23,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "JT_GRANT_KEY is not set." }, { status: 400 });
   }
   const p = req.nextUrl.searchParams;
-  const year = Number(p.get("year"));
-  const month = Number(p.get("month"));
-  if (!year || !(month >= 1 && month <= 12)) {
-    return NextResponse.json({ error: "year and month are required." }, { status: 400 });
-  }
+  const ym = monthParams(p);
+  if (!ym) return NextResponse.json({ error: "year and month must be a real month." }, { status: 400 });
+  const { year, month } = ym;
   try {
     return NextResponse.json({ jobs: await cached(year, month) });
   } catch (e) {

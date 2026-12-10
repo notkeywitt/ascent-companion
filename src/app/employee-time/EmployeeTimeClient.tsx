@@ -20,7 +20,7 @@ import {
 import { jtTimeUrl } from "@/lib/jtLinks";
 import { setUrlParam } from "@/lib/urlParam";
 import { fmtHM } from "@/lib/leaveFormat";
-import { endAfter, parseHours } from "./weekGrid";
+import { endAfter, parseHours, splitForBreak } from "./weekGrid";
 import { fmtMiles, useNearestJobs } from "@/lib/nearestJob";
 import {
   LS_CLOCK,
@@ -765,6 +765,10 @@ export function EmployeeTimeClient({
   const [editEnd, setEditEnd] = useState("");
   const [editNote, setEditNote] = useState("");
   const [editBusy, setEditBusy] = useState(false);
+  // Insert break: when it starts ("HH:MM") and how many minutes it lasts.
+  const [breakAt, setBreakAt] = useState("");
+  const [breakMin, setBreakMin] = useState("30");
+  const breakKeyRef = useRef(""); // one create key per break, so a retry never adds a second piece
   const [editErr, setEditErr] = useState("");
   const [editMsg, setEditMsg] = useState(""); // e.g. the writes-off preview notice
   // The cost code the entry already sits on is re-selected once the picked job's
@@ -2032,6 +2036,11 @@ export function EmployeeTimeClient({
   useEffect(() => {
     if (tab === "sheets") loadHistory();
   }, [tab, loadHistory]);
+  // A range logged from the Timesheets tab shows up in the list straight away.
+  useEffect(() => {
+    if (done && tab === "sheets") loadHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
 
   // The month picker's options, recomputed only when the month steps outside them.
   const monthPicks = useMemo(() => monthChoices(historyMonth), [historyMonth]);
@@ -2089,6 +2098,9 @@ export function EmployeeTimeClient({
     setEditErr("");
     setEditMsg("");
     setEditNote(e.notes ?? "");
+    setBreakAt("");
+    setBreakMin("30");
+    breakKeyRef.current = "";
     setEditStart(`${e.date}T${e.startTime || "00:00"}`);
     setEditEnd(`${e.date}T${e.endTime || "00:00"}`);
     editWantCostRef.current = { jobId: e.jobId, costItemId: e.costItemId };
@@ -2185,6 +2197,86 @@ export function EmployeeTimeClient({
       await loadHistory(); // re-pull so the row shows the new time/job/code
     } catch (e) {
       setEditErr(e instanceof Error ? e.message : "Could not save your changes.");
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  // Insert break — JobTread has no break on an entry, only a gap between two.
+  // So: FIRST add the second piece (break end → stop) with the same job, item,
+  // pay type and note through Log a range's own create; THEN shorten this entry
+  // to stop at the break with the edit call. A failed create changes nothing.
+  const editBreak = splitForBreak(editStart, editEnd, breakAt, Number(breakMin));
+  async function insertBreak() {
+    if (!editEntry) return;
+    setEditErr("");
+    setEditMsg("");
+    if (!editBreak) {
+      setEditErr("The break has to fit inside the start and stop times.");
+      return;
+    }
+    if (!editJobId || !editCostItemId || !editNote.trim()) {
+      setEditErr("Pick a job and item and add a note first.");
+      return;
+    }
+    if (!breakKeyRef.current) breakKeyRef.current = newLogKey();
+    setEditBusy(true);
+    try {
+      const res = await fetch("/api/employee-time", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientKey: breakKeyRef.current,
+          userId: effectiveUserId,
+          employee: effectiveName,
+          jobId: editJobId,
+          jobLabel: editJobLabelText,
+          costItemId: editCostItemId,
+          costCode: editSelectedCost?.number ?? "",
+          // The entry's own pay type (a name, as JobTread stores it); the clock's rule only if it has none.
+          payType: editEntry.payType || payTypeFor(editJobId, editSelectedCost?.number ?? ""),
+          startTime: editBreak.breakEnd,
+          endTime: editEnd,
+          note: editNote.trim(),
+          photos: [],
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.ok === false) {
+        setEditErr(json.error || "Could not add the break. Nothing was changed.");
+        return;
+      }
+      const res2 = await fetch("/api/employee-time/clock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "edit",
+          ...actingBody,
+          entryId: editEntry.id,
+          jobId: editJobId,
+          jobLabel: editJobLabelText,
+          costItemId: editCostItemId,
+          costCode: editSelectedCost?.number ?? "",
+          startTime: editStart,
+          endTime: editBreak.breakStart,
+          note: editNote.trim(),
+        }),
+      });
+      const json2 = await res2.json().catch(() => ({}));
+      if (!res2.ok || json2.ok === false) {
+        setEditErr(
+          `The time after the break was added, but this entry was not shortened (${json2.error || "save failed"}). Tap Insert break again to retry.`,
+        );
+        return;
+      }
+      if (json2.previewed) {
+        setEditMsg("Writes are off on this deployment — nothing was changed in JobTread.");
+        return;
+      }
+      closeEdit();
+      await loadHistory();
+    } catch (e) {
+      setEditErr(e instanceof Error ? e.message : "Could not add the break.");
     } finally {
       setEditBusy(false);
     }
@@ -2726,6 +2818,17 @@ export function EmployeeTimeClient({
 
       {tab === "sheets" && (
         <div className="space-y-3">
+          <Button
+            className="w-full"
+            onClick={() => {
+              setErr("");
+              setStartTime(nowLocal());
+              setEndTime(nowLocal());
+              openSheet("manual");
+            }}
+          >
+            Add timesheet
+          </Button>
           {/* Pay period: pick the month (arrows step it), then the two halves
               + an open filter. */}
           <div className="flex items-center gap-2">
@@ -3255,6 +3358,39 @@ export function EmployeeTimeClient({
             {editDuration} — changing the times updates the hours (and the entry&apos;s cost).
           </p>
         )}
+
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <div>
+            <Label htmlFor="et-break-at">Break starts</Label>
+            <Input id="et-break-at" type="time" value={breakAt} onChange={(e) => setBreakAt(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="et-break-min">Break minutes</Label>
+            <Input
+              id="et-break-min"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={breakMin}
+              onChange={(e) => setBreakMin(e.target.value)}
+            />
+          </div>
+        </div>
+        {breakAt && (
+          <p className="mt-1 text-xs text-neutral-500">
+            {editBreak
+              ? `Splits this into two entries: ${fmt12h(editStart.slice(11))}–${fmt12h(editBreak.breakStart.slice(11))} and ${fmt12h(editBreak.breakEnd.slice(11))}–${fmt12h(editEnd.slice(11))}.`
+              : "The break has to fit inside the start and stop times."}
+          </p>
+        )}
+        <Button
+          variant="secondary"
+          className="mt-2 w-full"
+          onClick={insertBreak}
+          disabled={editBusy || !editBreak}
+        >
+          Insert break
+        </Button>
 
         <div className="mt-3">
           <Label htmlFor="et-edit-note">Note (required)</Label>

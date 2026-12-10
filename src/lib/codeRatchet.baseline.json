@@ -199,7 +199,7 @@
     "src/app/trackingsheet/BudgetRail.tsx": 1,
     "src/app/trackingsheet/DraftWorkbench.tsx": 1,
     "src/components/CostCodeSelect.tsx": 1,
-    "src/components/FeatureRequestForm.tsx": 2,
+    "src/components/FeatureRequestForm.tsx": 1,
     "src/components/GlobalSearch.tsx": 1,
     "src/components/HomeActions.tsx": 2,
     "src/components/JobPicker.tsx": 1,
@@ -240,7 +240,6 @@
     "src/lib/chatTools.ts": 1,
     "src/lib/claudeExtract.ts": 2,
     "src/lib/digest/claude.ts": 4,
-    "src/lib/fileReader.ts": 1,
     "src/lib/googleChatPost.ts": 3,
     "src/lib/invoiceReview/learn.ts": 3,
     "src/lib/jobtread/billIngestion.ts": 2,
@@ -248,6 +247,7 @@
     "src/lib/leaveService.ts": 2,
     "src/lib/mileageRoute.ts": 1,
     "src/lib/sheetTables.ts": 1,
+    "src/lib/specDocs.ts": 1,
     "src/middleware.ts": 1
   },
   "localMoney": {
@@ -257,7 +257,6 @@
     "src/app/api/deposits/route.ts": 1,
     "src/app/payments/SunsetStatements.tsx": 1,
     "src/app/taxable-lines/TaxableLinesBrowser.tsx": 1,
-    "src/app/trackingsheet/SplitLineDialog.tsx": 1,
     "src/components/HomeJobBoard.tsx": 1,
     "src/components/JobPicker.tsx": 1,
     "src/lib/amazonImport.ts": 1,

@@ -56,6 +56,38 @@ export interface RateChange {
   add: boolean;
   /** Why there is no pay type to assign. */
   why?: string;
+  /** True when the pay type comes from the employee's own rule for this job + code, not the map. */
+  rule?: true;
+  /** A wrong cost code: the pay type names a role ("… - Principal") and this is that role's code. */
+  moveTo?: { number: string; name: string };
+}
+
+/** The role a pay type names after its last " - ": "Berger - Principal" → "principal". "" = none. */
+const roleOf = (type: string) => {
+  const i = type.lastIndexOf(" - ");
+  return i < 0 ? "" : type.slice(i + 3).trim().toLowerCase();
+};
+
+/** A cost code name fits a role by its name ("Principal") or its initials ("Project Management" = PM). */
+const fitsRole = (role: string, codeName: string) => {
+  const n = codeName.replace(/^[\d\s.-]+/, "").trim().toLowerCase();
+  return !!n && (n === role || n.split(/\s+/).map((w) => w[0]).join("") === role);
+};
+
+/**
+ * The cost code the pay type's role belongs on, when the entry sits on another
+ * one: Casey's "Moon Spring Pole Barn - Principal" time on 01 31 10 Project
+ * Management belongs on 01 31 00 Principal. `codes` is every cost code the
+ * period's time uses (numbers are org-wide). null = no role, or it fits.
+ */
+export function wrongCode(
+  e: { type?: string; code: string; codeName?: string },
+  codes: { number: string; name: string }[],
+): { number: string; name: string } | null {
+  const role = roleOf(e.type ?? "");
+  if (!role || !e.code || fitsRole(role, e.codeName ?? "")) return null;
+  const to = codes.find((c) => fitsRole(role, c.name));
+  return to && to.number !== e.code ? to : null;
 }
 
 /** JobTread's limit on pay types per employee. */
@@ -88,21 +120,46 @@ export function typeAtRate(types: { name: string; hourlyRate?: number }[], rate:
 /**
  * The entries the Labor Rates Map would re-rate, by entry id. An entry's rate
  * is its pay type's, so the fix is the employee's pay type at the map's rate.
+ * The employee's own rule for the exact job + code (the office's pay-type
+ * rules) comes first, the same order the time clock uses: an entry already on
+ * that pay type is left alone, one on another moves to it.
  * When they hold none, the fix adds one named for the rate ("Labor $85"),
  * unless that name is already theirs at another rate, their pay types can't be
  * read, or they are at JobTread's limit of 20. Leave entries are left alone.
  */
 export function rateChanges(
-  entries: { id: string; userId: string; jobId: string; code: string; hourlyRate: number; type?: string }[],
+  entries: { id: string; userId: string; jobId: string; code: string; codeName?: string; hourlyRate: number; type?: string }[],
   map: CodeRate[],
   members: { userId: string; types: { name: string; hourlyRate: number }[]; ratesReadable?: boolean }[],
+  rules: Pick<PayTypeRule, "jtUserId" | "jobId" | "costCode" | "payType">[] = [],
+  codes: { number: string; name: string }[] = [],
 ): Map<string, RateChange> {
   const by = new Map(map.map((r) => [`${r.jobId}|${r.costCode}`, r.hourlyRate]));
   const adding = new Map<string, Set<string>>(); // userId → names this check adds
   const out = new Map<string, RateChange>();
   for (const e of entries) {
+    if (isLeaveType(e.type ?? "")) continue;
+    const own = e.code && rules.find((r) => r.jtUserId === e.userId && r.jobId === e.jobId && r.costCode === e.code);
+    // A wrong cost code comes first: the rate is judged against the code. The
+    // employee's rule for this code and pay type says the pair is right.
+    const moveTo = !(own && own.payType === e.type) && wrongCode(e, codes);
+    if (moveTo) {
+      out.set(e.id, { rate: e.hourlyRate, type: null, add: false, moveTo });
+      continue;
+    }
+    if (own) {
+      if (own.payType === e.type) continue;
+      const held = members.find((x) => x.userId === e.userId)?.types.find((t) => t.name === own.payType);
+      out.set(
+        e.id,
+        held
+          ? { rate: held.hourlyRate, type: own.payType, add: false, rule: true }
+          : { rate: NaN, type: null, add: false, rule: true, why: `their rule names ${own.payType}, which they don't hold` },
+      );
+      continue;
+    }
     const rate = by.get(`${e.jobId}|${e.code}`);
-    if (rate === undefined || sameRate(e.hourlyRate, rate) || isLeaveType(e.type ?? "")) continue;
+    if (rate === undefined || sameRate(e.hourlyRate, rate)) continue;
     const m = members.find((x) => x.userId === e.userId);
     const held = m ? typeAtRate(m.types, rate) : null;
     if (held) {

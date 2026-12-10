@@ -7,7 +7,7 @@ import { writeDepositSheet, type DepositSheetResult } from "@/lib/depositRead";
 import { report, type FindingInput } from "@/lib/findings";
 import { money } from "@/lib/money";
 import { getMonthAction, recordMonthAction } from "@/lib/monthActions";
-import { sheetWriteBlocked, shortMonth } from "@/lib/monthClose";
+import { isYm, nextMonth, sheetWriteBlocked, shortMonth } from "@/lib/monthClose";
 import { advanceSheets, jobMonthClosed, planOneSheet, SHEET_JOBS_TAG, type SheetJob } from "@/lib/monthCloseServer";
 
 // Proxy to the Apps Script web app's per-project tracking-sheet actions
@@ -130,6 +130,30 @@ export async function POST(req: NextRequest) {
     }
     if (!Number.isInteger(year) || year < 2000 || year > 2100) {
       return NextResponse.json({ error: "A billing year is required." }, { status: 400 });
+    }
+  }
+
+  // setPeriod re-pins the org-wide hourly sync, so it may only name the sheets'
+  // current month, the next one, or (one-time catch-up) up to the calendar month.
+  if (op === "setPeriod") {
+    let list: Record<string, unknown>;
+    try {
+      list = (await getSheetJobs()) as Record<string, unknown>;
+    } catch (e) {
+      if (e instanceof SheetJobsError) return NextResponse.json({ error: e.message }, { status: e.status });
+      throw e;
+    }
+    const cur = `${list.defaultYear}-${String(list.defaultMonth).padStart(2, "0")}`;
+    if (!isYm(cur)) return NextResponse.json({ error: "Could not read the sheets' current month." }, { status: 502 });
+    const now = new Date();
+    const cal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const last = nextMonth(cur) > cal ? nextMonth(cur) : cal;
+    const target = `${year}-${String(month).padStart(2, "0")}`;
+    if (target < cur || target > last) {
+      return NextResponse.json(
+        { error: `The sheets are on ${shortMonth(cur)}. The month can move to ${shortMonth(nextMonth(cur))} or to the current month, not ${shortMonth(target)}.` },
+        { status: 400 },
+      );
     }
   }
 

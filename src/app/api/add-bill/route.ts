@@ -22,6 +22,7 @@ import {
   sunsetDocName,
   getVendors,
   replaceBillLines,
+  replaceStoppedMessage,
   type BillType,
   type NewBillLine,
   type VendorRef,
@@ -75,7 +76,7 @@ import { setVendorBillType } from "@/lib/clientDirectory";
  *   vendorId    optional JT account override (skip/replace the model's match)
  *   billType    "Bill" | "Expense" (already paid) — omitted = the vendor's
  *               "Bill Type" custom field, else Bill. Sunset is always a Bill
- *               (a Sunset credit is a Credit), whatever this says.
+ *               (a bill that totals below zero is a Credit), whatever this says.
  *   saveAsVendorDefault  "1" = also make the picked billType the vendor's
  *               default. Without it the vendor's default is never changed.
  *   folderLink  a Google Drive FOLDER link in place of `file`: the folder's
@@ -96,6 +97,9 @@ import { setVendorBillType } from "@/lib/clientDirectory";
 export const maxDuration = 300;
 
 const MAX_BYTES = 15 * 1024 * 1024;
+/** The Drive invoicing tree's root: appscript `CONFIG.DRIVE.TIERED_ROOT_ID`.
+ *  A `folderLink` must sit under it. */
+const INVOICING_ROOT_ID = "1n-xPF7oqh6Gm7ya2jH_zpE0iGSta6oam";
 /**
  * What the extractor can actually read: a PDF, or one of Claude's vision image
  * types. HEIC/HEIF are deliberately NOT here — Claude vision does not accept
@@ -305,7 +309,23 @@ export async function POST(req: NextRequest) {
         item: DriveItem;
         children?: DriveItem[];
         truncated?: boolean;
-      }>({ action: "listDriveFolder", id: folderId }, { timeoutMs: 60_000 });
+        inTree?: boolean;
+      }>({ action: "listDriveFolder", id: folderId, rootId: INVOICING_ROOT_ID }, { timeoutMs: 60_000 });
+      // Only a folder inside the invoicing tree is read (security audit #17).
+      // Apps Script answers `inTree` once its listDriveFolder checks rootId.
+      // ponytail: refuses only an explicit `false` — the deployed Apps Script
+      // does not check rootId yet, and refusing `undefined` would stop every
+      // folder bill. Tighten to `!== true` once that Apps Script change deploys.
+      if (listing.inTree === false) {
+        return NextResponse.json(
+          {
+            error:
+              "That folder is not inside the invoicing folder in Drive, or the Apps Script side cannot " +
+              "check yet. Nothing was created.",
+          },
+          { status: 400 },
+        );
+      }
       if (!listing.item?.isFolder) {
         return NextResponse.json(
           { error: "That link is a file, not a folder. Paste the folder's link." },
@@ -325,6 +345,16 @@ export async function POST(req: NextRequest) {
             error:
               'No file in the folder is named like "26 20 00 - 86.16 - what it was.pdf" ' +
               "(cost code - amount - description). Nothing was created.",
+          },
+          { status: 422 },
+        );
+      }
+      if (built.mixed) {
+        return NextResponse.json(
+          {
+            error:
+              "The folder has both charges and credits (a minus amount). Put the credits in their " +
+              "own folder and add them separately. Nothing was created.",
           },
           { status: 422 },
         );
@@ -416,10 +446,11 @@ export async function POST(req: NextRequest) {
     // ---- 4. dates + Vendor Bill Number — both anchored to the upload moment ---
     const isSunset = isSunsetVendor(vendor);
     // Bill or Expense: the upload's pick, else the vendor's default. Sunset is
-    // always a Bill (owner, 2026-11-18), and a Sunset credit is a JobTread
-    // Credit (appscript enforces the same). A pick becomes the new default,
-    // after the create, only when the form sent saveAsVendorDefault.
-    let sunsetCredit = isSunset && sunsetDocName(Number(extracted.Amount) || 0) === "Credit";
+    // always a Bill (owner, 2026-11-18). A bill that totals below zero, any
+    // vendor, is a JobTread Credit (owner, 2026-12-10; appscript does the same
+    // for Sunset). A pick becomes the new default, after the create, only when
+    // the form sent saveAsVendorDefault.
+    let isCredit = sunsetDocName(Number(extracted.Amount) || 0) === "Credit";
     let billType: BillType = "Bill";
     let vendorDefault: BillType | null = null;
     if (!isSunset) {
@@ -431,6 +462,8 @@ export async function POST(req: NextRequest) {
       if (typedBillType === "Bill" || typedBillType === "Expense") billType = typedBillType;
       else if (vendorDefault) billType = vendorDefault;
     }
+    // A Credit pushes as a bill; JobTread files the negative bill as a vendor credit.
+    if (isCredit) billType = "Bill";
     const arrival = new Date();
     // The billing month set on the home page overrides the 10th cutoff for
     // everything but Sunset (src/lib/billingMonth.ts).
@@ -616,7 +649,7 @@ export async function POST(req: NextRequest) {
     if (sunsetSplit?.mixed) {
       lines = sunsetSplit.purchases;
       billType = "Bill";
-      sunsetCredit = false;
+      isCredit = false;
       warnings.push(
         `${returnLines.length} return line${returnLines.length === 1 ? "" : "s"} split onto ` +
           `their own Credit (${sunsetCreditExternalId(billNumber)}).`,
@@ -629,6 +662,7 @@ export async function POST(req: NextRequest) {
       ? Math.round((lines.reduce((s, l) => s + (Number(l.unitCost) || 0) * (Number(l.quantity) || 0), 0) + taxAmount) * 100) / 100
       : Number(extracted.Amount) || 0;
 
+    if (isCredit) warnings.push("The total is below zero, so this was filed as a Credit.");
     const codes = [...new Set(lines.map((l) => l.costCode).filter(Boolean))].join(", ");
     const billArgs = {
       jobId,
@@ -639,10 +673,10 @@ export async function POST(req: NextRequest) {
       issueDate: dates.issueDate,
       // An Expense is already paid and a Credit has no terms — each is due the
       // day it is issued.
-      dueDate: billType === "Expense" || sunsetCredit ? dates.issueDate : dates.dueDate,
+      dueDate: billType === "Expense" || isCredit ? dates.issueDate : dates.dueDate,
       dueDays: dates.dueDays,
       billType,
-      docName: sunsetCredit ? "Credit" : undefined,
+      docName: isCredit ? "Credit" : undefined,
       taxAmount,
       // The budget leaf the sales-tax line codes to. Undefined when this job's
       // budget has no 88 80 00 leaf — the line then lands uncoded on purpose.
@@ -976,6 +1010,41 @@ export async function POST(req: NextRequest) {
         taxAmount,
         salesTaxJobCostItemId: billArgs.salesTaxJobCostItemId,
       });
+      // Stopped part-way: the row above says what was planned; this one says
+      // what happened. No retry, no undo — the office fixes it by hand.
+      if (rep.error) {
+        const message = replaceStoppedMessage(rep, rep.taxAmount);
+        await j.record([
+          {
+            action: "bill.lines.replace",
+            entity: "bill",
+            entityId: existing,
+            docId: existing,
+            jobId,
+            outcome: "error",
+            error: rep.error,
+            meta: {
+              source: "add-bill-replace",
+              step: rep.step,
+              created: rep.created,
+              toCreate: rep.toCreate,
+              deleted: rep.deleted,
+              toDelete: rep.toDelete,
+            },
+          },
+        ]);
+        return NextResponse.json(
+          {
+            error: message,
+            docId: existing,
+            created: rep.created,
+            deleted: rep.deleted,
+            toCreate: rep.toCreate,
+            toDelete: rep.toDelete,
+          },
+          { status: 502 },
+        );
+      }
 
       // The revised invoice REPLACES the scan on file, it does not join it. Two
       // PDFs on one bill misfile both: the mirror treats the FIRST pdf as the
@@ -1065,6 +1134,7 @@ export async function POST(req: NextRequest) {
     if (
       saveAsVendorDefault &&
       !isSunset &&
+      !isCredit &&
       (typedBillType === "Bill" || typedBillType === "Expense") &&
       typedBillType !== vendorDefault
     ) {

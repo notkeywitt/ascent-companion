@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { savePhoto } from "@/lib/toolBatch";
-import { BATCH_PHOTO_ROLES, type BatchPhotoRole } from "@/lib/toolBatchRules";
+import { itemCreator, savePhoto } from "@/lib/toolBatch";
+import { toolBatchUser } from "@/lib/toolBatchAccess";
+import { BATCH_PHOTO_ROLES, mayTouchBatchItem, type BatchPhotoRole } from "@/lib/toolBatchRules";
 
 /**
  * POST /api/tools/batch/photo?item=<itemId>&id=<photoId>&role=tool|serial|extra
@@ -28,6 +29,10 @@ export async function POST(req: NextRequest) {
   const bytes = Buffer.from(await req.arrayBuffer());
   if (!bytes.length) return NextResponse.json({ error: "Empty image." }, { status: 400 });
   if (bytes.length > MAX_BYTES) return NextResponse.json({ error: "Image too large." }, { status: 413 });
+  const by = await itemCreator(itemId);
+  if (by === null) return NextResponse.json({ error: "No such batch item." }, { status: 404 });
+  const user = await toolBatchUser();
+  if (!mayTouchBatchItem(by, user.email, user.canAnalyze)) return NextResponse.json({ error: "Not your tool." }, { status: 403 });
   const saved = await savePhoto({ id, itemId, role, mime, bytes });
   if (!saved) return NextResponse.json({ error: "No such batch item." }, { status: 404 });
   return NextResponse.json({ ok: true });

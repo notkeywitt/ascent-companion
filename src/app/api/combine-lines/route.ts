@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const cfg = getPaveConfig();
   // Every line kept or deleted must sit on docId, and docId is frozen once it
   // is in QuickBooks — see src/lib/qboLock.ts.
-  const locked = await qboLock(cfg, { docId, costItemIds: [keepId, ...deleteIds] });
+  const locked = await qboLock(cfg, { docId, costItemIds: [keepId, ...deleteIds], billOnly: true });
   if (locked) return locked;
   const j = await openJournal("/api/combine-lines");
   // Combining DELETES lines, so each one that is about to go is snapshotted

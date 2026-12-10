@@ -1,12 +1,12 @@
 /**
- * The review periods on the Labor page (/labor): a week (Monday to Sunday), a
+ * The review periods on the Labor page (/labor): a day, a week (Monday to Sunday), a
  * half month (1st–15th, 16th–end) and a month. Dates are org-local
  * "YYYY-MM-DD" strings; the maths runs in UTC so no zone shifts a day.
  */
 
-export type PeriodKind = "week" | "half" | "month";
+export type PeriodKind = "day" | "week" | "half" | "month";
 
-export const PERIOD_KINDS: readonly PeriodKind[] = ["week", "half", "month"];
+export const PERIOD_KINDS: readonly PeriodKind[] = ["day", "week", "half", "month"];
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -28,6 +28,7 @@ const lastOfMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTC
 export function periodOf(kind: PeriodKind, anchor: string): { from: string; to: string } {
   const [y, m, d] = anchor.split("-").map(Number);
   const mm = String(m).padStart(2, "0");
+  if (kind === "day") return { from: anchor, to: anchor };
   if (kind === "week") {
     const dow = (toDate(anchor).getUTCDay() + 6) % 7; // Monday = 0
     const from = addDays(anchor, -dow);
@@ -69,6 +70,7 @@ export function periodLabel(kind: PeriodKind, from: string, to: string): string 
   const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
     d.toLocaleDateString("en-US", { timeZone: "UTC", ...o });
   if (kind === "month") return fmt(f, { month: "long", year: "numeric" });
+  if (kind === "day") return fmt(f, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   const sameMonth = f.getUTCMonth() === t.getUTCMonth();
   const end = sameMonth ? String(t.getUTCDate()) : fmt(t, { month: "short", day: "numeric" });
   return `${fmt(f, { month: "short", day: "numeric" })} – ${end}, ${t.getUTCFullYear()}`;

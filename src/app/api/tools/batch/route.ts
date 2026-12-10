@@ -5,12 +5,14 @@ import {
   cancelCapture,
   discardItem,
   finishCapture,
+  itemCreator,
   queueUpdates,
   retryItem,
   saveItem,
   setLocation,
 } from "@/lib/toolBatch";
 import { toolBatchUser } from "@/lib/toolBatchAccess";
+import { mayTouchBatchItem } from "@/lib/toolBatchRules";
 
 /**
  * /api/tools/batch — the phone side of batch add (lib/toolBatch.ts).
@@ -25,13 +27,20 @@ import { toolBatchUser } from "@/lib/toolBatchAccess";
  * POST { action: "update", toolIds }             "Ask Claude" on tools already listed
  * POST { action: "retry" | "discard", id }       office: clear a problem or a waiting tool
  *
- * Every role may capture (the `tools` view). Retry and discard need the
- * `tools-batch-analyze` view, checked here. Writes only companion tables.
+ * Every role may capture (the `tools` view). Update, retry and discard need the
+ * `tools-batch-analyze` view, checked here. Done, cancel and photos only work on
+ * an item the caller started (or for the office). Writes only companion tables.
  */
 export const dynamic = "force-dynamic";
 
 const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
 const str = (v: unknown, max = 100) => String(v ?? "").trim().slice(0, max);
+
+/** done / cancel: the person who started the item, or the office. A missing item passes (both are no-ops). */
+async function mayTouch(id: string, user: { email: string; canAnalyze: boolean }) {
+  const by = await itemCreator(id);
+  return by === null || mayTouchBatchItem(by, user.email, user.canAnalyze);
+}
 
 export async function GET() {
   try {
@@ -52,6 +61,8 @@ export async function POST(req: NextRequest) {
   const user = await toolBatchUser();
 
   if (body.action === "update") {
+    // "Ask Claude" queues a paid run: office + admin only (the button is hidden from field and lead).
+    if (!user.canAnalyze) return NextResponse.json({ error: "Office only." }, { status: 403 });
     const toolIds = (Array.isArray(body.toolIds) ? body.toolIds : []).map((t) => str(t)).filter(Boolean).slice(0, 200);
     if (!toolIds.length) return NextResponse.json({ error: "toolIds is required." }, { status: 400 });
     return NextResponse.json({ ok: true, queued: await queueUpdates(toolIds, user.email) });
@@ -79,9 +90,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     case "done":
+      if (!(await mayTouch(id, user))) return NextResponse.json({ error: "Not your tool." }, { status: 403 });
       await finishCapture(id);
       return NextResponse.json({ ok: true });
     case "cancel":
+      if (!(await mayTouch(id, user))) return NextResponse.json({ error: "Not your tool." }, { status: 403 });
       await cancelCapture(id);
       return NextResponse.json({ ok: true });
     case "retry":

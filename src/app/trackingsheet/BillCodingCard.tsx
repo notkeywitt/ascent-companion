@@ -33,7 +33,7 @@ import { InvoiceAttachment } from "@/components/InvoiceViewer";
 import type { LineEdit } from "@/lib/billLineMath";
 import type { LineOpsView } from "./useLineOps";
 import { descriptionForCode, round2 } from "@/lib/billLineMath";
-import { SplitLineDialog } from "./SplitLineDialog";
+import { evenSplit, lineCents, otherQty, pairCents, roundQty } from "@/lib/splitLine";
 import { isTaxRecoverable, SALES_TAX_LINE_NAME } from "@/lib/salesTax";
 import { money, money0 } from "@/lib/money";
 import { ClosedMonthNote } from "@/components/ClosedMonthNote";
@@ -85,6 +85,72 @@ const quietSm =
 
 /** quietSm without its size, for the line rows, which read 25% larger. */
 const quietLine = quietSm.replace(" text-xs", "");
+
+/**
+ * A draft line's own fields: description, quantity × pre-tax unit price, and
+ * the amount. One definition for a bill line and for the second half of a
+ * split, so the two halves read as one line in two parts. No `onUnit` = the
+ * price is shown but cannot be typed (a split pair shares one price).
+ */
+function DraftLineFields(f: {
+  name: string;
+  onName: (v: string) => void;
+  onNameBlur?: () => void;
+  qty: string;
+  onQty: (v: string) => void;
+  onQtyBlur?: () => void;
+  unit: string;
+  onUnit?: (v: string) => void;
+  amount: number;
+  disabled?: boolean;
+  lockTitle?: string;
+  unitTitle?: string;
+  label?: string;
+}) {
+  const of = f.label ? ` (${f.label})` : "";
+  return (
+    <>
+      <div className="min-w-[10rem] flex-1">
+        <input
+          value={f.name}
+          onChange={(e) => f.onName(e.target.value)}
+          onBlur={f.onNameBlur}
+          placeholder="Description"
+          aria-label={`Description${of}`}
+          disabled={f.disabled}
+          title={f.lockTitle}
+          className={`${quietLine} -ml-1.5 w-[calc(100%+0.375rem)] text-sm font-medium disabled:opacity-60`}
+        />
+      </div>
+      {/* Qty × pre-tax unit cost. The office types what JobTread SHOWS
+          (de-taxed); the save grosses every line back up together. */}
+      <div className="flex shrink-0 items-center gap-1 text-neutral-500 dark:text-neutral-400">
+        <input
+          inputMode="decimal"
+          value={f.qty}
+          onChange={(e) => f.onQty(e.target.value)}
+          onBlur={f.onQtyBlur}
+          aria-label={`Quantity${of}`}
+          disabled={f.disabled}
+          className={`${quietLine} w-14 text-right text-sm tabular-nums disabled:opacity-60`}
+        />
+        <span className="text-xs text-neutral-400">×</span>
+        <input
+          inputMode="decimal"
+          value={f.unit}
+          onChange={(e) => f.onUnit?.(e.target.value)}
+          aria-label={`Unit cost (pre-tax)${of}`}
+          disabled={f.disabled || !f.onUnit}
+          title={f.unitTitle}
+          className={`${quietLine} w-24 text-sm tabular-nums disabled:opacity-60`}
+        />
+      </div>
+      <span className="min-w-[6.5rem] shrink-0 text-right text-[19px] font-medium leading-none tracking-tight tabular-nums">
+        {money(f.amount)}
+      </span>
+    </>
+  );
+}
 
 /** Re-exported: this card owned it before /bill wanted the same answer. */
 export { isImageFile, flatImageSrc } from "@/components/InvoiceViewer";
@@ -312,7 +378,9 @@ export interface CodingCardCtl {
       `onVoided` is the host's own after-save hook. */
   stageVoid?: () => void;
   /** The staged delete / add / buyback / void, so the rows can say so
-      (useLineOps.ts). Absent on a host that still writes those at once. */
+      (useLineOps.ts). The bill page passes it for split lines only: it still
+      writes delete, add and buyback at once (no `stageVoid` there). Absent =
+      no Split. */
   lineOps?: LineOpsView;
   /** Why approving is blocked right now (staged coding not yet synced), else
       null. Approving locks a draft's descriptions and quantities in JobTread,
@@ -556,8 +624,8 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   const [buybackRunning, setBuybackRunning] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitSel, setSplitSel] = useState<string[]>([]);
-  /** The line open in the Split-this-line dialog (one line into two). */
-  const [splitLineId, setSplitLineId] = useState<string | null>(null);
+  /** A split pair's second-line quantity while it is being typed, by add key. */
+  const [partnerQtyText, setPartnerQtyText] = useState<Record<string, string>>({});
   const [splitRunning, setSplitRunning] = useState(false);
   // "Buy back the entire bill" reassigns to Ascent - Shop, so the browser needs
   // that job's id. /api/shop-job resolves it the same way buyback itself does
@@ -686,7 +754,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
     setBuybackSel([]);
     setSplitOpen(false);
     setSplitSel([]);
-    setSplitLineId(null);
+    setPartnerQtyText({});
     setCreateFileOpen(false);
     setCreateFileDesc("");
     setCreateFileMsg("");
@@ -707,6 +775,66 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   const buybackTotal = buybackRows
     .filter((r) => buybackSel.includes(r.line.id))
     .reduce((sum, r) => sum + r.extended, 0);
+
+  /*
+   * SPLIT LINE (owner, 2026-12-10): one vendor line becomes two joined lines,
+   * so its cost can go to two cost codes. Split halves the quantity at the
+   * same unit price; changing either quantity gives the other the rest, so
+   * the pair always totals the original line. STAGED like every money edit:
+   * the first line is the original, edited in place, and the second is a
+   * staged add marked `splitOf` (useLineOps.ts), drawn under it. Save writes
+   * both; after that they are two ordinary lines. Each line's cost is held
+   * in whole cents the way JobTread rounds it (pairCents), so the pair adds
+   * up to the original to the cent.
+   */
+  const splitAdds =
+    lineOps && bill
+      ? lineOps.adds.filter(
+          (a) => a.docId === bill.id && a.splitOf && lines.some((l) => l.id === a.splitOf),
+        )
+      : [];
+  const partnerOf = (lineId: string) => splitAdds.find((a) => a.splitOf === lineId);
+  /** The subtotal and total on screen with each split pair counted as the
+   *  line it came from, so a split moves no money. Summed from the lines:
+   *  math.total is already rounded to the cent. */
+  const shownSubtotal = round2(
+    lines.reduce((sum, l, i) => {
+      const t = math.targets[i];
+      const a = splitAdds.find((x) => x.splitOf === l.id);
+      if (a) return sum + lineCents(a.splitQty ?? 0, a.preTaxUnit) / 100;
+      return t ? sum + t.qty * t.preTaxUnit : sum;
+    }, 0),
+  );
+  const shownTotal = splitAdds.length ? round2(shownSubtotal + math.total - math.subtotal) : math.total;
+  /** The second line once the first holds `firstQty`: the rest of the
+   *  quantity, at the price that makes JobTread store the rest of the cents. */
+  const partnerPatch = (totalQty: number, unit: number, firstQty: number) => {
+    const p = pairCents(totalQty, unit, firstQty);
+    return { quantity: p.secondQty, unitCost: p.secondUnit };
+  };
+  const splitLine = (l: CodingLine, qty: number, unit: number) => {
+    const halves = evenSplit(qty);
+    if (!bill || !lineOps || !halves) return;
+    const leaf = leafOf(l);
+    setLineEdit(l.id, { quantity: String(halves.first) });
+    lineOps.stageAdd({
+      docId: bill.id,
+      name: (edits[l.id]?.name ?? l.name ?? "").trim() || "Line item",
+      // Sales tax is a line of its own, so the price on screen is the price
+      // stored (billLineMath): no gross-up. `preTaxUnit` is the shared price
+      // shown; `unitCost` is what is written (see partnerPatch).
+      preTaxUnit: round2(unit),
+      ...partnerPatch(qty, unit, halves.first),
+      jobCostItemId: leaf || undefined,
+      description: descriptionForCode(leaf, codeOptions),
+      splitOf: l.id,
+      splitQty: qty,
+    });
+  };
+  const unsplitLine = (l: CodingLine, key: string, qty: number) => {
+    lineOps?.unstageAdd(key);
+    setLineEdit(l.id, { quantity: qty === l.quantity ? undefined : String(qty) });
+  };
 
   /** Run the ticked lines, one write each. Repeat writes against the same
    *  source bill land on the SAME Shop bill (buybackLine's externalId
@@ -1267,13 +1395,13 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                 {actionsBar ? (
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <p className="text-2xl font-semibold tracking-tight tabular-nums">
-                      {money(math.isDraft ? math.total : bill.cost)}
+                      {money(math.isDraft ? shownTotal : bill.cost)}
                     </p>
                     <p className="flex items-center gap-1.5 text-xs text-neutral-500">{dueBox}</p>
                   </div>
                 ) : (
                   <p className="shrink-0 text-[15px] font-semibold tracking-tight tabular-nums">
-                    {money(math.isDraft ? math.total : bill.cost)}
+                    {money(math.isDraft ? shownTotal : bill.cost)}
                   </p>
                 )}
               </div>
@@ -1561,10 +1689,13 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                   // marked, until Save writes it.
                   const gone = Boolean(lineOps?.deleted.has(l.id));
                   const bought = Boolean(lineOps?.bought.has(l.id));
+                  // The second half of a split, staged under this line.
+                  const partner = partnerOf(l.id);
+                  const pairQty = partner?.splitQty ?? 0;
                   return (
                     <li
                       key={l.id}
-                      className={`relative py-4 ${
+                      className={`relative py-4 ${partner ? "pl-3.5" : ""} ${
                         mergeInto || gone || bought ? "opacity-50" : ""
                       } ${gone ? "line-through" : ""}`}
                     >
@@ -1574,6 +1705,13 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                       >
                         {i + 1}
                       </span>
+                      {/* The bracket that joins a split pair down the left edge. */}
+                      {partner && (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute bottom-4 left-0 top-5 w-2 rounded-l-control border-y-2 border-l-2 border-accent"
+                        />
+                      )}
                       {(gone || bought) && (
                         <span className="absolute right-0 top-0 text-[10px] font-semibold leading-none text-warn no-underline">
                           {gone ? "Deleted when you save" : "→ Shop when you save"}
@@ -1592,21 +1730,37 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             className=""
                           />
                         )}
-                        <div className="min-w-[10rem] flex-1">
-                          {math.isDraft ? (
-                            <input
-                              value={edits[l.id]?.name ?? l.name ?? ""}
-                              onChange={(e) => setEdit({ name: e.target.value })}
-                              placeholder="Description"
-                              disabled={mergeLocked || !holdsManage}
-                              title={
-                                mergeLocked
-                                  ? "Locked until the staged merge is saved or undone"
-                                  : undefined
-                              }
-                              className={`${quietLine} -ml-1.5 w-[calc(100%+0.375rem)] text-sm font-medium disabled:opacity-60`}
-                            />
-                          ) : (
+                        {math.isDraft && t ? (
+                          <DraftLineFields
+                            name={edits[l.id]?.name ?? l.name ?? ""}
+                            onName={(v) => setEdit({ name: v })}
+                            qty={edits[l.id]?.quantity ?? String(l.quantity ?? 0)}
+                            onQty={(v) => {
+                              setEdit({ quantity: v });
+                              // A split pair: the other line takes the rest.
+                              const rest = partner ? otherQty(pairQty, v) : null;
+                              if (partner && rest !== null)
+                                lineOps?.updateAdd(
+                                  partner.key,
+                                  partnerPatch(pairQty, partner.preTaxUnit, roundQty(pairQty - rest)),
+                                );
+                            }}
+                            onQtyBlur={() => {
+                              // Left on a quantity the pair cannot take: put back the last good one.
+                              if (partner && otherQty(pairQty, edits[l.id]?.quantity ?? "") === null)
+                                setEdit({ quantity: String(roundQty(pairQty - partner.quantity)) });
+                            }}
+                            unit={edits[l.id]?.unitCost ?? t.curPreTaxUnit.toFixed(2)}
+                            onUnit={partner ? undefined : (v) => setEdit({ unitCost: v })}
+                            unitTitle={partner ? "Split lines share one price. Unsplit to change it." : undefined}
+                            // A split line in whole cents, as JobTread will hold it.
+                            amount={partner ? lineCents(t.qty, t.preTaxUnit) / 100 : t.qty * t.preTaxUnit}
+                            disabled={mergeLocked || !holdsManage}
+                            lockTitle={mergeLocked ? "Locked until the staged merge is saved or undone" : undefined}
+                            label={partner ? "first line" : undefined}
+                          />
+                        ) : (
+                          <div className="min-w-[10rem] flex-1">
                             <div className="flex items-center justify-between gap-2">
                               <span className="min-w-0 truncate text-sm font-medium">
                                 {l.name || "(unnamed line)"}
@@ -1615,44 +1769,15 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                                 {money(l.cost)}
                               </span>
                             </div>
-                          )}
-                        </div>
-                        {math.isDraft && t && (
-                          /* Qty × pre-tax unit cost. The office types what
-                       JobTread SHOWS (de-taxed); the save grosses every
-                       line back up together. */
-                          <div className="flex shrink-0 items-center gap-1 text-neutral-500 dark:text-neutral-400">
-                          <input
-                            inputMode="decimal"
-                            value={edits[l.id]?.quantity ?? String(l.quantity ?? 0)}
-                            onChange={(e) => setEdit({ quantity: e.target.value })}
-                            aria-label="Quantity"
-                            disabled={mergeLocked || !holdsManage}
-                            className={`${quietLine} w-14 text-right text-sm tabular-nums disabled:opacity-60`}
-                          />
-                          <span className="text-xs text-neutral-400">×</span>
-                          <input
-                            inputMode="decimal"
-                            value={edits[l.id]?.unitCost ?? t.curPreTaxUnit.toFixed(2)}
-                            onChange={(e) => setEdit({ unitCost: e.target.value })}
-                            aria-label="Unit cost (pre-tax)"
-                            disabled={mergeLocked || !holdsManage}
-                            className={`${quietLine} w-24 text-sm tabular-nums disabled:opacity-60`}
-                          />
                           </div>
                         )}
-                        {math.isDraft && t && (
-                          <span className="min-w-[6.5rem] shrink-0 text-right text-[19px] font-medium leading-none tracking-tight tabular-nums">
-                            {money(t.qty * t.preTaxUnit)}
-                          </span>
-                        )}
-                        {/* Split: one line into two, amounts always summing to
-                      the original. STAGED — Save writes the edit and the add. */}
-                        {math.isDraft && manage && lineOps && t && !mergeLocked && !gone && !bought && extended > 0.01 && (
+                        {/* Split: one line into two joined lines, half the
+                      quantity each. STAGED — Save writes the edit and the add. */}
+                        {math.isDraft && manage && lineOps && t && !partner && !mergeLocked && !gone && !bought && extended > 0.01 && evenSplit(t.qty) && (
                           <button
                             type="button"
-                            onClick={() => setSplitLineId(l.id)}
-                            title="Split this line into two"
+                            onClick={() => splitLine(l, t.qty, t.preTaxUnit)}
+                            title="Split this line into two lines, half each, to put part of it on another cost code"
                             className="shrink-0 rounded-chip px-1.5 py-1 text-[11px] font-semibold text-neutral-400 transition hover:bg-accent/10 hover:text-accent"
                           >
                             Split
@@ -1661,7 +1786,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                         {/* Delete: removes this line from the bill entirely —
                       ported from the bill page. Draft-only + writes-gated,
                       like Buyback/Combine/Add line. */}
-                        {math.isDraft && manage && !mergeLocked && (
+                        {math.isDraft && manage && !mergeLocked && !partner && (
                           <button
                             type="button"
                             onClick={() =>
@@ -1669,7 +1794,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             }
                             disabled={deletingLineId === l.id}
                             aria-label={gone ? "Undo delete" : "Delete line"}
-                            title={gone ? "Keep this line" : lineOps ? "Delete this line when you save" : "Delete this line"}
+                            title={gone ? "Keep this line" : stageVoid ? "Delete this line when you save" : "Delete this line"}
                             className="shrink-0 rounded-chip p-1 text-neutral-400 transition hover:bg-red-50 hover:text-danger disabled:opacity-40 dark:hover:bg-red-950/40"
                           >
                             {gone ? (
@@ -1733,16 +1858,85 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                         </span>
                         )}
                       </div>
+                      {partner && t && (
+                        <>
+                          {/* The seam between the two halves: what they add up to,
+                              and the way back to one line. */}
+                          <div className="my-2 flex items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                            <span className="h-px flex-1 border-t border-dashed border-accent/60" />
+                            <span className="shrink-0 tabular-nums">
+                              Split · together {roundQty(pairQty)} × {money(partner.preTaxUnit)} ={" "}
+                              {money(lineCents(pairQty, partner.preTaxUnit) / 100)}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => unsplitLine(l, partner.key, pairQty)}
+                              title="Put the two lines back into one"
+                              className="shrink-0"
+                            >
+                              Unsplit
+                            </Button>
+                            <span className="h-px flex-1 border-t border-dashed border-accent/60" />
+                          </div>
+                          <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <DraftLineFields
+                              name={partner.name}
+                              onName={(v) => lineOps?.updateAdd(partner.key, { name: v })}
+                              onNameBlur={() => {
+                                if (!partner.name.trim())
+                                  lineOps?.updateAdd(partner.key, { name: edits[l.id]?.name ?? l.name ?? "Line item" });
+                              }}
+                              qty={partnerQtyText[partner.key] ?? String(partner.quantity)}
+                              onQty={(v) => {
+                                setPartnerQtyText((p) => ({ ...p, [partner.key]: v }));
+                                const rest = otherQty(pairQty, v);
+                                if (rest === null) return;
+                                lineOps?.updateAdd(partner.key, partnerPatch(pairQty, partner.preTaxUnit, rest));
+                                setEdit({ quantity: String(rest) });
+                              }}
+                              onQtyBlur={() =>
+                                setPartnerQtyText((p) => {
+                                  const next = { ...p };
+                                  delete next[partner.key];
+                                  return next;
+                                })
+                              }
+                              unit={partner.preTaxUnit.toFixed(2)}
+                              unitTitle="Split lines share one price. Unsplit to change it."
+                              amount={Math.round(partner.quantity * partner.unitCost * 100) / 100}
+                              label="second line"
+                            />
+                          </div>
+                          <CostCodeSelect
+                            textCls="text-sm"
+                            // As on the line above: name a leaf the budget list leaves out.
+                            options={
+                              l.jobCostItemId && !codeOptions.some((o) => o.id === l.jobCostItemId)
+                                ? [...codeOptions, { id: l.jobCostItemId, number: l.code, name: l.codeName }]
+                                : codeOptions
+                            }
+                            value={partner.jobCostItemId ?? ""}
+                            onChange={(leafId) =>
+                              lineOps?.updateAdd(partner.key, {
+                                jobCostItemId: leafId || undefined,
+                                description: descriptionForCode(leafId, codeOptions),
+                              })
+                            }
+                          />
+                          <p className="mt-1.5 text-[11.75px] text-warn">added when you save</p>
+                        </>
+                      )}
                     </li>
                   );
                 })}
               </ul>
 
               {/* Lines staged to be added — on the bill when you save. */}
-              {lineOps && bill && lineOps.adds.some((a) => a.docId === bill.id) && (
+              {lineOps && bill && lineOps.adds.some((a) => a.docId === bill.id && !splitAdds.includes(a)) && (
                 <ul className="mt-1 space-y-1">
                   {lineOps.adds
-                    .filter((a) => a.docId === bill.id)
+                    .filter((a) => a.docId === bill.id && !splitAdds.includes(a))
                     .map((a) => (
                       <li
                         key={a.key}
@@ -1803,7 +1997,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               )}
               {taxView > 0 && (
                 <p className="mt-1 text-right text-[11px] text-neutral-400">
-                  subtotal {money(math.subtotal)} + {money(taxView)} tax ·{" "}
+                  subtotal {money(splitAdds.length ? shownSubtotal : math.subtotal)} + {money(taxView)} tax ·{" "}
                   {isTaxRecoverable(bill.jobPhase) ? "recoverable" : "not recoverable"}
                 </p>
               )}
@@ -2026,46 +2220,6 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             </ul>
         </Dialog>
       )}
-
-      {splitLineId && bill && lineOps && (() => {
-        const idx = lines.findIndex((x) => x.id === splitLineId);
-        const l = lines[idx];
-        const t = math.targets[idx];
-        if (!l || !t) return null;
-        const amount = round2(t.qty * t.preTaxUnit);
-        return (
-          <SplitLineDialog
-            name={edits[l.id]?.name ?? l.name ?? "Line item"}
-            total={amount}
-            leafId={leafOf(l)}
-            codeOptions={codeOptions}
-            onClose={() => setSplitLineId(null)}
-            onConfirm={(first, second) => {
-              // First half: the original line, edited in place. It becomes
-              // 1 × amount so the cents cannot drift on a qty > 1 line.
-              setLineEdit(l.id, {
-                name: first.name,
-                quantity: "1",
-                unitCost: first.amount.toFixed(2),
-              });
-              if (first.leafId !== leafOf(l)) stageLine(l.id, first.leafId, l.jobCostItemId);
-              // Second half: a staged add, grossed up like Add line.
-              const newSum = math.subtotal + second.amount;
-              const reTaxAdd = newSum > 0 ? (newSum + taxView) / newSum : 1;
-              lineOps.stageAdd({
-                docId: bill.id,
-                name: second.name,
-                quantity: 1,
-                preTaxUnit: second.amount,
-                unitCost: round2(second.amount * reTaxAdd),
-                jobCostItemId: second.leafId || undefined,
-                description: descriptionForCode(second.leafId, codeOptions),
-              });
-              setSplitLineId(null);
-            }}
-          />
-        );
-      })()}
 
       {/* Split — tick the lines that go on the new bill. Nothing writes until
           the button at the foot. */}

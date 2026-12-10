@@ -135,6 +135,13 @@ export async function savePhoto(input: {
   return true;
 }
 
+/** Who started this item (`createdBy`), or null when there is no such item. */
+export async function itemCreator(itemId: string): Promise<string | null> {
+  await ensureDb();
+  const [item] = await db.select({ by: toolBatchItems.createdBy }).from(toolBatchItems).where(eq(toolBatchItems.id, itemId));
+  return item ? (item.by ?? "") : null;
+}
+
 /** The phone closed before any photo of this tool: drop it, unless it already moved on. */
 export async function cancelCapture(itemId: string): Promise<void> {
   await ensureDb();

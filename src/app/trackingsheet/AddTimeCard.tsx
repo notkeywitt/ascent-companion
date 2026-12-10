@@ -13,6 +13,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { clockOfMinutes, minutesOfClock, orgParts, prettyClock, spanHours } from "@/lib/orgTime";
+import { defaultPayType } from "@/lib/payTypeMatch";
 
 /**
  * ADD TIME — the "log an entry that never got logged" half of Tracking Sheets'
@@ -120,8 +121,10 @@ export function AddTimeCard({
 
   // A pay type carried over from the previous employee may not exist on this
   // one, and JobTread would reject it. Keep it only when it's still offered.
+  // A fresh pick starts on Regular Pay, the type the route allows a lead
+  // (/api/time-entry/create refuses other types below office).
   useEffect(() => {
-    setPayType((prev) => (prev && payTypes.includes(prev) ? prev : (payTypes[0] ?? "")));
+    setPayType((prev) => (prev && payTypes.includes(prev) ? prev : payTypes.length ? defaultPayType(payTypes) : ""));
   }, [payTypes]);
 
   /* ---- hours ↔ end time ----

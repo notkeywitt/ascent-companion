@@ -1192,31 +1192,34 @@ export default function ToolsPage() {
               <SectionHeading>{editing.name || editing.id}</SectionHeading>
               <p className="-mt-2 text-xs text-neutral-500">ID: {editing.id}</p>
 
-            <div className="mb-4">
-              <ToolIdField
-                id="edit-tool-id"
-                value={form.id}
-                onChange={(v) => setForm({ ...form, id: v })}
-                scanning={idScan === "edit"}
-                onScanStart={() => {
-                  setIdScanMsg("");
-                  setIdScan("edit");
-                }}
-                onScanCancel={() => setIdScan(null)}
-                onDetect={onIdScanned}
-                onScanError={(m) => {
-                  setIdScan(null);
-                  setIdScanMsg(m);
-                }}
-                msg={idScanMsg}
-              />
-              {form.id.trim() && form.id.trim() !== editing.id && (
-                <p className="mt-1 text-xs text-warn">
-                  Saving changes this tool&apos;s ID to “{form.id.trim()}”. The old sticker ({editing.id})
-                  stops finding it.
-                </p>
-              )}
-            </div>
+            {/* Changing a tool's ID is office + admin; the server refuses it for field and lead. */}
+            {!crew && (
+              <div className="mb-4">
+                <ToolIdField
+                  id="edit-tool-id"
+                  value={form.id}
+                  onChange={(v) => setForm({ ...form, id: v })}
+                  scanning={idScan === "edit"}
+                  onScanStart={() => {
+                    setIdScanMsg("");
+                    setIdScan("edit");
+                  }}
+                  onScanCancel={() => setIdScan(null)}
+                  onDetect={onIdScanned}
+                  onScanError={(m) => {
+                    setIdScan(null);
+                    setIdScanMsg(m);
+                  }}
+                  msg={idScanMsg}
+                />
+                {form.id.trim() && form.id.trim() !== editing.id && (
+                  <p className="mt-1 text-xs text-warn">
+                    Saving changes this tool&apos;s ID to “{form.id.trim()}”. The old sticker ({editing.id})
+                    stops finding it.
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Photo */}
             <div className="mb-4 flex items-center gap-3">

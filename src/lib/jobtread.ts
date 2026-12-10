@@ -120,6 +120,7 @@ export {
   deleteLine,
   combineLines,
   BILL_LINE_IS_TAXABLE,
+  getVendorBillCounts,
 } from "./jobtread/homeJobBoard";
 export type {
   VendorRef,
@@ -150,6 +151,13 @@ export type {
   InvoiceDraftSource,
   InvoiceDraftPlan,
 } from "./jobtread/invoiceDraft";
+export {
+  findJobDraftInvoices,
+  readDraftInvoice,
+  prepareDraftUpdate,
+  sendDraftUpdate,
+} from "./jobtread/invoiceDraftUpdate";
+export type { DraftUpdatePlan, DraftUpdateResult, OffLine } from "./jobtread/invoiceDraftUpdate";
 export type {
   StageLine,
   MonthlyStaging,
@@ -176,6 +184,7 @@ export {
   isExpenseDoc,
   createVendorBill,
   replaceBillLines,
+  replaceStoppedMessage,
   createVendorEstimate,
   findNewJobBillByExternalId,
   getLastAmazonBillMonth,

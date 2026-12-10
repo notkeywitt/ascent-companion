@@ -14,6 +14,7 @@ import {
   updateTimeEntry,
 } from "@/lib/jobtread";
 import { openJournal } from "@/lib/financialJournal";
+import { leavesOffJob } from "@/lib/qboLock";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 
 /**
@@ -118,9 +119,19 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
-  const changes = (body.changes ?? []).filter((c) => c?.id && c?.costItemId);
+  if (
+    (body.changes !== undefined && !Array.isArray(body.changes)) ||
+    (body.approvals !== undefined && !Array.isArray(body.approvals))
+  ) {
+    return NextResponse.json({ error: "changes and approvals must be lists." }, { status: 400 });
+  }
+  const changes = (body.changes ?? []).filter(
+    (c) => typeof c?.id === "string" && c.id && typeof c.costItemId === "string" && c.costItemId,
+  );
   // De-duplicated: the same id twice would write twice for one press.
-  const approvals = [...new Set((body.approvals ?? []).map((id) => id?.trim()).filter(Boolean))];
+  const approvals = [
+    ...new Set((body.approvals ?? []).map((id) => (typeof id === "string" ? id.trim() : "")).filter(Boolean)),
+  ];
   if (changes.length === 0 && approvals.length === 0) {
     return NextResponse.json({ error: "No time-entry recodes or approvals provided" }, { status: 400 });
   }
@@ -164,6 +175,17 @@ export async function POST(req: NextRequest) {
       amount: prior?.cost ?? null,
       meta: { employee: prior?.userName ?? "", priorCode: prior?.code ?? "" },
     };
+    // The new cost code must be on the entry's own job, or the recode would move
+    // labor onto another job's budget. Fail closed: unreadable = not written.
+    const offJob = prior?.jobId ? await leavesOffJob(cfg, { jobId: prior.jobId }, [c.costItemId]) : null;
+    if (!offJob || offJob.length) {
+      const message = offJob
+        ? "That cost code is not on this time entry's job. Not recoded."
+        : "Could not read this time entry's job, so it was not recoded. Try again.";
+      results.push({ id: c.id, ok: false, error: message });
+      await j.record([{ ...event, outcome: "error" as const, error: message }]);
+      continue;
+    }
     try {
       await updateTimeEntry(cfg, c.id, { costItemId: c.costItemId });
       results.push({ id: c.id, ok: true });

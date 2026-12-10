@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readSunsetReconcile, reportSunsetUnreconciled } from "@/lib/sunsetFindings";
+import { markSunsetPaidByInvoices, readSunsetReconcile, reportSunsetUnreconciled } from "@/lib/sunsetFindings";
 
 // GET /api/sunset-statements/reconcile
 // Returns, per statement ExpID, the Sunset invoices that statement accounts for —
@@ -8,10 +8,12 @@ import { readSunsetReconcile, reportSunsetUnreconciled } from "@/lib/sunsetFindi
 // finds its bill on any job (the office moves mis-attributed bills; the statement
 // never follows), and each bill counts toward one statement. The office's links
 // (/api/sunset-statement-links) are read here and passed along; appscript applies
-// them before any automatic match. Read-only: nothing is written.
+// them before any automatic match. Nothing is written to JobTread or the sheets.
+// A statement whose invoices are all paid in JobTread is marked paid in the
+// companion cache (`markSunsetPaidByInvoices`); `paidNow` lists them.
 //
 // Env (shared): APPS_SCRIPT_SYNC_URL, APPS_SCRIPT_SYNC_SECRET.
-export const maxDuration = 45; // sheet sum + one live JobTread bill-status query
+export const maxDuration = 60; // sheet sum + one live JobTread bill-status query, then the paid check
 
 interface Invoice {
   number: string;
@@ -75,7 +77,10 @@ export async function GET() {
     const reconciliation = (resp.reconciliation as Record<string, Reconciliation>) ?? {};
     // Into the findings inbox: every unpaid statement that does not go green.
     // Only after a read that answered; a failed one threw above and reports nothing.
+    let paidNow: string[] = [];
     if (resp.reconciliation && typeof resp.reconciliation === "object") {
+      // Paid first, so a statement paid through its invoices is not reported.
+      paidNow = await markSunsetPaidByInvoices(reconciliation).catch(() => []);
       await reportSunsetUnreconciled(reconciliation).catch(() => {});
     }
     return NextResponse.json({
@@ -86,6 +91,7 @@ export async function GET() {
       // then hides Link and the month panel.
       months: resp.months ?? null,
       staleLinks: resp.staleLinks ?? [],
+      paidNow,
     });
   } catch (e) {
     return NextResponse.json(

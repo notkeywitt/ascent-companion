@@ -6,7 +6,7 @@ import { recordCoding } from "@/lib/usage";
 import { openJournal } from "@/lib/financialJournal";
 import { isCodingOnly, isRecodeOnly, type RecodeEntry } from "@/lib/billLineMath";
 import { holdsView } from "@/lib/apiAuth";
-import { linesOffDocument, qboLock } from "@/lib/qboLock";
+import { leavesOffJob, linesOffDocument, qboLock } from "@/lib/qboLock";
 import { db, ensureDb } from "@/db";
 import { savedBills } from "@/db/schema";
 
@@ -42,7 +42,10 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
-  const changes = (body.changes ?? []).filter(hasEdit);
+  if (body.changes !== undefined && !Array.isArray(body.changes)) {
+    return NextResponse.json({ error: "changes must be a list." }, { status: 400 });
+  }
+  const changes = (body.changes ?? []).filter((c) => c && typeof c === "object" && hasEdit(c));
   if (changes.length === 0) {
     return NextResponse.json({ error: "No line edits provided" }, { status: 400 });
   }
@@ -81,6 +84,19 @@ export async function POST(req: NextRequest) {
   }
   if (stray.length) {
     return NextResponse.json({ error: `These lines are not on this bill: ${stray.join(", ")}. Nothing was saved.` }, { status: 400 });
+  }
+  // Every new cost code must be a cost item of THIS bill's job. Without it, a
+  // re-code could move a line's cost onto another job's budget. Fail closed.
+  const leaves = changes.map((c) => String(c.jobCostItemId ?? "")).filter(Boolean);
+  const offJob = await leavesOffJob(cfg, { docId }, leaves);
+  if (offJob === null) {
+    return NextResponse.json({ error: "Could not read this job's cost codes, so nothing was saved. Try again." }, { status: 502 });
+  }
+  if (offJob.length) {
+    return NextResponse.json(
+      { error: `These cost codes are not on this bill's job: ${offJob.join(", ")}. Nothing was saved.` },
+      { status: 400 },
+    );
   }
   // Frozen once it is in QuickBooks — see src/lib/qboLock.ts — EXCEPT for a
   // pure re-code. Moving a line to another cost code moves no money, and

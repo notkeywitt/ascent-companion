@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { takePendingPhotos } from "@/app/deposit-tracker/pendingPhotos";
 import { BillPopup } from "@/app/trackingsheet/BillPopup";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -13,6 +13,7 @@ import { hubHref } from "@/lib/hubUrl";
 interface VendorRef {
   id: string;
   name: string;
+  uses?: number; // bills in the last year
 }
 
 interface PreviewLine {
@@ -158,6 +159,19 @@ export function AddBillForm({
   // upload can't create a second bill in JobTread.
   const [externalId, setExternalId] = useState("");
   const [vendors, setVendors] = useState<VendorRef[]>([]);
+  // The 16 busiest vendors (by bills in the last year) first, A–Z; everyone else A–Z after.
+  const { topVendors, otherVendors } = useMemo(() => {
+    const byName = (a: VendorRef, b: VendorRef) => a.name.localeCompare(b.name);
+    const busiest = [...vendors]
+      .filter((v) => (v.uses ?? 0) > 0)
+      .sort((a, b) => (b.uses ?? 0) - (a.uses ?? 0) || byName(a, b))
+      .slice(0, 16);
+    const ids = new Set(busiest.map((v) => v.id));
+    return {
+      topVendors: busiest.sort(byName),
+      otherVendors: vendors.filter((v) => !ids.has(v.id)).sort(byName),
+    };
+  }, [vendors]);
   const [vendorId, setVendorId] = useState(""); // "" = let the extractor match
   const [singleLine, setSingleLine] = useState(false); // collapse to one cost item
   const [billType, setBillType] = useState(""); // "" = the vendor's default
@@ -662,11 +676,22 @@ export function AddBillForm({
                   ? "Pick the vendor…"
                   : `Match the vendor from the ${isEstimate ? "estimate" : "invoice"}`}
               </option>
-              {vendors.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
+              {topVendors.length > 0 && (
+                <optgroup label="Most used">
+                  {topVendors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label={topVendors.length > 0 ? "All other vendors" : "Vendors"}>
+                {otherVendors.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </optgroup>
             </Select>
             {needVendor && <p className="mt-1 text-sm text-warn">{needVendor}</p>}
             {newVendor ? (

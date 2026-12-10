@@ -1,7 +1,8 @@
 import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
-import { getVendorAddresses, getVendors } from "@/lib/jobtread";
+import { getVendorAddresses, getVendorBillCounts, getVendors } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant } from "@/lib/config";
+import { sessionRole } from "@/lib/officeOnly";
 
 // Shared Data Cache for the org's vendor accounts (reference data, not editable via the
 // Companion). 30-min window matches the existing in-memory ref TTL, but is shared across
@@ -12,11 +13,17 @@ import { getPaveConfig, hasGrant } from "@/lib/config";
 const getCachedVendors = unstable_cache(
   async () => {
     const cfg = getPaveConfig();
-    const [vendors, addresses] = await Promise.all([
+    const [vendors, addresses, counts] = await Promise.all([
       getVendors(cfg),
       getVendorAddresses(cfg).catch(() => ({}) as Record<string, string>),
+      getVendorBillCounts(cfg).catch(() => ({}) as Record<string, number>),
     ]);
-    return vendors.map((v) => (addresses[v.id] ? { ...v, address: addresses[v.id] } : v));
+    // `uses` = bills in the last year; the Add Document picker lists the top 16 first.
+    return vendors.map((v) => ({
+      ...v,
+      uses: counts[v.id] ?? 0,
+      ...(addresses[v.id] ? { address: addresses[v.id] } : {}),
+    }));
   },
   ["api-vendors-with-address"],
   {
@@ -32,6 +39,11 @@ export async function GET() {
   }
   try {
     const vendors = await getCachedVendors();
+    // The address is for the office's search box. Field and lead get names and ids only.
+    const role = await sessionRole();
+    if (role === "field" || role === "lead") {
+      return NextResponse.json({ vendors: vendors.map((v) => ({ id: v.id, name: v.name })) });
+    }
     return NextResponse.json({ vendors });
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Unknown error";

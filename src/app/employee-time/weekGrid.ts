@@ -93,6 +93,22 @@ export function endAfter(date: string, startTime: string, minutes: number): stri
   return new Date(t).toISOString().slice(0, 16);
 }
 
+/** A break cut out of one entry ("YYYY-MM-DDTHH:MM" start/stop, break at
+ *  "HH:MM" for `minutes`): the break's start and end, or null unless it sits
+ *  fully inside the entry. A break time before the start rolls to the next day. */
+export function splitForBreak(
+  start: string,
+  end: string,
+  breakTime: string,
+  minutes: number,
+): { breakStart: string; breakEnd: string } | null {
+  if (!start || !end || !/^\d{2}:\d{2}$/.test(breakTime) || !(minutes > 0)) return null;
+  let breakStart = `${start.slice(0, 10)}T${breakTime}`;
+  if (breakStart <= start) breakStart = endAfter(start.slice(0, 10), breakTime, 24 * 60);
+  const breakEnd = endAfter(breakStart.slice(0, 10), breakTime, minutes);
+  return breakStart > start && breakEnd < end ? { breakStart, breakEnd } : null;
+}
+
 /** The entry's existing stop, rolled to the next day when it crosses midnight. */
 export function originalEnd(e: Pick<GridEntry, "date" | "startTime" | "endTime">): string {
   if (e.endTime > e.startTime) return `${e.date}T${e.endTime}`;

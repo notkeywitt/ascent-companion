@@ -21,7 +21,8 @@ export interface FolderLine {
   fileName: string;
 }
 
-const NAME = /^(\d{2} \d{2} \d{2}) - (\d[\d,]*(?:\.\d{1,2})?) - (.+?)(?:\.[A-Za-z0-9]{2,5})?$/;
+// A leading minus is a credit: "26 10 00 - -14.12 - panel_return.pdf".
+const NAME = /^(\d{2} \d{2} \d{2}) - (-?\d[\d,]*(?:\.\d{1,2})?) - (.+?)(?:\.[A-Za-z0-9]{2,5})?$/;
 
 /** "relay_and_flex_conduit_from_all_phase" → "Relay and flex conduit from all phase". */
 export function readableDescription(raw: string): string {
@@ -33,7 +34,7 @@ export function parseFolderFileName(name: string): FolderLine | null {
   const m = NAME.exec(name.trim());
   if (!m) return null;
   const amount = Number(m[2].replace(/,/g, ""));
-  if (!Number.isFinite(amount) || amount <= 0) return null;
+  if (!Number.isFinite(amount) || amount === 0) return null;
   return { csi: m[1], description: readableDescription(m[3]), amount, fileName: name };
 }
 
@@ -45,6 +46,9 @@ export function buildFolderBill(files: FolderFile[]): {
   total: number;
   /** File names that did not match the pattern — never silently dropped. */
   skipped: string[];
+  /** Charges and credits together. A credit line inside a Bill reaches
+   *  QuickBooks with its sign flipped, so the route refuses these. */
+  mixed: boolean;
 } {
   const lines: FolderLine[] = [];
   const skipped: string[] = [];
@@ -55,7 +59,8 @@ export function buildFolderBill(files: FolderFile[]): {
   }
   // Same order every time, whatever order Drive listed them in.
   lines.sort((a, b) => a.csi.localeCompare(b.csi) || a.fileName.localeCompare(b.fileName));
-  return { lines, total: cents(lines.reduce((s, l) => s + l.amount, 0)), skipped };
+  const mixed = lines.some((l) => l.amount > 0) && lines.some((l) => l.amount < 0);
+  return { lines, total: cents(lines.reduce((s, l) => s + l.amount, 0)), skipped, mixed };
 }
 
 /** M/D/YY from an ISO date, the way the filed documents title themselves. */

@@ -40,6 +40,7 @@ export const maxDuration = 120;
  * ten minutes costs nothing in freshness, and `?refresh=1` skips it outright.
  */
 const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_KEYS = 400;
 const cache = new Map<string, { at: number; payload: unknown }>();
 
 export async function GET(req: NextRequest) {
@@ -52,7 +53,8 @@ export async function GET(req: NextRequest) {
 
   const params = req.nextUrl.searchParams;
   const offset = Math.max(0, Number(params.get("offset") ?? 0) || 0);
-  const limitRaw = Number(params.get("limit") ?? 0) || 0;
+  // Same ceiling as Apps Script's EXP_HISTORY_MAX_LIMIT.
+  const limitRaw = Math.min(Math.max(0, Math.floor(Number(params.get("limit") ?? 0) || 0)), 10_000);
   const forceFresh = params.get("refresh") === "1";
 
   const key = `${offset}:${limitRaw}`;
@@ -97,6 +99,10 @@ export async function POST(req: NextRequest) {
     : [];
   if (keys.length === 0) {
     return NextResponse.json({ error: "keys must be a non-empty array." }, { status: 400 });
+  }
+  // The page asks for at most 400 (MAX_LINE_KEYS); Apps Script stops at EXP_LINES_MAX_KEYS = 400.
+  if (keys.length > MAX_KEYS) {
+    return NextResponse.json({ error: `At most ${MAX_KEYS} keys per request.` }, { status: 400 });
   }
 
   try {

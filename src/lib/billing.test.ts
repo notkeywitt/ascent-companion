@@ -9,6 +9,7 @@ import {
   salesTaxAmount,
   deriveBillingPeriod,
   taxReconcileWarning,
+  monthParams,
 } from "./billing";
 
 /**
@@ -274,5 +275,23 @@ describe("compareBillSides — a revised invoice under the same number", () => {
     const onFile = billSide([line("Lumber", 100)], 0);
     const revised = billSide([line("Lumber", 100.04)], 0);
     expect(compareBillSides(onFile, revised).changed).toBe(false);
+  });
+});
+
+describe("monthParams", () => {
+  const now = new Date(2026, 11, 8);
+  const q = (s: string) => monthParams(new URLSearchParams(s), now);
+  it("reads a real month", () => {
+    expect(q("year=2026&month=7")).toEqual({ year: 2026, month: 7 });
+    expect(q("year=2026&month=07")).toEqual({ year: 2026, month: 7 });
+  });
+  it("fills a missing part with today's", () => {
+    expect(q("")).toEqual({ year: 2026, month: 12 });
+    expect(q("month=3")).toEqual({ year: 2026, month: 3 });
+  });
+  it("refuses what is not a month", () => {
+    for (const s of ["month=13", "month=0", "month=7.5", "month=abc", "year=1999&month=1", "year=2101&month=1", "year=26&month=1", "month=", "month=-1"]) {
+      expect(q(s)).toBeNull();
+    }
   });
 });

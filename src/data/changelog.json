@@ -1,5 +1,167 @@
 [
  {
+  "sha": "53f76d5d",
+  "date": "2026-12-10T17:54:55Z",
+  "title": "bills: split line on the bills page",
+  "plain": "The Split button on a bill line now also shows on the Bills page; the second line is added when you press Save, and Discard drops it."
+ },
+ {
+  "sha": "a2ee1528",
+  "date": "2026-12-10T17:52:15Z",
+  "title": "bills: split a line into two joined lines",
+  "plain": "Split on a bill line now makes two joined lines in place, half each; change either quantity and the other takes the rest, so the pair always adds up to the original to the cent."
+ },
+ {
+  "sha": "069eeaff",
+  "date": "2026-12-10T16:54:01Z",
+  "title": "tracking sheets: update draft invoice in place",
+  "plain": "Tracking Sheets has a new Update draft invoice button that brings the month's draft invoice up to date with the latest bills and labor while keeping its invoice number."
+ },
+ {
+  "sha": "b9c9f0c2",
+  "date": "2026-12-10T07:50:45-05:00",
+  "title": "labor rates map: use filedrop for csv upload",
+  "plain": "Labor Rates Map now shows one job at a time with a Customer - Job picker, and you can upload an edited rates CSV to change many rates at once."
+ },
+ {
+  "sha": "bdd60a29",
+  "date": "2026-12-10T07:50:08-05:00",
+  "title": "labor rates map: job picker, customer names, csv upload",
+  "plain": "Labor Rates Map now shows one job at a time with a Customer - Job picker, and you can upload an edited rates CSV to change many rates at once."
+ },
+ {
+  "sha": "b0c41dc0",
+  "date": "2026-12-10T07:38:13-05:00",
+  "title": "add document: vendor ranking counts bills only",
+  "plain": "The Add Document vendor picker's most-used list now counts only real bills, so card and cash expense vendors like Amazon or Isabell's no longer take a spot."
+ },
+ {
+  "sha": "b3aaef27",
+  "date": "2026-12-10T07:38:03-05:00",
+  "title": "add bill: credits from any vendor, minus amounts in folder names",
+  "plain": "A bill that totals below zero is now filed as a Credit for any vendor, and a folder file named with a minus amount (like '26 10 00 - -14.12 - ...') is read as a credit."
+ },
+ {
+  "sha": "0ed885db",
+  "date": "2026-12-10T07:14:54-05:00",
+  "title": "add document: busiest vendors first in picker",
+  "plain": "On Add Document, the vendor list now starts with your 16 most-used vendors (by bills in the last year) in A–Z order, followed by every other vendor A–Z."
+ },
+ {
+  "sha": "4f9e8495",
+  "date": "2026-12-10T07:14:31-05:00",
+  "title": "add document: busiest vendors first in picker",
+  "plain": "On Add Document, the vendor list now starts with your 16 most-used vendors (by bills in the last year) in A–Z order, followed by every other vendor A–Z."
+ },
+ {
+  "sha": "a76090d6",
+  "date": "2026-12-10T04:40:32Z",
+  "title": "sunset statements: paid when every invoice on it is paid",
+  "plain": "A Sunset statement now shows Paid on its own once every invoice on it is paid in JobTread, matching how the bookkeeper pays one check per statement."
+ },
+ {
+  "sha": "ef77a066",
+  "date": "2026-12-09T17:46:45Z",
+  "title": "labor page: download rates map in tools",
+  "plain": "The Labor page's Tools card has a Download rates map button that saves every job's cost codes and hourly rates as a CSV."
+ },
+ {
+  "sha": "62d88d6a",
+  "date": "2026-12-09T12:37:43-05:00",
+  "title": "labor page: pay rate check panel, wrong cost code, multi-select, day period, tidy toolbar",
+  "plain": "The Labor page explains each pay rate flag and lets you accept it per entry or correct the check, catches time filed on the wrong cost code, adds tick boxes with select all, a Day period, and a tidier full-width toolbar."
+ },
+ {
+  "sha": "63d8e3e3",
+  "date": "2026-12-09T12:36:38-05:00",
+  "title": "labor page: pay rate check panel, wrong cost code, multi-select, day period, tidy toolbar",
+  "plain": "The Labor page explains each pay rate flag and lets you accept it per entry or correct the check, catches time filed on the wrong cost code, adds tick boxes with select all, a Day period, and a tidier full-width toolbar."
+ },
+ {
+  "sha": "a07a3b53",
+  "date": "2026-12-09T16:16:48Z",
+  "title": "claude.md: no formatter runs",
+  "plain": "Claude sessions no longer reformat whole files when making a small change."
+ },
+ {
+  "sha": "a42bfc5f",
+  "date": "2026-12-09T16:13:50Z",
+  "title": "labor rates map: download csv",
+  "plain": "The Labor Rates Map has a Download CSV button that saves every job's cost codes and hourly rates, with blanks where no rate is set yet."
+ },
+ {
+  "sha": "bd2f0669",
+  "date": "2026-12-08T23:26:41-05:00",
+  "title": "bill routes refuse invoices and void bills, re-codes stay on the job, buyback uses jobtread's amount, amazon import validates, forget needs the browser's confirm",
+  "plain": "Bill edits now refuse a voided bill or a client invoice, and a cost code from another job is refused instead of saved."
+ },
+ {
+  "sha": "1b773172",
+  "date": "2026-12-08T23:24:41-05:00",
+  "title": "add time starts on regular pay",
+  "plain": "Add time now starts on the person's Regular Pay type."
+ },
+ {
+  "sha": "0e855ff7",
+  "date": "2026-12-08T23:24:03-05:00",
+  "title": "time and pay security fixes: lead pay type on new entries, hide per-person labor cost below office, month checks, stable time-entry key",
+  "plain": "Leads now add time at the employee's usual pay type, and below office the labor lists show per-code labor, not each person's cost."
+ },
+ {
+  "sha": "16d01991",
+  "date": "2026-12-08T23:23:39-05:00",
+  "title": "lock down tools, mileage, requisitions, ocr, vendors and usage routes",
+  "plain": "Field and lead accounts can no longer queue Claude runs, change tool IDs, edit other drivers' trips, or see vendor addresses."
+ },
+ {
+  "sha": "1fe2f2b0",
+  "date": "2026-12-08T23:22:44-05:00",
+  "title": "folder bills keep working until apps script checks the invoicing tree",
+  "plain": "Add Bill from a Drive folder keeps working while the invoicing-folder check waits on Apps Script."
+ },
+ {
+  "sha": "76106c55",
+  "date": "2026-12-08T23:22:18-05:00",
+  "title": "add-bill replace reports a part-way stop, folder bills read only the invoicing tree",
+  "plain": "When replacing a bill's lines stops part-way, Add Bill now says how many lines were added and removed and what to fix in JobTread, and a Drive folder bill must come from the invoicing folder."
+ },
+ {
+  "sha": "de9fe128",
+  "date": "2026-12-08T23:21:41-05:00",
+  "title": "limit drive file reads to the job folders, lock down staged lead files, fix feature request input",
+  "plain": "Feature requests now record who is signed in, and Drive files outside the job folders can no longer be read into House Manual or Specs."
+ },
+ {
+  "sha": "0867aa71",
+  "date": "2026-12-08T23:21:18-05:00",
+  "title": "harden pay-rate apply, sheet month, scheduler GETs, form validation and checklist saves",
+  "plain": "Two people saving the same precon checklist, punch list or spec list at once no longer overwrite each other, and bad input is refused."
+ },
+ {
+  "sha": "96a32d09",
+  "date": "2026-12-08T23:19:39-05:00",
+  "title": "check for bills obeys the writes switch",
+  "plain": "Check for Bills no longer imports bills on a preview copy of the app."
+ },
+ {
+  "sha": "2a394d40",
+  "date": "2026-12-08T23:23:19-05:00",
+  "title": "sops numbered steps, before you start, owner, review date, step warnings",
+  "plain": "SOP sections are now numbered steps you can add, remove and reorder. Each SOP also has a Before you start box, an owner, a last-reviewed date (flagged after a year), and optional warnings above a step."
+ },
+ {
+  "sha": "3a9e5f5c",
+  "date": "2026-12-08T23:10:00-05:00",
+  "title": "timesheets add button and insert break",
+  "plain": "The Timesheets tab has an Add timesheet button, and Edit time can insert a break, splitting one entry into two around it."
+ },
+ {
+  "sha": "249843d0",
+  "date": "2026-12-08T23:09:28-05:00",
+  "title": "labor page close a pay period",
+  "plain": "The Labor page has a Close period button for a half month: it approves every entry in the period, drafts the time entries email with the CSV in Gmail, and lists each closed period with who closed it and a link to the draft."
+ },
+ {
   "sha": "548e3c3a",
   "date": "2026-12-08T23:01:58-05:00",
   "title": "approve all includes labor, live reviewed check, bill arrows",

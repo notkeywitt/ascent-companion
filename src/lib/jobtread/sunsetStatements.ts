@@ -384,6 +384,9 @@ export interface SunsetMonthInvoice {
   name: string;
   /** True = "don't push to QuickBooks". */
   qboIsIgnored: boolean;
+  /** Paid so far (QuickBooks payments come back here), and what is still owed. */
+  amountPaid: number;
+  balance: number;
 }
 
 /**
@@ -397,6 +400,8 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
     id: string;
     externalId?: string | null;
     cost?: number | string;
+    amountPaid?: number | string;
+    balance?: number | string;
     status?: string;
     name?: string;
     qboIsIgnored?: boolean;
@@ -425,7 +430,7 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
                 ...args,
               },
               nextPage: {},
-              nodes: { id: {}, externalId: {}, cost: {}, status: {}, name: {}, qboIsIgnored: {}, job: { id: {}, name: {} } },
+              nodes: { id: {}, externalId: {}, cost: {}, amountPaid: {}, balance: {}, status: {}, name: {}, qboIsIgnored: {}, job: { id: {}, name: {} } },
             },
           },
         }),
@@ -444,6 +449,8 @@ export async function readSunsetMonthInvoices(cfg: PaveConfig, docIds: readonly 
       status: String(d.status ?? ""),
       name: String(d.name ?? ""),
       qboIsIgnored: d.qboIsIgnored === true,
+      amountPaid: Number(d.amountPaid) || 0,
+      balance: Number(d.balance) || 0,
     }));
 }
 
@@ -482,6 +489,32 @@ export function isVendorInvoiceNumber(externalId?: string | null): boolean {
   if (/^22[A-Za-z0-9]{8,}$/.test(s)) return false;
   if (/^BUYBACK-/i.test(s)) return false;
   return true;
+}
+
+/**
+ * The amount a buyback moves to the Shop bill. Pure. It is the source line's
+ * cost as JobTread holds it, never the browser's figure (security audit 14).
+ * The browser's figure must match it to the cent, so a stale or unsaved
+ * screen is refused, not moved at a different amount. A bill still carrying
+ * the legacy tax field stores tax-inclusive costs, so it is refused too.
+ */
+export function buybackUnitCost(
+  src: { lineCost: number | null; legacyTax: number },
+  sent: number,
+): { unitCost: number } | { refuse: string } {
+  if (src.lineCost === null || !Number.isFinite(src.lineCost)) {
+    return { refuse: "Could not read this line's amount from JobTread, so it was not moved. Try again." };
+  }
+  if (src.legacyTax > 0) {
+    return { refuse: "This bill still carries its old tax field. Save the bill once, then buy the line back." };
+  }
+  const unitCost = Math.round(src.lineCost * 100) / 100;
+  if (!Number.isFinite(sent) || Math.abs(unitCost - sent) > 0.01) {
+    return {
+      refuse: `This line is $${unitCost.toFixed(2)} in JobTread, not $${Number(sent).toFixed(2)}. Save or reload the bill, then try again.`,
+    };
+  }
+  return { unitCost };
 }
 
 /** The pre-2026-11-04 buyback key, kept so an older Shop bill is still found. */
@@ -537,12 +570,21 @@ export async function buybackLine(
         issueDate: {},
         externalId: {},
         account: { id: {} },
+        nonRecoverableTax: {},
+        // The line being moved, read here so its amount comes from JobTread.
+        costItems: { $: { where: ["id", "in", [args.costItemId]] }, nodes: { id: {}, cost: {} } },
       },
     }),
   ]);
   const src = doc?.document ?? {};
   const accountId = src.account?.id;
   if (!accountId) throw new Error("Source bill has no vendor account — can't create a Shop copy.");
+  const line = (src.costItems?.nodes ?? []).find((n: { id?: string }) => n?.id === args.costItemId);
+  const amount = buybackUnitCost(
+    { lineCost: typeof line?.cost === "number" ? line.cost : null, legacyTax: Number(src.nonRecoverableTax) || 0 },
+    args.unitCost,
+  );
+  if ("refuse" in amount) throw new Error(amount.refuse);
 
   const buybackExternalId = buybackExternalIdFor(src.externalId, args.sourceDocId);
   const legacyExternalId = legacyBuybackExternalId(args.sourceDocId);
@@ -586,7 +628,7 @@ export async function buybackLine(
   await createLine(cfg, shopDocId, {
     name: args.name,
     quantity: 1,
-    unitCost: args.unitCost,
+    unitCost: amount.unitCost,
     jobCostItemId: buybackLeafId,
     description: args.description,
     costCode: BUYBACK_CSI, // Cost Codes custom field, same as every coded line

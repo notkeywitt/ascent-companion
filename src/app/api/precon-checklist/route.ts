@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db, ensureDb } from "@/db";
 import { preconChecklists } from "@/db/schema";
@@ -52,8 +52,20 @@ export async function POST(req: NextRequest) {
   const by = session?.user?.email ?? "";
   const at = new Date().toISOString();
   await ensureDb();
-  const state = applyPreconOp(await read(jobId), op, by, at);
-  const row = { jobId, value: JSON.stringify(state), updatedAt: at, updatedBy: by };
-  await db.insert(preconChecklists).values(row).onConflictDoUpdate({ target: preconChecklists.jobId, set: row });
-  return NextResponse.json({ state });
+  // Read, apply the one op, write guarded on `updated_at` (as /api/notes does). A write
+  // that lost a race to another phone re-reads and re-applies, so no step is lost.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [cur] = await db.select().from(preconChecklists).where(eq(preconChecklists.jobId, jobId)).limit(1);
+    const state = applyPreconOp(cur ? asPreconState(JSON.parse(cur.value)) : emptyPreconState(), op, by, at);
+    const row = { jobId, value: JSON.stringify(state), updatedAt: at, updatedBy: by };
+    const saved = cur
+      ? await db
+          .update(preconChecklists)
+          .set(row)
+          .where(and(eq(preconChecklists.jobId, jobId), eq(preconChecklists.updatedAt, cur.updatedAt)))
+          .returning()
+      : await db.insert(preconChecklists).values(row).onConflictDoNothing().returning();
+    if (saved.length) return NextResponse.json({ state });
+  }
+  return NextResponse.json({ error: "Someone else is saving this checklist. Try again." }, { status: 409 });
 }

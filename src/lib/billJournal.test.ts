@@ -102,6 +102,7 @@ describe("the money routes that wrote no journal now do", () => {
     "change-vendor",
     "buyback",
     "invoice-draft",
+    "invoice-draft/update",
     "change-orders",
     "amazon-import",
     "uncaptured",

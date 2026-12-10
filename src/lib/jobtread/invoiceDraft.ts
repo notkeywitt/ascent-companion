@@ -251,7 +251,7 @@ export function buildInvoiceDraft(src: InvoiceDraftSource): InvoiceDraftPlan {
 export type RefNode = { id: string; type: string; status: string };
 
 /** The customer invoices each bill and time entry is on, by id. */
-async function readInvoiceRefs(
+export async function readInvoiceRefs(
   cfg: PaveConfig,
   jobId: string,
   billIds: string[],
@@ -277,15 +277,16 @@ async function readInvoiceRefs(
 }
 
 /**
- * Every read the draft needs, then the pure build, then the double-create
- * guard. Writes nothing.
+ * Every read a draft needs: the month's open bills and time, their lines, the
+ * budget leaves and the header. Shared by "Create draft invoice" and "Update
+ * draft invoice" (invoiceDraftUpdate.ts). Writes nothing.
  */
-export async function prepareInvoiceDraft(
+export async function readInvoiceDraftSource(
   cfg: PaveConfig,
   jobId: string,
   year: number,
   month: number,
-): Promise<InvoiceDraftPlan> {
+): Promise<InvoiceDraftSource> {
   const uninvoiced = await getUninvoicedBills(cfg, jobId, year, month);
   const billIds = uninvoiced.lines.flatMap((l) => (l.bills ?? []).map((b) => b.id));
   const leafIds = Array.from(
@@ -325,7 +326,7 @@ export async function prepareInvoiceDraft(
   const loc = job?.location;
   if (!loc?.name || !loc?.address) throw new Error("This job has no location address, which JobTread needs on an invoice.");
 
-  const plan = buildInvoiceDraft({
+  return {
     jobId,
     year,
     month,
@@ -351,7 +352,20 @@ export async function prepareInvoiceDraft(
       jobLocationAddress: loc.address,
       taxRate: loc.customTaxRate ?? loc.taxRate ?? 0,
     },
-  });
+  };
+}
+
+/**
+ * Every read the draft needs, then the pure build, then the double-create
+ * guard. Writes nothing.
+ */
+export async function prepareInvoiceDraft(
+  cfg: PaveConfig,
+  jobId: string,
+  year: number,
+  month: number,
+): Promise<InvoiceDraftPlan> {
+  const plan = buildInvoiceDraft(await readInvoiceDraftSource(cfg, jobId, year, month));
 
   // A bill already on a draft would be billed twice once both drafts go out.
   const onDraft = await readInvoiceRefs(cfg, jobId, plan.billIds, plan.timeEntryIds);

@@ -3,10 +3,12 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { auth } from "@/auth";
 import { callAppsScript } from "@/lib/appsScript";
 import { reverseGeocode } from "@/lib/mileageRoute";
-import { readJtUserLink } from "@/lib/jtUserLink";
+import { readJtUserLink, resolveJtUserLink } from "@/lib/jtUserLink";
 import { dbMileageList, mileageDbReads, mileageDbWrites, mirrorMileageWrite } from "@/lib/sheetTables";
 import { scopeMileageList, seesAllMileage, type MileageList } from "@/lib/mileageScope";
 import { claimSave, closeOpenTrip, finishSave } from "@/lib/mileageSaves";
+import { logDriver } from "@/lib/mileageDriver";
+import type { Role } from "@/lib/views";
 
 // Proxy to the Apps Script web app's mileage actions. The one-tap flow captures
 // two GPS points + timestamps on the phone; this route turns them into an
@@ -161,22 +163,26 @@ export async function GET(req: NextRequest) {
   const month = req.nextUrl.searchParams.get("month") ?? "";
   const user = all ? (req.nextUrl.searchParams.get("user") ?? "") : "";
 
+  const out = await readScopedList(role, requesterEmail, month, user);
+  if ("error" in out) return NextResponse.json({ error: out.error }, { status: out.status });
+  return NextResponse.json(out.list, { status: 200 });
+}
+
+/** The trip list this person may see (companion role applied on top of Apps Script's own scope). */
+async function readScopedList(role: Role | undefined, requesterEmail: string, month: string, user: string) {
+  const all = seesAllMileage(role);
   if (mileageDbReads()) {
     const link = all ? null : await readJtUserLink(requesterEmail);
-    return NextResponse.json(await dbMileageList({ all, email: requesterEmail, myName: link?.name ?? "" }, { month, user }));
+    return { list: await dbMileageList({ all, email: requesterEmail, myName: link?.name ?? "" }, { month, user }) };
   }
-
   const [result, link] = await Promise.all([
     callAppsScript({ action: "listMileage", requesterEmail, month, user }),
     all ? Promise.resolve(null) : readJtUserLink(requesterEmail),
   ]);
-  if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
-  const scoped = scopeMileageList((result.data ?? {}) as MileageList, {
-    role,
-    email: requesterEmail,
-    myName: link?.name ?? "",
-  });
-  return NextResponse.json(scoped, { status: 200 });
+  if (result.error) return { error: result.error, status: result.status };
+  return {
+    list: scopeMileageList((result.data ?? {}) as MileageList, { role, email: requesterEmail, myName: link?.name ?? "" }),
+  };
 }
 
 // PATCH { tripId, clientKey?, fields:{ date?, jobId?, jobLabel?, purpose?,
@@ -208,6 +214,17 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Enter the miles driven (greater than 0)." }, { status: 400 });
   }
 
+  // Apps Script decides "admin" from its own email list. The companion role is the second lock:
+  // only office and admin edit another driver's trip; everyone else must find it in their own list.
+  const role = session?.user?.role;
+  if (!seesAllMileage(role)) {
+    const mine = await readScopedList(role, requesterEmail, "", "");
+    if ("error" in mine) return NextResponse.json({ error: mine.error }, { status: mine.status });
+    if (!(mine.list.trips ?? []).some((t) => String(t["TripID"] ?? "").trim() === tripId)) {
+      return NextResponse.json({ error: "You can only edit your own trips." }, { status: 403 });
+    }
+  }
+
   const result = await callAppsScript({
     action: "updateMileage",
     requesterEmail,
@@ -230,6 +247,10 @@ export async function POST(req: NextRequest) {
   // Attribute the trip to the signed-in user, not to anything the client sends.
   const session = await auth();
   const loggedBy = session?.user?.email ?? "";
+  // The driver is the signed-in person's roster name. Only office and admin may name another driver.
+  const role = session?.user?.role;
+  const rosterName = seesAllMileage(role) ? "" : ((await resolveJtUserLink(loggedBy))?.name ?? "");
+  const driver = logDriver(role, body.driver, rosterName);
 
   const clientKey = String(body.clientKey ?? "").trim();
 
