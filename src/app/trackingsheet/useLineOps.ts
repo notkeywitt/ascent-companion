@@ -37,6 +37,12 @@ export interface StagedAdd {
   unitCost: number;
   jobCostItemId?: string;
   description?: string;
+  /** Set when this add is the second half of a split line: the id of the line
+      it was split from. The card draws the two as one joined pair, and their
+      quantities always add up to `splitQty` at the same unit price. */
+  splitOf?: string;
+  /** The split line's quantity before the split. */
+  splitQty?: number;
 }
 export interface StagedBuyback {
   lineId: string;
@@ -59,6 +65,8 @@ export interface LineOpsView {
   voids: Map<string, string>;
   unstageAdd: (key: string) => void;
   stageAdd: (add: Omit<StagedAdd, "key">) => void;
+  /** Change a staged add before Save (a split half's name, code or quantity). */
+  updateAdd: (key: string, patch: Partial<Omit<StagedAdd, "key" | "docId">>) => void;
 }
 
 export interface LineOps {
@@ -67,6 +75,7 @@ export interface LineOps {
   toggleDelete: (lineId: string, docId: string, label: string) => void;
   stageAdd: (add: Omit<StagedAdd, "key">) => void;
   unstageAdd: (key: string) => void;
+  updateAdd: LineOpsView["updateAdd"];
   stageBuyback: (b: StagedBuyback) => void;
   unstageBuyback: (lineId: string) => void;
   toggleVoid: (docId: string, label: string) => void;
@@ -118,6 +127,9 @@ export function useLineOps(): LineOps {
   }, []);
   const unstageAdd = useCallback((key: string) => {
     setAdds((prev) => prev.filter((a) => a.key !== key));
+  }, []);
+  const updateAdd = useCallback<LineOpsView["updateAdd"]>((key, patch) => {
+    setAdds((prev) => prev.map((a) => (a.key === key ? { ...a, ...patch } : a)));
   }, []);
 
   const stageBuyback = useCallback((b: StagedBuyback) => {
@@ -216,8 +228,8 @@ export function useLineOps(): LineOps {
   }, [bought, deleted, adds, voids, unstageBuyback, unstageAdd]);
 
   const view = useMemo<LineOpsView>(
-    () => ({ deleted, bought, adds, voids, unstageAdd, stageAdd }),
-    [deleted, bought, adds, voids, unstageAdd, stageAdd],
+    () => ({ deleted, bought, adds, voids, unstageAdd, stageAdd, updateAdd }),
+    [deleted, bought, adds, voids, unstageAdd, stageAdd, updateAdd],
   );
 
   return {
@@ -226,6 +238,7 @@ export function useLineOps(): LineOps {
     toggleDelete,
     stageAdd,
     unstageAdd,
+    updateAdd,
     stageBuyback,
     unstageBuyback,
     toggleVoid,

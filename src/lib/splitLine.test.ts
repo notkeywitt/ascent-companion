@@ -1,26 +1,65 @@
 import { describe, expect, it } from "vitest";
-import { splitCents, toCents } from "./splitLine";
+import { evenSplit, lineCents, otherQty, pairCents, roundQty } from "./splitLine";
 
-describe("splitCents", () => {
-  it("keeps the two shares equal to the total", () => {
-    expect(splitCents(1001, 500)).toEqual({ first: 500, second: 501 });
+describe("evenSplit", () => {
+  it("halves the quantity", () => {
+    expect(evenSplit(1)).toEqual({ first: 0.5, second: 0.5 });
+    expect(evenSplit(10)).toEqual({ first: 5, second: 5 });
   });
-  it("refuses an empty or full share", () => {
-    expect(splitCents(1000, 0)).toBeNull();
-    expect(splitCents(1000, 1000)).toBeNull();
-    expect(splitCents(1000, -5)).toBeNull();
+  it("the halves always add back up", () => {
+    for (const q of [1, 3, 7.5, 0.3333, 12.0001]) {
+      const s = evenSplit(q)!;
+      expect(roundQty(s.first + s.second)).toBe(q);
+    }
   });
-  it("refuses non-integer cents", () => {
-    expect(splitCents(1000, 10.5)).toBeNull();
+  it("refuses nothing to split", () => {
+    expect(evenSplit(0)).toBeNull();
+    expect(evenSplit(-2)).toBeNull();
+    expect(evenSplit(0.0001)).toBeNull();
   });
 });
 
-describe("toCents", () => {
-  it("rounds dollars to cents", () => {
-    expect(toCents("12.345")).toBe(1235);
-    expect(toCents("0.1")).toBe(10);
+describe("otherQty", () => {
+  it("gives the other line the rest", () => {
+    expect(otherQty(1, "0.3")).toBe(0.7);
+    expect(otherQty(10, "3")).toBe(7);
   });
-  it("returns NaN for text", () => {
-    expect(toCents("abc")).toBeNaN();
+  it("refuses a quantity the pair cannot take", () => {
+    expect(otherQty(1, "")).toBeNull();
+    expect(otherQty(1, "abc")).toBeNull();
+    expect(otherQty(1, "0")).toBeNull();
+    expect(otherQty(1, "1")).toBeNull();
+    expect(otherQty(1, "1.5")).toBeNull();
+    expect(otherQty(1, "-0.2")).toBeNull();
+  });
+});
+
+describe("lineCents", () => {
+  it("rounds halves up, as JobTread stores a cost", () => {
+    expect(lineCents(0.5, 133.97)).toBe(6699);
+    expect(lineCents(0.5, 180.75)).toBe(9038);
+    expect(lineCents(0.25, 180.75)).toBe(4519);
+    expect(lineCents(10, 12.5)).toBe(12500);
+  });
+});
+
+describe("pairCents", () => {
+  it("the two lines always add up to the original, to the cent", () => {
+    for (const [q, u, q1] of [
+      [1, 45.01, 0.5],
+      [1, 133.97, 0.5],
+      [1, 4501.37, 0.3],
+      [10, 12.5, 3],
+      [3, 19.99, 1.7],
+      [0.5, 14350.1, 0.25],
+    ]) {
+      const p = pairCents(q, u, q1);
+      expect(p.first + p.second).toBe(lineCents(q, u));
+      // JobTread rounds the second line, at its unrounded price, to exactly the rest.
+      expect(Math.round(p.secondQty * p.secondUnit * 100)).toBe(p.second);
+    }
+  });
+  it("keeps the vendor's price when the halves land on whole cents", () => {
+    expect(pairCents(10, 12.5, 3).secondUnit).toBe(12.5);
   });
 });
