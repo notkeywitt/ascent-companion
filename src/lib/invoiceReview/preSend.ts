@@ -53,7 +53,7 @@ import { depositPart } from "./checks/shared";
 import { DEFAULT_SETTINGS } from "./settings";
 import { unreadParts } from "./inbox";
 import { applyRulings, listRulings } from "./rulings";
-import type { Finding } from "./types";
+import { cents, type Finding } from "./types";
 import type { ReportKeep } from "@/lib/findings";
 import type { PaveConfig } from "@/lib/jobtread";
 
@@ -164,9 +164,20 @@ export async function preSendCheck(
     };
   });
   const invoices = (job?.invoices ?? []).filter((i) => i.status !== "denied");
+  // The reconciliation counts a bill that sits only on a DRAFT invoice as not
+  // yet invoiced. Here the draft is the invoice in hand and is already in
+  // invoiceCost, so leave those bills out or they count on both sides.
+  const onDraftOnly = (job?.bills ?? []).reduce(
+    (s, b) => (b.invoiceIds.length && !b.sentInvoiceIds.length ? s + b.cost : s),
+    0,
+  );
   const figures: PreSendFigures = {
     invoiceCost: invoices.reduce((s, i) => s + i.cost - depositPart(i).cost, 0),
-    toBeInvoiced: job ? job.uninvoicedBillsCost + job.uninvoicedTimeCost + job.draftBillsCost : 0,
+    toBeInvoiced: job
+      ? Math.max(0, cents(job.uninvoicedBillsCost - onDraftOnly)) +
+        job.uninvoicedTimeCost +
+        job.draftBillsCost
+      : 0,
     invoiceTotal: invoices.reduce((s, i) => s + i.priceWithTax, 0),
   };
   return {
