@@ -1,5 +1,11 @@
 [
  {
+  "sha": "e80d049a",
+  "date": "2026-12-11T04:06:57Z",
+  "title": "tracking sheets: moving the month waits longer and checks before it reports a failure",
+  "plain": "Moving the tracking sheets to the next month no longer says it failed when Apps Script is just slow to answer; it waits longer and checks the month before it reports a problem."
+ },
+ {
   "sha": "a4e1fc18",
   "date": "2026-12-11T02:21:53Z",
   "title": "tracking sheets: month close checks the dollars against jobtread before it saves",
