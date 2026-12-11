@@ -1,5 +1,17 @@
 [
  {
+  "sha": "dc96f0ea",
+  "date": "2026-12-10T18:20:55-05:00",
+  "title": "invoice: create button turns into update once the draft exists",
+  "plain": "After you create a job's draft invoice and close the window, its button changes to Update draft invoice right away, without reloading the page."
+ },
+ {
+  "sha": "8a4aaeec",
+  "date": "2026-12-10T18:17:54-05:00",
+  "title": "jobs: create all invoices, invoice button replaces approve, no budget on all jobs",
+  "plain": "The Jobs page has a Create All Invoices button that makes or updates the draft invoice for every job whose bills and time are all reviewed and approved; a job's Approve All turns into the invoice button once its bills are approved; and the all-jobs bill list no longer shows a budget column."
+ },
+ {
   "sha": "c8dff211",
   "date": "2026-12-11T14:54:08Z",
   "title": "draft invoice check: tag bills and labor that no longer match",
