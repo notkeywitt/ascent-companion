@@ -221,9 +221,18 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       const list = [...(g.entries as Entry[])].filter((e) => !onlyChanged || onlyChanged.has(e.id)).sort(inCard);
       if (list.length) out.push([byJob ? list[0].jobId : "", list, g.label || "All time"]);
     }
-    // Internal jobs (Ascent Office, Shop) sink to the bottom of the list.
-    const internal = (l: Entry[]) => (byJob && /^(ascent office|shop)\b/i.test(l[0]?.jobName ?? "") ? 1 : 0);
-    out.sort((a, b) => internal(a[1]) - internal(b[1]));
+    // Jobs in JobTread's Jobs page order: customer A–Z as written ("Ferron",
+    // "Genna Gormley", "Kevin Berger"), then job name. Ascent's own jobs
+    // (Office, Electrical, Shop) sink to the bottom.
+    if (byJob) {
+      const name = (l: Entry[]) => l[0]?.jobName ?? "";
+      const internal = (l: Entry[]) => (/^ascent\b/i.test(name(l)) ? 1 : 0);
+      out.sort(
+        (a, b) =>
+          internal(a[1]) - internal(b[1]) ||
+          name(a[1]).localeCompare(name(b[1]), undefined, { sensitivity: "base", numeric: true }),
+      );
+    }
     // A picked job with nothing in the period still gets its card, so time can
     // be added to it.
     if (jobId && shown.length === 0) out.push([jobId, [], ""]);
