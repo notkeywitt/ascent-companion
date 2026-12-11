@@ -199,6 +199,32 @@ export function closeProgress(jobIds: string[], closed: Set<string>): { closed: 
 }
 
 /**
+ * The issue dates that make a client invoice billing month `ym`'s: the month's
+ * last day (the office's date rule) up to, not including, the next month's last
+ * day. `from` inclusive, `before` exclusive. Matches the date part of
+ * `_misInvoiceInMonth` in ascent-appscript MonthlyInvoicingSummary.js, which
+ * decides the Invoice Status cards. "2026-10" → 2026-10-31 to before 2026-11-30.
+ */
+export function invoiceDateWindow(ym: string): { from: string; before: string } {
+  const last = (v: string) => {
+    const [y, m] = v.split("-").map(Number);
+    return `${v}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+  };
+  return { from: last(ym), before: last(nextMonth(ym)) };
+}
+
+/**
+ * The wired jobs that must close month `ym` before the sheets move on: those
+ * with a client invoice for the month. A job with none (a finished job, a quiet
+ * one) has nothing to file and never appears on Invoice Status, so it must not
+ * hold the month. `invoiced` null means JobTread could not be read: then every
+ * job holds it, as before.
+ */
+export function jobsHoldingMonth<J extends { jtJobId: string }>(jobs: J[], invoiced: Set<string> | null): J[] {
+  return invoiced ? jobs.filter((j) => invoiced.has(j.jtJobId)) : jobs;
+}
+
+/**
  * A hub action that writes a tracking sheet runs only for the sheets' month.
  * A later month is not open yet. An earlier month is closed and its record
  * block stays as filed, except on a sheet the close skipped: `filed` false

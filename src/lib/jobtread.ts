@@ -356,6 +356,7 @@ export type {
   PackageInvoice,
 } from "./jobtread/clientInvoiceRefs";
 export { getMonthInvoiceDetails } from "./jobtread/clientInvoiceDetail";
+export { getInvoicedJobIds } from "./jobtread/invoicedJobs";
 export type { MonthInvoice } from "./jobtread/clientInvoiceDetail";
 export {
   uploadFileToJobFolder,
