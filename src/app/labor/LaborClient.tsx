@@ -178,7 +178,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const [kind, setKind] = useState<PeriodKind>(() => {
     const k = params.get("period") as PeriodKind | null;
     if (k && PERIOD_KINDS.includes(k)) return k;
-    return params.get("ym") ? "month" : "week";
+    return "month";
   });
   const [anchor, setAnchor] = useState(() => {
     const d = params.get("date");
