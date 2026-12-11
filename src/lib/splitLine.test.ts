@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { evenSplit, lineCents, otherQty, pairCents, roundQty } from "./splitLine";
+import { evenSplit, lineCents, otherQty, pairCents, roundQty, splitGroups } from "./splitLine";
+
+describe("splitGroups", () => {
+  it("joins saved halves by name and price, keeping bill order", () => {
+    const lines = [
+      { name: "Labor", quantity: 93, unitCost: 75 },
+      { name: "Material", quantity: 0.25, unitCost: 200 },
+      { name: "Travel", quantity: 0.25, unitCost: 2340.9 },
+      { name: "Labor", quantity: 31, unitCost: 75 },
+      { name: "Material", quantity: 0.75, unitCost: 200 },
+      // pairCents nudged this price so the pair adds up to the cent
+      { name: "Travel", quantity: 0.75, unitCost: 1755.67 / 0.75 },
+      { name: "Labor", quantity: 2, unitCost: 90 },
+    ];
+    expect(splitGroups(lines)).toEqual([[0, 3], [1, 4], [2, 5], [6]]);
+  });
+  it("leaves unnamed lines alone", () => {
+    const blank = { name: "", quantity: 1, unitCost: 5 };
+    expect(splitGroups([blank, blank])).toEqual([[0], [1]]);
+  });
+});
 
 describe("evenSplit", () => {
   it("halves the quantity", () => {
