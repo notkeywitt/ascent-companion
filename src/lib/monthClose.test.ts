@@ -4,6 +4,8 @@ import {
   checkLaborMonth,
   closeProgress,
   closedMonthWarning,
+  invoiceDateWindow,
+  jobsHoldingMonth,
   laborLabel,
   planCopy,
   planSheet,
@@ -106,6 +108,19 @@ describe("the month", () => {
     expect(closedMonthWarning("2026-09", "2026-10")).toMatch(/September '26 is closed/);
     expect(closedMonthWarning("2026-10", "2026-10")).toBe("");
     expect(closedMonthWarning("2026-11", "2026-10")).toBe("");
+  });
+  it("dates a month's invoice from its last day to the next month's", () => {
+    expect(invoiceDateWindow("2026-10")).toEqual({ from: "2026-10-31", before: "2026-11-30" });
+    expect(invoiceDateWindow("2026-11")).toEqual({ from: "2026-11-30", before: "2026-12-31" });
+    expect(invoiceDateWindow("2026-12")).toEqual({ from: "2026-12-31", before: "2027-01-31" });
+    expect(invoiceDateWindow("2027-01")).toEqual({ from: "2027-01-31", before: "2027-02-28" });
+  });
+  it("holds the month only on jobs with an invoice for it", () => {
+    // October 2026: Pottery Barn and Car Barn had no October invoice and held the sheets on October.
+    const jobs = [{ jtJobId: "studio" }, { jtJobId: "potteryBarn" }, { jtJobId: "carBarn" }];
+    expect(jobsHoldingMonth(jobs, new Set(["studio", "elsewhere"]))).toEqual([{ jtJobId: "studio" }]);
+    expect(jobsHoldingMonth(jobs, new Set())).toEqual([]);
+    expect(jobsHoldingMonth(jobs, null)).toEqual(jobs);
   });
   it("catches a stored month up to the month before Home's", () => {
     expect(sheetsCatchUp("2026-07", "2026-11")).toBe("2026-10");

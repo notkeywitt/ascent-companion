@@ -8,6 +8,7 @@ import { closeProgress, isYm, type LaborMonthCheck, type SheetPlan } from "@/lib
 import {
   advanceSheets,
   filedStamps,
+  invoicedJobIds,
   markFiled,
   planOneSheet,
   readSheetList,
@@ -23,7 +24,10 @@ import { readLabor, readSubVendor, totalJtLabor, totalJtLines } from "@/lib/invo
  *   sheet (or the one `projectId`): what the close would do (copy into a
  *   block, leave a filed block, or skip a broken sheet), the target block from
  *   a finalize dry run, the Labor tab's month check, and the sheet's bills and
- *   labor beside JobTread's. `ym` defaults to the sheets' month.
+ *   labor beside JobTread's. `ym` defaults to the sheets' month. Only jobs
+ *   with a client invoice for the month count toward its close.
+ * GET ?ym=YYYY-MM&invoiced=1 — just the JobTread job ids with a client invoice
+ *   for the month: Home's chip counts its "N of M closed" over these.
  *
  * POST { op:"markFiled", projectId, ym } — a sheet whose block already holds
  *   the month counts as closed. Re-checked here first.
@@ -52,6 +56,8 @@ export interface MonthCloseRow {
   jt: { bills: number; uncoded: number; laborHours: number; laborCost: number; unapprovedHours: number } | null;
   /** When the month was filed on this sheet (the `finalize` stamp), or "". */
   closedAt: string;
+  /** The job has a client invoice for the month, so it holds the close. Null when JobTread could not be read. */
+  invoiced: boolean | null;
 }
 
 export interface MonthClosePreview {
@@ -103,6 +109,12 @@ export async function GET(req: NextRequest) {
   const asked = req.nextUrl.searchParams.get("ym") ?? "";
   const onlyProject = req.nextUrl.searchParams.get("projectId") ?? "";
   if (asked && !isYm(asked)) return NextResponse.json({ error: 'Pass ym as "YYYY-MM".' }, { status: 400 });
+  if (req.nextUrl.searchParams.get("invoiced") === "1") {
+    if (!asked) return NextResponse.json({ error: 'Pass ym as "YYYY-MM".' }, { status: 400 });
+    const ids = await invoicedJobIds(asked);
+    if (!ids) return NextResponse.json({ error: "Could not read JobTread's invoices." }, { status: 502 });
+    return NextResponse.json({ ym: asked, jtJobIds: [...ids] });
+  }
 
   let list;
   try {
@@ -116,7 +128,10 @@ export async function GET(req: NextRequest) {
   if (onlyProject && !jobs.length) {
     return NextResponse.json({ error: "No tracking sheet is wired to that project." }, { status: 404 });
   }
-  const stamps = await filedStamps(ym).catch(() => new Map<string, string>());
+  const [stamps, invoiced] = await Promise.all([
+    filedStamps(ym).catch(() => new Map<string, string>()),
+    invoicedJobIds(ym),
+  ]);
 
   const rows = await pool(jobs, 4, async (job): Promise<MonthCloseRow> => {
     const [one, jt] = await Promise.all([
@@ -147,6 +162,7 @@ export async function GET(req: NextRequest) {
       sheet,
       jt,
       closedAt: stamps.get(job.id) ?? "",
+      invoiced: invoiced ? invoiced.has(job.jtJobId) : null,
     };
   });
 
@@ -157,7 +173,7 @@ export async function GET(req: NextRequest) {
     sheetsYm: list.sheetsYm,
     paused: list.paused,
     rows,
-    progress: closeProgress(rows.map((r) => r.projectId), closed),
+    progress: closeProgress(rows.filter((r) => r.invoiced !== false).map((r) => r.projectId), closed),
   };
   return NextResponse.json(body);
 }

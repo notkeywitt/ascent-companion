@@ -10,10 +10,13 @@
  * one sheet and never JobTread.
  */
 import { callAppsScript } from "@/lib/appsScript";
+import { getPaveConfig } from "@/lib/config";
+import { getInvoicedJobIds } from "@/lib/jobtread";
 import { fileLaborReport } from "@/lib/laborReport";
 import { deleteMonthAction, getMonthAction, listMonthActions, recordMonthAction } from "@/lib/monthActions";
 import {
   checkLaborMonth,
+  jobsHoldingMonth,
   nextMonth,
   planSheet,
   sheetWriteBlocked,
@@ -121,17 +124,27 @@ export async function markFiled(projectId: string, ym: string, by: string, label
 }
 
 /**
+ * The jobs with a client invoice for `ym`, or null when JobTread could not be
+ * read (then every wired job holds the month, the safe side).
+ */
+export async function invoicedJobIds(ym: string): Promise<Set<string> | null> {
+  return getInvoicedJobIds(getPaveConfig(), ym).catch(() => null);
+}
+
+/**
  * Move the sheets to the month after `ym` when `ym` is the sheets' month and
- * every wired sheet has it filed, or when `force` ("close the rest", which has
- * named the sheets it skipped). One month at a time. Returns the new month, or
- * "" when nothing moved.
+ * every wired sheet with a client invoice for it has it filed, or when `force`
+ * ("close the rest", which has named the sheets it skipped). A sheet with no
+ * invoice for the month does not hold it (`jobsHoldingMonth`). One month at a
+ * time. Returns the new month, or "" when nothing moved.
  */
 export async function advanceSheets(ym: string, opts: { force?: boolean } = {}): Promise<string> {
   const list = await readSheetList();
   if (list.sheetsYm !== ym) return "";
   if (!opts.force) {
+    const holding = jobsHoldingMonth(list.jobs, await invoicedJobIds(ym));
     const filed = await filedStamps(ym);
-    if (!list.jobs.length || list.jobs.some((j) => !filed.has(j.id))) return "";
+    if (!holding.length || holding.some((j) => !filed.has(j.id))) return "";
   }
   const next = nextMonth(ym);
   const [year, month] = next.split("-").map(Number);
