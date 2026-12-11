@@ -1192,8 +1192,6 @@ export interface MonthTimeEntry {
   cost: number;
   code: string;
   codeName: string;
-  /** The job's own budget line name ("03 99 99 Lead Carpenter - Concrete"); the code's name is org-wide. */
-  lineName: string;
   notes: string;
   isApproved: boolean;
   /**
@@ -1283,7 +1281,7 @@ export async function getJobTimeEntriesForMonth(
               isApproved: {},
               type: {},
               user: { id: {}, name: {} },
-              costItem: { id: {}, name: {}, costCode: { number: {}, name: {} } },
+              costItem: { id: {}, costCode: { number: {}, name: {} } },
               referencedDocuments: { nodes: { id: {}, type: {}, status: {} } },
             },
           },
@@ -1313,7 +1311,6 @@ export async function getJobTimeEntriesForMonth(
       cost: typeof n?.cost === "number" ? n.cost : 0,
       code: n?.costItem?.costCode?.number?.toString().trim() ?? "",
       codeName: n?.costItem?.costCode?.name ?? "",
-      lineName: String(n?.costItem?.name ?? "").trim(),
       notes: String(n?.notes ?? "").trim(),
       isApproved: Boolean(n?.isApproved),
       costItemId: n?.costItem?.id ?? null,
@@ -1395,7 +1392,7 @@ export async function getOrgTimeEntriesForMonth(
               type: {},
               user: { id: {}, name: {}, emailAddress: {} },
               job: { id: {} },
-              costItem: { id: {}, name: {}, costCode: { number: {}, name: {} } },
+              costItem: { id: {}, costCode: { number: {}, name: {} } },
             },
           },
         },
@@ -1435,7 +1432,6 @@ export async function getOrgTimeEntriesForMonth(
         cost: typeof n?.cost === "number" ? n.cost : 0,
         code: n?.costItem?.costCode?.number?.toString().trim() ?? "",
         codeName: n?.costItem?.costCode?.name ?? "",
-        lineName: String(n?.costItem?.name ?? "").trim(),
         notes: String(n?.notes ?? "").trim(),
         isApproved: Boolean(n?.isApproved),
         costItemId: n?.costItem?.id ?? null,

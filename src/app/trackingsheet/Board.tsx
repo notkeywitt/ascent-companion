@@ -650,8 +650,6 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           hourlyRate: t.hours ? t.cost / t.hours : 0,
           code,
           codeName: code === t.code ? t.codeName : (names.get(code) ?? ""),
-          lineName:
-            timeLeafOf(t) === (t.costItemId ?? "") ? t.lineName : (leafById.get(timeLeafOf(t))?.detail ?? ""),
           costItemId: timeLeafOf(t) || null,
           jobId,
           jobName: "",
@@ -659,7 +657,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         };
       })
       .sort(inCardOrder);
-  }, [timeFilters.visible, timeFilters.present.codes, timeCodeOf, timeLeafOf, leafById, jobId]);
+  }, [timeFilters.visible, timeFilters.present.codes, timeCodeOf, timeLeafOf, jobId]);
   const [approvingTime, setApprovingTime] = useState("");
   async function approveTime(id: string) {
     setApprovingTime(id);
