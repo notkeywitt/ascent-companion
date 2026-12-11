@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { CostCodeSelect, type Option } from "@/components/CostCodeSelect";
-import { Button, Card, Input, Label, MetaLine, SectionLabel, Select } from "@/components/ui";
+import { Button, Card, Input, Label, ListRow, MetaLine, SectionLabel, Select } from "@/components/ui";
 import { money } from "@/lib/money";
 import type { RateChange } from "@/lib/laborRateMatch";
 
@@ -76,29 +76,26 @@ export function RateSummary({
         </p>
         <span className="tabular-nums text-neutral-600 dark:text-neutral-300">{signed(total)}</span>
       </div>
-      <ul className="divide-y divide-line-soft border-t border-line-soft">
+      <div className="border-t border-line-soft">
         {[...groups.values()].map((g) => (
-          <li key={g.label}>
-            <button
-              type="button"
-              onClick={() => onOpen(g.ids[0])}
-              className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-neutral-50 dark:hover:bg-white/5"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block">{g.label}</span>
-                <MetaLine
-                  items={[
-                    g.note,
-                    `${g.ids.length} ${g.ids.length === 1 ? "entry" : "entries"}`,
-                    g.stuck > 0 && <span className="text-warn">{g.stuck} can&apos;t change</span>,
-                  ]}
-                />
-              </span>
-              <span className="tabular-nums">{signed(g.cost)}</span>
-            </button>
-          </li>
+          <ListRow
+            key={g.label}
+            wrap
+            onClick={() => onOpen(g.ids[0])}
+            label={<span className="font-normal">{g.label}</span>}
+            desc={
+              <MetaLine
+                items={[
+                  g.note,
+                  `${g.ids.length} ${g.ids.length === 1 ? "entry" : "entries"}`,
+                  g.stuck > 0 && <span className="text-warn">{g.stuck} can&apos;t change</span>,
+                ]}
+              />
+            }
+            trailing={<span className="shrink-0 text-sm tabular-nums">{signed(g.cost)}</span>}
+          />
         ))}
-      </ul>
+      </div>
       {toAdd.length > 0 && (
         <div className="border-t border-line-soft p-3">
           <SectionLabel>New pay types</SectionLabel>
