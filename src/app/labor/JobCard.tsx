@@ -3,8 +3,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button, Card, Checkbox, IconButton, Loading, tableCls } from "@/components/ui";
-import { JtLink } from "@/components/JtLink";
-import { jtTimeUrl } from "@/lib/jtLinks";
 import { money } from "@/lib/money";
 import { orgParts, prettyClock } from "@/lib/orgTime";
 import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
@@ -448,10 +446,10 @@ function Fold({ open, label, onClick }: { open: boolean; label: string; onClick:
 /* ---------------------------------------------------------------- one entry */
 
 // Wide screens: date, the note, then Rate / Hours / Total on the right, then the buttons.
-// The last column holds Approve and the JobTread link, plus the review flag
+// The last column holds Approve, plus the review flag
 // where the page offers one: only as wide as those, so the note gets the room.
-const ENTRY_COLS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_6rem] md:gap-x-3";
-const ENTRY_COLS_FLAG = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_9rem] md:gap-x-3";
+const ENTRY_COLS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_5rem] md:gap-x-3";
+const ENTRY_COLS_FLAG = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_8rem] md:gap-x-3";
 /** A column heading on the employee's row; wide screens only. */
 const HEAD_CLS = "hidden text-right text-[11px] font-semibold uppercase tracking-wide text-neutral-500 md:block";
 /** A group's hours or total, in its column. */
@@ -612,16 +610,6 @@ function EntryRow({
             </span>
           </IconButton>
         )}
-        <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
-          <JtLink
-            href={jtTimeUrl({ jobId: e.jobId, userId: e.userId, entryId: e.id })}
-            title="Open this entry on JobTread's time page"
-            className="px-1 text-xs font-semibold text-neutral-400 transition hover:text-accent"
-          >
-            <span aria-hidden>↗</span>
-            <span className="sr-only">Open in JobTread</span>
-          </JtLink>
-        </span>
       </span>
     </div>
   );
