@@ -299,23 +299,21 @@ export function JobCard({
 
       {groupBy(list, (e) => e.employee).map(([employee, rows]) => (
         <section key={employee} className="border-b border-line-soft last:border-0">
-          <div className="flex items-center gap-2 bg-neutral-50 px-3 py-2 dark:bg-white/5">
-            <Fold open={!shut.has(`e|${employee}`)} label={employee} onClick={() => fold(`e|${employee}`)} />
-            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{employee}</h3>
-            <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+          {/* The employee's row carries the Rate / Hours / Total headings, over the entries' columns. */}
+          <div className={`flex items-center gap-2 bg-neutral-50 px-3 py-2 md:grid md:items-center dark:bg-white/5 ${ENTRY_COLS}`}>
+            <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
+              <Fold open={!shut.has(`e|${employee}`)} label={employee} onClick={() => fold(`e|${employee}`)} />
+              <h3 className="min-w-0 truncate text-sm font-semibold">{employee}</h3>
+            </span>
+            <span aria-hidden className={HEAD_CLS}>Rate</span>
+            <span aria-hidden className={HEAD_CLS}>Hours</span>
+            <span aria-hidden className={HEAD_CLS}>Total</span>
+            <span className="text-right text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
               {hoursLabel(sum(rows, "hours"))} · {money(sum(rows, "cost"))}
             </span>
           </div>
           {!shut.has(`e|${employee}`) && (
           <>
-          <div
-            aria-hidden
-            className={`hidden px-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-500 md:grid ${ENTRY_COLS}`}
-          >
-            <span className="col-start-3 text-right">Rate</span>
-            <span className="text-right">Hours</span>
-            <span className="text-right">Total</span>
-          </div>
           {/* Each level sits in from the one above it: employee, then cost code, then its entries. */}
           {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => (
             <div key={key} className="pl-3 md:pl-4">
@@ -404,6 +402,8 @@ function Fold({ open, label, onClick }: { open: boolean; label: string; onClick:
 
 // Wide screens: date, the note, then Rate / Hours / Total on the right, then the buttons.
 const ENTRY_COLS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_12rem] md:gap-x-3";
+/** A column heading on the employee's row; wide screens only. */
+const HEAD_CLS = "hidden text-right text-[11px] font-semibold uppercase tracking-wide text-neutral-500 md:block";
 
 function EntryRow({
   entry: e,
