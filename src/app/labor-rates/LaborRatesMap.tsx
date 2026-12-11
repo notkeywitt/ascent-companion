@@ -294,7 +294,8 @@ export function LaborRatesMap() {
       <p className="mb-3 text-xs text-neutral-500">
         What each job pays per hour for each cost code an employee can clock in under (Labor, Allowance). On clock-in, the
         time page picks the employee&apos;s pay type at this rate. Labor › Check pay rates fixes entries already logged,
-        and adds a pay type named for the rate (like &ldquo;Labor $85&rdquo;) to anyone who doesn&apos;t have one. To change
+        and adds a pay type named for the job and cost code (like &ldquo;Moon Spring Pole Barn - General Labor&rdquo;) to
+        anyone who doesn&apos;t have one. Neither ever uses a pay type named for another job. To change
         many rates at once, download the CSV, edit the rates, and upload it: only rates that differ are saved, and a
         blank rate clears that cost code.
       </p>
