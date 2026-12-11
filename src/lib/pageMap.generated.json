@@ -1931,6 +1931,10 @@
   },
   {
    "from": "/labor",
+   "to": "/labor-rates"
+  },
+  {
+   "from": "/labor",
    "to": "/trackingsheet"
   },
   {
@@ -1988,6 +1992,10 @@
   {
    "from": "/trackingsheet",
    "to": "/historical-cost"
+  },
+  {
+   "from": "/trackingsheet",
+   "to": "/labor"
   },
   {
    "from": "/trackingsheet",

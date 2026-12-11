@@ -72,9 +72,7 @@ import { FilterIconButton, SortIconButton } from "@/components/FilterSortButtons
 import { TimeCodingCard } from "./TimeCodingCard";
 import { AllTimeLists } from "./AllTimeLists";
 import {
-  TimeEntryList,
   TimeFilterStrip,
-  TimeGroupSwitch,
   TimeRecodeCard,
   timeFilterCount,
   type CodeHeadroom,
@@ -126,6 +124,8 @@ import { SALES_TAX_LINE_NAME } from "@/lib/salesTax";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import type { CombineRequest } from "@/lib/combineLines";
 import { MonthPicker } from "@/components/MonthPicker";
+import { orgParts } from "@/lib/orgTime";
+import { JobCard, inCardOrder, saveApproval, type Entry as LaborEntry } from "@/app/labor/JobCard";
 
 /**
  * Invoicing coding board — the desktop workbench for deciding which cost code
@@ -631,6 +631,44 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     leafById,
     onStaged: () => setSyncMsg(null),
   });
+
+  /**
+   * The month's time in the labor card's own shape (src/app/labor/JobCard.tsx,
+   * the SAME card the Labor page draws). A staged recode shows under the code
+   * it moves to, as the old list did.
+   */
+  const laborCardEntries = useMemo<LaborEntry[]>(() => {
+    const names = new Map(timeFilters.present.codes.map((c) => [c.number, c.name]));
+    return timeFilters.visible
+      .map((t) => {
+        const code = timeCodeOf(t);
+        return {
+          ...t,
+          date: orgParts(t.startedAt).date,
+          userId: t.userId ?? "",
+          endedAt: t.endedAt ?? null,
+          hourlyRate: t.hours ? t.cost / t.hours : 0,
+          code,
+          codeName: code === t.code ? t.codeName : (names.get(code) ?? ""),
+          costItemId: timeLeafOf(t) || null,
+          jobId,
+          jobName: "",
+          flagged: (t as { flagged?: boolean }).flagged,
+        };
+      })
+      .sort(inCardOrder);
+  }, [timeFilters.visible, timeFilters.present.codes, timeCodeOf, timeLeafOf, jobId]);
+  const [approvingTime, setApprovingTime] = useState("");
+  async function approveTime(id: string) {
+    setApprovingTime(id);
+    try {
+      const err = await saveApproval(id);
+      if (err) setSyncMsg({ tone: "error", text: err });
+      else markTimeApproved([id]);
+    } finally {
+      setApprovingTime("");
+    }
+  }
 
   // ---- derived: bills + their lines ---------------------------------------
   // Declared here, ABOVE taxDirty: taxDirty runs during render and calls
@@ -2496,147 +2534,89 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                 </span>
                 {groupSwitch}
               </div>
-              {monthTime.length > 0 && mode !== "summary" && (
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                    Labor
-                  </span>
-                  <TimeGroupSwitch filters={timeFilters} />
-                </div>
-              )}
             </div>
           )}
         </Card>
       )}
 
       {/* ---- this month's time entries ----
-          Not a drop target: a time entry is coded independently of any
-          bill, and this board's drag only moves bill lines. Everything
-          else about it is Labor Review's list, because it IS Labor
-          Review's list — src/components/TimeEntryList, the same component
-          that page renders. Tick rows to recode a week of them together
-          (the drawer takes the coding column, where a bill is coded, so
-          there's no second layout to learn); tap a row to fix its hours,
-          day, code or job without leaving the month. ---- */}
+          THE LABOR CARD the Labor page draws (src/app/labor/JobCard.tsx), so
+          a change to it shows on both pages: employee, then cost code, then
+          the entries, each level collapsible. Not a drop target: a time
+          entry is coded on its own, and this board's drag only moves bill
+          lines. Tick entries to recode them together (the drawer takes the
+          coding column); tap one to fix its hours, day, code or job. ---- */}
       {mode !== "summary" && (
-        <Card id="labor-block" pad={false} className="mb-2 scroll-mt-20 overflow-hidden">
-          {/* The header is a ROW, not one button: the chevron toggles the
-              list and "Add time" opens the dialog, and a button inside a
-              button is invalid markup (the inner click would also fire the
-              outer one). The block itself now renders even with no entries
-              — a month with no labor logged is exactly when the office
-              needs the Add time link. */}
-          <div className="flex w-full items-baseline gap-2 px-3 py-3 lg:py-2">
-            <button
-              type="button"
-              onClick={() => setTimeBlockOpen((v) => !v)}
-              aria-expanded={timeBlockOpen}
-              disabled={monthTime.length === 0}
-              className="min-w-0 flex-1 truncate text-left text-sm font-semibold transition hover:text-accent disabled:cursor-default disabled:hover:text-inherit"
-            >
-              <span
-                aria-hidden
-                className={`mr-1.5 inline-block text-[9px] text-neutral-500 transition-transform dark:text-neutral-400 ${
-                  timeBlockOpen ? "rotate-90" : ""
-                } ${monthTime.length === 0 ? "opacity-0" : ""}`}
-              >
-                ▶
-              </span>
-              Labor ({monthTime.length} {monthTime.length === 1 ? "entry" : "entries"})
-            </button>
-            {/* Filter and sort sit behind icons, like the Bills list. */}
-            {timeBlockOpen && monthTime.length > 0 && !wide && (
-              <div className="flex shrink-0 items-center gap-1.5 self-center">
+        <div id="labor-block" className="mb-2 scroll-mt-20">
+          <JobCard
+            jobId={jobId}
+            name="Labor"
+            list={laborCardEntries}
+            writes={canWrite}
+            budget={null}
+            leaves={undefined}
+            openId={openTimeId ?? ""}
+            selected={timeSelected}
+            staged={timeTouched}
+            drafts={{}}
+            onToggle={(id) =>
+              setTimeSelected((s) => {
+                const next = new Set(s);
+                if (!next.delete(id)) next.add(id);
+                return next;
+              })
+            }
+            onToggleAll={(ids, on) =>
+              setTimeSelected((s) => {
+                const next = new Set(s);
+                for (const id of ids) {
+                  if (on) next.add(id);
+                  else next.delete(id);
+                }
+                return next;
+              })
+            }
+            changes={null}
+            adding={false}
+            approving={approvingTime}
+            onOpen={(e) => {
+              setOpenDocId(null);
+              setOpenTimeId((cur) => (cur === e.id ? null : e.id));
+            }}
+            // Logging FOR somebody: /employee-time can only log for the person signed in.
+            onAdd={() => setAddTimeOpen(true)}
+            onCancelAdd={() => setAddTimeOpen(false)}
+            onApprove={(e) => void approveTime(e.id)}
+            accepting={false}
+            onAccept={() => {}}
+            onSaved={() => void load()}
+            ym={ym}
+            link={
+              can("labor")
+                ? { href: `/labor?jobId=${encodeURIComponent(jobId)}&period=month&date=${ym}-01`, label: "Labor ↗" }
+                : null
+            }
+            tools={
+              monthTime.length > 0 && !wide ? (
                 <FilterIconButton
                   open={laborFilterOpen}
                   onClick={() => setLaborFilterOpen((o) => !o)}
                   label="Filter labor"
                   count={timeFilterCount(timeFilters)}
                 />
-                <SortIconButton
-                  open={laborSortOpen}
-                  onClick={() => setLaborSortOpen((o) => !o)}
-                  label="Group labor"
-                />
-              </div>
-            )}
-            {/* Logging FOR somebody — /employee-time can only log for the
-                person signed in, so the office does it here. */}
-            <button
-              type="button"
-              onClick={() => setAddTimeOpen(true)}
-              className="shrink-0 text-xs font-semibold text-accent transition hover:underline"
-            >
-              + Add time
-            </button>
-            {/* The full labor review for this job and month (/labor). */}
-            {can("labor") && (
-              <Link
-                href={`/labor?jobId=${encodeURIComponent(jobId)}&period=month&date=${ym}-01`}
-                className="shrink-0 text-xs font-semibold text-accent transition hover:underline"
-              >
-                Labor ↗
-              </Link>
-            )}
-            <span className="shrink-0 text-sm font-semibold tabular-nums">
-              {money(monthTimeTotal)} · {hoursLabel(monthTimeHours)}
-            </span>
-          </div>
-          {/* The month's COMPANY-WIDE Labor Report used to sit here, on
-              its own hairline row. It now rides in the closing actions
-              (`closingActions`), beside the commit bar's Save Changes, and
-              on the all-jobs view (AllJobs.tsx). */}
-          {timeBlockOpen && monthTime.length > 0 && (
-            <>
-              {/* The list, its filters and its grouping are the SAME
-                  component Labor Review renders — see
-                  src/components/TimeEntryList. The CHECKBOX selects rows
-                  for the coding column's bulk recode; the ROW opens the
-                  single-entry editor (hours, day, code, job, approve),
-                  which is this board's own affordance and the reason a
-                  correction no longer means leaving the month. */}
-              {laborFilterOpen && !wide && <TimeFilterStrip filters={timeFilters} hideGroup />}
-              {laborSortOpen && !wide && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
-                  <TimeGroupSwitch filters={timeFilters} />
-                </div>
-              )}
-              <TimeEntryList
-                filters={timeFilters}
-                hideGroup
-                hideFilters
-                jobId={jobId}
-                monthEntries={monthTime}
-                codeOf={timeCodeOf}
-                headroomFor={timeHeadroomFor}
-                // "Changed", not only "moved": a staged hours or pay-type
-                // correction is staged work the Save will write, and a row
-                // that shows nothing looks like it was never touched.
-                isMoved={(t) => timeTouched.has(t.id)}
-                selected={timeSelected}
-                onSelectedChange={setTimeSelected}
-                onFlag={(id, flagged) => void toggleTimeFlag(id, flagged)}
-                onEdit={(id) => {
-                  setOpenDocId(null);
-                  setOpenTimeId((cur) => (cur === id ? null : id));
-                }}
-                editingId={openTimeId}
-              />
-              {/* BELOW xl the coding column isn't rendered, so the recode
-                  drawer sits inline under the rows it acts on. Not a
-                  modal: a sheet that opened on the first tick would cover
-                  the list you are still selecting from. */}
-              {belowXl && timeSelectedEntries.length > 0 && (
+              ) : null
+            }
+            top={laborFilterOpen && !wide && monthTime.length > 0 ? <TimeFilterStrip filters={timeFilters} hideGroup /> : null}
+            bottom={
+              // BELOW xl the coding column isn't rendered, so the recode drawer
+              // sits inline under the entries it acts on.
+              belowXl && timeSelectedEntries.length > 0 ? (
                 <div className="border-t border-line-soft p-3">
                   <div className="mb-2 flex items-baseline justify-between gap-2">
                     <SectionLabel>Recode time</SectionLabel>
-                    <button
-                      type="button"
-                      onClick={() => setTimeSelected(new Set())}
-                      className="shrink-0 text-[11px] font-semibold text-accent"
-                    >
+                    <Button variant="ghost" size="xs" onClick={() => setTimeSelected(new Set())}>
                       Clear selection
-                    </button>
+                    </Button>
                   </div>
                   <TimeRecodeCard
                     entries={timeSelectedEntries}
@@ -2652,13 +2632,16 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                     writes={canWrite}
                   />
                 </div>
-              )}
-    
-            </>
-          )}
-        </Card>
+              ) : null
+            }
+            open={timeBlockOpen}
+            onOpenChange={setTimeBlockOpen}
+            onFlag={(id, flagged) => void toggleTimeFlag(id, flagged)}
+            headroomFor={timeHeadroomFor}
+          />
+        </div>
       )}
-    
+
       <BillingSummaryView
         onOpenBill={openBillInPlace}
         c={c}
