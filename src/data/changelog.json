@@ -1,5 +1,11 @@
 [
  {
+  "sha": "84b259b2",
+  "date": "2026-12-11T04:22:29Z",
+  "title": "tracking sheets: month close names each person and rate when labor does not match",
+  "plain": "When a month close stops because a sheet's labor dollars don't match JobTread, it now lists each code, person, pay type and rate that differs from the sheet's rate, and any code the sheet has no rate for."
+ },
+ {
   "sha": "e80d049a",
   "date": "2026-12-11T04:06:57Z",
   "title": "tracking sheets: moving the month waits longer and checks before it reports a failure",
