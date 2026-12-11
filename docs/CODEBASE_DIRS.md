@@ -27,6 +27,7 @@ including edge middleware.
 | `jobtread/depositDraws.ts` | Deposit draws (write): a draft invoice's single Deposit line. |
 | `jobtread/invoiceDraft.ts` | "Create draft invoice" (write): the month's client invoice as a draft, lines and references in one create. |
 | `jobtread/invoiceDraftUpdate.ts` | "Update draft invoice" (write): the same draft rebuilt in place (same number), its references brought in line, every step re-read. |
+| `jobtread/invoiceDrift.ts` | The draft invoice check (read only): rebuilds the draft the way Update draft invoice would and says which bill, time entry or line no longer matches (`compareDraft`, pure, `invoiceDrift.test.ts`); `listDraftInvoices` for the sweep. |
 | `jobtread/clientInvoiceRefs.ts` | Client invoice references: the Invoicing Package email's QBO links and PDFs. |
 | `jobtread/depositChecks.ts` | Deposit checks (Home → Deposit checks): file upload to a job folder (and `uploadFileToFolder`, a job or customer folder), invoices for a payment, recording invoice payments. |
 | `jobtread/leadResearch.ts` | Lead research's one read: a customer, its primary location, its newest job and the custom field values of all three (`getResearchSubject`). |
@@ -130,6 +131,8 @@ including edge middleware.
 | `deleteBill.ts` | The one copy of a delete's steps: save the whole bill, call appscript `deleteBill`, mark the row deleted, journal `bill.delete`. Callers check the role and the QuickBooks lock first. |
 | `codingDraft.ts` ⟂-ish | **Unsynced Tracking Sheets coding, made durable.** Staged coding is autosaved on every change — localStorage first (the layer that actually catches a killed tab), the companion DB a couple of seconds behind (the layer that follows you to another device) — and offered back on return. `reconcileDraft` is the judgement and the tested part: it re-tests a stored draft against the data that just loaded, dropping anything JobTread has since taken or lost. `listDrafts`/`describeDraft` feed the landing page's unfinished-coding list. It never writes to JobTread; Sync still does that. |
 | `timeEntryDates.ts` ⟂ | The date arithmetic behind the shared time filter — Monday-based `weekStart`, `addDays`, the `W:`/custom-range encoding, and the UTC day labels. Split out of the component because every failure in it is SILENT (a week off by one just shows the wrong hours) and this is where the unit suite can reach it. |
+| `invoiceDrift.ts` | Draft invoices that don't match, filed as warnings (source `invoice-drift`, scope `<ym>:<jobId>`, one row per bill or time entry): `checkAndReport` (one job + month), `checkJob`, `sweepDraftInvoices` (every draft; the digest cron and the pages that show the marks, at most every 10 minutes), `driftMarks` (the rows shaped for the pages). Route `/api/invoice-draft/drift`. |
+| `useInvoiceDrift.ts` | React hook: the draft-invoice marks for the Jobs list, Labor, Bills and the all-jobs month (`recheck(jobId)` after an edit). |
 | `useUnsavedChanges.ts` | React hook guarding navigation away from unsaved edits. Now a reminder rather than the safety net — `codingDraft.ts` is what stops the work being lost. |
 | `mileageTrip.ts` | **The OPEN mileage trip — started, not yet ended.** A browser cannot follow a phone down the road, so the tracker takes a start point and an end point and lets Google Routes do the driving miles; this is what keeps the started trip alive between the two taps. Same two layers as `codingDraft.ts`: localStorage on every change (survives a force-quit with no signal), the companion DB behind it (`/api/mileage/active` — survives a cleared browser and lets the trip be ended on a different device). On reopen the LATER start wins, local on a tie. One open trip per driver; deleted when the End save is confirmed (`mileageOutbox.ts`) and on Cancel. |
 | `mileageOutbox.ts` | **A finished trip the phone has not seen saved.** End writes the `POST /api/mileage` body here (localStorage) before sending it with `keepalive`, so the browser finishes it after the page closes. It leaves only on a confirmed save, or a 400 the route will never take; the open trip (`mileageTrip.ts`) is cleared at that moment, not at End. `MileageOutbox` (`src/components/`, mounted app-wide in `layout.tsx`) resends what is left on app open, back online and back on screen, and toasts a save that lands off the mileage page. Dropped after 14 days. |
@@ -580,7 +583,9 @@ Grouped by domain; each folder is `…/route.ts`.
   "Document Access" list of a month's bills or one bill), `LinkVendor` (point
   an unresolved vendor name at the existing JobTread vendor through the Apps
   Script `linkVendor` action), `CoiDot` (the green dot beside a vendor with a
-  COI on file), `PackageEmail` (the "Draft invoicing email" button).
+  COI on file), `PackageEmail` (the "Draft invoicing email" button),
+  `InvoiceDriftTag` (the ⚠ tag on a bill or time entry that no longer
+  matches its draft client invoice).
 - **Navigation and pickers:** `JobTabs` (one job's pages as a tab row, each
   opened on the job through `?jobId`), `PageTabs` (joins pages that are one
   menu row: Audit, Look & Text, Help), `MonthPicker` (the billing month as a

@@ -1,7 +1,7 @@
 "use client";
 
 import { APPROVE_SEND, APPROVE_SEND_NOTE, approveSendConfirm, approveSendTitle } from "@/lib/approveCopy";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BillView, prefetchBill } from "@/app/bill/[docId]/BillView";
 import {
@@ -31,6 +31,8 @@ import { CoiDot } from "@/components/CoiDot";
 import { JobPicker } from "@/components/JobPicker";
 import { useAccess } from "@/components/AccessProvider";
 import { toast } from "@/components/Toast";
+import { InvoiceDriftTag } from "@/components/InvoiceDriftTag";
+import { useInvoiceDrift } from "@/lib/useInvoiceDrift";
 
 /**
  * Bills — the draft bills waiting to be coded, newest first, with the open
@@ -115,7 +117,26 @@ export function BillsBrowser() {
       else n.add(key);
       return n;
     });
-  const canApprove = useAccess().can("bill-approve");
+  const access = useAccess();
+  const canApprove = access.can("bill-approve");
+  // Bills that no longer match their draft client invoice (src/lib/invoiceDrift.ts).
+  // A job whose bills changed on a reload (saved, approved, voided in the
+  // panel) is checked again at once. Office and admin only.
+  const drift = useInvoiceDrift(access.can("bill-manage") && (access.role === "admin" || access.role === "office"));
+  const prints = useRef<{ status: string; byJob: Map<string, string> } | null>(null);
+  useEffect(() => {
+    if (!bills) return;
+    const byJob = new Map<string, string>();
+    for (const b of bills) {
+      if (b.jobId) byJob.set(b.jobId, `${byJob.get(b.jobId) ?? ""}${b.id}:${b.cost}:${b.status}:${b.issueDate};`);
+    }
+    const prev = prints.current;
+    prints.current = { status, byJob };
+    if (!prev || prev.status !== status) return;
+    for (const id of new Set([...prev.byJob.keys(), ...byJob.keys()])) {
+      if (prev.byJob.get(id) !== byJob.get(id)) void drift.recheck(id);
+    }
+  }, [bills]); // eslint-disable-line react-hooks/exhaustive-deps
   // The filter and sort panels start folded; the icons open them.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
@@ -627,6 +648,7 @@ export function BillsBrowser() {
                                           ✓ Reviewed
                                         </span>
                                       )}
+                                      <InvoiceDriftTag mark={drift.marks.bills[b.id]} className="mt-0.5" />
                                     </span>
                                   }
                                 />

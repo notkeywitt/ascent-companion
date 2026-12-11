@@ -39,6 +39,14 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     },
     order: 10,
   },
+  // A draft client invoice that no longer holds what its bills and labor say
+  // (src/lib/invoiceDrift.ts). One row per bill or time entry that is off.
+  "invoice-drift": {
+    label: "Draft invoices that don't match their bills and labor",
+    noun: ["change", "changes"],
+    view: "bill-manage",
+    order: 15,
+  },
   "flagged-bills": {
     label: "Bills flagged for a correction",
     noun: ["bill", "bills"],

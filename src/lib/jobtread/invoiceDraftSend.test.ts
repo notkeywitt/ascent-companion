@@ -35,7 +35,7 @@ vi.mock("./sunsetStatements", () => ({ getUninvoicedBills: vi.fn() }));
 import { missingInvoiceRefs, sendInvoiceDraft, strandedDraftMessage, type InvoiceDraftPlan } from "./invoiceDraft";
 
 const cfg = { grantKey: "k", orgId: "o" } as never;
-const plan: InvoiceDraftPlan = { input: { type: "customerInvoice", issueDate: "2026-11-30" }, billIds: ["B1", "B2"], timeEntryIds: ["T1"], price: 1234.5 };
+const plan: InvoiceDraftPlan = { input: { type: "customerInvoice", issueDate: "2026-11-30" }, billIds: ["B1", "B2"], timeEntryIds: ["T1"], price: 1234.5, lines: [] };
 const ref = (id: string, inv: string) => ({ id, referencedDocuments: { nodes: [{ id: inv, type: "customerInvoice", status: "draft" }] } });
 
 function journal() {
