@@ -1,13 +1,17 @@
 "use client";
 
-import { Button, Card } from "@/components/ui";
+import { useState } from "react";
+
+import { CostCodeSelect, type Option } from "@/components/CostCodeSelect";
+import { Button, Card, Label, Select } from "@/components/ui";
 import { money } from "@/lib/money";
 import type { RateChange } from "@/lib/laborRateMatch";
 
 /**
  * Check pay rates, explained: the summary card (what "Accept all" will do) and
- * the card over an opened entry (why the check flagged it, Accept, and the ways
- * to tell the check it is wrong). The page owns the data and every save.
+ * the card over an opened entry (why the check flagged it, a choice of switching
+ * its rate or its cost code, and the ways to tell the check it is wrong). The
+ * page owns the data and every save.
  */
 
 export interface CheckEntry {
@@ -20,6 +24,7 @@ export interface CheckEntry {
   type: string;
   code: string;
   codeName: string;
+  costItemId?: string | null;
   jobId: string;
   jobName: string;
 }
@@ -90,7 +95,7 @@ export function RateSummary({
             Add {toAdd.reduce((n, a) => n + a.who.length, 0)} pay types
           </p>
           <p className="text-xs text-neutral-600 dark:text-neutral-300">
-            These employees have no pay type at the map rate, so the app adds one to their JobTread profile first:
+            These employees have no pay type for the job at the map rate, so the app adds one to their JobTread profile first:
           </p>
           <ul className="mt-1 space-y-0.5 text-xs">
             {toAdd.map((a) => (
@@ -108,7 +113,7 @@ export function RateSummary({
       )}
       <div>
         <p className="text-xs font-semibold">By job and cost code</p>
-        <p className="text-xs text-neutral-500">Tap one to open its first entry, then Accept it or tell the check it&apos;s wrong.</p>
+        <p className="text-xs text-neutral-500">Tap one to open its first entry, then switch its rate or its cost code, or tell the check it&apos;s wrong.</p>
         <ul className="mt-1 divide-y divide-line">
           {[...groups.values()].map((g) => (
             <li key={g.label}>
@@ -139,9 +144,12 @@ export function RateSummary({
 export function RateEntryFix({
   entry: e,
   change: c,
+  types,
+  codeOptions,
   writes,
   busy,
-  onAccept,
+  onSwitchRate,
+  onSwitchCode,
   onKeep,
   onDropRule,
   onMapRate,
@@ -149,9 +157,16 @@ export function RateEntryFix({
 }: {
   entry: CheckEntry;
   change: RateChange;
+  /** The employee's pay types, to switch the entry to any of them. */
+  types: { name: string; hourlyRate: number }[];
+  /** The job's labor cost codes, to move the entry to any of them. */
+  codeOptions: Option[];
   writes: boolean;
   busy: boolean;
-  onAccept: () => void;
+  /** Put the entry on this pay type. `addAt` = add it to the employee at this rate first. */
+  onSwitchRate: (type: string, addAt?: number) => void;
+  /** Move the entry to this budget line on the same job. */
+  onSwitchCode: (leafId: string) => void;
   /** Save a rule: this employee stays on this entry's pay type on this job + code. */
   onKeep: () => void;
   /** Delete the employee's rule for this job + code. */
@@ -161,6 +176,14 @@ export function RateEntryFix({
   onSkip: () => void;
 }) {
   const now = `${e.type || "no pay type"} at ${money(e.hourlyRate)}/h`;
+  // Both pickers open on the check's suggestion; any pay type or code can be picked instead.
+  const newType = c.add && c.type && !types.some((t) => t.name === c.type) ? c.type : "";
+  const [type, setType] = useState(c.type ?? e.type);
+  const moveLines = c.moveTo ? codeOptions.filter((o) => o.number === c.moveTo?.number) : [];
+  const suggestedLeaf = (moveLines.find((o) => /labor/i.test(o.costType ?? "")) ?? moveLines[0])?.id;
+  const [leaf, setLeaf] = useState(suggestedLeaf ?? e.costItemId ?? "");
+  const rateOf = (name: string) => (name === newType ? c.rate : types.find((t) => t.name === name)?.hourlyRate);
+  const picked = codeOptions.find((o) => o.id === leaf);
   return (
     <Card className="space-y-3 border-warn/50 text-sm">
       <p className="font-semibold">Pay rate check</p>
@@ -171,7 +194,7 @@ export function RateEntryFix({
             <b>
               {c.moveTo.number} {c.moveTo.name}
             </b>
-            , so it looks like the wrong cost code was picked. Moving it keeps the pay type and the cost.
+            , so either the cost code or the pay type is wrong.
           </p>
         ) : c.rule ? (
           <p>
@@ -185,32 +208,68 @@ export function RateEntryFix({
         )}
         {!c.rule && c.type && !c.add && (
           <p>
-            {e.employee}&apos;s pay type at {money(c.rate)}/h is <b>{c.type}</b>, so the check picked it. The check
-            matches on the dollar rate only, not the pay type&apos;s name.
+            The check suggests <b>{c.type}</b>, {e.employee}&apos;s pay type for this job at {money(c.rate)}/h. It never
+            suggests a pay type named for another job.
           </p>
         )}
         {c.add && (
           <p>
-            {e.employee} has no pay type at {money(c.rate)}/h, so the app would add <b>{c.type}</b> to their JobTread
-            profile and use it.
+            {e.employee} has no pay type for this job at {money(c.rate)}/h. The check suggests adding <b>{c.type}</b> to
+            their JobTread profile.
           </p>
         )}
-        {!c.type && !c.moveTo && <p className="text-warn">Can&apos;t change: {c.why}.</p>}
-        {c.type && (
-          <p>
-            Cost goes from {money(e.cost)} to {money(e.cost + delta(e, c))}.
-          </p>
-        )}
+        {!c.type && !c.moveTo && <p className="text-warn">No suggestion: {c.why}.</p>}
       </div>
-      {(c.type || c.moveTo) && (
-        <Button size="sm" onClick={onAccept} disabled={!writes || busy}>
-          {busy
-            ? "Working…"
-            : c.moveTo
-              ? `Accept: move to ${c.moveTo.number} ${c.moveTo.name}`
-              : `Accept: move to ${c.type}`}
-        </Button>
-      )}
+      <div className="space-y-3 border-t border-line pt-2">
+        <p className="text-xs font-semibold">Switch the rate or the cost code</p>
+        <div>
+          <Label htmlFor="rc-rate">Pay rate</Label>
+          <Select id="rc-rate" value={type} onChange={(x) => setType(x.target.value)}>
+            {e.type && !types.some((t) => t.name === e.type) && <option value={e.type}>{e.type} (now)</option>}
+            {newType && (
+              <option value={newType}>
+                {newType} — {money(c.rate)}/h (new, the app adds it)
+              </option>
+            )}
+            {types.map((t) => (
+              <option key={t.name} value={t.name}>
+                {t.name} — {money(t.hourlyRate)}/h
+                {t.name === e.type ? " (now)" : ""}
+              </option>
+            ))}
+          </Select>
+          {type !== e.type && rateOf(type) !== undefined && (
+            <p className="mt-0.5 text-[11px] text-neutral-500">
+              Cost goes from {money(e.cost)} to {money((rateOf(type) as number) * e.hours)}.
+            </p>
+          )}
+          <Button
+            size="sm"
+            className="mt-1"
+            onClick={() => onSwitchRate(type, type === newType ? c.rate : undefined)}
+            disabled={!writes || busy || !type || type === e.type}
+          >
+            {busy ? "Working…" : `Switch to ${type}`}
+          </Button>
+        </div>
+        <div>
+          <Label>Cost code</Label>
+          {codeOptions.length ? (
+            <CostCodeSelect options={codeOptions} value={leaf} onChange={setLeaf} />
+          ) : (
+            <p className="text-[11px] text-neutral-500">Loading this job&apos;s cost codes…</p>
+          )}
+          <p className="mt-0.5 text-[11px] text-neutral-500">Keeps the pay type and the cost.</p>
+          <Button
+            size="sm"
+            className="mt-1"
+            onClick={() => onSwitchCode(leaf)}
+            disabled={!writes || busy || !leaf || leaf === e.costItemId}
+          >
+            {busy ? "Working…" : `Move to ${picked ? `${picked.number} ${picked.name}` : "this code"}`}
+          </Button>
+        </div>
+      </div>
       <div className="space-y-2 border-t border-line pt-2">
         <p className="text-xs font-semibold">Is this wrong? Fix the check</p>
         {c.moveTo ? (

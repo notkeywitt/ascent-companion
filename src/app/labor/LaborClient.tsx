@@ -519,6 +519,49 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     }
   }
 
+  /**
+   * The opened flagged entry's own choice: put it on any of the employee's pay
+   * types (adding the suggested one first when `addAt` is set), or move it to
+   * any labor cost code on its job. Same writes as Accept.
+   */
+  async function switchEntry(e: Entry, patch: { type: string; addAt?: number } | { costItemId: string }) {
+    if (!writes) return toast("Writes are off, so nothing is sent to JobTread.", { tone: "error" });
+    setChecking(true);
+    try {
+      if ("type" in patch && patch.addAt !== undefined) {
+        const membershipId = check?.members.find((m) => m.userId === e.userId)?.membershipId;
+        if (!membershipId) return toast(`Could not find ${e.employee} in JobTread.`, { tone: "error" });
+        const r = await fetch("/api/labor-rates/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "applyRate",
+            membershipIds: [membershipId],
+            rate: { name: patch.type, hourlyRate: patch.addAt },
+          }),
+        });
+        const b = await r.json().catch(() => ({}));
+        const res = (b.results ?? [])[0] as { ok: boolean; error?: string } | undefined;
+        if (b.error || b.previewed || (res && !res.ok))
+          return toast(b.error || b.message || res?.error || `Could not add ${patch.type}.`, { tone: "error" });
+      }
+      const body = "type" in patch ? { id: e.id, type: patch.type } : { id: e.id, costItemId: patch.costItemId };
+      const r = await fetch("/api/time-entry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok || b.error || b.previewed) return toast(b.error || b.message || `HTTP ${r.status}`, { tone: "error" });
+      toast("type" in patch ? `Switched to ${patch.type} in JobTread.` : "Moved to the new cost code in JobTread.");
+      setOpenId("");
+      reload();
+      if ("type" in patch && patch.addAt !== undefined) await loadCheck();
+    } finally {
+      setChecking(false);
+    }
+  }
+
   /** The fixes for a wrong flag. Each saves to the companion database, never JobTread. */
   async function fixCheck(e: Entry, fix: "keep" | "dropRule" | "map", rate: number | null = null) {
     if (!check) return;
@@ -656,11 +699,15 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     <div className="space-y-3">
       {openChange && (
         <RateEntryFix
+          key={`${openEntry.id}|${openChange.type}|${openChange.moveTo?.number}|${openOptions.length > 0}`}
           entry={openEntry}
           change={openChange}
+          types={check?.members.find((m) => m.userId === openEntry.userId)?.types ?? []}
+          codeOptions={openOptions}
           writes={writes}
           busy={checking}
-          onAccept={() => void acceptOne(openEntry.id)}
+          onSwitchRate={(type, addAt) => void switchEntry(openEntry, { type, addAt })}
+          onSwitchCode={(costItemId) => void switchEntry(openEntry, { costItemId })}
           onKeep={() => void fixCheck(openEntry, "keep")}
           onDropRule={() => void fixCheck(openEntry, "dropRule")}
           onMapRate={(rate) => void fixCheck(openEntry, "map", rate)}
