@@ -40,7 +40,7 @@ export function InvoiceUpdateButton({
   /** The draft's JobTread number, when the board knows it. */
   number: number | string | null;
   writes: boolean;
-  /** The bills' toolbar size. */
+  /** A small button, for the bills' toolbar or a card's header (Labor). */
   small?: boolean;
   onUpdated: () => void;
 }) {

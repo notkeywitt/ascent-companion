@@ -92,20 +92,26 @@ interface BudgetLeaf {
   name: string;
   detail?: string;
   costType?: string;
+  /** The cost type takes time entries in JobTread (Labor, Allowance, …). */
+  timeTrackable?: boolean;
   cost?: number;
 }
 
 /**
- * The coding targets for LABOR: the job's Labor-typed leaves, plus whatever
- * leaf an entry already sits on even when it isn't typed Labor (otherwise the
- * dropdown would silently disagree with the entry it's describing). Same rule
- * Labor Review uses — and the exact opposite of the bill board's `codeOptions`,
- * which excludes Labor leaves because bills don't belong on them.
+ * The coding targets for LABOR: every leaf JobTread will take time on (Labor,
+ * Allowance, … — the clock-in dropdown's list), plus whatever leaf an entry
+ * already sits on (otherwise the dropdown would silently disagree with the
+ * entry it's describing). Labor-typed leaves count even if the flag is missing.
  */
 export function laborOptions(budget: BudgetLeaf[], inUse: Iterable<string | null>): Option[] {
   const used = new Set([...inUse].filter(Boolean) as string[]);
   return budget
-    .filter((b) => (b.costType ?? "").trim().toLowerCase() === "labor" || used.has(b.id))
+    .filter(
+      (b) =>
+        b.timeTrackable === true ||
+        (b.costType ?? "").trim().toLowerCase() === "labor" ||
+        used.has(b.id),
+    )
     .map((b) => ({
       id: b.id,
       number: b.number,
@@ -154,7 +160,12 @@ export function TimeCodingCard({
   const [date, setDate] = useState(staged?.date || started.date);
   const [start, setStart] = useState(staged?.startTime || started.time);
   const [end, setEnd] = useState(staged?.endTime || ended.time);
-  const [hoursText, setHoursText] = useState(entry.hours ? entry.hours.toFixed(2) : "");
+  // The hours box opens on the staged span too, not JobTread's hours.
+  const openHours = () => {
+    const h = (staged?.startTime && staged?.endTime && spanHours(staged.startTime, staged.endTime)) || entry.hours;
+    return h ? h.toFixed(2) : "";
+  };
+  const [hoursText, setHoursText] = useState(openHours);
   const [payType, setPayType] = useState(staged?.type || entry.type);
   const [saving, setSaving] = useState(false);
   const [approving, setApproving] = useState(false);
@@ -171,7 +182,7 @@ export function TimeCodingCard({
     setDate(staged?.date || started.date);
     setStart(staged?.startTime || started.time);
     setEnd(staged?.endTime || ended.time);
-    setHoursText(entry.hours ? entry.hours.toFixed(2) : "");
+    setHoursText(openHours());
     setPayType(staged?.type || entry.type);
     setNewRate(null);
     setMsg(null);
@@ -424,7 +435,6 @@ export function TimeCodingCard({
     }
   }
 
-
   /* ---- approving the hours ----
      A separate press and a separate write, sending nothing but the flag. The
      office reads the entry, then says the hours are good for payroll; folding
@@ -477,38 +487,25 @@ export function TimeCodingCard({
     // body that scrolls. `pad={false}` because each part carries its own padding.
     <Card pad={false} className="flex max-h-[85dvh] flex-col">
       <div className="shrink-0 border-b border-line-soft px-4 pb-3 pt-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="min-w-0 truncate text-[15px] font-semibold tracking-tight">
-            {entry.employee}
-          </p>
-          <p className="shrink-0 text-[15px] font-semibold tracking-tight tabular-nums">
-            {money(entry.cost)}
-          </p>
-        </div>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-          {/* The pay rate is cost ÷ hours, not a stored field — JobTread keeps the
-              rate on the pay TYPE, and what this entry was actually charged at is
-              the only rate that describes it. It is also what makes the re-time
-              warning below concrete: change the hours and the cost moves by this.
-              Approval and "still running" ride the same quiet line as plain text. */}
-          <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-neutral-500">
-            <span>
-              {entry.hours.toFixed(2)}h
-              {entry.hours > 0 ? ` · ${money(entry.cost / entry.hours)}/h` : ""}
-              {entry.type ? ` · ${entry.type}` : ""}
-            </span>
-            <span aria-hidden>·</span>
-            <span className={entry.isApproved ? "text-ok" : "text-warn"}>
-              {entry.isApproved ? "approved" : "unapproved"}
-            </span>
-            {openEntry && (
-              <>
-                <span aria-hidden>·</span>
-                <span>still running</span>
-              </>
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold tracking-tight">
+            <span className="truncate">{entry.employee}</span>
+            {entry.isApproved && (
+              <svg
+                viewBox="0 0 16 16"
+                role="img"
+                aria-label="Approved"
+                className="h-4 w-4 shrink-0 text-ok"
+              >
+                <title>Approved</title>
+                <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             )}
           </p>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
+            <p className="text-[15px] font-semibold tracking-tight tabular-nums">
+              {money(entry.cost)}
+            </p>
             {/* `timeEntryId` OPENS the entry on JobTread's time page, rather than
                 filtering to its day — see lib/jtLinks. */}
             <JtLink
@@ -539,9 +536,26 @@ export function TimeCodingCard({
       )}
 
       <div className="space-y-3">
+        {/* ---- the job ---- */}
+        <div role="group" aria-label="Job">
+          <JobPicker
+            value={job?.id ?? jobId}
+            onChange={() => {
+              /* the picker's id is mirrored through onSelect below */
+            }}
+            onSelect={(j) => setJob(j)}
+            includeAll={false}
+          />
+          {movingJob && job && (
+            <p className="mt-1 text-[11px] text-warn">
+              Moving to {jobLabel(job)} — pick a cost code on that job below. The entry leaves this
+              month&apos;s board.
+            </p>
+          )}
+        </div>
+
         {/* ---- coding ---- */}
-        <div>
-          <Label>Cost code</Label>
+        <div role="group" aria-label="Cost code">
           {leavesLoading ? (
             <Loading label="Loading that job's cost codes…" />
           ) : leavesError ? (
@@ -561,6 +575,82 @@ export function TimeCodingCard({
             </p>
           )}
         </div>
+
+        {/* ---- the day and the window worked ----
+            Start and end are what JobTread stores; hours is the third side of
+            the same triangle, offered because "make it six hours" is how the
+            correction usually arrives. Date is wider: its picker needs the room. */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
+          <div>
+            <Label htmlFor="te-date">Date</Label>
+            <Input
+              id="te-date"
+              type="date"
+              value={date}
+              disabled={!writes || openEntry}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="te-start">Start</Label>
+            <Input
+              id="te-start"
+              type="time"
+              value={start}
+              disabled={!writes || openEntry}
+              onChange={(e) => changeStart(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="te-end">End</Label>
+            <Input
+              id="te-end"
+              type="time"
+              value={end}
+              disabled={!writes || openEntry}
+              onChange={(e) => changeEnd(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="te-hours">Hours</Label>
+            <Input
+              id="te-hours"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="24"
+              step="0.25"
+              value={hoursText}
+              disabled={!writes || openEntry}
+              onChange={(e) => changeHours(e.target.value)}
+              className="tabular-nums"
+            />
+          </div>
+        </div>
+        {start && end && (
+          <p className="text-[11px] text-neutral-400">
+            {prettyClock(start)} – {prettyClock(end)}
+            {spanned != null ? ` · ${spanned.toFixed(2)}h` : ""}
+            {spanned != null && minutesOfClock(end)! <= minutesOfClock(start)! ? " (next day)" : ""}
+          </p>
+        )}
+        {/* JobTread's own minute count can be SHORTER than the span — a break
+            deduction — so a rewritten span quietly drops that deduction. Say it
+            where the difference is visible, not after the fact. */}
+        {!openEntry &&
+          Math.abs(entry.minutes - (spanHours(started.time, ended.time) ?? 0) * 60) > 1 && (
+            <Banner tone="warning" className="!py-1.5 !text-[11px]">
+              JobTread counts {(entry.minutes / 60).toFixed(2)}h on this entry, but its clock reads{" "}
+              {(spanHours(started.time, ended.time) ?? 0).toFixed(2)}h — usually a deducted break.
+              Saving new times replaces both figures with the span you set.
+            </Banner>
+          )}
+        {timeChanged && (
+          <Banner tone="info" className="!py-1.5 !text-[11px]">
+            The cost follows the hours — JobTread recalculates it as the new hours × this
+            entry&apos;s pay rate.
+          </Banner>
+        )}
 
         {/* ---- the labor rate ----
             Directly under the cost code, because the two together are what the
@@ -646,103 +736,6 @@ export function TimeCodingCard({
             ) : null}
           </div>
         )}
-
-        {/* ---- the day ---- */}
-        <div>
-          <Label htmlFor="te-date">Date</Label>
-          <Input
-            id="te-date"
-            type="date"
-            value={date}
-            disabled={!writes || openEntry}
-            onChange={(e) => setDate(e.target.value)}
-          />
-        </div>
-
-        {/* ---- the window worked ----
-            Start and end are what JobTread stores; hours is the third side of
-            the same triangle, offered because "make it six hours" is how the
-            correction usually arrives. */}
-        <div className="grid grid-cols-3 gap-2">
-          <div>
-            <Label htmlFor="te-start">Start</Label>
-            <Input
-              id="te-start"
-              type="time"
-              value={start}
-              disabled={!writes || openEntry}
-              onChange={(e) => changeStart(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="te-end">End</Label>
-            <Input
-              id="te-end"
-              type="time"
-              value={end}
-              disabled={!writes || openEntry}
-              onChange={(e) => changeEnd(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="te-hours">Hours</Label>
-            <Input
-              id="te-hours"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              max="24"
-              step="0.25"
-              value={hoursText}
-              disabled={!writes || openEntry}
-              onChange={(e) => changeHours(e.target.value)}
-              className="tabular-nums"
-            />
-          </div>
-        </div>
-        {start && end && (
-          <p className="text-[11px] text-neutral-400">
-            {prettyClock(start)} – {prettyClock(end)}
-            {spanned != null ? ` · ${spanned.toFixed(2)}h` : ""}
-            {spanned != null && minutesOfClock(end)! <= minutesOfClock(start)! ? " (next day)" : ""}
-          </p>
-        )}
-        {/* JobTread's own minute count can be SHORTER than the span — a break
-            deduction — so a rewritten span quietly drops that deduction. Say it
-            where the difference is visible, not after the fact. */}
-        {!openEntry &&
-          Math.abs(entry.minutes - (spanHours(started.time, ended.time) ?? 0) * 60) > 1 && (
-            <Banner tone="warning" className="!py-1.5 !text-[11px]">
-              JobTread counts {(entry.minutes / 60).toFixed(2)}h on this entry, but its clock reads{" "}
-              {(spanHours(started.time, ended.time) ?? 0).toFixed(2)}h — usually a deducted break.
-              Saving new times replaces both figures with the span you set.
-            </Banner>
-          )}
-        {timeChanged && (
-          <Banner tone="info" className="!py-1.5 !text-[11px]">
-            The cost follows the hours — JobTread recalculates it as the new hours × this
-            entry&apos;s pay rate.
-          </Banner>
-        )}
-
-        {/* ---- the job ---- */}
-        <div>
-          <Label>Job</Label>
-          <JobPicker
-            value={job?.id ?? jobId}
-            onChange={() => {
-              /* the picker's id is mirrored through onSelect below */
-            }}
-            onSelect={(j) => setJob(j)}
-            includeAll={false}
-          />
-          {movingJob && job && (
-            <p className="mt-1 text-[11px] text-warn">
-              Moving to {jobLabel(job)} — pick a cost code on that job above. The entry leaves this
-              month&apos;s board.
-            </p>
-          )}
-        </div>
 
         {entry.notes && (
           <div>

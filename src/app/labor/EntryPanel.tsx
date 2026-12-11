@@ -8,19 +8,22 @@ import { toast } from "@/components/Toast";
 import type { TimeEntryEdit } from "@/lib/codingDraft";
 import { TimeCodingCard, type TimeEntryRow } from "@/app/trackingsheet/TimeCodingCard";
 
-type Patch = TimeEntryEdit & { costItemId?: string };
+export type EntryPatch = TimeEntryEdit & { costItemId?: string };
 
 /**
  * The Labor page's edit panel: the Tracking Sheet's own TimeCodingCard, with a
- * Save of its own. The card stages as you edit (the board saves them in one
- * go); here the staged patch is written at once by POST /api/time-entry, the
- * route the board's Save calls for a time entry. Key it on the entry id.
+ * Save of its own. The card stages as you edit; the page holds the staged
+ * patch per entry, so opening another entry or closing the panel keeps the
+ * edit. Save writes it by POST /api/time-entry, the route the board's Save
+ * calls for a time entry. Key it on the entry id.
  */
 export function EntryPanel({
   entry,
   jobId,
   codeOptions,
   writes,
+  patch,
+  onStage,
   onSaved,
   onClose,
 }: {
@@ -28,10 +31,12 @@ export function EntryPanel({
   jobId: string;
   codeOptions: Option[];
   writes: boolean;
+  /** This entry's unsaved edit, held by the page. */
+  patch: EntryPatch;
+  onStage: (patch: EntryPatch) => void;
   onSaved: () => void;
   onClose: () => void;
 }) {
-  const [patch, setPatch] = useState<Patch>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const dirty = Object.keys(patch).length > 0;
@@ -66,9 +71,9 @@ export function EntryPanel({
         jobId={jobId}
         codeOptions={codeOptions}
         writes={writes}
-        staged={patch}
+        staged={dirty ? patch : undefined}
         stagedLeafId={patch.costItemId}
-        onStage={setPatch}
+        onStage={onStage}
         onSaved={onSaved}
         onClose={onClose}
       />

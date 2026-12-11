@@ -33,7 +33,7 @@ export function InvoiceDraftButton({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [made, setMade] = useState<{ url?: string; price: number; previewed?: boolean } | null>(null);
+  const [made, setMade] = useState<{ url?: string; price: number; previewed?: boolean; warning?: string } | null>(null);
 
   const create = async () => {
     setBusy(true);
@@ -46,7 +46,7 @@ export function InvoiceDraftButton({
       });
       const j = await res.json();
       if (!res.ok || j?.error) throw new Error(j?.error || `Request failed (${res.status})`);
-      setMade({ url: j.url, price: j.price, previewed: j.previewed });
+      setMade({ url: j.url, price: j.price, previewed: j.previewed, warning: j.warning });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Create failed.");
     } finally {
@@ -110,6 +110,7 @@ export function InvoiceDraftButton({
               <span className="font-semibold tabular-nums">{money(made.price)}</span>
             </p>
           )}
+          {made?.warning && <p className="text-sm text-warn">{made.warning}</p>}
           {error && <p className="text-sm text-danger">{error}</p>}
           {!made && !error && (
             <p className="text-sm text-neutral-500 dark:text-neutral-400">

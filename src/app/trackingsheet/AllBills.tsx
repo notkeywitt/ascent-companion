@@ -26,6 +26,9 @@ import {
 import { CoiDot } from "@/components/CoiDot";
 import { AllLabor } from "./AllLabor";
 import { useHandwriting } from "./useHandwriting";
+import { useAccess } from "@/components/AccessProvider";
+import { InvoiceDriftTag } from "@/components/InvoiceDriftTag";
+import { useInvoiceDrift } from "@/lib/useInvoiceDrift";
 
 /**
  * Tracking Sheets with NO job selected — every vendor bill issued in the
@@ -135,6 +138,9 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
   const [bills, setBills] = useState<AllBill[] | null>(null);
   // The ✍ chip: bills whose invoice is handwritten — ./useHandwriting
   const handwritten = useHandwriting((bills ?? []).map((b) => b.id));
+  // Bills that no longer match their draft client invoice (src/lib/invoiceDrift.ts).
+  const access = useAccess();
+  const drift = useInvoiceDrift(access.can("bill-manage") && (access.role === "admin" || access.role === "office"));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   // Sunset folds into its own collapsible pane, collapsed by default — same as
@@ -398,6 +404,7 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
               ✍ Handwritten
             </Chip>
           )}
+          <InvoiceDriftTag mark={drift.marks.bills[b.id]} />
           {b.status === "draft" && <Chip tone="neutral">draft</Chip>}
           {b.invoiced ? (
             <Chip tone="info" title="Already on a customer invoice — read-only">

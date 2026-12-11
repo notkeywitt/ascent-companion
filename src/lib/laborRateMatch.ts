@@ -4,7 +4,7 @@
  * different type is a mismatch; a job + code pair with no map row is
  * unmapped, and its types in use are offered as map rows.
  */
-import { money, money0 } from "@/lib/money";
+import { money } from "@/lib/money";
 import { defaultPayType, type PayTypeRule } from "@/lib/payTypeMatch";
 
 export interface JobCodeRate {
@@ -101,34 +101,93 @@ const sameRate = (a: number | undefined, b: number) => a !== undefined && Math.a
  */
 export const isLeaveType = (name: string) => /\b(time off|pto|sick|vacation|holiday)\b/i.test(name);
 
-/** The name of the pay type the app adds for a map rate: "Labor $85", "Labor $85.50". */
-export function mapPayTypeName(rate: number): string {
-  return `Labor ${Math.abs(rate - Math.round(rate)) < 0.005 ? money0(rate) : money(rate)}`;
+const words = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+
+/** The job a pay type names, before its first " - ": "Moon Spring Pole Barn - General Labor" → "Moon Spring Pole Barn". "" = none. */
+const jobPart = (type: string) => {
+  const i = type.indexOf(" - ");
+  return i < 0 ? "" : type.slice(0, i).trim();
+};
+
+/**
+ * Whose job a pay type is: "this" when every word of its job part is in the
+ * job's "Customer — Job" name ("Gormley Studio - PM" on "Genna Gormley —
+ * Studio"), "none" when it names no job (Regular Pay, Lead), else "other".
+ * No job name = every pay type counts as "none".
+ */
+export function payTypeJob(type: string, jobName = ""): "this" | "other" | "none" {
+  const part = words(jobPart(type));
+  if (!part.length || !jobName) return "none";
+  const job = new Set(words(jobName));
+  return part.every((w) => job.has(w)) ? "this" : "other";
 }
 
 /**
- * The employee's pay type at a dollar rate: their default (Regular Pay) when
- * it is at that rate, else the first one that is. null = they hold none.
+ * The name of the pay type the app adds for a job + cost code, in the office's
+ * "Job - Cost code" style: "Moon Spring Pole Barn - General Labor". The job
+ * part is the longest one already used for this job in `inUse` (every
+ * employee's pay types), else the job's own name.
  */
-export function typeAtRate(types: { name: string; hourlyRate?: number }[], rate: number): string | null {
-  const at = types.filter((t) => sameRate(t.hourlyRate, rate) && !isLeaveType(t.name));
+export function jobPayTypeName(jobName: string, code: string, codeName: string | undefined, inUse: string[]): string {
+  let part = "";
+  for (const t of inUse) {
+    const p = jobPart(t);
+    if (p.length > part.length && payTypeJob(t, jobName) === "this") part = p;
+  }
+  if (!part) part = jobName.replace(/\s+—\s+/g, " ").replace(/\s+LLC\b/gi, "").trim();
+  const role = (codeName ?? "").replace(/^[\d\s.-]+/, "").trim() || code;
+  return part ? `${part} - ${role}` : role;
+}
+
+/**
+ * The employee's pay type at a dollar rate, for one job: one named for that
+ * job (and the cost code's role, when `codeName` is given) first, then their
+ * default (Regular Pay), then any that names no job. Never one named for
+ * another job. null = they hold none.
+ */
+export function typeAtRate(
+  types: { name: string; hourlyRate?: number }[],
+  rate: number,
+  jobName = "",
+  codeName = "",
+): string | null {
+  const at = types.filter(
+    (t) => sameRate(t.hourlyRate, rate) && !isLeaveType(t.name) && payTypeJob(t.name, jobName) !== "other",
+  );
   if (!at.length) return null;
   const def = defaultPayType(types.map((t) => t.name));
-  return (at.find((t) => t.name === def) ?? at[0]).name;
+  const mine = at.filter((t) => payTypeJob(t.name, jobName) === "this");
+  return (
+    mine.find((t) => fitsRole(roleOf(t.name), codeName)) ??
+    mine[0] ??
+    at.find((t) => t.name === def) ??
+    at[0]
+  ).name;
 }
 
 /**
  * The entries the Labor Rates Map would re-rate, by entry id. An entry's rate
- * is its pay type's, so the fix is the employee's pay type at the map's rate.
+ * is its pay type's, so the fix is the employee's pay type at the map's rate,
+ * never one named for another job (`typeAtRate`).
  * The employee's own rule for the exact job + code (the office's pay-type
  * rules) comes first, the same order the time clock uses: an entry already on
  * that pay type is left alone, one on another moves to it.
- * When they hold none, the fix adds one named for the rate ("Labor $85"),
+ * When they hold none, the fix adds one named for the job and cost code
+ * ("Moon Spring Pole Barn - General Labor", `jobPayTypeName`),
  * unless that name is already theirs at another rate, their pay types can't be
  * read, or they are at JobTread's limit of 20. Leave entries are left alone.
  */
 export function rateChanges(
-  entries: { id: string; userId: string; jobId: string; code: string; codeName?: string; hourlyRate: number; type?: string }[],
+  entries: {
+    id: string;
+    userId: string;
+    jobId: string;
+    jobName?: string;
+    code: string;
+    codeName?: string;
+    hourlyRate: number;
+    type?: string;
+  }[],
   map: CodeRate[],
   members: { userId: string; types: { name: string; hourlyRate: number }[]; ratesReadable?: boolean }[],
   rules: Pick<PayTypeRule, "jtUserId" | "jobId" | "costCode" | "payType">[] = [],
@@ -137,6 +196,7 @@ export function rateChanges(
   const by = new Map(map.map((r) => [`${r.jobId}|${r.costCode}`, r.hourlyRate]));
   const adding = new Map<string, Set<string>>(); // userId → names this check adds
   const out = new Map<string, RateChange>();
+  const inUse = members.flatMap((m) => m.types.map((t) => t.name));
   for (const e of entries) {
     if (isLeaveType(e.type ?? "")) continue;
     const own = e.code && rules.find((r) => r.jtUserId === e.userId && r.jobId === e.jobId && r.costCode === e.code);
@@ -161,7 +221,9 @@ export function rateChanges(
     const rate = by.get(`${e.jobId}|${e.code}`);
     if (rate === undefined || sameRate(e.hourlyRate, rate)) continue;
     const m = members.find((x) => x.userId === e.userId);
-    const held = m ? typeAtRate(m.types, rate) : null;
+    // A pay type whose role belongs on another cost code would only be flagged next time.
+    const fit = m?.types.filter((t) => !wrongCode({ type: t.name, code: e.code, codeName: e.codeName }, codes)) ?? [];
+    const held = m ? typeAtRate(fit, rate, e.jobName, e.codeName) : null;
     if (held) {
       out.set(e.id, { rate, type: held, add: false });
       continue;
@@ -170,7 +232,7 @@ export function rateChanges(
       out.set(e.id, { rate, type: null, add: false, why: "this employee's pay types can't be read" });
       continue;
     }
-    const name = mapPayTypeName(rate);
+    const name = jobPayTypeName(e.jobName ?? "", e.code, e.codeName, inUse);
     const taken = m.types.find((t) => t.name.trim().toLowerCase() === name.toLowerCase());
     if (taken) {
       out.set(e.id, {
@@ -195,7 +257,8 @@ export function rateChanges(
 
 /**
  * The Labor Rates Map as one employee's pay-type rules, for the time clock:
- * each job + code whose map rate they hold a pay type at. The caller lists
+ * each job + code whose map rate they hold a pay type at (never one named for
+ * another job; `jobNames` is job id → "Customer — Job"). The caller lists
  * these AFTER the office's own rules, so `matchPayType` picks, most specific
  * first: the person's rule for that code, then the map, then the person's
  * rule for the whole job, then Regular Pay.
@@ -204,10 +267,11 @@ export function mapRules(
   map: CodeRate[],
   jtUserId: string,
   types: { name: string; hourlyRate?: number }[],
+  jobNames: Map<string, string> = new Map(),
 ): PayTypeRule[] {
   const out: PayTypeRule[] = [];
   for (const r of map) {
-    const payType = typeAtRate(types, r.hourlyRate);
+    const payType = typeAtRate(types, r.hourlyRate, jobNames.get(r.jobId));
     if (payType) out.push({ id: 0, jtUserId, jobId: r.jobId, jobName: "", costCode: r.costCode, payType });
   }
   return out;

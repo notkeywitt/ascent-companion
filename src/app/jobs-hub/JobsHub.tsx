@@ -30,6 +30,7 @@ import type { MapJob } from "@/lib/lopezMap";
 import { PRECON_PHASES, type JobsPageCard } from "@/lib/jobBoard";
 import { money0 } from "@/lib/money";
 import { appScrollTo, appScrollY } from "@/lib/appScroll";
+import { useInvoiceDrift } from "@/lib/useInvoiceDrift";
 
 import { JobPhotos, JobPlans, useJobFiles } from "./JobFiles";
 
@@ -264,6 +265,11 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
       alive = false;
     };
   }, [seesMoney, ym, monthRefresh]);
+
+  // Jobs whose draft client invoice no longer matches its bills and labor
+  // (src/lib/invoiceDrift.ts): a ⚠ on the row. Office and admin only.
+  const drift = useInvoiceDrift(seesMoney && can("bill-manage") && (role === "admin" || role === "office"));
+  const onInvoiceDrift = drift.reload;
 
   // The open job's board says when its last bill is marked (or unmarked)
   // Reviewed, so the blue check moves without a reload.
@@ -632,6 +638,16 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                             className={`flex w-full items-center gap-2 rounded-inner px-2 py-1 text-left text-[13px] hover:bg-line-soft ${j.id === selectedId ? "bg-accent/10 font-semibold shadow-[inset_3px_0_0_rgb(var(--accent))]" : j.id === hoverId ? "bg-line-soft" : ""}`}
                           >
                             <span className="min-w-0 flex-1 truncate">{jobLabel(j)}</span>
+                            {drift.marks.jobs[j.id] && (
+                              <span
+                                role="img"
+                                aria-label={drift.marks.jobs[j.id].title}
+                                title={drift.marks.jobs[j.id].title}
+                                className="shrink-0 text-[12px] font-bold text-warn"
+                              >
+                                ⚠
+                              </span>
+                            )}
                             {seesMoney && allReviewed.has(j.id) && (
                               <span
                                 role="img"
@@ -813,7 +829,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
              work on load and says so. */
           ym && (
             <Suspense fallback={null}>
-              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onAllReviewed, onScopeChange: setRingScope, focusBill, onFocusBillDone: () => setFocusBill(null), laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
+              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onAllReviewed, onInvoiceDrift, onScopeChange: setRingScope, focusBill, onFocusBillDone: () => setFocusBill(null), laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
             </Suspense>
           )
         ) : tab === "plans" ? (

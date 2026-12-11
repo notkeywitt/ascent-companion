@@ -72,6 +72,12 @@ export interface InvoiceDraftPlan {
   timeEntryIds: string[];
   /** The draft's price before tax — equals the preview's total + fee. */
   price: number;
+  /**
+   * Every line the draft builds, with what it came from: `bill:<billId>` or
+   * `time:<day>|<budget leaf id>`. Not sent to JobTread; the invoice check
+   * (invoiceDrift.ts) uses it to say WHICH bill or time entry is off.
+   */
+  lines: { origin: string; group: string; costCodeId: string | null; cost: number; price: number }[];
 }
 
 // The same rounding as the preview's fee (getUninvoicedBills).
@@ -79,8 +85,10 @@ const r2 = (n: number) => Math.round(n * 100 + 1e-6) / 100;
 /** Pave refuses an "in" list longer than 100 ids, so split it. */
 const by100 = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
 const isCsi = (code: string) => /^\d{2} \d{2} \d{2}$/.test(code);
-const dayOf = (startedAt: string) => new Date(startedAt).toLocaleDateString("en-CA", { timeZone: COMPANY_TZ });
-const dayLabel = (day: string) =>
+/** The company day a time entry is billed on, "2026-11-14". */
+export const dayOf = (startedAt: string) => new Date(startedAt).toLocaleDateString("en-CA", { timeZone: COMPANY_TZ });
+/** "Sat, Nov 14, 2026": the day in a "Time Cost for …" group's name. */
+export const dayLabel = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", {
     timeZone: "UTC",
     weekday: "short",
@@ -152,6 +160,15 @@ export function buildInvoiceDraft(src: InvoiceDraftSource): InvoiceDraftPlan {
 
   let price = 0;
   const unleafed: string[] = [];
+  const lines: InvoiceDraftPlan["lines"] = [];
+  const noteLine = (origin: string, group: string, item: ReturnType<typeof costItem>) =>
+    lines.push({
+      origin,
+      group,
+      costCodeId: item.costCodeId ?? null,
+      cost: item.quantity * item.unitCost,
+      price: item.quantity * item.unitPrice,
+    });
 
   // Bills: one group per bill under each code its lines carry.
   for (const b of bills) {
@@ -162,9 +179,10 @@ export function buildInvoiceDraft(src: InvoiceDraftSource): InvoiceDraftPlan {
       }
       const p = r2(l.cost * markup);
       price += p;
-      groupFor(l.code, l.codeName, b.id, `${b.vendor} Bill ${b.label}`, `${jobName} - ${b.vendor}`).lineItems.push(
-        costItem(l.name, l, l.jobCostItemId, l.quantity, l.cost, p, l.isTaxable, l.description),
-      );
+      const name = `${b.vendor} Bill ${b.label}`;
+      const item = costItem(l.name, l, l.jobCostItemId, l.quantity, l.cost, p, l.isTaxable, l.description);
+      groupFor(l.code, l.codeName, b.id, name, `${jobName} - ${b.vendor}`).lineItems.push(item);
+      noteLine(`bill:${b.id}`, name, item);
     }
   }
 
@@ -192,9 +210,10 @@ export function buildInvoiceDraft(src: InvoiceDraftSource): InvoiceDraftPlan {
     const p = r2(g.cost * markup);
     price += p;
     const hours = Math.round(g.hours * 100) / 100;
-    groupFor(leaf.code, leaf.codeName, `time|${g.day}`, `Time Cost for ${dayLabel(g.day)}`).lineItems.push(
-      costItem(leaf.name, leaf, leaf.id, hours, r2(g.cost), p, true),
-    );
+    const name = `Time Cost for ${dayLabel(g.day)}`;
+    const item = costItem(leaf.name, leaf, leaf.id, hours, r2(g.cost), p, true);
+    groupFor(leaf.code, leaf.codeName, `time|${g.day}`, name).lineItems.push(item);
+    noteLine(`time:${g.day}|${g.leafId}`, name, item);
   }
   price = r2(price);
 
@@ -247,6 +266,7 @@ export function buildInvoiceDraft(src: InvoiceDraftSource): InvoiceDraftPlan {
     billIds,
     timeEntryIds,
     price,
+    lines,
   };
 }
 
@@ -394,6 +414,36 @@ export async function prepareInvoiceDraft(
 }
 
 /**
+ * JobTread sometimes saves a new draft invoice with no issue date, though
+ * createDocument sent one (Car Barn and Studio, 2026-12-10). The issue date IS
+ * the billing month, so read it back and set it once when it is missing.
+ * Returns a message for the office when it still does not hold.
+ */
+async function ensureIssueDate(
+  cfg: PaveConfig,
+  id: string,
+  want: string,
+  journal: InvoiceDraftJournal | undefined,
+  base: { entity: string; jobId: string },
+): Promise<string | undefined> {
+  if (!want) return undefined;
+  const stillMissing = `JobTread did not keep the issue date on this draft. Set it to ${want} in JobTread before you send it.`;
+  try {
+    const r = await pave(cfg, { document: { $: { id }, issueDate: {} } });
+    if (r?.document?.issueDate === want) return undefined;
+    const before = r?.document?.issueDate ?? null;
+    const u = await pave(cfg, { updateDocument: { $: { id, issueDate: want }, document: { $: { id }, issueDate: {} } } });
+    const now = u?.updateDocument?.document?.issueDate ?? null;
+    await journal?.record([
+      { ...base, action: "invoice.issueDate.set", entityId: id, docId: id, field: "issueDate", before, beforeSource: "read", after: want, ...(now === want ? {} : { outcome: "error", error: `read back ${now}` }) },
+    ]);
+    return now === want ? undefined : stillMissing;
+  } catch {
+    return stillMissing;
+  }
+}
+
+/**
  * The journal rows the draft write produces. Kept to the minimum shape of
  * `Journal.record` (src/lib/financialJournal.ts) so this file needs no DB.
  */
@@ -456,7 +506,7 @@ export async function sendInvoiceDraft(
      *  path). Tried first; "don't push" + left as draft only if it fails. */
     deleteDraft?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   } = {},
-): Promise<{ id: string; url: string; price: number }> {
+): Promise<{ id: string; url: string; price: number; warning?: string }> {
   const journal = opts.journal;
   const base = { entity: "invoice", jobId };
   let id: string | undefined;
@@ -501,7 +551,10 @@ export async function sendInvoiceDraft(
   } catch (e) {
     why = `The draft invoice was created, but its references could not be checked (${e instanceof Error ? e.message : e}).`;
   }
-  if (!why) return { id, url, price: plan.price };
+  if (!why) {
+    const warning = await ensureIssueDate(cfg, id, String(plan.input.issueDate ?? ""), journal, base);
+    return { id, url, price: plan.price, ...(warning ? { warning } : {}) };
+  }
 
   // 1. Delete it (Batch 2, owner 2026-12-02): a leftover draft would block the
   //    next try, because the double-create guard refuses while it holds the bills.

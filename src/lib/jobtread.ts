@@ -158,6 +158,8 @@ export {
   sendDraftUpdate,
 } from "./jobtread/invoiceDraftUpdate";
 export type { DraftUpdatePlan, DraftUpdateResult, OffLine } from "./jobtread/invoiceDraftUpdate";
+export { checkDraftInvoice, compareDraft, listDraftInvoices } from "./jobtread/invoiceDrift";
+export type { DriftMark, DriftReason, InvoiceDrift } from "./jobtread/invoiceDrift";
 export type {
   StageLine,
   MonthlyStaging,
@@ -356,6 +358,7 @@ export type {
   PackageInvoice,
 } from "./jobtread/clientInvoiceRefs";
 export { getMonthInvoiceDetails } from "./jobtread/clientInvoiceDetail";
+export { getInvoicedJobIds } from "./jobtread/invoicedJobs";
 export type { MonthInvoice } from "./jobtread/clientInvoiceDetail";
 export {
   uploadFileToJobFolder,

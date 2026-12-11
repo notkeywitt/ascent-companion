@@ -1,5 +1,239 @@
 [
  {
+  "sha": "c8dff211",
+  "date": "2026-12-11T14:54:08Z",
+  "title": "draft invoice check: tag bills and labor that no longer match",
+  "plain": "A draft client invoice that no longer matches its bills and labor now shows a warning on the Jobs list, a tag on each bill and time entry that is off (Tracking sheet, Labor, Bills), a Needs attention row, and Update draft invoice beside it."
+ },
+ {
+  "sha": "696a6adc",
+  "date": "2026-12-11T09:28:13-05:00",
+  "title": "labor filters: drop-downs share one row",
+  "plain": "The Labor page's filter drop-downs, Group by included, now share one row and stretch to fill it."
+ },
+ {
+  "sha": "1f76c557",
+  "date": "2026-12-11T09:24:22-05:00",
+  "title": "labor card: drop the jobtread link per entry",
+  "plain": "Labor card entries no longer carry a JobTread link; the button column is narrower again."
+ },
+ {
+  "sha": "2255e006",
+  "date": "2026-12-11T09:10:44-05:00",
+  "title": "labor card: narrow button column, note gets the room",
+  "plain": "Labor cards drop the empty space on the right, so each entry's note gets more room; Accept rate sits under the rate note it answers."
+ },
+ {
+  "sha": "f9500e81",
+  "date": "2026-12-11T09:07:00-05:00",
+  "title": "labor card: approved as a check beside the total",
+  "plain": "An approved entry now shows a small green check beside its total instead of an Approved label; unapproved entries keep their Approve button."
+ },
+ {
+  "sha": "f5b3cc3d",
+  "date": "2026-12-11T09:03:14-05:00",
+  "title": "labor card: rate on the cost code row",
+  "plain": "Labor cards show the pay rate once on each cost code row instead of on every entry; entries show their own rate only when a code mixes rates."
+ },
+ {
+  "sha": "d2a17f30",
+  "date": "2026-12-11T09:02:06-05:00",
+  "title": "labor card: group totals under the hours and total headings",
+  "plain": "Labor cards line up each employee's and cost code's hours and total under the Hours and Total headings."
+ },
+ {
+  "sha": "a6766031",
+  "date": "2026-12-11T08:59:43-05:00",
+  "title": "labor card: only cost codes start collapsed",
+  "plain": "Labor cards open with employees and their cost codes showing, and each cost code's entries collapsed."
+ },
+ {
+  "sha": "968caf54",
+  "date": "2026-12-11T08:42:32-05:00",
+  "title": "labor card: employees and codes start collapsed",
+  "plain": "Labor cards now open with each employee and cost code collapsed, so each card starts as a short list of people."
+ },
+ {
+  "sha": "c5631224",
+  "date": "2026-12-11T08:12:00-05:00",
+  "title": "labor card: back to the company cost code name in headings",
+  "plain": "Labor cost code headings show the company-wide cost code name again, so a rename in JobTread's cost code list shows everywhere."
+ },
+ {
+  "sha": "ea3a12c9",
+  "date": "2026-12-11T08:10:52-05:00",
+  "title": "labor card: code headings use the job's budget line name",
+  "plain": "Labor cost code headings now show the job's own budget line name from JobTread, such as 03 99 99 Lead Carpenter - Concrete."
+ },
+ {
+  "sha": "4c180257",
+  "date": "2026-12-11T07:37:52-05:00",
+  "title": "labor filters in the link, entries inset under their code",
+  "plain": "Labor filters (people, cost code, reviewed, dates, grouping) now stay in the page's link, so a copied link opens the same view, and entries sit further in under their cost code."
+ },
+ {
+  "sha": "5c9dbfa1",
+  "date": "2026-12-11T07:33:55-05:00",
+  "title": "labor card: rate hours total headings on the employee row",
+  "plain": "The labor cards' Rate, Hours and Total headings now sit on each employee's name row."
+ },
+ {
+  "sha": "803e9242",
+  "date": "2026-12-11T06:57:07-05:00",
+  "title": "tracking sheets all jobs: labor uses the labor page's card",
+  "plain": "The all-jobs Tracking sheet now shows labor in the same job cards as the Labor page, in JobTread's job order with Ascent's own jobs last."
+ },
+ {
+  "sha": "53148c8d",
+  "date": "2026-12-11T06:48:59-05:00",
+  "title": "codebase map: labor card shared with tracking sheet",
+  "plain": "No visible change; notes where the shared labor card lives."
+ },
+ {
+  "sha": "5827353a",
+  "date": "2026-12-11T06:48:52-05:00",
+  "title": "tracking sheet: labor uses the labor page's card",
+  "plain": "A job's Tracking sheet now shows its labor in the same card as the Labor page (employee, then cost code, then each entry), so the two always look alike."
+ },
+ {
+  "sha": "99a77e97",
+  "date": "2026-12-11T06:46:24-05:00",
+  "title": "side menu: bills opens the bills list",
+  "plain": "Bills in the side menu now opens the Bills list instead of the Bills Hub."
+ },
+ {
+  "sha": "5df3219c",
+  "date": "2026-12-11T06:40:10-05:00",
+  "title": "labor list: jobs in jobtread order, ascent jobs last",
+  "plain": "The Labor page lists jobs in the same order as JobTread's Jobs page, with Ascent's own jobs at the bottom."
+ },
+ {
+  "sha": "79ed8748",
+  "date": "2026-12-11T06:36:27-05:00",
+  "title": "labor list: collapsible groups, nested insets, tracking sheet link by the name",
+  "plain": "On the Labor page, each job, employee and cost code can now be collapsed, the groups sit in from each other, and the Tracking sheet link sits next to the job's name."
+ },
+ {
+  "sha": "c78074e1",
+  "date": "2026-12-11T06:30:15-05:00",
+  "title": "labor: tidy toolbar, today in period picker, group by in filters",
+  "plain": "The Labor page's toolbar now holds Today, the period and List or Calendar together, Group by sits with the other filters, and each job card has its own select-all box."
+ },
+ {
+  "sha": "da8eb5cc",
+  "date": "2026-12-11T06:21:30-05:00",
+  "title": "labor filters: one dropdown style",
+  "plain": "The Labor page's job, employee, cost code, reviewed and date filters now all look and behave like the same kind of drop-down."
+ },
+ {
+  "sha": "72d05ba3",
+  "date": "2026-12-11T06:20:30-05:00",
+  "title": "time entry pane: job, code, then date and times",
+  "plain": "The time entry pane now lists the job, then the cost code, then date, start, stop and hours on one row, with a small green check by the name when approved."
+ },
+ {
+  "sha": "e16a4cea",
+  "date": "2026-12-11T06:20:22-05:00",
+  "title": "labor list: notes up front, rate hours total columns",
+  "plain": "On the Labor page each entry now shows its note up front with the time under the date, and Rate, Hours and Total in labeled columns on the right."
+ },
+ {
+  "sha": "2dbae382",
+  "date": "2026-12-11T06:18:46-05:00",
+  "title": "labor: open on month view",
+  "plain": "The Labor page now opens on the month view instead of the week."
+ },
+ {
+  "sha": "845e7d99",
+  "date": "2026-12-11T06:02:22Z",
+  "title": "labor: keep unsaved entry edits",
+  "plain": "On Labor, an edit you haven't saved now stays with its entry when you open another one or close the panel (the row shows changed), and leaving the page asks before throwing it away."
+ },
+ {
+  "sha": "71c72b59",
+  "date": "2026-12-11T05:55:07Z",
+  "title": "labor: simpler pay rate check panels",
+  "plain": "The pay rate check on Labor is now a short card: what the entry is on vs. what it should be, then Change rate, Change code and Change map, with Always keep and Skip at the bottom."
+ },
+ {
+  "sha": "683ae2f1",
+  "date": "2026-12-11T05:53:29Z",
+  "title": "labor: simpler pay rate check panels",
+  "plain": "The pay rate check on Labor is now a short card: what the entry is on vs. what it should be, then Change rate, Change code and Change map, with Always keep and Skip at the bottom."
+ },
+ {
+  "sha": "1aebc1e4",
+  "date": "2026-12-11T00:30:30-05:00",
+  "title": "labor: pay rate check uses the job's own pay types, pick rate or code",
+  "plain": "Check pay rates no longer picks a pay type named for another job, offers to add one named for the job and cost code when needed, and lets you switch a flagged entry to any pay rate or any cost code; clock-in follows the same job rule."
+ },
+ {
+  "sha": "437eec49",
+  "date": "2026-12-10T23:43:08-05:00",
+  "title": "bills: keep saved split lines joined, show qty on approved lines",
+  "plain": "On a bill's detail, lines that were split stay drawn together with their bracket and combined total after you save, and approved bills show each line's quantity and price again."
+ },
+ {
+  "sha": "4ac43741",
+  "date": "2026-12-10T23:31:04-05:00",
+  "title": "labor editor: offer every code the clock-in offers",
+  "plain": "The cost code list when editing time on the Labor page and Tracking Sheets now matches the clock-in list, so Allowance lines like 03 30 00 can be picked."
+ },
+ {
+  "sha": "84b259b2",
+  "date": "2026-12-11T04:22:29Z",
+  "title": "tracking sheets: month close names each person and rate when labor does not match",
+  "plain": "When a month close stops because a sheet's labor dollars don't match JobTread, it now lists each code, person, pay type and rate that differs from the sheet's rate, and any code the sheet has no rate for."
+ },
+ {
+  "sha": "e80d049a",
+  "date": "2026-12-11T04:06:57Z",
+  "title": "tracking sheets: moving the month waits longer and checks before it reports a failure",
+  "plain": "Moving the tracking sheets to the next month no longer says it failed when Apps Script is just slow to answer; it waits longer and checks the month before it reports a problem."
+ },
+ {
+  "sha": "a4e1fc18",
+  "date": "2026-12-11T02:21:53Z",
+  "title": "tracking sheets: month close checks the dollars against jobtread before it saves",
+  "plain": "Closing a month now checks that the tracking sheet's bills and labor dollars match JobTread, and that its totals add up, before it saves the month's record; if they don't, it stops and says what's off."
+ },
+ {
+  "sha": "8f8c22b7",
+  "date": "2026-12-11T02:21:13Z",
+  "title": "tracking sheets: month close checks the dollars against jobtread before it saves",
+  "plain": "Closing a month now checks that the tracking sheet's bills and labor dollars match JobTread, and that its totals add up, before it saves the month's record; if they don't, it stops and says what's off."
+ },
+ {
+  "sha": "18737f74",
+  "date": "2026-12-11T02:03:20Z",
+  "title": "tracking sheets: month close checks bills and labor before it saves",
+  "plain": "Closing a month on a tracking sheet now refreshes its bills from JobTread first, and refuses to save when the Labor tab's hours don't match JobTread or a cost code would be left off the sheet; once every invoiced job is closed, Home offers to move the sheets to the next month."
+ },
+ {
+  "sha": "838cec62",
+  "date": "2026-12-11T01:54:18Z",
+  "title": "tracking sheets: a job with no invoice no longer holds the month close",
+  "plain": "A tracking sheet whose job has no client invoice for the month no longer stops the sheets moving to the next month."
+ },
+ {
+  "sha": "d296507a",
+  "date": "2026-12-10T18:38:12-05:00",
+  "title": "draft invoice: set issue date when jobtread drops it",
+  "plain": "A new draft invoice is now always dated the last day of its billing month; if JobTread will not keep the date, the office sees a warning."
+ },
+ {
+  "sha": "8b904e66",
+  "date": "2026-12-10T23:19:46Z",
+  "title": "tracking sheets: show update draft invoice once the draft holds the month",
+  "plain": "The Update draft invoice button now shows on a job's Tracking Sheet whenever the month has a draft invoice, including when the draft already holds every bill and hour."
+ },
+ {
+  "sha": "819b4209",
+  "date": "2026-12-10T18:07:18-05:00",
+  "title": "invoice review: bills on the draft are not still to invoice",
+  "plain": "On a draft invoice, the Invoicing review no longer counts the bills already on that draft as still to invoice, so the app and JobTread figures agree."
+ },
+ {
   "sha": "2f02e2a1",
   "date": "2026-12-10T18:04:32-05:00",
   "title": "draft invoice: keep id batches typed",

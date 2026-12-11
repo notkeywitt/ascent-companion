@@ -31,6 +31,9 @@ import { useBillMove } from "@/components/BillMove";
 import { JtLink } from "@/components/JtLink";
 import { InvoiceDraftButton } from "./InvoiceDraftButton";
 import { InvoiceUpdateButton } from "./InvoiceUpdateButton";
+import { InvoiceDriftTag } from "@/components/InvoiceDriftTag";
+import type { RowMark } from "@/lib/invoiceDrift";
+import type { InvoiceDrift } from "@/lib/jobtread";
 import { sheetWriteBlocked } from "@/lib/monthClose";
 import { SplitGrid } from "@/components/SplitGrid";
 import { CostDonuts, type CostDonutRow } from "./CostDonuts";
@@ -72,9 +75,7 @@ import { FilterIconButton, SortIconButton } from "@/components/FilterSortButtons
 import { TimeCodingCard } from "./TimeCodingCard";
 import { AllTimeLists } from "./AllTimeLists";
 import {
-  TimeEntryList,
   TimeFilterStrip,
-  TimeGroupSwitch,
   TimeRecodeCard,
   timeFilterCount,
   type CodeHeadroom,
@@ -126,6 +127,8 @@ import { SALES_TAX_LINE_NAME } from "@/lib/salesTax";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import type { CombineRequest } from "@/lib/combineLines";
 import { MonthPicker } from "@/components/MonthPicker";
+import { orgParts } from "@/lib/orgTime";
+import { JobCard, inCardOrder, saveApproval, type Entry as LaborEntry } from "@/app/labor/JobCard";
 
 /**
  * Invoicing coding board — the desktop workbench for deciding which cost code
@@ -393,6 +396,8 @@ export interface BoardEmbed {
   onFigureChange?: () => void;
   /** A bill's Reviewed mark changed: is every bill on this job's month reviewed now? (the job list's blue check) */
   onAllReviewed?: (jobId: string, all: boolean) => void;
+  /** The month's draft invoice was just checked against its bills and labor (the job list's ⚠). */
+  onInvoiceDrift?: () => void;
   /** Told when the rings switch between This Month and All Time, so the Jobs
    *  page can hide what only a month uses (its month picker and Sync). */
   onScopeChange?: (scope: "month" | "job") => void;
@@ -539,7 +544,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   // inside Save. It still needs target resolution and result state held HERE
   // the way /stage drives TrackingSheetSync, rather than the self-contained
   // TrackingSheetSyncFor, so a result outlives whatever the office does next.
-  const { can } = useAccess();
+  const { can, role } = useAccess();
   const canTrack = can("tracking-sheet");
   const canApprove = can("bill-approve");
   // Heavy bill writes (views.ts "bill-manage"); a lead codes lines only.
@@ -634,6 +639,44 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     leafById,
     onStaged: () => setSyncMsg(null),
   });
+
+  /**
+   * The month's time in the labor card's own shape (src/app/labor/JobCard.tsx,
+   * the SAME card the Labor page draws). A staged recode shows under the code
+   * it moves to, as the old list did.
+   */
+  const laborCardEntries = useMemo<LaborEntry[]>(() => {
+    const names = new Map(timeFilters.present.codes.map((c) => [c.number, c.name]));
+    return timeFilters.visible
+      .map((t) => {
+        const code = timeCodeOf(t);
+        return {
+          ...t,
+          date: orgParts(t.startedAt).date,
+          userId: t.userId ?? "",
+          endedAt: t.endedAt ?? null,
+          hourlyRate: t.hours ? t.cost / t.hours : 0,
+          code,
+          codeName: code === t.code ? t.codeName : (names.get(code) ?? ""),
+          costItemId: timeLeafOf(t) || null,
+          jobId,
+          jobName: "",
+          flagged: (t as { flagged?: boolean }).flagged,
+        };
+      })
+      .sort(inCardOrder);
+  }, [timeFilters.visible, timeFilters.present.codes, timeCodeOf, timeLeafOf, jobId]);
+  const [approvingTime, setApprovingTime] = useState("");
+  async function approveTime(id: string) {
+    setApprovingTime(id);
+    try {
+      const err = await saveApproval(id);
+      if (err) setSyncMsg({ tone: "error", text: err });
+      else markTimeApproved([id]);
+    } finally {
+      setApprovingTime("");
+    }
+  }
 
   // ---- derived: bills + their lines ---------------------------------------
   // Declared here, ABOVE taxDirty: taxDirty runs during render and calls
@@ -1132,6 +1175,41 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   // The month's draft client invoice, once one holds any of its bills or time:
   // it is updated in place (same number), never created a second time.
   const draftInvoice = recon?.invoices.find((i) => i.status === "draft") ?? null;
+
+  // Does that draft still hold what the month's bills and labor say? Checked
+  // each time the month loads, so an edit here or in JobTread shows at once:
+  // the bills and entries that are off carry a tag, and the reason sits by
+  // Update draft invoice (src/lib/invoiceDrift.ts). Office and admin only.
+  const checksDrift = canManage && (role === "admin" || role === "office");
+  const [invoiceDrift, setInvoiceDrift] = useState<InvoiceDrift | null>(null);
+  const onInvoiceDrift = embed?.onInvoiceDrift;
+  useEffect(() => {
+    if (!checksDrift || !draftInvoice || !data || loading) {
+      setInvoiceDrift(null);
+      return;
+    }
+    let alive = true;
+    fetch("/api/invoice-draft/drift", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId, ym, invoiceId: draftInvoice.id }),
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (!alive || j?.error) return;
+        setInvoiceDrift(j.drift ?? null);
+        onInvoiceDrift?.();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [checksDrift, draftInvoice?.id, data, loading, jobId, ym, onInvoiceDrift]); // eslint-disable-line react-hooks/exhaustive-deps
+  const driftMarks = useMemo(() => {
+    const of = (ms: InvoiceDrift["bills"]) =>
+      Object.fromEntries(ms.map((m) => [m.id, { reason: m.reason, text: `${m.label}: ${m.why}` } satisfies RowMark]));
+    return { bills: of(invoiceDrift?.bills ?? []), time: of(invoiceDrift?.time ?? []) };
+  }, [invoiceDrift]);
 
   /**
    * What a cost code has left, for the chip on every row. Unlike Labor Review's,
@@ -1893,6 +1971,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                     {movedHere} moved
                   </Chip>
                 ),
+                driftMarks.bills[b.id] && <InvoiceDriftTag key="drift" mark={driftMarks.bills[b.id]} />,
                 ...meta,
               ]}
             />
@@ -1969,20 +2048,22 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    * is never wrong. `cls` carries whatever width the row it sits in wants.
    */
   /**
-   * Every bill is approved: the next step is the month's draft invoice, in the
-   * closing actions and in place of the bills' Approve All. Staged coding still
-   * blocks it: an invoice built now would carry the OLD cost codes, so save
-   * first. Hidden once the reconcile banner is already green — an invoice
-   * exists and holds the whole month, so this would only raise a duplicate
-   * one. The month CLOSES on Invoice Status, after the invoice is sent
-   * (./CloseMonth). `small` is the bills' toolbar size.
+   * The month's draft invoice button, in the closing actions and in place of
+   * the bills' Approve All once every bill is approved. Once a draft exists it
+   * is Update (same number, never a second one), on offer even when the
+   * reconcile banner is green. Without one it is Create, hidden once the banner
+   * is already green — an invoice exists and holds the whole month, so this
+   * would only raise a duplicate one. Staged coding blocks both: an invoice
+   * built now would carry the OLD cost codes, so save first. The month CLOSES
+   * on Invoice Status, after the invoice is sent (./CloseMonth). `small` is the
+   * bills' toolbar size.
    */
   const afterInvoice = () => {
     void load({ preserveStaged: true });
     setReconNonce((n) => n + 1);
   };
   const invoiceAction = (small = false) =>
-    reconReady ? null : dirty ? (
+    reconReady && !draftInvoice ? null : dirty ? (
       <Button
         disabled
         size={small ? "xs" : undefined}
@@ -2145,9 +2226,22 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         }
       >
       {embed?.actions}
+      {/* Once the month has a draft invoice it is updated in place (same
+          number), never created a second time — and that stays on offer even
+          when the draft already holds the whole month, which is exactly when
+          the reconcile banner reads green ("ready to send"). Staged coding
+          blocks it: the draft would carry the OLD cost codes, so save first. */}
+      {showApprove && draftInvoice && invoiceDrift && !invoiceDrift.inSync && (
+        <p role="status" className="col-span-full basis-full text-sm text-warn">
+          {driftSummary(invoiceDrift)}
+        </p>
+      )}
+      {showApprove && draftInvoice && invoiceAction()}
       {showApprove &&
         (allApproved ? (
-          invoiceAction()
+          /* Every bill is approved: the next step is the month's draft
+             invoice (Create; once a draft exists it is Update, above). */
+          draftInvoice ? null : invoiceAction()
         ) : (
           <Button
             onClick={() => {
@@ -2162,18 +2256,6 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             {approveSendLabel(draftBills.length)}
           </Button>
         ))}
-      {/* Bills still in coding: the draft can still be brought up to date
-          with the approved ones as they come in. */}
-      {showApprove && !allApproved && draftInvoice && !dirty && (
-        <InvoiceUpdateButton
-          jobId={jobId}
-          ym={ym}
-          month={monthLabel(ym)}
-          number={draftInvoice.number}
-          writes={canWrite}
-          onUpdated={afterInvoice}
-        />
-      )}
       </div>
     </>
   );
@@ -2514,147 +2596,90 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                 </span>
                 {groupSwitch}
               </div>
-              {monthTime.length > 0 && mode !== "summary" && (
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                    Labor
-                  </span>
-                  <TimeGroupSwitch filters={timeFilters} />
-                </div>
-              )}
             </div>
           )}
         </Card>
       )}
 
       {/* ---- this month's time entries ----
-          Not a drop target: a time entry is coded independently of any
-          bill, and this board's drag only moves bill lines. Everything
-          else about it is Labor Review's list, because it IS Labor
-          Review's list — src/components/TimeEntryList, the same component
-          that page renders. Tick rows to recode a week of them together
-          (the drawer takes the coding column, where a bill is coded, so
-          there's no second layout to learn); tap a row to fix its hours,
-          day, code or job without leaving the month. ---- */}
+          THE LABOR CARD the Labor page draws (src/app/labor/JobCard.tsx), so
+          a change to it shows on both pages: employee, then cost code, then
+          the entries, each level collapsible. Not a drop target: a time
+          entry is coded on its own, and this board's drag only moves bill
+          lines. Tick entries to recode them together (the drawer takes the
+          coding column); tap one to fix its hours, day, code or job. ---- */}
       {mode !== "summary" && (
-        <Card id="labor-block" pad={false} className="mb-2 scroll-mt-20 overflow-hidden">
-          {/* The header is a ROW, not one button: the chevron toggles the
-              list and "Add time" opens the dialog, and a button inside a
-              button is invalid markup (the inner click would also fire the
-              outer one). The block itself now renders even with no entries
-              — a month with no labor logged is exactly when the office
-              needs the Add time link. */}
-          <div className="flex w-full items-baseline gap-2 px-3 py-3 lg:py-2">
-            <button
-              type="button"
-              onClick={() => setTimeBlockOpen((v) => !v)}
-              aria-expanded={timeBlockOpen}
-              disabled={monthTime.length === 0}
-              className="min-w-0 flex-1 truncate text-left text-sm font-semibold transition hover:text-accent disabled:cursor-default disabled:hover:text-inherit"
-            >
-              <span
-                aria-hidden
-                className={`mr-1.5 inline-block text-[9px] text-neutral-500 transition-transform dark:text-neutral-400 ${
-                  timeBlockOpen ? "rotate-90" : ""
-                } ${monthTime.length === 0 ? "opacity-0" : ""}`}
-              >
-                ▶
-              </span>
-              Labor ({monthTime.length} {monthTime.length === 1 ? "entry" : "entries"})
-            </button>
-            {/* Filter and sort sit behind icons, like the Bills list. */}
-            {timeBlockOpen && monthTime.length > 0 && !wide && (
-              <div className="flex shrink-0 items-center gap-1.5 self-center">
+        <div id="labor-block" className="mb-2 scroll-mt-20">
+          <JobCard
+            jobId={jobId}
+            name="Labor"
+            list={laborCardEntries}
+            writes={canWrite}
+            budget={null}
+            leaves={undefined}
+            openId={openTimeId ?? ""}
+            selected={timeSelected}
+            staged={timeTouched}
+            drafts={{}}
+            onToggle={(id) =>
+              setTimeSelected((s) => {
+                const next = new Set(s);
+                if (!next.delete(id)) next.add(id);
+                return next;
+              })
+            }
+            onToggleAll={(ids, on) =>
+              setTimeSelected((s) => {
+                const next = new Set(s);
+                for (const id of ids) {
+                  if (on) next.add(id);
+                  else next.delete(id);
+                }
+                return next;
+              })
+            }
+            changes={null}
+            adding={false}
+            approving={approvingTime}
+            onOpen={(e) => {
+              setOpenDocId(null);
+              setOpenTimeId((cur) => (cur === e.id ? null : e.id));
+            }}
+            // Logging FOR somebody: /employee-time can only log for the person signed in.
+            onAdd={() => setAddTimeOpen(true)}
+            onCancelAdd={() => setAddTimeOpen(false)}
+            onApprove={(e) => void approveTime(e.id)}
+            accepting={false}
+            onAccept={() => {}}
+            onSaved={() => void load()}
+            ym={ym}
+            drift={driftMarks.time}
+            link={
+              can("labor")
+                ? { href: `/labor?jobId=${encodeURIComponent(jobId)}&period=month&date=${ym}-01`, label: "Labor ↗" }
+                : null
+            }
+            tools={
+              monthTime.length > 0 && !wide ? (
                 <FilterIconButton
                   open={laborFilterOpen}
                   onClick={() => setLaborFilterOpen((o) => !o)}
                   label="Filter labor"
                   count={timeFilterCount(timeFilters)}
                 />
-                <SortIconButton
-                  open={laborSortOpen}
-                  onClick={() => setLaborSortOpen((o) => !o)}
-                  label="Group labor"
-                />
-              </div>
-            )}
-            {/* Logging FOR somebody — /employee-time can only log for the
-                person signed in, so the office does it here. */}
-            <button
-              type="button"
-              onClick={() => setAddTimeOpen(true)}
-              className="shrink-0 text-xs font-semibold text-accent transition hover:underline"
-            >
-              + Add time
-            </button>
-            {/* The full labor review for this job and month (/labor). */}
-            {can("labor") && (
-              <Link
-                href={`/labor?jobId=${encodeURIComponent(jobId)}&period=month&date=${ym}-01`}
-                className="shrink-0 text-xs font-semibold text-accent transition hover:underline"
-              >
-                Labor ↗
-              </Link>
-            )}
-            <span className="shrink-0 text-sm font-semibold tabular-nums">
-              {money(monthTimeTotal)} · {hoursLabel(monthTimeHours)}
-            </span>
-          </div>
-          {/* The month's COMPANY-WIDE Labor Report used to sit here, on
-              its own hairline row. It now rides in the closing actions
-              (`closingActions`), beside the commit bar's Save Changes, and
-              on the all-jobs view (AllJobs.tsx). */}
-          {timeBlockOpen && monthTime.length > 0 && (
-            <>
-              {/* The list, its filters and its grouping are the SAME
-                  component Labor Review renders — see
-                  src/components/TimeEntryList. The CHECKBOX selects rows
-                  for the coding column's bulk recode; the ROW opens the
-                  single-entry editor (hours, day, code, job, approve),
-                  which is this board's own affordance and the reason a
-                  correction no longer means leaving the month. */}
-              {laborFilterOpen && !wide && <TimeFilterStrip filters={timeFilters} hideGroup />}
-              {laborSortOpen && !wide && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
-                  <TimeGroupSwitch filters={timeFilters} />
-                </div>
-              )}
-              <TimeEntryList
-                filters={timeFilters}
-                hideGroup
-                hideFilters
-                jobId={jobId}
-                monthEntries={monthTime}
-                codeOf={timeCodeOf}
-                headroomFor={timeHeadroomFor}
-                // "Changed", not only "moved": a staged hours or pay-type
-                // correction is staged work the Save will write, and a row
-                // that shows nothing looks like it was never touched.
-                isMoved={(t) => timeTouched.has(t.id)}
-                selected={timeSelected}
-                onSelectedChange={setTimeSelected}
-                onFlag={(id, flagged) => void toggleTimeFlag(id, flagged)}
-                onEdit={(id) => {
-                  setOpenDocId(null);
-                  setOpenTimeId((cur) => (cur === id ? null : id));
-                }}
-                editingId={openTimeId}
-              />
-              {/* BELOW xl the coding column isn't rendered, so the recode
-                  drawer sits inline under the rows it acts on. Not a
-                  modal: a sheet that opened on the first tick would cover
-                  the list you are still selecting from. */}
-              {belowXl && timeSelectedEntries.length > 0 && (
+              ) : null
+            }
+            top={laborFilterOpen && !wide && monthTime.length > 0 ? <TimeFilterStrip filters={timeFilters} hideGroup /> : null}
+            bottom={
+              // BELOW xl the coding column isn't rendered, so the recode drawer
+              // sits inline under the entries it acts on.
+              belowXl && timeSelectedEntries.length > 0 ? (
                 <div className="border-t border-line-soft p-3">
                   <div className="mb-2 flex items-baseline justify-between gap-2">
                     <SectionLabel>Recode time</SectionLabel>
-                    <button
-                      type="button"
-                      onClick={() => setTimeSelected(new Set())}
-                      className="shrink-0 text-[11px] font-semibold text-accent"
-                    >
+                    <Button variant="ghost" size="xs" onClick={() => setTimeSelected(new Set())}>
                       Clear selection
-                    </button>
+                    </Button>
                   </div>
                   <TimeRecodeCard
                     entries={timeSelectedEntries}
@@ -2670,13 +2695,16 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                     writes={canWrite}
                   />
                 </div>
-              )}
-    
-            </>
-          )}
-        </Card>
+              ) : null
+            }
+            open={timeBlockOpen}
+            onOpenChange={setTimeBlockOpen}
+            onFlag={(id, flagged) => void toggleTimeFlag(id, flagged)}
+            headroomFor={timeHeadroomFor}
+          />
+        </div>
       )}
-    
+
       <BillingSummaryView
         onOpenBill={openBillInPlace}
         c={c}
@@ -3536,4 +3564,25 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       {embed?.ringsSlot && createPortal(ringsBlock, embed.ringsSlot)}
     </Frame>
   );
+}
+
+/**
+ * What is off on the month's draft invoice, in one sentence, beside Update
+ * draft invoice: "Draft invoice #412 doesn't match 2 bills and 1 time entry."
+ */
+function driftSummary(d: InvoiceDrift): string {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const parts = [
+    d.bills.length ? n(d.bills.length, "bill", "bills") : "",
+    d.time.length ? n(d.time.length, "time entry", "time entries") : "",
+  ].filter(Boolean);
+  const name = `⚠ Draft invoice${d.number != null ? ` #${d.number}` : ""}`;
+  const out: string[] = [];
+  if (parts.length) out.push(`${name} doesn't match ${parts.join(" and ")} (each one is tagged in the lists).`);
+  if (d.lines.length) {
+    const lines = d.lines.map((l) => `"${l.name}"`).join(", ");
+    out.push(`${parts.length ? "It also has" : `${name} has`} ${n(d.lines.length, "line", "lines")} no bill or labor explains (${lines}), maybe changed in JobTread.`);
+  }
+  if (d.unchecked) out.push(`${parts.length || d.lines.length ? "Its amounts" : `${name}'s amounts`} could not be compared: ${d.unchecked}`);
+  return d.unchecked ? out.join(" ") : `${out.join(" ")} Update draft invoice brings it up to date.`;
 }
