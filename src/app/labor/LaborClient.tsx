@@ -1296,6 +1296,14 @@ function JobCard({
               {hoursLabel(sum(rows, "hours"))} · {money(sum(rows, "cost"))}
             </span>
           </div>
+          <div
+            aria-hidden
+            className={`hidden px-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-500 md:grid ${ENTRY_COLS}`}
+          >
+            <span className="col-start-3 text-right">Rate</span>
+            <span className="text-right">Hours</span>
+            <span className="text-right">Total</span>
+          </div>
           {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => (
             <div key={key}>
               <div className="flex items-baseline gap-2 px-3 pb-1 pt-3 text-sm">
@@ -1334,6 +1342,9 @@ function JobCard({
 }
 
 /* ---------------------------------------------------------------- one entry */
+
+// Wide screens: date, the note, then Rate / Hours / Total on the right, then the buttons.
+const ENTRY_COLS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_12rem] md:gap-x-3";
 
 function EntryRow({
   entry: e,
@@ -1374,7 +1385,7 @@ function EntryRow({
           onOpen();
         }
       }}
-      className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:grid-cols-[8rem_10rem_minmax(8rem,12rem)_4.5rem_5.5rem_minmax(0,1fr)] md:items-baseline ${
+      className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:items-start ${ENTRY_COLS} ${
         open
           ? "bg-accent/10"
           : change
@@ -1382,39 +1393,46 @@ function EntryRow({
             : "hover:bg-neutral-50 dark:hover:bg-white/5"
       }`}
     >
-      <span className="flex items-center gap-2 text-neutral-600 dark:text-neutral-300">
-        <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
-          <Checkbox checked={selected} onChange={onToggle} aria-label="Select this entry" />
+      <span className="text-neutral-600 dark:text-neutral-300">
+        <span className="flex items-center gap-2">
+          <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
+            <Checkbox checked={selected} onChange={onToggle} aria-label="Select this entry" />
+          </span>
+          {dayLabel(e.date)}
+          {staged && <span className="text-[11px] font-semibold text-accent">changed</span>}
         </span>
-        {dayLabel(e.date)}
-        {staged && <span className="text-[11px] font-semibold text-accent">changed</span>}
-      </span>
-      <span className="text-right tabular-nums md:order-none md:text-left md:text-neutral-500">
-        <span className="md:hidden">
-          {hoursLabel(e.hours)} · {money(e.cost)}
+        <span className="mt-0.5 hidden text-xs tabular-nums text-neutral-500 md:block dark:text-neutral-400">
+          {spanLabel(e)}
         </span>
-        <span className="hidden md:inline">{spanLabel(e)}</span>
       </span>
-      <span className="col-span-2 text-xs text-neutral-500 md:col-span-1 md:text-sm dark:text-neutral-400">
-        <span className="md:hidden">{spanLabel(e)} · </span>
-        {e.type || "No pay type"}
-        {e.hourlyRate ? ` @ ${money(e.hourlyRate)}/h` : ""}
-        {change && (
-          <b className="block text-warn">
-            {change.moveTo
-              ? `Wrong cost code? → ${change.moveTo.number} ${change.moveTo.name}`
-              : change.type
-                ? `→ ${change.type} @ ${money(change.rate)}/h${change.add ? " (new pay type)" : ""}`
-                : `→ ${Number.isFinite(change.rate) ? `${money(change.rate)}/h: ` : ""}${change.why ?? "no pay type at that rate"}`}
-          </b>
-        )}
+      <span className="text-right tabular-nums md:hidden">
+        {hoursLabel(e.hours)} · {money(e.cost)}
+      </span>
+      <span className="col-span-2 flex flex-col gap-0.5 md:col-span-1">
+        <span className="order-2 whitespace-pre-wrap break-words text-sm text-neutral-900 md:order-1 dark:text-neutral-100">
+          {e.notes || <span className="text-neutral-400">No note</span>}
+        </span>
+        <span className="order-1 text-xs text-neutral-500 md:order-2 dark:text-neutral-400">
+          <span className="md:hidden">{spanLabel(e)} · </span>
+          {e.type || "No pay type"}
+          {e.hourlyRate ? <span className="md:hidden"> @ {money(e.hourlyRate)}/h</span> : null}
+          {change && (
+            <b className="block text-warn">
+              {change.moveTo
+                ? `Wrong cost code? → ${change.moveTo.number} ${change.moveTo.name}`
+                : change.type
+                  ? `→ ${change.type} @ ${money(change.rate)}/h${change.add ? " (new pay type)" : ""}`
+                  : `→ ${Number.isFinite(change.rate) ? `${money(change.rate)}/h: ` : ""}${change.why ?? "no pay type at that rate"}`}
+            </b>
+          )}
+        </span>
+      </span>
+      <span className="hidden text-right tabular-nums md:block">
+        {e.hourlyRate ? `${money(e.hourlyRate)}/h` : "—"}
       </span>
       <span className="hidden text-right tabular-nums md:block">{hoursLabel(e.hours)}</span>
       <span className="hidden text-right tabular-nums md:block">{money(e.cost)}</span>
-      <span className="col-span-2 whitespace-pre-wrap break-words text-[13px] text-neutral-700 md:order-last md:col-span-full dark:text-neutral-300">
-        {e.notes || <span className="text-neutral-400">No note</span>}
-      </span>
-      <span className="col-span-2 flex items-center justify-end gap-2 md:col-span-1">
+      <span className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-span-1">
         {(change?.type || change?.moveTo) && (
           <Button
             size="xs"
