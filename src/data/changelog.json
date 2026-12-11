@@ -1,5 +1,17 @@
 [
  {
+  "sha": "a4e1fc18",
+  "date": "2026-12-11T02:21:53Z",
+  "title": "tracking sheets: month close checks the dollars against jobtread before it saves",
+  "plain": "Closing a month now checks that the tracking sheet's bills and labor dollars match JobTread, and that its totals add up, before it saves the month's record; if they don't, it stops and says what's off."
+ },
+ {
+  "sha": "8f8c22b7",
+  "date": "2026-12-11T02:21:13Z",
+  "title": "tracking sheets: month close checks the dollars against jobtread before it saves",
+  "plain": "Closing a month now checks that the tracking sheet's bills and labor dollars match JobTread, and that its totals add up, before it saves the month's record; if they don't, it stops and says what's off."
+ },
+ {
   "sha": "18737f74",
   "date": "2026-12-11T02:03:20Z",
   "title": "tracking sheets: month close checks bills and labor before it saves",
