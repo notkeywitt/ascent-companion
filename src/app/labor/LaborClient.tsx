@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Dialog } from "@/components/Dialog";
 import { JobPicker, jobLabel, type JobRef } from "@/components/JobPicker";
@@ -42,6 +42,10 @@ import { rateChanges, type CodeRate, type RateChange } from "@/lib/laborRateMatc
 import { RateEntryFix, RateSummary } from "./RateCheckPanel";
 import { downloadLaborRatesMap } from "@/app/labor-rates/mapCsvDownload";
 import { JobCard, dayLabel, inCardOrder, jobCardOrder, saveApproval, type BudgetLeaf, type CostCode, type Entry } from "./JobCard";
+import { useAccess } from "@/components/AccessProvider";
+import { useInvoiceDrift } from "@/lib/useInvoiceDrift";
+import { InvoiceUpdateButton } from "@/app/trackingsheet/InvoiceUpdateButton";
+import { monthLabel } from "@/lib/billingMonths";
 
 /** What Check pay rates reads once per press. */
 interface RateCheckData {
@@ -149,6 +153,29 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       alive = false;
     };
   }, [from, to, reloadKey]);
+
+  /* ---- draft client invoices that no longer match (src/lib/invoiceDrift.ts) ----
+     Office and admin only: the check and Update draft invoice are theirs. A
+     job whose labor changed on a reload (an edit, an approval, a move) is
+     checked again at once. */
+  const { can, role } = useAccess();
+  const officeRole = role === "admin" || role === "office";
+  const drift = useInvoiceDrift(officeRole && can("bill-manage"));
+  const prints = useRef<{ period: string; byJob: Map<string, string> } | null>(null);
+  useEffect(() => {
+    if (!entries) return;
+    const period = `${from}|${to}`;
+    const byJob = new Map<string, string>();
+    for (const e of entries) {
+      byJob.set(e.jobId, `${byJob.get(e.jobId) ?? ""}${e.id}:${e.date}:${e.hours}:${e.cost}:${e.costItemId}:${e.isApproved};`);
+    }
+    const prev = prints.current;
+    prints.current = { period, byJob };
+    if (!prev || prev.period !== period) return;
+    for (const id of new Set([...prev.byJob.keys(), ...byJob.keys()])) {
+      if (id && prev.byJob.get(id) !== byJob.get(id)) void drift.recheck(id);
+    }
+  }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---- per-job budget leaves (the legal codes for an edit or a new entry) ---- */
   const [leaves, setLeaves] = useState<Record<string, BudgetLeaf[]>>({});
@@ -903,6 +930,23 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                   reload();
                 }}
                 ym={from.slice(0, 7)}
+                drift={drift.marks.time}
+                tools={
+                  jid && drift.marks.jobs[jid]
+                    ? drift.marks.jobs[jid].months.map((m) => (
+                        <InvoiceUpdateButton
+                          key={m}
+                          small
+                          jobId={jid}
+                          ym={m}
+                          month={monthLabel(m)}
+                          number={null}
+                          writes={writes}
+                          onUpdated={() => void drift.recheck(jid)}
+                        />
+                      ))
+                    : undefined
+                }
               />
             ))}
           </div>

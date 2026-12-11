@@ -31,6 +31,9 @@ import { useBillMove } from "@/components/BillMove";
 import { JtLink } from "@/components/JtLink";
 import { InvoiceDraftButton } from "./InvoiceDraftButton";
 import { InvoiceUpdateButton } from "./InvoiceUpdateButton";
+import { InvoiceDriftTag } from "@/components/InvoiceDriftTag";
+import type { RowMark } from "@/lib/invoiceDrift";
+import type { InvoiceDrift } from "@/lib/jobtread";
 import { sheetWriteBlocked } from "@/lib/monthClose";
 import { SplitGrid } from "@/components/SplitGrid";
 import { CostDonuts, type CostDonutRow } from "./CostDonuts";
@@ -393,6 +396,8 @@ export interface BoardEmbed {
   onFigureChange?: () => void;
   /** A bill's Reviewed mark changed: is every bill on this job's month reviewed now? (the job list's blue check) */
   onAllReviewed?: (jobId: string, all: boolean) => void;
+  /** The month's draft invoice was just checked against its bills and labor (the job list's ⚠). */
+  onInvoiceDrift?: () => void;
   /** Told when the rings switch between This Month and All Time, so the Jobs
    *  page can hide what only a month uses (its month picker and Sync). */
   onScopeChange?: (scope: "month" | "job") => void;
@@ -536,7 +541,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   // inside Save. It still needs target resolution and result state held HERE
   // the way /stage drives TrackingSheetSync, rather than the self-contained
   // TrackingSheetSyncFor, so a result outlives whatever the office does next.
-  const { can } = useAccess();
+  const { can, role } = useAccess();
   const canTrack = can("tracking-sheet");
   const canApprove = can("bill-approve");
   // Heavy bill writes (views.ts "bill-manage"); a lead codes lines only.
@@ -1167,6 +1172,41 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   // The month's draft client invoice, once one holds any of its bills or time:
   // it is updated in place (same number), never created a second time.
   const draftInvoice = recon?.invoices.find((i) => i.status === "draft") ?? null;
+
+  // Does that draft still hold what the month's bills and labor say? Checked
+  // each time the month loads, so an edit here or in JobTread shows at once:
+  // the bills and entries that are off carry a tag, and the reason sits by
+  // Update draft invoice (src/lib/invoiceDrift.ts). Office and admin only.
+  const checksDrift = canManage && (role === "admin" || role === "office");
+  const [invoiceDrift, setInvoiceDrift] = useState<InvoiceDrift | null>(null);
+  const onInvoiceDrift = embed?.onInvoiceDrift;
+  useEffect(() => {
+    if (!checksDrift || !draftInvoice || !data || loading) {
+      setInvoiceDrift(null);
+      return;
+    }
+    let alive = true;
+    fetch("/api/invoice-draft/drift", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId, ym, invoiceId: draftInvoice.id }),
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (!alive || j?.error) return;
+        setInvoiceDrift(j.drift ?? null);
+        onInvoiceDrift?.();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [checksDrift, draftInvoice?.id, data, loading, jobId, ym, onInvoiceDrift]); // eslint-disable-line react-hooks/exhaustive-deps
+  const driftMarks = useMemo(() => {
+    const of = (ms: InvoiceDrift["bills"]) =>
+      Object.fromEntries(ms.map((m) => [m.id, { reason: m.reason, text: `${m.label}: ${m.why}` } satisfies RowMark]));
+    return { bills: of(invoiceDrift?.bills ?? []), time: of(invoiceDrift?.time ?? []) };
+  }, [invoiceDrift]);
 
   /**
    * What a cost code has left, for the chip on every row. Unlike Labor Review's,
@@ -1928,6 +1968,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                     {movedHere} moved
                   </Chip>
                 ),
+                driftMarks.bills[b.id] && <InvoiceDriftTag key="drift" mark={driftMarks.bills[b.id]} />,
                 ...meta,
               ]}
             />
@@ -2140,6 +2181,11 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           when the draft already holds the whole month, which is exactly when
           the reconcile banner reads green ("ready to send"). Staged coding
           blocks it: the draft would carry the OLD cost codes, so save first. */}
+      {showApprove && draftInvoice && invoiceDrift && !invoiceDrift.inSync && (
+        <p role="status" className="col-span-full basis-full text-sm text-warn">
+          {driftSummary(invoiceDrift)}
+        </p>
+      )}
       {showApprove &&
         draftInvoice &&
         (dirty ? (
@@ -2591,6 +2637,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             onAccept={() => {}}
             onSaved={() => void load()}
             ym={ym}
+            drift={driftMarks.time}
             link={
               can("labor")
                 ? { href: `/labor?jobId=${encodeURIComponent(jobId)}&period=month&date=${ym}-01`, label: "Labor ↗" }
@@ -3501,4 +3548,25 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       {embed?.ringsSlot && createPortal(ringsBlock, embed.ringsSlot)}
     </Frame>
   );
+}
+
+/**
+ * What is off on the month's draft invoice, in one sentence, beside Update
+ * draft invoice: "Draft invoice #412 doesn't match 2 bills and 1 time entry."
+ */
+function driftSummary(d: InvoiceDrift): string {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const parts = [
+    d.bills.length ? n(d.bills.length, "bill", "bills") : "",
+    d.time.length ? n(d.time.length, "time entry", "time entries") : "",
+  ].filter(Boolean);
+  const name = `⚠ Draft invoice${d.number != null ? ` #${d.number}` : ""}`;
+  const out: string[] = [];
+  if (parts.length) out.push(`${name} doesn't match ${parts.join(" and ")} (each one is tagged in the lists).`);
+  if (d.lines.length) {
+    const lines = d.lines.map((l) => `"${l.name}"`).join(", ");
+    out.push(`${parts.length ? "It also has" : `${name} has`} ${n(d.lines.length, "line", "lines")} no bill or labor explains (${lines}), maybe changed in JobTread.`);
+  }
+  if (d.unchecked) out.push(`${parts.length || d.lines.length ? "Its amounts" : `${name}'s amounts`} could not be compared: ${d.unchecked}`);
+  return d.unchecked ? out.join(" ") : `${out.join(" ")} Update draft invoice brings it up to date.`;
 }

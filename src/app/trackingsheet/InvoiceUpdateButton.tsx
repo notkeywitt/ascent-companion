@@ -31,6 +31,7 @@ export function InvoiceUpdateButton({
   number,
   writes,
   onUpdated,
+  small = false,
 }: {
   jobId: string;
   ym: string;
@@ -40,6 +41,8 @@ export function InvoiceUpdateButton({
   number: number | string | null;
   writes: boolean;
   onUpdated: () => void;
+  /** A small button, for a card's header (Labor). */
+  small?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -120,9 +123,15 @@ export function InvoiceUpdateButton({
 
   return (
     <>
-      <Button variant="secondary" className="min-h-11" onClick={start}>
-        Update draft invoice
-      </Button>
+      {small ? (
+        <Button size="xs" variant="secondary" onClick={start}>
+          Update draft invoice
+        </Button>
+      ) : (
+        <Button variant="secondary" className="min-h-11" onClick={start}>
+          Update draft invoice
+        </Button>
+      )}
       {open && (
         <Dialog
           busy={busy}

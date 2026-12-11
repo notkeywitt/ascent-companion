@@ -17,6 +17,7 @@ import { money } from "@/lib/money";
 import { orgParts } from "@/lib/orgTime";
 import { hoursLabel } from "./boardMath";
 import { laborFocusHref } from "./findingFocus";
+import { useInvoiceDrift } from "@/lib/useInvoiceDrift";
 
 /**
  * THE MONTH'S LABOR, ALL JOBS — on the all-jobs view (owner, 2026-11-10).
@@ -46,7 +47,9 @@ export function AllLabor({
   groupBy: "none" | "vendor" | "job";
 }) {
   const router = useRouter();
-  const { can } = useAccess();
+  const { can, role } = useAccess();
+  // Entries that no longer match their draft client invoice (src/lib/invoiceDrift.ts).
+  const drift = useInvoiceDrift(can("bill-manage") && (role === "admin" || role === "office"));
   const [entries, setEntries] = useState<TimeEntryRow[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
@@ -238,6 +241,7 @@ export function AllLabor({
               })
             }
             changes={null}
+            drift={drift.marks.time}
             adding={false}
             approving={approving}
             // An entry opens on its job's sheet, where it is edited and recoded.

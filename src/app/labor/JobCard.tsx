@@ -9,6 +9,8 @@ import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
 import { laborOptions } from "@/app/trackingsheet/TimeCodingCard";
 import { hoursLabel } from "@/app/trackingsheet/boardMath";
 import type { RateChange } from "@/lib/laborRateMatch";
+import type { RowMark } from "@/lib/invoiceDrift";
+import { InvoiceDriftTag } from "@/components/InvoiceDriftTag";
 
 /**
  * THE labor card: one card per group (a job, by default), then each employee,
@@ -144,6 +146,7 @@ export function JobCard({
   onOpenChange,
   onFlag,
   headroomFor,
+  drift,
 }: {
   jobId: string;
   name: string;
@@ -184,6 +187,8 @@ export function JobCard({
   onFlag?: (id: string, flagged: boolean) => void;
   /** Budget left on a cost code, shown on its heading (red when over). */
   headroomFor?: (code: string) => { remaining: number } | null;
+  /** Entries that no longer match their draft client invoice (src/lib/invoiceDrift.ts), by id. */
+  drift?: Record<string, RowMark>;
 }) {
   const options = useMemo(
     () => (leaves ? laborOptions(leaves, list.map((e) => e.costItemId)) : []),
@@ -373,6 +378,7 @@ export function JobCard({
                     onFlag={onFlag}
                     showRate={rate.mixed}
                     cols={cols}
+                    drift={drift?.[e.id]}
                   />
                 ))}
               </div>
@@ -471,6 +477,7 @@ function EntryRow({
   onFlag,
   showRate,
   cols,
+  drift,
 }: {
   entry: Entry;
   open: boolean;
@@ -489,6 +496,8 @@ function EntryRow({
   showRate: boolean;
   /** The card's column set (ENTRY_COLS, or ENTRY_COLS_FLAG with the review flag). */
   cols: string;
+  /** Set when the entry no longer matches its draft client invoice. */
+  drift?: RowMark;
 }) {
   return (
     <div
@@ -511,12 +520,13 @@ function EntryRow({
       }`}
     >
       <span className="text-neutral-600 dark:text-neutral-300">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
             <Checkbox checked={selected} onChange={onToggle} aria-label="Select this entry" />
           </span>
           {dayLabel(e.date)}
           {staged && <span className="text-[11px] font-semibold text-accent">changed</span>}
+          <InvoiceDriftTag mark={drift} />
         </span>
         <span className="mt-0.5 hidden text-xs tabular-nums text-neutral-500 md:block dark:text-neutral-400">
           {spanLabel(e)}
