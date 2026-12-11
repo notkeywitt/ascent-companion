@@ -1,5 +1,11 @@
 [
  {
+  "sha": "c8dff211",
+  "date": "2026-12-11T14:54:08Z",
+  "title": "draft invoice check: tag bills and labor that no longer match",
+  "plain": "A draft client invoice that no longer matches its bills and labor now shows a warning on the Jobs list, a tag on each bill and time entry that is off (Tracking sheet, Labor, Bills), a Needs attention row, and Update draft invoice beside it."
+ },
+ {
   "sha": "696a6adc",
   "date": "2026-12-11T09:28:13-05:00",
   "title": "labor filters: drop-downs share one row",
