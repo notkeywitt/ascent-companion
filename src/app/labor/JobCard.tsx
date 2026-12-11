@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Button, Card, Checkbox, Loading, tableCls } from "@/components/ui";
+import { Button, Card, Checkbox, IconButton, Loading, tableCls } from "@/components/ui";
+import { JtLink } from "@/components/JtLink";
+import { jtTimeUrl } from "@/lib/jtLinks";
 import { money } from "@/lib/money";
 import { orgParts, prettyClock } from "@/lib/orgTime";
 import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
@@ -11,9 +13,11 @@ import { hoursLabel } from "@/app/trackingsheet/boardMath";
 import type { RateChange } from "@/lib/laborRateMatch";
 
 /**
- * The Labor page's list: one card per group (a job, by default), then each
- * employee, each cost code, and its entries. Every level collapses. The page
- * (LaborClient) owns the data and every save.
+ * THE labor card: one card per group (a job, by default), then each employee,
+ * each cost code, and its entries. Every level collapses. The Labor page and a
+ * job's Tracking sheet both draw it, so a change here shows on both. The page
+ * owns the data and every save; the optional props are what only one of them
+ * adds (the Tracking sheet's flag, budget left per code, its filters).
  */
 
 export interface Entry {
@@ -34,6 +38,8 @@ export interface Entry {
   isApproved: boolean;
   jobId: string;
   jobName: string;
+  /** Flagged for review in the Assistant (the Tracking sheet's ⚑). */
+  flagged?: boolean;
 }
 export interface BudgetLeaf {
   id: string;
@@ -80,6 +86,17 @@ export function groupBy<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
   return [...m.entries()];
 }
 
+/** Approve one entry (POST /api/time-entry). Returns the error, or "" when saved. */
+export async function saveApproval(id: string): Promise<string> {
+  const r = await fetch("/api/time-entry", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, isApproved: true }),
+  });
+  const b = await r.json();
+  return b.error || (b.previewed ? b.message || "Not saved" : "");
+}
+
 /* ------------------------------------------------------------------ one job */
 
 export function JobCard({
@@ -106,6 +123,14 @@ export function JobCard({
   onAccept,
   onSaved,
   ym,
+  link,
+  tools,
+  top,
+  bottom,
+  open,
+  onOpenChange,
+  onFlag,
+  headroomFor,
 }: {
   jobId: string;
   name: string;
@@ -115,7 +140,7 @@ export function JobCard({
   leaves: BudgetLeaf[] | undefined;
   openId: string;
   selected: Set<string>;
-  staged: Map<string, unknown>;
+  staged: { has: (id: string) => boolean };
   drafts: Record<string, unknown>;
   onToggle: (id: string) => void;
   /** Tick (true) or untick every entry in this card. */
@@ -131,6 +156,21 @@ export function JobCard({
   onAccept: (e: Entry) => void;
   onSaved: () => void;
   ym: string;
+  /** The link beside the name. Default: the job's Tracking sheet. null = none. */
+  link?: { href: string; label: string } | null;
+  /** Extra header controls, before the totals (the Tracking sheet's filter button). */
+  tools?: ReactNode;
+  /** Shown under the header while the card is open (filters). */
+  top?: ReactNode;
+  /** Shown under the entries while the card is open (the recode drawer). */
+  bottom?: ReactNode;
+  /** The card's own open state, when the page controls it (the Tracking sheet opens it from elsewhere). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Offer the ⚑ review flag on each entry. */
+  onFlag?: (id: string, flagged: boolean) => void;
+  /** Budget left on a cost code, shown on its heading (red when over). */
+  headroomFor?: (code: string) => { remaining: number } | null;
 }) {
   const options = useMemo(
     () => (leaves ? laborOptions(leaves, list.map((e) => e.costItemId)) : []),
@@ -140,17 +180,20 @@ export function JobCard({
   const allOn = list.length > 0 && list.every((e) => selected.has(e.id));
   // Collapsed groups: "card", "e|<employee>", "c|<employee>|<code key>".
   const [shut, setShut] = useState<Set<string>>(new Set());
+  const head = link === undefined && jobId ? { href: `/jobs-hub?jobId=${encodeURIComponent(jobId)}&ym=${ym}`, label: "Tracking sheet ↗" } : link;
   const fold = (k: string) =>
     setShut((s) => {
       const next = new Set(s);
       if (!next.delete(k)) next.add(k);
       return next;
     });
+  const cardOpen = open ?? !shut.has("card");
+  const foldCard = () => (onOpenChange ? onOpenChange(!cardOpen) : fold("card"));
 
   return (
     <Card pad={false} className="overflow-hidden">
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 ${shut.has("card") ? "" : "border-b border-line"}`}>
-        <Fold open={!shut.has("card")} label={name} onClick={() => fold("card")} />
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 ${cardOpen ? "border-b border-line" : ""}`}>
+        <Fold open={cardOpen} label={name} onClick={foldCard} />
         {list.length > 0 && (
           <Checkbox
             checked={allOn}
@@ -160,15 +203,13 @@ export function JobCard({
         )}
         <span className="flex min-w-0 flex-1 items-baseline gap-3">
           <h2 className="min-w-0 truncate text-base font-semibold">{name}</h2>
-          {jobId && (
-            <Link
-              href={`/jobs-hub?jobId=${encodeURIComponent(jobId)}&ym=${ym}`}
-              className="shrink-0 text-xs font-semibold text-neutral-500 transition hover:text-accent"
-            >
-              Tracking sheet ↗
+          {head && (
+            <Link href={head.href} className="shrink-0 text-xs font-semibold text-neutral-500 transition hover:text-accent">
+              {head.label}
             </Link>
           )}
         </span>
+        {tools}
         <span className="text-sm font-semibold tabular-nums">
           {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
         </span>
@@ -179,8 +220,9 @@ export function JobCard({
         )}
       </div>
 
-      {!shut.has("card") && (
+      {cardOpen && (
       <>
+      {top}
       {adding && (
         <div className="border-b border-line-soft p-3">
           {leaves ? (
@@ -273,6 +315,7 @@ export function JobCard({
                 </span>
                 <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
                   {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
+                  {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
                 </span>
               </div>
               {!shut.has(`c|${employee}|${key}`) && (
@@ -292,6 +335,7 @@ export function JobCard({
                     onOpen={() => onOpen(e)}
                     onApprove={() => onApprove(e)}
                     onAccept={() => onAccept(e)}
+                    onFlag={onFlag}
                   />
                 ))}
               </div>
@@ -302,9 +346,21 @@ export function JobCard({
           )}
         </section>
       ))}
+      {bottom}
       </>
       )}
     </Card>
+  );
+}
+
+/** Budget left on a cost code, after its totals: " · $1,200 left", red when over. */
+function Left({ head }: { head: { remaining: number } | null }) {
+  if (!head) return <span> · no budget</span>;
+  return (
+    <span className={head.remaining < 0 ? "text-danger" : ""}>
+      {" "}
+      · {money(head.remaining)} left
+    </span>
   );
 }
 
@@ -347,6 +403,7 @@ function EntryRow({
   onOpen,
   onApprove,
   onAccept,
+  onFlag,
 }: {
   entry: Entry;
   open: boolean;
@@ -360,6 +417,7 @@ function EntryRow({
   onOpen: () => void;
   onApprove: () => void;
   onAccept: () => void;
+  onFlag?: (id: string, flagged: boolean) => void;
 }) {
   return (
     <div
@@ -454,6 +512,35 @@ function EntryRow({
             {approving ? "Approving…" : "Approve"}
           </Button>
         )}
+        {onFlag && (
+          <IconButton
+            label={e.flagged ? "Remove review flag" : "Flag for review"}
+            title={
+              e.flagged
+                ? "Flagged for review. Tap to clear. Saved in the Assistant, not JobTread."
+                : "Flag this entry for review. Saved in the Assistant, not JobTread."
+            }
+            aria-pressed={Boolean(e.flagged)}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onFlag(e.id, !e.flagged);
+            }}
+          >
+            <span aria-hidden className={`text-sm ${e.flagged ? "text-warn" : "opacity-50"}`}>
+              ⚑
+            </span>
+          </IconButton>
+        )}
+        <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
+          <JtLink
+            href={jtTimeUrl({ jobId: e.jobId, userId: e.userId, entryId: e.id })}
+            title="Open this entry on JobTread's time page"
+            className="px-1 text-xs font-semibold text-neutral-400 transition hover:text-accent"
+          >
+            <span aria-hidden>↗</span>
+            <span className="sr-only">Open in JobTread</span>
+          </JtLink>
+        </span>
       </span>
     </div>
   );

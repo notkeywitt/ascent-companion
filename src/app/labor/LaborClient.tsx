@@ -41,7 +41,7 @@ import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import { rateChanges, type CodeRate, type RateChange } from "@/lib/laborRateMatch";
 import { RateEntryFix, RateSummary } from "./RateCheckPanel";
 import { downloadLaborRatesMap } from "@/app/labor-rates/mapCsvDownload";
-import { JobCard, dayLabel, type BudgetLeaf, type CostCode, type Entry } from "./JobCard";
+import { JobCard, dayLabel, saveApproval, type BudgetLeaf, type CostCode, type Entry } from "./JobCard";
 
 /** What Check pay rates reads once per press. */
 interface RateCheckData {
@@ -79,17 +79,6 @@ interface ClosedPeriod {
   at: string;
   by: string;
   draftUrl: string;
-}
-
-/** Approve one entry (POST /api/time-entry). Returns the error, or "" when saved. */
-async function saveApproval(id: string): Promise<string> {
-  const r = await fetch("/api/time-entry", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id, isApproved: true }),
-  });
-  const b = await r.json();
-  return b.error || (b.previewed ? b.message || "Not saved" : "");
 }
 
 /** What the calendar view needs (the Time page's Split View inputs); null = not offered. */
