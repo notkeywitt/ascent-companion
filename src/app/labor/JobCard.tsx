@@ -197,6 +197,7 @@ export function JobCard({
   // "c|<employee>|<code key>". Only the lowest level, each cost code's
   // entries, starts collapsed: a card opens as people and their codes.
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
+  const cols = onFlag ? ENTRY_COLS_FLAG : ENTRY_COLS;
   const shut = { has: (k: string) => (k.startsWith("c|") ? !flipped.has(k) : flipped.has(k)) };
   const head = link === undefined && jobId ? { href: `/jobs-hub?jobId=${encodeURIComponent(jobId)}&ym=${ym}`, label: "Tracking sheet ↗" } : link;
   const fold = (k: string) =>
@@ -303,7 +304,7 @@ export function JobCard({
       {groupBy(list, (e) => e.employee).map(([employee, rows]) => (
         <section key={employee} className="border-b border-line-soft last:border-0">
           {/* The employee's row carries the Rate / Hours / Total headings, over the entries' columns. */}
-          <div className={`flex items-center gap-2 bg-neutral-50 px-3 py-2 md:grid md:items-center dark:bg-white/5 ${ENTRY_COLS}`}>
+          <div className={`flex items-center gap-2 bg-neutral-50 px-3 py-2 md:grid md:items-center dark:bg-white/5 ${cols}`}>
             <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
               <Fold open={!shut.has(`e|${employee}`)} label={employee} onClick={() => fold(`e|${employee}`)} />
               <h3 className="min-w-0 truncate text-sm font-semibold">{employee}</h3>
@@ -330,7 +331,7 @@ export function JobCard({
             return (
             <div key={key} className="pl-3 md:pl-4">
               {/* Wide screens: the code's hours and total line up under the Hours and Total headings. */}
-              <div className={`flex items-center gap-2 px-3 pb-1 pt-3 text-sm md:grid ${ENTRY_COLS}`}>
+              <div className={`flex items-center gap-2 px-3 pb-1 pt-3 text-sm md:grid ${cols}`}>
                 <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
                   <Fold
                     open={!shut.has(`c|${employee}|${key}`)}
@@ -373,6 +374,7 @@ export function JobCard({
                     onAccept={() => onAccept(e)}
                     onFlag={onFlag}
                     showRate={rate.mixed}
+                    cols={cols}
                   />
                 ))}
               </div>
@@ -446,7 +448,10 @@ function Fold({ open, label, onClick }: { open: boolean; label: string; onClick:
 /* ---------------------------------------------------------------- one entry */
 
 // Wide screens: date, the note, then Rate / Hours / Total on the right, then the buttons.
-const ENTRY_COLS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_12rem] md:gap-x-3";
+// The last column holds Approve and the JobTread link, plus the review flag
+// where the page offers one: only as wide as those, so the note gets the room.
+const ENTRY_COLS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_6rem] md:gap-x-3";
+const ENTRY_COLS_FLAG = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_9rem] md:gap-x-3";
 /** A column heading on the employee's row; wide screens only. */
 const HEAD_CLS = "hidden text-right text-[11px] font-semibold uppercase tracking-wide text-neutral-500 md:block";
 /** A group's hours or total, in its column. */
@@ -467,6 +472,7 @@ function EntryRow({
   onAccept,
   onFlag,
   showRate,
+  cols,
 }: {
   entry: Entry;
   open: boolean;
@@ -483,6 +489,8 @@ function EntryRow({
   onFlag?: (id: string, flagged: boolean) => void;
   /** Show this entry's own rate: only when its cost code's entries are at different rates. */
   showRate: boolean;
+  /** The card's column set (ENTRY_COLS, or ENTRY_COLS_FLAG with the review flag). */
+  cols: string;
 }) {
   return (
     <div
@@ -496,7 +504,7 @@ function EntryRow({
           onOpen();
         }
       }}
-      className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:items-start ${ENTRY_COLS} ${
+      className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:items-start ${cols} ${
         open
           ? "bg-accent/10"
           : change
@@ -537,6 +545,25 @@ function EntryRow({
                   : `→ ${Number.isFinite(change.rate) ? `${money(change.rate)}/h: ` : ""}${change.why ?? "no pay type at that rate"}`}
             </b>
           )}
+          {(change?.type || change?.moveTo) && (
+            <Button
+              size="xs"
+              variant="secondary"
+              className="mt-1"
+              title={
+                change.moveTo
+                  ? `Move this entry to ${change.moveTo.number} ${change.moveTo.name} in JobTread`
+                  : `Move this entry to ${change.type} at ${money(change.rate)}/h in JobTread`
+              }
+              onClick={(ev) => {
+                ev.stopPropagation();
+                onAccept();
+              }}
+              disabled={!writes || accepting}
+            >
+              {change.moveTo ? "Move code" : "Accept rate"}
+            </Button>
+          )}
         </span>
       </span>
       <span className="hidden text-right tabular-nums md:block">
@@ -553,24 +580,6 @@ function EntryRow({
         )}
       </span>
       <span className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-span-1">
-        {(change?.type || change?.moveTo) && (
-          <Button
-            size="xs"
-            variant="secondary"
-            title={
-              change.moveTo
-                ? `Move this entry to ${change.moveTo.number} ${change.moveTo.name} in JobTread`
-                : `Move this entry to ${change.type} at ${money(change.rate)}/h in JobTread`
-            }
-            onClick={(ev) => {
-              ev.stopPropagation();
-              onAccept();
-            }}
-            disabled={!writes || accepting}
-          >
-            {change.moveTo ? "Move code" : "Accept rate"}
-          </Button>
-        )}
         {!e.isApproved && (
           <Button
             size="xs"
