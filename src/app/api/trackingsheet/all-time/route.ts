@@ -58,6 +58,7 @@ export async function GET(req: NextRequest) {
         cost: t.cost,
         code: t.code,
         codeName: t.codeName,
+        lineName: t.lineName,
         notes: t.notes,
         isApproved: t.isApproved,
         costItemId: t.costItemId,

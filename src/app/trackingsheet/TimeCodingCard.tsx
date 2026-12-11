@@ -77,6 +77,8 @@ export interface TimeEntryRow {
   cost: number;
   code: string;
   codeName: string;
+  /** The job's own budget line name ("03 99 99 Lead Carpenter - Concrete"). */
+  lineName?: string;
   notes: string;
   isApproved: boolean;
   costItemId: string | null;

@@ -73,6 +73,8 @@ export interface TimeEntryRow {
   /** The code JobTread has the entry on — its ORIGINAL, before any staged move. */
   code: string;
   codeName: string;
+  /** The job's own budget line name, when the host has it. */
+  lineName?: string;
   notes: string;
   isApproved: boolean;
   costItemId: string | null;

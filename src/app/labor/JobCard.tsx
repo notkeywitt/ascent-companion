@@ -33,6 +33,8 @@ export interface Entry {
   type: string;
   code: string;
   codeName: string;
+  /** The job's own budget line name; the heading shows it over the code's org-wide name. */
+  lineName?: string;
   costItemId: string | null;
   notes: string;
   isApproved: boolean;
@@ -73,6 +75,16 @@ export function spanLabel(e: Entry): string {
 }
 
 export const sum = (xs: Entry[], k: "hours" | "cost") => xs.reduce((a, e) => a + (e[k] || 0), 0);
+
+/**
+ * A cost code group's heading: the job's own budget line name when JobTread has
+ * one ("03 99 99 Lead Carpenter - Concrete"), else the code and its org-wide name.
+ */
+export function codeTitle(e: Pick<Entry, "code" | "codeName" | "lineName">): string {
+  const line = (e.lineName ?? "").trim();
+  if (line) return !e.code || line.startsWith(e.code) ? line : `${e.code} ${line}`;
+  return `${e.code || "Uncoded"} ${e.codeName}`.trim();
+}
 
 /** Group by a key, keeping first-seen order. */
 export function groupBy<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
@@ -320,12 +332,10 @@ export function JobCard({
               <div className="flex items-center gap-2 px-3 pb-1 pt-3 text-sm">
                 <Fold
                   open={!shut.has(`c|${employee}|${key}`)}
-                  label={`${codeRows[0].code || "Uncoded"} ${codeRows[0].codeName}`}
+                  label={codeTitle(codeRows[0])}
                   onClick={() => fold(`c|${employee}|${key}`)}
                 />
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
-                </span>
+                <span className="min-w-0 flex-1 truncate font-semibold">{codeTitle(codeRows[0])}</span>
                 <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
                   {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
                   {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
