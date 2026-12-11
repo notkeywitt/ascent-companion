@@ -62,3 +62,32 @@ export function pairCents(
   const secondQty = roundQty(totalQty - firstQty);
   return { total, first, second, secondQty, secondUnit: secondQty > 0 ? second / 100 / secondQty : 0 };
 }
+
+/**
+ * Split pairs on a SAVED bill. Once saved, a split is two ordinary JobTread
+ * lines, so find them again: same name, and the later line's own quantity at
+ * the first line's price comes to its cost within a cent (pairCents nudges the
+ * second price by a fraction of a cent). Returns the line indexes in display
+ * order: each group's lines together, in the bill's order.
+ *
+ * ponytail: matched by name and price, so two genuinely separate lines with
+ * the same name and price also show joined. Store the pair at Save if that
+ * ever misleads.
+ */
+export function splitGroups(
+  lines: { name?: string | null; quantity?: number | null; unitCost?: number | null }[],
+): number[][] {
+  const same = (a: (typeof lines)[number], b: (typeof lines)[number]) => {
+    const name = (a.name ?? "").trim();
+    if (!name || name !== (b.name ?? "").trim()) return false;
+    if (a.unitCost == null || b.unitCost == null || !b.quantity) return false;
+    return Math.abs(b.quantity * a.unitCost - b.quantity * b.unitCost) <= 0.011;
+  };
+  const groups: number[][] = [];
+  lines.forEach((l, i) => {
+    const g = groups.find((g) => same(lines[g[0]], l));
+    if (g) g.push(i);
+    else groups.push([i]);
+  });
+  return groups;
+}
