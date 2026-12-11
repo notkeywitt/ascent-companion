@@ -1,5 +1,11 @@
 [
  {
+  "sha": "437eec49",
+  "date": "2026-12-10T23:43:08-05:00",
+  "title": "bills: keep saved split lines joined, show qty on approved lines",
+  "plain": "On a bill's detail, lines that were split stay drawn together with their bracket and combined total after you save, and approved bills show each line's quantity and price again."
+ },
+ {
   "sha": "4ac43741",
   "date": "2026-12-10T23:31:04-05:00",
   "title": "labor editor: offer every code the clock-in offers",
