@@ -1,5 +1,11 @@
 [
  {
+  "sha": "18737f74",
+  "date": "2026-12-11T02:03:20Z",
+  "title": "tracking sheets: month close checks bills and labor before it saves",
+  "plain": "Closing a month on a tracking sheet now refreshes its bills from JobTread first, and refuses to save when the Labor tab's hours don't match JobTread or a cost code would be left off the sheet; once every invoiced job is closed, Home offers to move the sheets to the next month."
+ },
+ {
   "sha": "838cec62",
   "date": "2026-12-11T01:54:18Z",
   "title": "tracking sheets: a job with no invoice no longer holds the month close",
