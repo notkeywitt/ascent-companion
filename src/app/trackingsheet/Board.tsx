@@ -495,6 +495,9 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   // Lifted out of the reconcile rectangle so the header can show the same
   // authoritative "to be invoiced" figure without fetching it twice.
   const [recon, setRecon] = useState<Recon | null>(null);
+  /** Bumped after a draft invoice is created or updated: re-reads the month's
+   *  invoices, so Create draft invoice turns into Update draft invoice. */
+  const [reconNonce, setReconNonce] = useState(0);
   // Tell the Jobs page when the figure moves, not when it first arrives: the
   // list beside it read the same month on load and is only stale after a write.
   const figure = recon ? toBeInvoiced(recon) : null;
@@ -2044,6 +2047,53 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
    * Rendered nothing until we've read whether the job has a sheet, so the label
    * is never wrong. `cls` carries whatever width the row it sits in wants.
    */
+  /**
+   * The month's draft invoice button, in the closing actions and in place of
+   * the bills' Approve All once every bill is approved. Once a draft exists it
+   * is Update (same number, never a second one), on offer even when the
+   * reconcile banner is green. Without one it is Create, hidden once the banner
+   * is already green — an invoice exists and holds the whole month, so this
+   * would only raise a duplicate one. Staged coding blocks both: an invoice
+   * built now would carry the OLD cost codes, so save first. The month CLOSES
+   * on Invoice Status, after the invoice is sent (./CloseMonth). `small` is the
+   * bills' toolbar size.
+   */
+  const afterInvoice = () => {
+    void load({ preserveStaged: true });
+    setReconNonce((n) => n + 1);
+  };
+  const invoiceAction = (small = false) =>
+    reconReady && !draftInvoice ? null : dirty ? (
+      <Button
+        disabled
+        size={small ? "xs" : undefined}
+        title="Save staged coding changes to JobTread first"
+        className={small ? "" : "min-h-11"}
+      >
+        {draftInvoice ? "Update draft invoice" : "Create draft invoice"}
+      </Button>
+    ) : draftInvoice ? (
+      <InvoiceUpdateButton
+        jobId={jobId}
+        ym={ym}
+        month={monthLabel(ym)}
+        number={draftInvoice.number}
+        writes={canWrite}
+        small={small}
+        onUpdated={afterInvoice}
+      />
+    ) : (
+      <InvoiceDraftButton
+        jobId={jobId}
+        ym={ym}
+        month={monthLabel(ym)}
+        jobTitle={jobTitle}
+        writes={canWrite}
+        small={small}
+        onCreated={afterInvoice}
+      />
+    );
+
   const trackingSheetAction = (cls: string) => {
     if (!canTrack || !trackingChecked) return null;
     if (trackingTarget) {
@@ -2186,49 +2236,12 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           {driftSummary(invoiceDrift)}
         </p>
       )}
-      {showApprove &&
-        draftInvoice &&
-        (dirty ? (
-          <Button disabled title="Save staged coding changes to JobTread first" className="min-h-11">
-            Update draft invoice
-          </Button>
-        ) : (
-          <InvoiceUpdateButton
-            jobId={jobId}
-            ym={ym}
-            month={monthLabel(ym)}
-            number={draftInvoice.number}
-            writes={canWrite}
-            onUpdated={() => void load({ preserveStaged: true })}
-          />
-        ))}
+      {showApprove && draftInvoice && invoiceAction()}
       {showApprove &&
         (allApproved ? (
           /* Every bill is approved: the next step is the month's draft
-             invoice. Staged coding still blocks it: an invoice built now would
-             carry the OLD cost codes, so save first. Hidden once the reconcile
-             banner above is already green — an invoice exists and holds the
-             whole month, so this would only raise a duplicate one — and once a
-             draft exists (Update, above). The month CLOSES on Invoice Status,
-             after the invoice is sent (./CloseMonth). */
-          reconReady || draftInvoice ? null : dirty ? (
-            <Button
-              disabled
-              title="Save staged coding changes to JobTread first"
-              className="min-h-11"
-            >
-              Create draft invoice
-            </Button>
-          ) : (
-            <InvoiceDraftButton
-              jobId={jobId}
-              ym={ym}
-              month={monthLabel(ym)}
-              jobTitle={jobTitle}
-              writes={canWrite}
-              onCreated={() => void load({ preserveStaged: true })}
-            />
-          )
+             invoice (Create; once a draft exists it is Update, above). */
+          draftInvoice ? null : invoiceAction()
         ) : (
           <Button
             onClick={() => {
@@ -2498,7 +2511,10 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               label="Group bills and labor"
             />
             {/* Approve All, once every draft bill on the job is reviewed (owner,
-                2026-12-08). The same confirm as the closing actions' Approve. */}
+                2026-12-08). The same confirm as the closing actions' Approve.
+                Once every bill is approved it becomes the invoice button
+                (owner, 2026-12-10), unless labor is still waiting. */}
+            {showApprove && allApproved && laborToApprove.length === 0 && invoiceAction(true)}
             {showApprove &&
               (draftBills.length > 0 || laborToApprove.length > 0) &&
               draftBills.every((b) => b.reviewed) && (
@@ -3470,7 +3486,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           check's own sentences off that page (2026-11-01). */}
       {jobId && !loading && (
         <div className={embed ? "hidden" : "order-last mt-4 lg:order-none lg:mb-4 lg:mt-0"}>
-          <InvoiceReconcile jobId={jobId} ym={ym} onData={setRecon} />
+          <InvoiceReconcile key={reconNonce} jobId={jobId} ym={ym} onData={setRecon} />
         </div>
       )}
 

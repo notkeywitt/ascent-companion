@@ -30,8 +30,8 @@ export function InvoiceUpdateButton({
   month,
   number,
   writes,
-  onUpdated,
   small = false,
+  onUpdated,
 }: {
   jobId: string;
   ym: string;
@@ -40,9 +40,9 @@ export function InvoiceUpdateButton({
   /** The draft's JobTread number, when the board knows it. */
   number: number | string | null;
   writes: boolean;
-  onUpdated: () => void;
-  /** A small button, for a card's header (Labor). */
+  /** A small button, for the bills' toolbar or a card's header (Labor). */
   small?: boolean;
+  onUpdated: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -86,7 +86,6 @@ export function InvoiceUpdateButton({
       const j = await call({ invoiceId: preview.invoiceId, fingerprint: preview.fingerprint, keep, confirm: true });
       if (j.wrote) {
         setDone(j.result);
-        onUpdated();
       } else {
         setPreviewOnly(true);
       }
@@ -97,7 +96,10 @@ export function InvoiceUpdateButton({
     }
   };
 
+  // On close, not on update: the board's re-read can hide this button (the
+  // month fully invoiced), which would take the result off screen.
   const close = () => {
+    if (done) onUpdated();
     setOpen(false);
     setPreview(null);
     setDone(null);
@@ -123,15 +125,9 @@ export function InvoiceUpdateButton({
 
   return (
     <>
-      {small ? (
-        <Button size="xs" variant="secondary" onClick={start}>
-          Update draft invoice
-        </Button>
-      ) : (
-        <Button variant="secondary" className="min-h-11" onClick={start}>
-          Update draft invoice
-        </Button>
-      )}
+      <Button variant="secondary" size={small ? "xs" : undefined} className={small ? "" : "min-h-11"} onClick={start}>
+        Update draft invoice
+      </Button>
       {open && (
         <Dialog
           busy={busy}
