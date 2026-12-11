@@ -11,7 +11,7 @@ import {
   Card,
   Checkbox,
   EmptyState,
-  QuietInput,
+  Input,
   Loading,
   MetaLine,
   PageHeader,
@@ -888,12 +888,12 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
             </Button>
             {kind === "day" ? (
               <span className="w-40">
-                <QuietInput
+                <Input
                   type="date"
                   aria-label="Pick a day"
                   value={anchor}
                   onChange={(e) => isIsoDay(e.target.value) && setAnchor(e.target.value)}
-                  className="py-1.5 font-semibold"
+                  className="font-semibold"
                 />
               </span>
             ) : (

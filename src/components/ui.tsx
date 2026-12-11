@@ -183,6 +183,26 @@ export function Select({
   return <select {...props} className={`${inputCls} ${className}`} />;
 }
 
+/** A button that looks like a closed `Select`: the same border, height and "▾".
+ *  For a drop-down whose list is a `Menu` or `Popover` (ticks, search) rather
+ *  than a native list. Pass the width as a class. */
+export function SelectButton({
+  className = "",
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={`${inputCls} flex items-center justify-between gap-2 text-left ${className}`}
+    >
+      <span className="truncate">{children}</span>
+      <span aria-hidden className="text-neutral-400">▾</span>
+    </button>
+  );
+}
+
 /**
  * A QUIET field — same size and behaviour as `Input`, but it carries no border
  * of its own until it is focused.
