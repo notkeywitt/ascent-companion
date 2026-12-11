@@ -1,5 +1,11 @@
 [
  {
+  "sha": "1aebc1e4",
+  "date": "2026-12-11T00:30:30-05:00",
+  "title": "labor: pay rate check uses the job's own pay types, pick rate or code",
+  "plain": "Check pay rates no longer picks a pay type named for another job, offers to add one named for the job and cost code when needed, and lets you switch a flagged entry to any pay rate or any cost code; clock-in follows the same job rule."
+ },
+ {
   "sha": "437eec49",
   "date": "2026-12-10T23:43:08-05:00",
   "title": "bills: keep saved split lines joined, show qty on approved lines",
