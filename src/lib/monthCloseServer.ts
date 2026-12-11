@@ -11,7 +11,7 @@
  */
 import { callAppsScript } from "@/lib/appsScript";
 import { getPaveConfig } from "@/lib/config";
-import { getInvoicedJobIds } from "@/lib/jobtread";
+import { getInvoicedJobIds, getJobTimeEntriesForMonth } from "@/lib/jobtread";
 import { fileLaborReport } from "@/lib/laborReport";
 import { deleteMonthAction, getMonthAction, listMonthActions, recordMonthAction } from "@/lib/monthActions";
 import {
@@ -21,6 +21,7 @@ import {
   planSheet,
   sheetWriteBlocked,
   shortMonth,
+  syncLosses,
   type FinalizeDryRun,
   type LaborMonthCheck,
   type SheetPlan,
@@ -78,10 +79,24 @@ export interface OneSheetPlan {
   read: SheetRead | null;
 }
 
-/** One sheet's plan for billing month `ym`: a read and a finalize dry run. Writes nothing. */
+/** JobTread's hours on the job for the month, or null when it could not be read. */
+async function jtLaborHours(jtJobId: string, year: number, month: number): Promise<number | null> {
+  try {
+    const entries = await getJobTimeEntriesForMonth(getPaveConfig(), jtJobId, year, month);
+    return Math.round(entries.reduce((s, e) => s + (Number(e.hours) || 0), 0) * 100) / 100;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One sheet's plan for billing month `ym`: a read, a finalize dry run and
+ * JobTread's labor hours, so a Labor tab that does not hold the month's labor
+ * stops the copy. Writes nothing.
+ */
 export async function planOneSheet(job: SheetJob, ym: string, shared: boolean): Promise<OneSheetPlan> {
   const [year, month] = ym.split("-").map(Number);
-  const [read, dry] = await Promise.all([
+  const [read, dry, jtHours] = await Promise.all([
     callAppsScript<Record<string, unknown>>({ action: "readTrackingSheet", jtJobId: job.jtJobId }, { retry: true, timeoutMs: 60_000 })
       .then((r) => {
         if (r.error || r.data?.ok !== true) throw new Error(r.error || String(r.data?.error ?? "no answer"));
@@ -97,10 +112,11 @@ export async function planOneSheet(job: SheetJob, ym: string, shared: boolean): 
         return r.data as FinalizeDryRun;
       })
       .catch((e) => ({ error: errMsg(e) })),
+    jtLaborHours(job.jtJobId, year, month),
   ]);
   const readOk = !("error" in read);
   const dryOk = !("error" in dry);
-  const labor = checkLaborMonth(readOk ? read.labor : null, ym);
+  const labor = checkLaborMonth(readOk ? read.labor : null, ym, jtHours);
   const plan = planSheet({
     shared,
     readError: readOk ? undefined : `The sheet could not be read: ${read.error}`,
@@ -207,7 +223,13 @@ export async function closeJobMonth(
     } else {
       const why = sheetWriteBlocked(ym, list.sheetsYm, Boolean(filedAt));
       if (why) throw new Error(why);
-      // ponytail: no sync first; the 30-minute push keeps CURRENT INVOICE current in the sheets' month.
+      // Refresh the bills from JobTread for THIS month right before the copy.
+      // The 30-minute push cannot be trusted to have run (it can be paused),
+      // and a late close finds the next month's bills on the list.
+      const s = await sheetAction({ action: "syncTrackingSheet", projectId: job.id, month, year, dryRun: false });
+      if (s.ok !== true) throw new Error(String(s.error || "The sheet's bills could not be refreshed."));
+      const lost = syncLosses(s);
+      if (lost) throw new Error(lost);
       const f = await sheetAction({ action: "finalizeTrackingSheet", projectId: job.id, month, year, dryRun: false });
       if (f.ok !== true) throw new Error(String(f.error || "The sheet was not filed."));
       await recordMonthAction("finalize", job.id, ym, by, String(f.monthLabel ?? ""));

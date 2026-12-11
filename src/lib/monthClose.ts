@@ -13,7 +13,7 @@
  *   - a record block is named for the INVOICING month: October files as
  *     "November '26" (`_tsInvoicePeriodOf` in ascent-appscript TrackingSheets.js).
  */
-import type { Grid } from "@/lib/invoiceReview/sheetCompare";
+import { readLabor, type Grid } from "@/lib/invoiceReview/sheetCompare";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -56,6 +56,9 @@ export function laborLabel(ym: string): string {
 
 // ---------------------------------------------------------------- labor month
 
+/** How far the Labor tab's hours may sit from JobTread's: rounding only. */
+const LABOR_HOURS_SLACK = 0.05;
+
 export interface LaborMonthCheck {
   ok: boolean;
   /** What A1 shows now. */
@@ -79,8 +82,14 @@ function ymOfDate(v: unknown): string | null {
  * sheet can hold this month's bills beside another month's labor. Two checks:
  * A1 names the month's file, and every row's first and last work date falls
  * inside the month.
+ *
+ * With `jtHours` (JobTread's hours on the job for the month) a third check:
+ * the tab's hours must match, or the close would save stale or missing labor.
+ * A tab that lost its link to the labor file shows #REF! and no rows, which
+ * passes the first two checks; this one catches it. `null` = JobTread could
+ * not be read, so nothing can be checked and the close waits.
  */
-export function checkLaborMonth(labor: Grid | null | undefined, ym: string): LaborMonthCheck {
+export function checkLaborMonth(labor: Grid | null | undefined, ym: string, jtHours?: number | null): LaborMonthCheck {
   if (!labor || labor.length === 0) {
     return { ok: false, label: "", problems: ["The sheet has no Labor tab."] };
   }
@@ -109,6 +118,20 @@ export function checkLaborMonth(labor: Grid | null | undefined, ym: string): Lab
     problems.push(
       `Labor tab has work outside ${month}: ${shown}${outside.length > 3 ? ` and ${outside.length - 3} more` : ""}.`,
     );
+  }
+  if (jtHours === null) {
+    problems.push("Could not read JobTread's labor to check the Labor tab. Try again.");
+  } else if (jtHours !== undefined) {
+    const tab = readLabor(labor);
+    // The tab shows each code's hours to 2 places; their sum can drift a few hundredths from JobTread's.
+    if (Math.abs(tab.hoursTotal - jtHours) > LABOR_HOURS_SLACK) {
+      const err = tab.errors.find((e) => /#REF!/.test(e));
+      problems.push(
+        err && tab.hoursTotal === 0
+          ? `The Labor tab cannot read the labor file (${err}). Open the sheet and allow access if it asks, then close.`
+          : `The Labor tab has ${tab.hoursTotal} hours; JobTread has ${Math.round(jtHours * 100) / 100} for ${month}. Re-run the month's Labor Report, then close.`,
+      );
+    }
   }
   return { ok: problems.length === 0, label, problems };
 }
@@ -185,6 +208,21 @@ export function planSheet(i: SheetPlanInput): SheetPlan {
     );
   }
   return { action: "copy", reasons };
+}
+
+/**
+ * Why a sync's answer must stop a copy, or "": a cost code with money that has
+ * no column on the sheet, or a column that lost its formulas, never reaches
+ * CURRENT INVOICE, so the record would be short by that much.
+ */
+export function syncLosses(s: Record<string, unknown>): string {
+  const list = [...((s.unmatched as { csi?: string; amount?: number }[]) ?? []), ...((s.deadColumns as { csi?: string; amount?: number }[]) ?? [])];
+  if (!list.length) return "";
+  const total = Math.round(list.reduce((t, c) => t + (Number(c.amount) || 0), 0) * 100) / 100;
+  return (
+    `${list.map((c) => c.csi).join(", ")} ($${total.toFixed(2)}) would not reach the sheet: ` +
+    "the code has no column on the Sub/Vendor Invoices tab, or its column lost its formulas. Fix the sheet, then close."
+  );
 }
 
 // ---------------------------------------------------------------- the month

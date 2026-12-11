@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Chip, Dialog, MetaLine, Select, btn } from "@/components/ui";
 import { Sheet } from "@/components/Sheet";
 import { money } from "@/lib/money";
-import { closeProgress, nextMonth, recordsLabel, sheetsCatchUp, shortMonth } from "@/lib/monthClose";
+import { closeProgress, nextMonth, recordsLabel, sheetsCatchUp, shortMonth, syncLosses } from "@/lib/monthClose";
 import { runSheetOp } from "@/components/TrackingSheetSync";
 import type { MonthClosePreview, MonthCloseRow } from "@/app/api/month-close/route";
 
@@ -106,7 +106,9 @@ export function MonthCloseChip({
         </button>
       ) : (
         <button type="button" onClick={() => setOpen(true)} className={btn("ghost", "xs", "min-h-8")}>
-          {p.done ? `${name}: closed` : `${name}: ${p.closed} of ${p.total} closed`}
+          {p.done
+            ? `${name}: all closed · move to ${shortMonth(nextMonth(state.sheetsYm)).replace(/ '\d\d$/, "")}`
+            : `${name}: ${p.closed} of ${p.total} closed`}
         </button>
       )}
       {behind && catchUp && (
@@ -229,6 +231,29 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
   const canCloseRest =
     !!preview && !projectId && preview.ym === preview.sheetsYm && !preview.progress.done && !restDone;
 
+  // Every job with an invoice is closed but the sheets are still on the month:
+  // the last close ran before a job without an invoice stopped counting.
+  const canMoveOn = !!preview && !projectId && preview.ym === preview.sheetsYm && preview.progress.done && !restDone;
+  const moveOn = async () => {
+    if (!preview) return;
+    setRestBusy(true);
+    const adv = await fetch("/api/month-close", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op: "advance", ym: preview.ym }),
+    })
+      .then((x) => x.json())
+      .catch(() => ({ error: "The sheets' month did not move." }));
+    setRestBusy(false);
+    setRestDone(
+      adv?.error
+        ? `The sheets' month did not move: ${adv.error}`
+        : adv?.advanced
+          ? `The sheets moved to ${shortMonth(String(adv.advanced))}.`
+          : "The sheets' month did not move. Preview again to see which sheet is still open.",
+    );
+  };
+
   const closeRest = async () => {
     if (!preview) return;
     setConfirmRest(false);
@@ -252,7 +277,8 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
           say(r.projectId, "Already filed. Left as it is.");
         } else if (r.plan.action === "copy") {
           say(r.projectId, "Refreshing the bills…");
-          await runSheetOp(r.projectId, "sync", m, y);
+          const lost = syncLosses(await runSheetOp(r.projectId, "sync", m, y));
+          if (lost) throw new Error(lost);
           say(r.projectId, "Filing…");
           const f = await runSheetOp(r.projectId, "finalize", m, y);
           say(r.projectId, `Filed as "${f.monthLabel ?? ""}" at ${f.targetRange ?? ""}.`);
@@ -326,6 +352,11 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
           {canCloseRest && (
             <Button variant="secondary" className="min-h-11 w-full" onClick={() => setConfirmRest(true)} disabled={restBusy}>
               {restBusy ? "Closing the rest…" : `Close the rest of ${shortMonth(preview.ym)}`}
+            </Button>
+          )}
+          {canMoveOn && (
+            <Button className="min-h-11 w-full" onClick={moveOn} disabled={restBusy}>
+              {restBusy ? "Moving…" : `Every invoiced job is closed. Move the sheets to ${shortMonth(nextMonth(preview.ym))}`}
             </Button>
           )}
           {restDone && <p className="text-sm font-semibold">{restDone}</p>}
