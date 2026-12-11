@@ -118,6 +118,7 @@ export function useTimeCoding<D extends { timeEntries: TimeEntryRow[]; budget: B
     // codes the month's hours landed on and whether they fit the budget, not
     // who worked when. Labor Review asks the other question and stays flat.
     defaultGroupBy: "code",
+    url: true,
   });
 
 

@@ -195,7 +195,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
 
   // The Tracking Sheet's own filters and Group switch. Job (the page's
   // original job → employee → code layout) stays the default.
-  const filters = useTimeFilters(shown, { resetKey: `${jobId}|${from}`, defaultGroupBy: "job" });
+  const filters = useTimeFilters(shown, { resetKey: `${jobId}|${from}`, defaultGroupBy: "job", url: true });
   const byJob = filters.groupBy === "job";
 
   const jobs = useMemo(() => {

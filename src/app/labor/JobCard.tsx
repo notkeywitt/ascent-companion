@@ -332,7 +332,7 @@ export function JobCard({
                 </span>
               </div>
               {!shut.has(`c|${employee}|${key}`) && (
-              <div className="ml-3 divide-y divide-line-soft border-l border-line-soft md:ml-4">
+              <div className="ml-7 divide-y divide-line-soft border-l border-line-soft md:ml-10">
                 {codeRows.map((e) => (
                   <EntryRow
                     key={e.id}

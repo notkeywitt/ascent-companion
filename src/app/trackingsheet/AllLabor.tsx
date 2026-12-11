@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAccess } from "@/components/AccessProvider";
 import { Banner, Button, Card, Loading } from "@/components/ui";
-import { useTimeFilters, type GroupBy, type TimeEntryRow } from "@/components/TimeEntryList";
+import { TimeFilterStrip, useTimeFilters, type GroupBy, type TimeEntryRow } from "@/components/TimeEntryList";
 import {
   JobCard,
   inCardOrder,
@@ -185,6 +185,7 @@ export function AllLabor({
             <Loading label="Loading this month’s labor…" />
           </div>
         )}
+        {open && list.length > 0 && <TimeFilterStrip filters={filters} hideGroup />}
         {/* What the ticks are for: the job's board holds the recode drawer. */}
         {open && selected.size > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft px-3 py-2 text-xs">

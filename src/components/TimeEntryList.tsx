@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Banner,
   Button,
@@ -32,6 +32,7 @@ import {
   weekStart,
 } from "@/lib/timeEntryDates";
 import { money, money0 } from "@/lib/money";
+import { setUrlParam } from "@/lib/urlParam";
 
 /**
  * THE MONTH'S TIME ENTRIES — one list, rendered by both surfaces that show it.
@@ -196,6 +197,12 @@ export function useTimeFilters(
      * reads a crew's week, so it opens flat.
      */
     defaultGroupBy?: GroupBy;
+    /**
+     * Keep the filters in the address bar (people, costcode, reviewed, days,
+     * dayFrom, dayTo, group), so a copied link opens the same view. Read once
+     * on load; written back as they change.
+     */
+    url?: boolean;
   } = {},
 ): TimeFilters {
   const codeOf = opts.codeOf ?? ((t: TimeEntryRow) => t.code);
@@ -226,6 +233,45 @@ export function useTimeFilters(
   useEffect(() => {
     clear();
   }, [resetKey, clear]);
+
+  // A shared link's filters, read once (after the reset above, which runs first).
+  const urlRead = useRef(false);
+  const useUrl = Boolean(opts.url);
+  useEffect(() => {
+    if (!useUrl || urlRead.current) return;
+    urlRead.current = true;
+    const q = new URLSearchParams(window.location.search);
+    const people = (q.get("people") ?? "").split(",").filter(Boolean);
+    if (people.length) setEmployees(new Set(people));
+    setCode(q.get("costcode") ?? "");
+    const r = q.get("reviewed");
+    if (r === "yes" || r === "no") setReviewed(r);
+    const d = q.get("days") ?? "";
+    setDay(d);
+    if (d === CUSTOM_RANGE) {
+      setFrom(q.get("dayFrom") ?? "");
+      setTo(q.get("dayTo") ?? "");
+    } else if (d.startsWith(WEEK)) {
+      const w = rangeOfSelection(d, "", "");
+      if (w) {
+        setFrom(w.from);
+        setTo(w.to);
+      }
+    }
+    const g = q.get("group") as GroupBy | null;
+    if (g && ["none", "date", "employee", "code", "job"].includes(g)) setGroupBy(g);
+  }, [useUrl]);
+  const defaultGroup = opts.defaultGroupBy ?? "none";
+  useEffect(() => {
+    if (!useUrl || !urlRead.current) return;
+    setUrlParam("people", [...employees].join(","));
+    setUrlParam("costcode", code);
+    setUrlParam("reviewed", reviewed);
+    setUrlParam("days", day);
+    setUrlParam("dayFrom", day === CUSTOM_RANGE ? from : "");
+    setUrlParam("dayTo", day === CUSTOM_RANGE ? to : "");
+    setUrlParam("group", groupBy === defaultGroup ? "" : groupBy);
+  }, [useUrl, employees, code, reviewed, day, from, to, groupBy, defaultGroup]);
 
   const toggleEmployee = useCallback((name: string) => {
     setEmployees((prev) => {
