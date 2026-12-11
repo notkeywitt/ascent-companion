@@ -1,5 +1,11 @@
 [
  {
+  "sha": "4ac43741",
+  "date": "2026-12-10T23:31:04-05:00",
+  "title": "labor editor: offer every code the clock-in offers",
+  "plain": "The cost code list when editing time on the Labor page and Tracking Sheets now matches the clock-in list, so Allowance lines like 03 30 00 can be picked."
+ },
+ {
   "sha": "84b259b2",
   "date": "2026-12-11T04:22:29Z",
   "title": "tracking sheets: month close names each person and rate when labor does not match",
