@@ -1,5 +1,11 @@
 [
  {
+  "sha": "605b2eb7",
+  "date": "2026-12-11T13:56:23-05:00",
+  "title": "jobs: job card scrolls when short",
+  "plain": "On a shorter screen the job card on the Jobs page now scrolls, so its notes, rings and buttons are no longer cut off."
+ },
+ {
   "sha": "33f2fe01",
   "date": "2026-12-11T15:44:33Z",
   "title": "invoices: never bill the sales tax line",
