@@ -18,6 +18,7 @@ import {
   checkCloseDollars,
   checkLaborMonth,
   jobsHoldingMonth,
+  laborRateMismatches,
   nextMonth,
   planSheet,
   sheetWriteBlocked,
@@ -25,6 +26,7 @@ import {
   syncLosses,
   type FinalizeDryRun,
   type LaborMonthCheck,
+  type LaborRateEntry,
   type SheetPlan,
 } from "@/lib/monthClose";
 import { totalJtLabor, totalJtLines, type Grid } from "@/lib/invoiceReview/sheetCompare";
@@ -94,8 +96,12 @@ export interface OneSheetPlan {
   jt: JtMonthFigures | null;
 }
 
-/** JobTread's bills and labor on the job for the month. */
-export async function jtMonthFigures(jtJobId: string, year: number, month: number): Promise<JtMonthFigures> {
+/** JobTread's bills and labor on the job for the month, and the time entries behind the labor. */
+async function jtMonth(
+  jtJobId: string,
+  year: number,
+  month: number,
+): Promise<{ figures: JtMonthFigures; entries: LaborRateEntry[] }> {
   const cfg = getPaveConfig();
   const [bills, entries] = await Promise.all([
     getJobBillsForMonth(cfg, jtJobId, year, month, true, true),
@@ -107,11 +113,14 @@ export async function jtMonthFigures(jtJobId: string, year: number, month: numbe
   const sum = (k: "hours" | "cost" | "unapprovedHours") =>
     Math.round(labor.reduce((s, v) => s + v[k], 0) * 100) / 100;
   return {
-    bills: t.total,
-    uncoded: t.uncoded.length,
-    laborHours: sum("hours"),
-    laborCost: sum("cost"),
-    unapprovedHours: sum("unapprovedHours"),
+    figures: {
+      bills: t.total,
+      uncoded: t.uncoded.length,
+      laborHours: sum("hours"),
+      laborCost: sum("cost"),
+      unapprovedHours: sum("unapprovedHours"),
+    },
+    entries,
   };
 }
 
@@ -129,7 +138,7 @@ export async function planOneSheet(
   opts: { billsRefreshed?: boolean } = {},
 ): Promise<OneSheetPlan> {
   const [year, month] = ym.split("-").map(Number);
-  const [read, dry, jt] = await Promise.all([
+  const [read, dry, jtRead] = await Promise.all([
     callAppsScript<Record<string, unknown>>({ action: "readTrackingSheet", jtJobId: job.jtJobId }, { retry: true, timeoutMs: 60_000 })
       .then((r) => {
         if (r.error || r.data?.ok !== true) throw new Error(r.error || String(r.data?.error ?? "no answer"));
@@ -149,8 +158,9 @@ export async function planOneSheet(
         return r.data as FinalizeDryRun;
       })
       .catch((e) => ({ error: errMsg(e) })),
-    jtMonthFigures(job.jtJobId, year, month).catch(() => null),
+    jtMonth(job.jtJobId, year, month).catch(() => null),
   ]);
+  const jt = jtRead?.figures ?? null;
   const readOk = !("error" in read);
   const dryOk = !("error" in dry);
   const labor = checkLaborMonth(readOk ? read.labor : null, ym, jt ? jt.laborHours : null);
@@ -160,6 +170,7 @@ export async function planOneSheet(
     ? checkCloseDollars(read.main, ym, {
         labor: jt ? jt.laborCost : undefined,
         bills: opts.billsRefreshed ? (jt ? jt.bills : null) : undefined,
+        laborRates: jtRead ? laborRateMismatches(read.labor, jtRead.entries) : [],
       })
     : [];
   const plan = planSheet({
