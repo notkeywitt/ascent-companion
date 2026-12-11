@@ -1,5 +1,17 @@
 [
  {
+  "sha": "71c72b59",
+  "date": "2026-12-11T05:55:07Z",
+  "title": "labor: simpler pay rate check panels",
+  "plain": "The pay rate check on Labor is now a short card: what the entry is on vs. what it should be, then Change rate, Change code and Change map, with Always keep and Skip at the bottom."
+ },
+ {
+  "sha": "683ae2f1",
+  "date": "2026-12-11T05:53:29Z",
+  "title": "labor: simpler pay rate check panels",
+  "plain": "The pay rate check on Labor is now a short card: what the entry is on vs. what it should be, then Change rate, Change code and Change map, with Always keep and Skip at the bottom."
+ },
+ {
   "sha": "1aebc1e4",
   "date": "2026-12-11T00:30:30-05:00",
   "title": "labor: pay rate check uses the job's own pay types, pick rate or code",
