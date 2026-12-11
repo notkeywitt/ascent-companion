@@ -194,10 +194,10 @@ export function JobCard({
   const byCode = useMemo(() => groupBy(list, (e) => e.code || "—"), [list]);
   const allOn = list.length > 0 && list.every((e) => selected.has(e.id));
   // Groups tapped away from their starting state: "card", "e|<employee>",
-  // "c|<employee>|<code key>". The card starts open; employees and cost codes
-  // start collapsed, so a card reads as a short list of people first.
+  // "c|<employee>|<code key>". Only the lowest level, each cost code's
+  // entries, starts collapsed: a card opens as people and their codes.
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
-  const shut = { has: (k: string) => (k === "card" ? flipped.has(k) : !flipped.has(k)) };
+  const shut = { has: (k: string) => (k.startsWith("c|") ? !flipped.has(k) : flipped.has(k)) };
   const head = link === undefined && jobId ? { href: `/jobs-hub?jobId=${encodeURIComponent(jobId)}&ym=${ym}`, label: "Tracking sheet ↗" } : link;
   const fold = (k: string) =>
     setFlipped((s) => {
