@@ -13,7 +13,8 @@
  *   - a record block is named for the INVOICING month: October files as
  *     "November '26" (`_tsInvoicePeriodOf` in ascent-appscript TrackingSheets.js).
  */
-import { readLabor, type Grid } from "@/lib/invoiceReview/sheetCompare";
+import { findInvoiceColumns, parseMoney, readLabor, type Grid } from "@/lib/invoiceReview/sheetCompare";
+import { money } from "@/lib/money";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -136,6 +137,130 @@ export function checkLaborMonth(labor: Grid | null | undefined, ym: string, jtHo
   return { ok: problems.length === 0, label, problems };
 }
 
+// ---------------------------------------------------------------- dollars
+
+/** How far the record's bills may sit from JobTread's: rounding only. */
+const BILLS_SLACK = 0.05;
+/** How far its labor may sit: each code's hours × rate rounds to the cent. */
+const LABOR_DOLLARS_SLACK = 1;
+
+/** JobTread's dollars for the month, to hold the copy against. */
+export interface CloseDollars {
+  /**
+   * The month's bills as the sheet refresh sends them (no sales tax, no
+   * warranty). Leave out to skip: before the refresh the sheet's bills are
+   * expected to differ. Null = JobTread could not be read, so the copy waits.
+   */
+  bills?: number | null;
+  /** The month's labor cost. Leave out to skip; null as for `bills`. */
+  labor?: number | null;
+}
+
+
+/** "ER" → 147 (zero-based). */
+function colIndex(letter: string): number {
+  let n = 0;
+  for (const ch of letter.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+
+/**
+ * A column's total row on the Tracking Sheet tab, as an index into `codes`:
+ * the first filled row under the last cost-code row that is not a section's
+ * subtotal. -1 when there is none. A section's subtotal is the first filled
+ * code-less row under its code rows.
+ */
+function totalRowIndex(codes: string[], col: string[]): number {
+  const isCode = (i: number) => CODE_RE.test(codes[i] ?? "");
+  const isSection = (i: number) => /^\d{2} 00 00$/.test(codes[i] ?? "");
+  const filled = (i: number) => (col[i] ?? "") !== "";
+  const n = Math.max(codes.length, col.length);
+  const subtotals = new Set<number>();
+  let lastCode = -1;
+  for (let i = 0; i < n; i++) {
+    if (isCode(i)) lastCode = i;
+    if (!isSection(i)) continue;
+    let j = i + 1;
+    while (j < n && isCode(j) && !isSection(j)) j++;
+    if (j === i + 1) continue;
+    let k = j;
+    while (k < n && !isCode(k) && !filled(k)) k++;
+    if (k < n && !isCode(k)) subtotals.add(k);
+  }
+  if (lastCode < 0) return -1;
+  let g = lastCode + 1;
+  while (g < n && (isCode(g) || !filled(g) || subtotals.has(g))) g++;
+  return g < n ? g : -1;
+}
+
+/**
+ * Will the copy save JobTread's dollars? `main` is the Tracking Sheet tab's
+ * display values from row 7 (`readTrackingSheet`). For CURRENT INVOICE's
+ * INVOICES (bills) and LABOR columns, two checks:
+ *   1. the column's total row, the figure the record keeps before markup and
+ *      tax, must equal its cost-code rows: a subtotal that skips a row or adds
+ *      one twice fails here;
+ *   2. the cost-code rows must add to JobTread's figure: a lookup that copies
+ *      a neighbouring code's amount, a code with no row, or labor priced at
+ *      another rate fails here.
+ * Returns what is wrong, or [].
+ */
+export function checkCloseDollars(main: Grid, ym: string, jt: CloseDollars): string[] {
+  const [year, month] = ym.split("-").map(Number);
+  const cols = findInvoiceColumns(main.slice(0, 3), year, month).current;
+  const body = main.slice(3);
+  const first = 10;
+  const codes = body.map((r) => String(r?.[0] ?? "").replace(/\s+/g, " ").trim());
+  const name = shortMonth(ym).replace(/ '\d\d$/, "");
+  const problems: string[] = [];
+  const checks = [
+    { what: "bills", header: "INVOICES", letter: cols.invoices, want: jt.bills, slack: BILLS_SLACK },
+    { what: "labor", header: "LABOR", letter: cols.labor, want: jt.labor, slack: LABOR_DOLLARS_SLACK },
+  ] as const;
+  for (const c of checks) {
+    if (!c.letter) {
+      problems.push(`The Tracking Sheet tab has no ${c.header} column under CURRENT INVOICE.`);
+      continue;
+    }
+    const at = colIndex(c.letter);
+    const col = body.map((r) => String(r?.[at] ?? "").trim());
+    const g = totalRowIndex(codes, col);
+    const broken = col.findIndex((v, i) => v.startsWith("#") && (CODE_RE.test(codes[i]) || i === g));
+    if (broken >= 0) {
+      problems.push(`The ${c.what} cell ${c.letter}${first + broken} under CURRENT INVOICE shows ${col[broken]}. Fix it, then close.`);
+      continue;
+    }
+    if (g < 0) {
+      problems.push(`Could not find the ${c.what} total row under CURRENT INVOICE (column ${c.letter}).`);
+      continue;
+    }
+    const rows = Math.round(codes.reduce((s, code, i) => s + (CODE_RE.test(code) ? parseMoney(col[i]) ?? 0 : 0), 0) * 100) / 100;
+    const total = parseMoney(col[g]) ?? 0;
+    if (Math.abs(total - rows) > BILLS_SLACK) {
+      problems.push(
+        `The ${c.what} total (${c.letter}${first + g}) shows ${money(total)}, but the cost-code rows above it add to ${money(rows)}. ` +
+          "A subtotal formula skips a row or adds one twice. Fix the sheet, then close.",
+      );
+    }
+    if (c.want === undefined) continue;
+    if (c.want === null) {
+      problems.push(`Could not read JobTread's ${c.what} to check the sheet's totals. Try again.`);
+      continue;
+    }
+    const gap = Math.round((rows - c.want) * 100) / 100;
+    if (Math.abs(gap) > c.slack) {
+      problems.push(
+        `The sheet's ${c.what} ${c.what === "bills" ? "come" : "comes"} to ${money(rows)}; JobTread has ${money(c.want)} for ${name} (${money(Math.abs(gap))} ${gap > 0 ? "over" : "short"}). ` +
+          (c.what === "bills"
+            ? "A cost code's row is pulling the wrong amount, or a code has no row on the Tracking Sheet tab."
+            : "A code's labor is priced at a different rate than JobTread's, or a code has no row on the Tracking Sheet tab.") +
+          " Fix the sheet, then close.",
+      );
+    }
+  }
+  return problems;
+}
+
 // ---------------------------------------------------------------- one sheet
 
 /** What a finalize dry run reports about the block the copy would land in. */
@@ -174,6 +299,8 @@ export interface SheetPlanInput {
   finalizeError?: string;
   dry?: FinalizeDryRun;
   labor: LaborMonthCheck;
+  /** What `checkCloseDollars` found wrong. */
+  dollars?: string[];
 }
 
 export interface SheetPlan {
@@ -195,7 +322,8 @@ export function planSheet(i: SheetPlanInput): SheetPlan {
       reasons: [`"${i.dry.monthLabel ?? ""}" already holds figures. It stays as it is.`],
     };
   }
-  if (!i.labor.ok) return { action: "skip", reasons: i.labor.problems };
+  const wrong = [...(i.labor.ok ? [] : i.labor.problems), ...(i.dollars ?? [])];
+  if (wrong.length) return { action: "skip", reasons: wrong };
   const reasons: string[] = [];
   if (i.dry.mode === "overwrote-existing-month-block") {
     reasons.push(`"${i.dry.monthLabel ?? ""}" is labelled but empty. The copy fills it.`);
