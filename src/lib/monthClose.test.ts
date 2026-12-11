@@ -13,6 +13,7 @@ import {
   sheetWriteBlocked,
   sheetsCatchUp,
   shortMonth,
+  syncLosses,
   type LaborMonthCheck,
 } from "./monthClose";
 
@@ -52,6 +53,38 @@ describe("checkLaborMonth", () => {
   });
   it("accepts a curly apostrophe and a month with no labor rows", () => {
     expect(checkLaborMonth([["October ’26 Labor"]], "2026-10").ok).toBe(true);
+  });
+});
+
+describe("checkLaborMonth against JobTread", () => {
+  it("passes when the tab's hours match JobTread's, give or take rounding", () => {
+    expect(checkLaborMonth(seely, "2026-10", 10).ok).toBe(true);
+    expect(checkLaborMonth(seely, "2026-10", 10.03).ok).toBe(true);
+  });
+  it("stops a tab with stale hours", () => {
+    const c = checkLaborMonth(seely, "2026-10", 12.5);
+    expect(c.ok).toBe(false);
+    expect(c.problems.join(" ")).toMatch(/has 10 hours; JobTread has 12.5 for October/);
+  });
+  it("stops a tab that lost its link to the labor file", () => {
+    // Gormley Studio, 2026-12-10, right after its Labor A1 moved to November.
+    const broken = [["November '26 Labor", "Genna Gormley - Studio"], ["#REF!", "", "", "", "cost per hour", "total"]];
+    const c = checkLaborMonth(broken, "2026-11", 40);
+    expect(c.ok).toBe(false);
+    expect(c.problems.join(" ")).toMatch(/cannot read the labor file/);
+    expect(checkLaborMonth(broken, "2026-11", 0).ok).toBe(true);
+  });
+  it("waits when JobTread could not be read", () => {
+    expect(checkLaborMonth(seely, "2026-10", null).problems.join(" ")).toMatch(/Could not read JobTread/);
+  });
+});
+
+describe("syncLosses", () => {
+  it("names codes that would not reach the sheet", () => {
+    expect(syncLosses({ unmatched: [], deadColumns: [] })).toBe("");
+    expect(syncLosses({})).toBe("");
+    const why = syncLosses({ unmatched: [{ csi: "01 31 31", amount: 27.69 }], deadColumns: [{ csi: "06 10 20", amount: 10 }] });
+    expect(why).toMatch(/^01 31 31, 06 10 20 \(\$37.69\) would not reach the sheet/);
   });
 });
 
