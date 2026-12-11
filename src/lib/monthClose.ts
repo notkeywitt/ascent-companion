@@ -14,6 +14,7 @@
  *     "November '26" (`_tsInvoicePeriodOf` in ascent-appscript TrackingSheets.js).
  */
 import { findInvoiceColumns, parseMoney, readLabor, type Grid } from "@/lib/invoiceReview/sheetCompare";
+import { money } from "@/lib/money";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -155,8 +156,6 @@ export interface CloseDollars {
   labor?: number | null;
 }
 
-const usd = (n: number) =>
-  `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** "ER" → 147 (zero-based). */
 function colIndex(letter: string): number {
@@ -239,7 +238,7 @@ export function checkCloseDollars(main: Grid, ym: string, jt: CloseDollars): str
     const total = parseMoney(col[g]) ?? 0;
     if (Math.abs(total - rows) > BILLS_SLACK) {
       problems.push(
-        `The ${c.what} total (${c.letter}${first + g}) shows ${usd(total)}, but the cost-code rows above it add to ${usd(rows)}. ` +
+        `The ${c.what} total (${c.letter}${first + g}) shows ${money(total)}, but the cost-code rows above it add to ${money(rows)}. ` +
           "A subtotal formula skips a row or adds one twice. Fix the sheet, then close.",
       );
     }
@@ -251,7 +250,7 @@ export function checkCloseDollars(main: Grid, ym: string, jt: CloseDollars): str
     const gap = Math.round((rows - c.want) * 100) / 100;
     if (Math.abs(gap) > c.slack) {
       problems.push(
-        `The sheet's ${c.what} ${c.what === "bills" ? "come" : "comes"} to ${usd(rows)}; JobTread has ${usd(c.want)} for ${name} (${usd(Math.abs(gap))} ${gap > 0 ? "over" : "short"}). ` +
+        `The sheet's ${c.what} ${c.what === "bills" ? "come" : "comes"} to ${money(rows)}; JobTread has ${money(c.want)} for ${name} (${money(Math.abs(gap))} ${gap > 0 ? "over" : "short"}). ` +
           (c.what === "bills"
             ? "A cost code's row is pulling the wrong amount, or a code has no row on the Tracking Sheet tab."
             : "A code's labor is priced at a different rate than JobTread's, or a code has no row on the Tracking Sheet tab.") +
