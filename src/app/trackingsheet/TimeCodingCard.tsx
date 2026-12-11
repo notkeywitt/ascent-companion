@@ -160,7 +160,12 @@ export function TimeCodingCard({
   const [date, setDate] = useState(staged?.date || started.date);
   const [start, setStart] = useState(staged?.startTime || started.time);
   const [end, setEnd] = useState(staged?.endTime || ended.time);
-  const [hoursText, setHoursText] = useState(entry.hours ? entry.hours.toFixed(2) : "");
+  // The hours box opens on the staged span too, not JobTread's hours.
+  const openHours = () => {
+    const h = (staged?.startTime && staged?.endTime && spanHours(staged.startTime, staged.endTime)) || entry.hours;
+    return h ? h.toFixed(2) : "";
+  };
+  const [hoursText, setHoursText] = useState(openHours);
   const [payType, setPayType] = useState(staged?.type || entry.type);
   const [saving, setSaving] = useState(false);
   const [approving, setApproving] = useState(false);
@@ -177,7 +182,7 @@ export function TimeCodingCard({
     setDate(staged?.date || started.date);
     setStart(staged?.startTime || started.time);
     setEnd(staged?.endTime || ended.time);
-    setHoursText(entry.hours ? entry.hours.toFixed(2) : "");
+    setHoursText(openHours());
     setPayType(staged?.type || entry.type);
     setNewRate(null);
     setMsg(null);
