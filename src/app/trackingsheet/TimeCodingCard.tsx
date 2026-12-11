@@ -92,20 +92,26 @@ interface BudgetLeaf {
   name: string;
   detail?: string;
   costType?: string;
+  /** The cost type takes time entries in JobTread (Labor, Allowance, …). */
+  timeTrackable?: boolean;
   cost?: number;
 }
 
 /**
- * The coding targets for LABOR: the job's Labor-typed leaves, plus whatever
- * leaf an entry already sits on even when it isn't typed Labor (otherwise the
- * dropdown would silently disagree with the entry it's describing). Same rule
- * Labor Review uses — and the exact opposite of the bill board's `codeOptions`,
- * which excludes Labor leaves because bills don't belong on them.
+ * The coding targets for LABOR: every leaf JobTread will take time on (Labor,
+ * Allowance, … — the clock-in dropdown's list), plus whatever leaf an entry
+ * already sits on (otherwise the dropdown would silently disagree with the
+ * entry it's describing). Labor-typed leaves count even if the flag is missing.
  */
 export function laborOptions(budget: BudgetLeaf[], inUse: Iterable<string | null>): Option[] {
   const used = new Set([...inUse].filter(Boolean) as string[]);
   return budget
-    .filter((b) => (b.costType ?? "").trim().toLowerCase() === "labor" || used.has(b.id))
+    .filter(
+      (b) =>
+        b.timeTrackable === true ||
+        (b.costType ?? "").trim().toLowerCase() === "labor" ||
+        used.has(b.id),
+    )
     .map((b) => ({
       id: b.id,
       number: b.number,
