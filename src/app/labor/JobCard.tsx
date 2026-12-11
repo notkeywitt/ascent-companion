@@ -325,11 +325,13 @@ export function JobCard({
           {!shut.has(`e|${employee}`) && (
           <>
           {/* Each level sits in from the one above it: employee, then cost code, then its entries. */}
-          {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => (
+          {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => {
+            const rate = groupRate(codeRows);
+            return (
             <div key={key} className="pl-3 md:pl-4">
               {/* Wide screens: the code's hours and total line up under the Hours and Total headings. */}
               <div className={`flex items-center gap-2 px-3 pb-1 pt-3 text-sm md:grid ${ENTRY_COLS}`}>
-                <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-3">
+                <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
                   <Fold
                     open={!shut.has(`c|${employee}|${key}`)}
                     label={`${codeRows[0].code || "Uncoded"} ${codeRows[0].codeName}`}
@@ -340,9 +342,10 @@ export function JobCard({
                   </span>
                 </span>
                 <span className="text-xs font-semibold tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
-                  {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
+                  {rate.label} · {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
                   {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
                 </span>
+                <span className={`hidden md:block ${SUM_CLS}`}>{rate.label}</span>
                 <span className={`hidden md:block ${SUM_CLS}`}>{hoursLabel(sum(codeRows, "hours"))}</span>
                 <span className={`hidden md:block ${SUM_CLS}`}>{money(sum(codeRows, "cost"))}</span>
                 {headroomFor && (
@@ -369,12 +372,14 @@ export function JobCard({
                     onApprove={() => onApprove(e)}
                     onAccept={() => onAccept(e)}
                     onFlag={onFlag}
+                    showRate={rate.mixed}
                   />
                 ))}
               </div>
               )}
             </div>
-          ))}
+            );
+          })}
           </>
           )}
         </section>
@@ -395,6 +400,16 @@ function Left({ head }: { head: { remaining: number } | null }) {
       · {money(head.remaining)} left
     </span>
   );
+}
+
+/**
+ * A cost code group's rate, shown on its row: "$90.00/h" when every entry is
+ * at one rate, "Mixed" when they differ (each entry then shows its own).
+ */
+function groupRate(rows: Entry[]): { label: string; mixed: boolean } {
+  const rates = [...new Set(rows.filter((e) => e.hourlyRate).map((e) => Math.round(e.hourlyRate * 100)))];
+  if (rates.length > 1) return { label: "Mixed", mixed: true };
+  return { label: rates.length ? `${money(rates[0] / 100)}/h` : "—", mixed: false };
 }
 
 /** The arrow that collapses or expands one group of the list. */
@@ -441,6 +456,7 @@ function EntryRow({
   onApprove,
   onAccept,
   onFlag,
+  showRate,
 }: {
   entry: Entry;
   open: boolean;
@@ -455,6 +471,8 @@ function EntryRow({
   onApprove: () => void;
   onAccept: () => void;
   onFlag?: (id: string, flagged: boolean) => void;
+  /** Show this entry's own rate: only when its cost code's entries are at different rates. */
+  showRate: boolean;
 }) {
   return (
     <div
@@ -498,7 +516,7 @@ function EntryRow({
         <span className="order-1 text-xs text-neutral-500 md:order-2 dark:text-neutral-400">
           <span className="md:hidden">{spanLabel(e)} · </span>
           {e.type || "No pay type"}
-          {e.hourlyRate ? <span className="md:hidden"> @ {money(e.hourlyRate)}/h</span> : null}
+          {showRate && e.hourlyRate ? <span className="md:hidden"> @ {money(e.hourlyRate)}/h</span> : null}
           {change && (
             <b className="block text-warn">
               {change.moveTo
@@ -511,7 +529,7 @@ function EntryRow({
         </span>
       </span>
       <span className="hidden text-right tabular-nums md:block">
-        {e.hourlyRate ? `${money(e.hourlyRate)}/h` : "—"}
+        {showRate ? (e.hourlyRate ? `${money(e.hourlyRate)}/h` : "—") : ""}
       </span>
       <span className="hidden text-right tabular-nums md:block">{hoursLabel(e.hours)}</span>
       <span className="hidden text-right tabular-nums md:block">{money(e.cost)}</span>
