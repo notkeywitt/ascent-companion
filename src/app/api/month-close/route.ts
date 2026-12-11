@@ -2,8 +2,6 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@/auth";
-import { getPaveConfig } from "@/lib/config";
-import { getBillLinesForJob, getJobBillsForMonth, getJobTimeEntriesForMonth } from "@/lib/jobtread";
 import { closeProgress, isYm, type LaborMonthCheck, type SheetPlan } from "@/lib/monthClose";
 import {
   advanceSheets,
@@ -13,9 +11,9 @@ import {
   planOneSheet,
   readSheetList,
   SHEET_JOBS_TAG,
-  type SheetJob,
+  type JtMonthFigures,
 } from "@/lib/monthCloseServer";
-import { readLabor, readSubVendor, totalJtLabor, totalJtLines } from "@/lib/invoiceReview/sheetCompare";
+import { readLabor, readSubVendor } from "@/lib/invoiceReview/sheetCompare";
 
 /**
  * The tracking-sheet month close. Rules: src/lib/monthClose.ts.
@@ -53,7 +51,7 @@ export interface MonthCloseRow {
   /** The sheet now. Null when it could not be read. */
   sheet: { bills: number; laborHours: number; laborCost: number } | null;
   /** JobTread for the month. Null when it could not be read. */
-  jt: { bills: number; uncoded: number; laborHours: number; laborCost: number; unapprovedHours: number } | null;
+  jt: JtMonthFigures | null;
   /** When the month was filed on this sheet (the `finalize` stamp), or "". */
   closedAt: string;
   /** The job has a client invoice for the month, so it holds the close. Null when JobTread could not be read. */
@@ -85,26 +83,6 @@ async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): 
   return out;
 }
 
-async function jtFigures(job: SheetJob, year: number, month: number): Promise<MonthCloseRow["jt"]> {
-  const cfg = getPaveConfig();
-  const [bills, entries] = await Promise.all([
-    getJobBillsForMonth(cfg, job.jtJobId, year, month, true, true),
-    getJobTimeEntriesForMonth(cfg, job.jtJobId, year, month),
-  ]);
-  const lines = await getBillLinesForJob(cfg, job.jtJobId, bills.map((x) => x.id));
-  const t = totalJtLines(bills, lines);
-  const labor = Object.values(totalJtLabor(entries));
-  const sum = (k: "hours" | "cost" | "unapprovedHours") =>
-    Math.round(labor.reduce((s, v) => s + v[k], 0) * 100) / 100;
-  return {
-    bills: t.total,
-    uncoded: t.uncoded.length,
-    laborHours: sum("hours"),
-    laborCost: sum("cost"),
-    unapprovedHours: sum("unapprovedHours"),
-  };
-}
-
 export async function GET(req: NextRequest) {
   const asked = req.nextUrl.searchParams.get("ym") ?? "";
   const onlyProject = req.nextUrl.searchParams.get("projectId") ?? "";
@@ -123,7 +101,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: errMsg(e) }, { status: 502 });
   }
   const ym = asked || list.sheetsYm;
-  const [year, month] = ym.split("-").map(Number);
   const jobs = onlyProject ? list.jobs.filter((j) => j.id === onlyProject) : list.jobs;
   if (onlyProject && !jobs.length) {
     return NextResponse.json({ error: "No tracking sheet is wired to that project." }, { status: 404 });
@@ -134,10 +111,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   const rows = await pool(jobs, 4, async (job): Promise<MonthCloseRow> => {
-    const [one, jt] = await Promise.all([
-      planOneSheet(job, ym, list.shared.has(job.id)),
-      jtFigures(job, year, month).catch(() => null),
-    ]);
+    const one = await planOneSheet(job, ym, list.shared.has(job.id));
     let sheet: MonthCloseRow["sheet"] = null;
     if (one.read) {
       const l = readLabor(one.read.labor);
@@ -160,7 +134,7 @@ export async function GET(req: NextRequest) {
           }
         : null,
       sheet,
-      jt,
+      jt: one.jt,
       closedAt: stamps.get(job.id) ?? "",
       invoiced: invoiced ? invoiced.has(job.jtJobId) : null,
     };

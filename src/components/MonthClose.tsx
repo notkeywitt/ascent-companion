@@ -463,7 +463,9 @@ function PreviewRow({ row, result }: { row: MonthCloseRow; result?: string }) {
           </li>
         ))}
         {row.plan.action === "copy" && billsOff && (
-          <li className="text-neutral-500 dark:text-neutral-400">The close refreshes the sheet&apos;s bills to JobTread&apos;s first.</li>
+          <li className="text-neutral-500 dark:text-neutral-400">
+            The close refreshes the sheet&apos;s bills from JobTread first, and stops if they still don&apos;t match.
+          </li>
         )}
         {row.plan.action === "copy" && hoursOff && (
           <li className="text-warn">

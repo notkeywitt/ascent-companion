@@ -11,10 +11,11 @@
  */
 import { callAppsScript } from "@/lib/appsScript";
 import { getPaveConfig } from "@/lib/config";
-import { getInvoicedJobIds, getJobTimeEntriesForMonth } from "@/lib/jobtread";
+import { getBillLinesForJob, getInvoicedJobIds, getJobBillsForMonth, getJobTimeEntriesForMonth } from "@/lib/jobtread";
 import { fileLaborReport } from "@/lib/laborReport";
 import { deleteMonthAction, getMonthAction, listMonthActions, recordMonthAction } from "@/lib/monthActions";
 import {
+  checkCloseDollars,
   checkLaborMonth,
   jobsHoldingMonth,
   nextMonth,
@@ -26,7 +27,7 @@ import {
   type LaborMonthCheck,
   type SheetPlan,
 } from "@/lib/monthClose";
-import type { Grid } from "@/lib/invoiceReview/sheetCompare";
+import { totalJtLabor, totalJtLines, type Grid } from "@/lib/invoiceReview/sheetCompare";
 
 export interface SheetJob {
   id: string;
@@ -70,6 +71,18 @@ export async function readSheetList(): Promise<SheetList> {
 export interface SheetRead {
   subVendor: Grid;
   labor: Grid;
+  /** 'Tracking Sheet' from row 7. */
+  main: Grid;
+}
+
+/** JobTread for the month, the way the sheet counts it. */
+export interface JtMonthFigures {
+  /** Bills, without sales tax and warranty (what the sheet refresh sends). */
+  bills: number;
+  uncoded: number;
+  laborHours: number;
+  laborCost: number;
+  unapprovedHours: number;
 }
 
 export interface OneSheetPlan {
@@ -77,30 +90,54 @@ export interface OneSheetPlan {
   labor: LaborMonthCheck;
   dry: FinalizeDryRun | null;
   read: SheetRead | null;
+  /** Null when JobTread could not be read. */
+  jt: JtMonthFigures | null;
 }
 
-/** JobTread's hours on the job for the month, or null when it could not be read. */
-async function jtLaborHours(jtJobId: string, year: number, month: number): Promise<number | null> {
-  try {
-    const entries = await getJobTimeEntriesForMonth(getPaveConfig(), jtJobId, year, month);
-    return Math.round(entries.reduce((s, e) => s + (Number(e.hours) || 0), 0) * 100) / 100;
-  } catch {
-    return null;
-  }
+/** JobTread's bills and labor on the job for the month. */
+export async function jtMonthFigures(jtJobId: string, year: number, month: number): Promise<JtMonthFigures> {
+  const cfg = getPaveConfig();
+  const [bills, entries] = await Promise.all([
+    getJobBillsForMonth(cfg, jtJobId, year, month, true, true),
+    getJobTimeEntriesForMonth(cfg, jtJobId, year, month),
+  ]);
+  const lines = await getBillLinesForJob(cfg, jtJobId, bills.map((x) => x.id));
+  const t = totalJtLines(bills, lines);
+  const labor = Object.values(totalJtLabor(entries));
+  const sum = (k: "hours" | "cost" | "unapprovedHours") =>
+    Math.round(labor.reduce((s, v) => s + v[k], 0) * 100) / 100;
+  return {
+    bills: t.total,
+    uncoded: t.uncoded.length,
+    laborHours: sum("hours"),
+    laborCost: sum("cost"),
+    unapprovedHours: sum("unapprovedHours"),
+  };
 }
 
 /**
  * One sheet's plan for billing month `ym`: a read, a finalize dry run and
- * JobTread's labor hours, so a Labor tab that does not hold the month's labor
- * stops the copy. Writes nothing.
+ * JobTread's figures, so a Labor tab that does not hold the month's labor, or
+ * CURRENT INVOICE dollars that are not JobTread's, stop the copy. The bills
+ * are held against JobTread only with `billsRefreshed` (right after the sheet
+ * refresh); before it they are expected to differ. Writes nothing.
  */
-export async function planOneSheet(job: SheetJob, ym: string, shared: boolean): Promise<OneSheetPlan> {
+export async function planOneSheet(
+  job: SheetJob,
+  ym: string,
+  shared: boolean,
+  opts: { billsRefreshed?: boolean } = {},
+): Promise<OneSheetPlan> {
   const [year, month] = ym.split("-").map(Number);
-  const [read, dry, jtHours] = await Promise.all([
+  const [read, dry, jt] = await Promise.all([
     callAppsScript<Record<string, unknown>>({ action: "readTrackingSheet", jtJobId: job.jtJobId }, { retry: true, timeoutMs: 60_000 })
       .then((r) => {
         if (r.error || r.data?.ok !== true) throw new Error(r.error || String(r.data?.error ?? "no answer"));
-        return { subVendor: (r.data.subVendor as Grid) ?? [], labor: (r.data.labor as Grid) ?? [] } as SheetRead;
+        return {
+          subVendor: (r.data.subVendor as Grid) ?? [],
+          labor: (r.data.labor as Grid) ?? [],
+          main: (r.data.main as Grid) ?? [],
+        } as SheetRead;
       })
       .catch((e) => ({ error: errMsg(e) })),
     callAppsScript<Record<string, unknown>>(
@@ -112,19 +149,28 @@ export async function planOneSheet(job: SheetJob, ym: string, shared: boolean): 
         return r.data as FinalizeDryRun;
       })
       .catch((e) => ({ error: errMsg(e) })),
-    jtLaborHours(job.jtJobId, year, month),
+    jtMonthFigures(job.jtJobId, year, month).catch(() => null),
   ]);
   const readOk = !("error" in read);
   const dryOk = !("error" in dry);
-  const labor = checkLaborMonth(readOk ? read.labor : null, ym, jtHours);
+  const labor = checkLaborMonth(readOk ? read.labor : null, ym, jt ? jt.laborHours : null);
+  // A failed JobTread read is already named by the labor check; only the
+  // bills, when they are checked, add their own line for it.
+  const dollars = readOk
+    ? checkCloseDollars(read.main, ym, {
+        labor: jt ? jt.laborCost : undefined,
+        bills: opts.billsRefreshed ? (jt ? jt.bills : null) : undefined,
+      })
+    : [];
   const plan = planSheet({
     shared,
     readError: readOk ? undefined : `The sheet could not be read: ${read.error}`,
     finalizeError: dryOk ? undefined : dry.error,
     dry: dryOk ? dry : undefined,
     labor,
+    dollars,
   });
-  return { plan, labor, dry: dryOk ? dry : null, read: readOk ? read : null };
+  return { plan, labor, dry: dryOk ? dry : null, read: readOk ? read : null, jt };
 }
 
 /** ProjectIDs whose month `ym` is filed (the `finalize` stamp), with when. */
@@ -192,8 +238,9 @@ async function sheetAction(payload: Record<string, unknown>, timeoutMs = 110_000
  * Close one job's billing month after its invoice went out (Invoice Status,
  * "Close month"). Writes the tracking sheet and the companion DB, never
  * JobTread:
- *   1. file CURRENT INVOICE into the next record block (Apps Script finalize),
- *      unless the block already holds the month;
+ *   1. refresh the bills, check CURRENT INVOICE's bills and labor dollars
+ *      against JobTread, and file it into the next record block (Apps Script
+ *      finalize), unless the block already holds the month;
  *   2. while `ym` is the sheets' month: clear the sheet's sub/vendor bill list,
  *      point Labor A1 at next month's Labor Report (filed first when missing),
  *      and hold the 30-minute sync off the sheet;
@@ -230,6 +277,9 @@ export async function closeJobMonth(
       if (s.ok !== true) throw new Error(String(s.error || "The sheet's bills could not be refreshed."));
       const lost = syncLosses(s);
       if (lost) throw new Error(lost);
+      // With the bills fresh, CURRENT INVOICE's dollars must be JobTread's.
+      const after = await planOneSheet(job, ym, list.shared.has(job.id), { billsRefreshed: true });
+      if (after.plan.action !== "copy") throw new Error(after.plan.reasons.join(" ") || "The sheet could not be filed.");
       const f = await sheetAction({ action: "finalizeTrackingSheet", projectId: job.id, month, year, dryRun: false });
       if (f.ok !== true) throw new Error(String(f.error || "The sheet was not filed."));
       await recordMonthAction("finalize", job.id, ym, by, String(f.monthLabel ?? ""));
