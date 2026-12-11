@@ -533,7 +533,7 @@ export function TimeFilterRow({
     <div className={className}>
       <div className="flex flex-wrap items-center gap-2">
         {f.present.employees.length > 0 && (
-          <span className="block w-48 max-w-full">
+          <span className="block min-w-[8.5rem] flex-1">
           <Menu
             align="start"
             className="max-h-80"
@@ -553,7 +553,7 @@ export function TimeFilterRow({
           </Menu>
           </span>
         )}
-        <FilterSelect aria-label="Cost code" width="w-60" value={f.code} onChange={(e) => f.setCode(e.target.value)}>
+        <FilterSelect aria-label="Cost code" width="min-w-[10rem] flex-[1.5]" value={f.code} onChange={(e) => f.setCode(e.target.value)}>
           <option value="">All cost codes</option>
           {f.present.codes.map((c) => (
             <option key={c.number || UNCODED} value={c.number || UNCODED}>
@@ -563,7 +563,7 @@ export function TimeFilterRow({
         </FilterSelect>
         <FilterSelect
           aria-label="Reviewed"
-          width="w-44"
+          width="min-w-[8.5rem] flex-1"
           value={f.reviewed}
           onChange={(e) => f.setReviewed(e.target.value as "" | "yes" | "no")}
         >
@@ -571,7 +571,7 @@ export function TimeFilterRow({
           <option value="yes">Reviewed</option>
           <option value="no">Not reviewed</option>
         </FilterSelect>
-        <FilterSelect aria-label="Date" width="w-52" value={f.day} onChange={(e) => f.pickDate(e.target.value)}>
+        <FilterSelect aria-label="Date" width="min-w-[8.5rem] flex-1" value={f.day} onChange={(e) => f.pickDate(e.target.value)}>
           <option value="">All dates</option>
           <optgroup label="A range">
             <option value={CUSTOM_RANGE}>Custom range…</option>
@@ -594,7 +594,7 @@ export function TimeFilterRow({
         {groupWithJob && (
           <FilterSelect
             aria-label="Group by"
-            width="w-48"
+            width="min-w-[8.5rem] flex-1"
             value={f.groupBy}
             onChange={(e) => f.setGroupBy(e.target.value as GroupBy)}
           >
