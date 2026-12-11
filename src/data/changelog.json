@@ -1,5 +1,11 @@
 [
  {
+  "sha": "33f2fe01",
+  "date": "2026-12-11T15:44:33Z",
+  "title": "invoices: never bill the sales tax line",
+  "plain": "Draft invoices built in the app no longer include the Sales Tax line from vendor bills, and the invoice preview leaves it out too."
+ },
+ {
   "sha": "dc96f0ea",
   "date": "2026-12-10T18:20:55-05:00",
   "title": "invoice: create button turns into update once the draft exists",
