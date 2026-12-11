@@ -210,9 +210,16 @@ export async function advanceSheets(ym: string, opts: { force?: boolean } = {}):
   }
   const next = nextMonth(ym);
   const [year, month] = next.split("-").map(Number);
-  const res = await callAppsScript<Record<string, unknown>>({ action: "setTrackingPeriod", month, year });
-  if (res.error) throw new Error(res.error);
-  if (res.data?.ok !== true) throw new Error(String(res.data?.error ?? "The sheets' month did not move."));
+  // Apps Script can take longer than the default 25 seconds to answer. On
+  // 2026-12-10 the month moved but the reply came too late, and the office was
+  // told it had not. So: wait longer, and when there is no answer, read the
+  // month back before reporting a failure. Storing the month is safe to repeat.
+  const res = await callAppsScript<Record<string, unknown>>({ action: "setTrackingPeriod", month, year }, { timeoutMs: 60_000 });
+  if (res.error || res.data?.ok !== true) {
+    const now = await readSheetList().then((l) => l.sheetsYm).catch(() => "");
+    if (now === next) return next;
+    throw new Error(res.error || String(res.data?.error ?? "The sheets' month did not move."));
+  }
   return next;
 }
 
