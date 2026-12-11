@@ -41,7 +41,7 @@ import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import { rateChanges, type CodeRate, type RateChange } from "@/lib/laborRateMatch";
 import { RateEntryFix, RateSummary } from "./RateCheckPanel";
 import { downloadLaborRatesMap } from "@/app/labor-rates/mapCsvDownload";
-import { JobCard, dayLabel, saveApproval, type BudgetLeaf, type CostCode, type Entry } from "./JobCard";
+import { JobCard, dayLabel, inCardOrder, jobCardOrder, saveApproval, type BudgetLeaf, type CostCode, type Entry } from "./JobCard";
 
 /** What Check pay rates reads once per press. */
 interface RateCheckData {
@@ -199,29 +199,15 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const byJob = filters.groupBy === "job";
 
   const jobs = useMemo(() => {
-    const inCard = (a: Entry, b: Entry) =>
-      a.employee.localeCompare(b.employee) ||
-      a.code.localeCompare(b.code, undefined, { numeric: true }) ||
-      String(a.startedAt).localeCompare(String(b.startedAt));
     // While Check pay rates has found changes, show only those entries.
     const onlyChanged = changes && changes.size > 0 ? changes : null;
     const out: [string, Entry[], string][] = [];
     for (const g of filters.groups) {
-      const list = [...(g.entries as Entry[])].filter((e) => !onlyChanged || onlyChanged.has(e.id)).sort(inCard);
+      const list = [...(g.entries as Entry[])].filter((e) => !onlyChanged || onlyChanged.has(e.id)).sort(inCardOrder);
       if (list.length) out.push([byJob ? list[0].jobId : "", list, g.label || "All time"]);
     }
-    // Jobs in JobTread's Jobs page order: customer A–Z as written ("Ferron",
-    // "Genna Gormley", "Kevin Berger"), then job name. Ascent's own jobs
-    // (Office, Electrical, Shop) sink to the bottom.
-    if (byJob) {
-      const name = (l: Entry[]) => l[0]?.jobName ?? "";
-      const internal = (l: Entry[]) => (/^ascent\b/i.test(name(l)) ? 1 : 0);
-      out.sort(
-        (a, b) =>
-          internal(a[1]) - internal(b[1]) ||
-          name(a[1]).localeCompare(name(b[1]), undefined, { sensitivity: "base", numeric: true }),
-      );
-    }
+    // Jobs in JobTread's Jobs page order, Ascent's own last.
+    if (byJob) out.sort((a, b) => jobCardOrder(a[1][0]?.jobName ?? "", b[1][0]?.jobName ?? ""));
     // A picked job with nothing in the period still gets its card, so time can
     // be added to it.
     if (jobId && shown.length === 0) out.push([jobId, [], ""]);

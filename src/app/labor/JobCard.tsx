@@ -86,6 +86,21 @@ export function groupBy<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
   return [...m.entries()];
 }
 
+/** Entries inside a card: employee, then cost code, then start time. */
+export const inCardOrder = (a: Entry, b: Entry) =>
+  a.employee.localeCompare(b.employee) ||
+  a.code.localeCompare(b.code, undefined, { numeric: true }) ||
+  String(a.startedAt).localeCompare(String(b.startedAt));
+
+/**
+ * Job cards in JobTread's Jobs page order: customer A–Z as written ("Ferron",
+ * "Genna Gormley", "Kevin Berger"), then job name, with Ascent's own jobs
+ * (Office, Electrical, Shop) last. `name` is "Customer — Job".
+ */
+export const jobCardOrder = (a: string, b: string) =>
+  (/^ascent\b/i.test(a) ? 1 : 0) - (/^ascent\b/i.test(b) ? 1 : 0) ||
+  a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+
 /** Approve one entry (POST /api/time-entry). Returns the error, or "" when saved. */
 export async function saveApproval(id: string): Promise<string> {
   const r = await fetch("/api/time-entry", {

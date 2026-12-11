@@ -114,7 +114,6 @@
     "src/app/tools/page.tsx": 4,
     "src/app/trackingsheet/AddTimeCard.tsx": 1,
     "src/app/trackingsheet/AllBills.tsx": 4,
-    "src/app/trackingsheet/AllLabor.tsx": 2,
     "src/app/trackingsheet/BillCodingCard.tsx": 7,
     "src/app/trackingsheet/BillListView.tsx": 3,
     "src/app/trackingsheet/BillPopup.tsx": 1,

@@ -125,7 +125,7 @@ import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import type { CombineRequest } from "@/lib/combineLines";
 import { MonthPicker } from "@/components/MonthPicker";
 import { orgParts } from "@/lib/orgTime";
-import { JobCard, saveApproval, type Entry as LaborEntry } from "@/app/labor/JobCard";
+import { JobCard, inCardOrder, saveApproval, type Entry as LaborEntry } from "@/app/labor/JobCard";
 
 /**
  * Invoicing coding board — the desktop workbench for deciding which cost code
@@ -656,12 +656,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           flagged: (t as { flagged?: boolean }).flagged,
         };
       })
-      .sort(
-        (a, b) =>
-          a.employee.localeCompare(b.employee) ||
-          a.code.localeCompare(b.code, undefined, { numeric: true }) ||
-          String(a.startedAt).localeCompare(String(b.startedAt)),
-      );
+      .sort(inCardOrder);
   }, [timeFilters.visible, timeFilters.present.codes, timeCodeOf, timeLeafOf, jobId]);
   const [approvingTime, setApprovingTime] = useState("");
   async function approveTime(id: string) {
