@@ -208,6 +208,21 @@ describe("buildInvoiceDraft", () => {
     expect(() => buildInvoiceDraft(t)).toThrow(/Ty's time/);
   });
 
+  it("never puts a bill's sales-tax line on the invoice", () => {
+    // The preview's total and fee already leave the 88 80 00 line out, so the
+    // draft still totals what it shows. A tax line with no budget leaf is not
+    // refused either: it is skipped before that check.
+    const s = source();
+    s.billLines.push(
+      line({ billId: "B1", cost: 35.9, name: "Sales Tax", code: "88 80 00", codeName: "Sales Tax Paid", jobCostItemId: null }),
+      line({ billId: "B2", cost: 8.38, name: "Sales Tax", code: "88 80 00", codeName: "Sales Tax Paid" }),
+    );
+    const plan = buildInvoiceDraft(s);
+    expect(allLines(plan.input.lineItems).map((l) => l.name)).not.toContain("Sales Tax");
+    expect(plan.price).toBe(buildInvoiceDraft(source()).price);
+    expect(plan.billIds).toEqual(["B1", "B2"]);
+  });
+
   it("refuses a draft that would not match the preview", () => {
     const s = source();
     s.uninvoiced = { ...s.uninvoiced, total: 950 };

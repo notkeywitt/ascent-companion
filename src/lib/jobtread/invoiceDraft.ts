@@ -2,6 +2,7 @@
 // file: jobtread.ts re-exports the public names of every part.
 
 import { COMPANY_TZ, billingMonthEnd } from "@/lib/billing";
+import { isSalesTaxLine } from "@/lib/salesTax";
 import type { JournalEventInput } from "@/lib/financialJournal";
 import { pageAll, pave, type PaveConfig } from "./core";
 import type { UninvoicedBills } from "./invoiceStaging";
@@ -170,9 +171,12 @@ export function buildInvoiceDraft(src: InvoiceDraftSource): InvoiceDraftPlan {
       price: item.quantity * item.unitPrice,
     });
 
-  // Bills: one group per bill under each code its lines carry.
+  // Bills: one group per bill under each code its lines carry. A bill's 88 80 00
+  // sales-tax line is never put on a client invoice (owner, 2026-12-11): it is
+  // there only so QuickBooks gets the tax figure. The preview's total and fee
+  // already leave it out (getUninvoicedBills), so the totals still agree.
   for (const b of bills) {
-    for (const l of src.billLines.filter((x) => x.billId === b.id)) {
+    for (const l of src.billLines.filter((x) => x.billId === b.id && !isSalesTaxLine(x))) {
       if (!l.jobCostItemId) {
         unleafed.push(`${b.vendor} ${b.label}: "${l.name}"`);
         continue;

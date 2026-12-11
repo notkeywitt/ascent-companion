@@ -2,6 +2,7 @@
 // file: jobtread.ts re-exports the public names of every part.
 
 import { WARRANTY_CSI } from "@/lib/warranty";
+import { isSalesTaxLine } from "@/lib/salesTax";
 import { cachedRef, clearJobCostCaches, pageAll, pageEach, pave, type PaveConfig, PaveTooManyPagesError } from "./core";
 import { _isInvoicedToClient, _isOnAnyInvoice } from "./unbilled";
 import { orgMonthWindow } from "./timeEntries";
@@ -806,6 +807,10 @@ export async function getUninvoicedBills(
   const csiByBill = new Map<string, Map<string, { name: string; amount: number }>>();
   // Every open bill's item costs, coded or not, for the invoice preview's fee.
   const billItemCosts: number[] = [];
+  // Each open bill's 88 80 00 sales-tax line. Tax Ascent paid a vendor is never
+  // billed to the client (owner, 2026-12-11), so it comes out of every figure
+  // here, and the draft invoice builder leaves the line off (invoiceDraft.ts).
+  const taxByBill = new Map<string, number>();
   await pageEach<any>(
     cfg,
     {
@@ -816,7 +821,7 @@ export async function getUninvoicedBills(
           costItems: {
             $: args,
             nextPage: {},
-            nodes: { cost: {}, costCode: { number: {}, name: {} }, document: { id: {}, type: {} } },
+            nodes: { name: {}, cost: {}, costCode: { number: {}, name: {} }, document: { id: {}, type: {} } },
           },
         },
       }),
@@ -826,6 +831,10 @@ export async function getUninvoicedBills(
       for (const n of rows) {
         const doc = n.document;
         if (!doc || doc.type !== "vendorBill" || !openIds.has(doc.id)) continue;
+        if (isSalesTaxLine(n)) {
+          taxByBill.set(doc.id, (taxByBill.get(doc.id) ?? 0) + (n.cost ?? 0));
+          continue;
+        }
         billItemCosts.push(n.cost ?? 0);
         const code = String(n.costCode?.number ?? "").trim();
         if (!code) continue;
@@ -845,6 +854,9 @@ export async function getUninvoicedBills(
       .map(([code, v]) => ({ code, name: v.name, amount: v.amount }))
       .sort((a, b) => b.amount - a.amount);
 
+  // A bill's cost as the client is billed for it: its sales-tax line taken out.
+  const costOf = (b: { id: string; cost?: number | null }) => Math.round(((b.cost ?? 0) - (taxByBill.get(b.id) ?? 0)) * 100) / 100;
+
   const vendorOf = (b: any) => String(b.account?.name ?? b.fromName ?? "Vendor");
   const isSunset = (b: any) => /sunset/i.test(vendorOf(b));
   const sunset = open.filter(isSunset);
@@ -863,14 +875,14 @@ export async function getUninvoicedBills(
     lines.push({
       key: b.id,
       label: vendorOf(b),
-      cost: b.cost ?? 0,
+      cost: costOf(b),
       billIds: [b.id],
       isSunset: false,
       bills: [
         {
           id: b.id,
           label: invLabel(b),
-          cost: b.cost ?? 0,
+          cost: costOf(b),
           invoiced: isInvoiced(b),
           status: b.status,
           csi: csiOf(b.id),
@@ -913,14 +925,14 @@ export async function getUninvoicedBills(
     lines.push({
       key: "sunset",
       label: `Sunset Builders Supply (${sunset.length} invoice${sunset.length > 1 ? "s" : ""})`,
-      cost: sunset.reduce((s, b) => s + (b.cost ?? 0), 0),
+      cost: sunset.reduce((s, b) => s + costOf(b), 0),
       billIds: sunset.map((b) => b.id),
       isSunset: true,
       bills: sunset
         .map((b) => ({
           id: b.id,
           label: invLabel(b),
-          cost: b.cost ?? 0,
+          cost: costOf(b),
           invoiced: isInvoiced(b),
           status: b.status,
           csi: csiOf(b.id),
@@ -928,7 +940,7 @@ export async function getUninvoicedBills(
         .sort((a, b) => b.cost - a.cost),
     });
   }
-  const total = open.reduce((s, b) => s + (b.cost ?? 0), 0) + timeCost;
+  const total = open.reduce((s, b) => s + costOf(b), 0) + timeCost;
 
   const c = await pave(cfg, {
     job: {
