@@ -1,5 +1,11 @@
 [
  {
+  "sha": "845e7d99",
+  "date": "2026-12-11T06:02:22Z",
+  "title": "labor: keep unsaved entry edits",
+  "plain": "On Labor, an edit you haven't saved now stays with its entry when you open another one or close the panel (the row shows changed), and leaving the page asks before throwing it away."
+ },
+ {
   "sha": "71c72b59",
   "date": "2026-12-11T05:55:07Z",
   "title": "labor: simpler pay rate check panels",
