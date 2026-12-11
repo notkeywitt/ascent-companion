@@ -39,7 +39,9 @@ import { laborOptions, type TimeEntryRow } from "@/app/trackingsheet/TimeCodingC
 import { TimeFilterRow, TimeGroupSwitch, TimeRecodeCard, useTimeFilters } from "@/components/TimeEntryList";
 import { LaborImport } from "@/app/labor-import/LaborImport";
 import { TimeEntriesEmailButton } from "@/app/employee-time/TimeEntriesEmailButton";
-import { EntryPanel } from "./EntryPanel";
+import { EntryPanel, type EntryPatch } from "./EntryPanel";
+import { CalendarEntryPanel } from "./CalendarEntryPanel";
+import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import { rateChanges, type CodeRate, type RateChange } from "@/lib/laborRateMatch";
 import { RateEntryFix, RateSummary } from "./RateCheckPanel";
 import { downloadLaborRatesMap } from "@/app/labor-rates/mapCsvDownload";
@@ -315,11 +317,28 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
 
   const belowXl = useIsBelowXl();
   const [openId, setOpenId] = useState("");
+  // Each opened entry's unsaved edit, kept here so opening another entry or
+  // closing the panel does not lose it. Save writes one entry and drops it.
+  const [drafts, setDrafts] = useState<Record<string, EntryPatch>>({});
+  const setDraft = (id: string, patch: EntryPatch) =>
+    setDrafts((d) => {
+      if (!Object.keys(patch).length) {
+        if (!(id in d)) return d;
+        const rest = { ...d };
+        delete rest[id];
+        return rest;
+      }
+      return { ...d, [id]: patch };
+    });
   // Ticked entries: the right column then shows the bulk card. Code and rate
   // changes wait in `staged` for Save; approving writes at once.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [staged, setStaged] = useState<Map<string, { costItemId?: string; type?: string }>>(new Map());
   const [savingBulk, setSavingBulk] = useState(false);
+  useUnsavedChanges(
+    Object.keys(drafts).length > 0 || staged.size > 0,
+    "You have unsaved changes to time entries. Leave without saving?",
+  );
   useEffect(() => {
     setSelected(new Set());
     setStaged(new Map());
@@ -720,7 +739,10 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
         jobId={openEntry.jobId}
         codeOptions={openOptions}
         writes={writes}
+        patch={drafts[openRow.id] ?? {}}
+        onStage={(p) => setDraft(openRow.id, p)}
         onSaved={() => {
+          setDraft(openRow.id, {});
           setOpenId("");
           setBudgets({});
           reload();
@@ -826,7 +848,10 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
               writes={writes}
               leaves={leaves[e.jobId]}
               loadLeaves={loadLeaves}
+              patch={drafts[e.id] ?? {}}
+              onStage={(p) => setDraft(e.id, p)}
               onSaved={() => {
+                setDraft(e.id, {});
                 close();
                 reloadWeek();
               }}
@@ -955,6 +980,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                 openId={openId}
                 selected={selected}
                 staged={staged}
+                drafts={drafts}
                 onToggle={(id) =>
                   setSelected((s) => {
                     const next = new Set(s);
@@ -1114,72 +1140,6 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   );
 }
 
-/**
- * The calendar's edit panel: a tapped block as the Tracking Sheet's time card.
- * The calendar's entry carries no cost code name, so the card shows the number.
- */
-function CalendarEntryPanel({
-  e,
-  who,
-  name,
-  writes,
-  leaves,
-  loadLeaves,
-  onSaved,
-  onClose,
-}: {
-  e: WeekEntry;
-  who: string;
-  name: string;
-  writes: boolean;
-  leaves: BudgetLeaf[] | undefined;
-  loadLeaves: (jobId: string) => void;
-  onSaved: () => void;
-  onClose: () => void;
-}) {
-  useEffect(() => loadLeaves(e.jobId), [loadLeaves, e.jobId]);
-  const options = useMemo(
-    () => (leaves ? laborOptions(leaves, [e.costItemId]) : []),
-    [leaves, e.costItemId],
-  );
-  if (!e.startedAt) {
-    return (
-      <Card>
-        <p className="text-xs text-neutral-500">
-          Saving this entry in JobTread — tap it again in a moment to edit.
-        </p>
-      </Card>
-    );
-  }
-  const row: TimeEntryRow = {
-    id: e.id,
-    employee: name,
-    startedAt: e.startedAt,
-    endedAt: e.endedAt ?? null,
-    hours: e.minutes / 60,
-    minutes: e.minutes,
-    cost: e.cost ?? 0,
-    code: e.costCode,
-    codeName: "",
-    notes: e.notes,
-    isApproved: e.approved,
-    costItemId: e.costItemId || null,
-    type: e.payType,
-    userId: who,
-  };
-  return (
-    <EntryPanel
-      key={e.id}
-      entry={row}
-      jobId={e.jobId}
-      codeOptions={options}
-      writes={writes}
-      onSaved={onSaved}
-      onClose={onClose}
-    />
-  );
-}
-
 function useIsBelowXl() {
   const [below, setBelow] = useState(false);
   useEffect(() => {
@@ -1204,6 +1164,7 @@ function JobCard({
   openId,
   selected,
   staged,
+  drafts,
   onToggle,
   changes,
   adding,
@@ -1226,6 +1187,7 @@ function JobCard({
   openId: string;
   selected: Set<string>;
   staged: Map<string, unknown>;
+  drafts: Record<string, unknown>;
   onToggle: (id: string) => void;
   changes: Map<string, RateChange> | null;
   adding: boolean;
@@ -1351,7 +1313,7 @@ function JobCard({
                     entry={e}
                     open={openId === e.id}
                     selected={selected.has(e.id)}
-                    staged={staged.has(e.id)}
+                    staged={staged.has(e.id) || e.id in drafts}
                     onToggle={() => onToggle(e.id)}
                     change={changes?.get(e.id)}
                     writes={writes}
