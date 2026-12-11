@@ -412,6 +412,16 @@ function groupRate(rows: Entry[]): { label: string; mixed: boolean } {
   return { label: rates.length ? `${money(rates[0] / 100)}/h` : "—", mixed: false };
 }
 
+/** The small green check an approved entry carries beside its total. */
+function Approved() {
+  return (
+    <span title="Approved in JobTread" className="ml-1 text-xs font-semibold text-ok">
+      <span aria-hidden>✓</span>
+      <span className="sr-only">Approved</span>
+    </span>
+  );
+}
+
 /** The arrow that collapses or expands one group of the list. */
 function Fold({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
   return (
@@ -508,6 +518,7 @@ function EntryRow({
       </span>
       <span className="text-right tabular-nums md:hidden">
         {hoursLabel(e.hours)} · {money(e.cost)}
+        {e.isApproved && <Approved />}
       </span>
       <span className="col-span-2 flex flex-col gap-0.5 md:col-span-1">
         <span className="order-2 whitespace-pre-wrap break-words text-sm text-neutral-900 md:order-1 dark:text-neutral-100">
@@ -532,7 +543,15 @@ function EntryRow({
         {showRate ? (e.hourlyRate ? `${money(e.hourlyRate)}/h` : "—") : ""}
       </span>
       <span className="hidden text-right tabular-nums md:block">{hoursLabel(e.hours)}</span>
-      <span className="hidden text-right tabular-nums md:block">{money(e.cost)}</span>
+      {/* The approved check hangs just right of the total, so totals still line up. */}
+      <span className="relative hidden text-right tabular-nums md:block">
+        {money(e.cost)}
+        {e.isApproved && (
+          <span className="absolute left-full top-0 ml-1">
+            <Approved />
+          </span>
+        )}
+      </span>
       <span className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-span-1">
         {(change?.type || change?.moveTo) && (
           <Button
@@ -552,9 +571,7 @@ function EntryRow({
             {change.moveTo ? "Move code" : "Accept rate"}
           </Button>
         )}
-        {e.isApproved ? (
-          <span className="text-xs text-ok">✓ Approved</span>
-        ) : (
+        {!e.isApproved && (
           <Button
             size="xs"
             variant="ghost"
