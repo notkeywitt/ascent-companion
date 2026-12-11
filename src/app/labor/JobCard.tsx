@@ -309,9 +309,16 @@ export function JobCard({
               <h3 className="min-w-0 truncate text-sm font-semibold">{employee}</h3>
             </span>
             <span aria-hidden className={HEAD_CLS}>Rate</span>
-            <span aria-hidden className={HEAD_CLS}>Hours</span>
-            <span aria-hidden className={HEAD_CLS}>Total</span>
-            <span className="text-right text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+            {/* Wide screens: the employee's totals sit under the Hours and Total headings. */}
+            <span className={HEAD_CLS}>
+              <span aria-hidden>Hours</span>
+              <span className={`block ${SUM_CLS}`}>{hoursLabel(sum(rows, "hours"))}</span>
+            </span>
+            <span className={HEAD_CLS}>
+              <span aria-hidden>Total</span>
+              <span className={`block ${SUM_CLS}`}>{money(sum(rows, "cost"))}</span>
+            </span>
+            <span className="text-right text-xs font-semibold tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
               {hoursLabel(sum(rows, "hours"))} · {money(sum(rows, "cost"))}
             </span>
           </div>
@@ -320,19 +327,29 @@ export function JobCard({
           {/* Each level sits in from the one above it: employee, then cost code, then its entries. */}
           {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => (
             <div key={key} className="pl-3 md:pl-4">
-              <div className="flex items-center gap-2 px-3 pb-1 pt-3 text-sm">
-                <Fold
-                  open={!shut.has(`c|${employee}|${key}`)}
-                  label={`${codeRows[0].code || "Uncoded"} ${codeRows[0].codeName}`}
-                  onClick={() => fold(`c|${employee}|${key}`)}
-                />
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
+              {/* Wide screens: the code's hours and total line up under the Hours and Total headings. */}
+              <div className={`flex items-center gap-2 px-3 pb-1 pt-3 text-sm md:grid ${ENTRY_COLS}`}>
+                <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-3">
+                  <Fold
+                    open={!shut.has(`c|${employee}|${key}`)}
+                    label={`${codeRows[0].code || "Uncoded"} ${codeRows[0].codeName}`}
+                    onClick={() => fold(`c|${employee}|${key}`)}
+                  />
+                  <span className="min-w-0 truncate font-semibold">
+                    {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
+                  </span>
                 </span>
-                <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                <span className="text-xs font-semibold tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
                   {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
                   {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
                 </span>
+                <span className={`hidden md:block ${SUM_CLS}`}>{hoursLabel(sum(codeRows, "hours"))}</span>
+                <span className={`hidden md:block ${SUM_CLS}`}>{money(sum(codeRows, "cost"))}</span>
+                {headroomFor && (
+                  <span className="hidden text-right text-xs font-semibold tabular-nums text-neutral-500 md:block dark:text-neutral-400">
+                    <Left head={headroomFor(codeRows[0].code)} />
+                  </span>
+                )}
               </div>
               {!shut.has(`c|${employee}|${key}`) && (
               <div className="ml-7 divide-y divide-line-soft border-l border-line-soft md:ml-10">
@@ -407,6 +424,8 @@ function Fold({ open, label, onClick }: { open: boolean; label: string; onClick:
 const ENTRY_COLS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_12rem] md:gap-x-3";
 /** A column heading on the employee's row; wide screens only. */
 const HEAD_CLS = "hidden text-right text-[11px] font-semibold uppercase tracking-wide text-neutral-500 md:block";
+/** A group's hours or total, in its column. */
+const SUM_CLS = "text-right text-xs font-semibold normal-case tracking-normal tabular-nums text-neutral-700 dark:text-neutral-300";
 
 function EntryRow({
   entry: e,
