@@ -7,6 +7,7 @@ import {
   closedMonthWarning,
   invoiceDateWindow,
   jobsHoldingMonth,
+  laborRateMismatches,
   laborLabel,
   planCopy,
   planSheet,
@@ -150,6 +151,46 @@ describe("checkCloseDollars", () => {
     const tab = trackingTab();
     tab[0] = ["CODE", "", ""];
     expect(checkCloseDollars(tab, "2026-10", {})).toHaveLength(2);
+  });
+});
+
+// Gormley Studio's Labor tab and part of its JobTread time, November 2026, as
+// read on 2026-12-11.
+const studioLabor = [
+  ["November '26 Labor", "Genna Gormley - Studio"],
+  ["", "sum ", "min ", "max ", "cost per hour", "total"],
+  ["01 31 00", "26.5", "11/3/2026", "11/30/2026", "$110.00", "$2,915.00"],
+  ["01 31 10", "35.64", "11/3/2026", "11/30/2026", "$95.00", "$3,385.80"],
+  ["01 31 20", "16.78", "11/2/2026", "11/25/2026", "$75.00", "$1,258.50"],
+  ["33 99 99", "4.33", "11/20/2026", "11/20/2026", "", "0"],
+];
+const studioTime = [
+  { code: "01 31 00", employee: "Casey", type: "Gormley Studio - Principal", hours: 26.5, hourlyRate: 110 },
+  { code: "01 31 10", employee: "Ty O'Steen", type: "Gormley Studio - PM", hours: 15.5, hourlyRate: 95 },
+  { code: "01 31 10", employee: "Ty O'Steen", type: "Gormley - PM", hours: 6, hourlyRate: 90 },
+  { code: "01 31 10", employee: "Ty O'Steen", type: "Gormley - PM", hours: 4.5, hourlyRate: 90 },
+  { code: "01 31 10", employee: "Seth June", type: "Berger - PM & Lead Carpenter", hours: 3.17, hourlyRate: 85 },
+  { code: "01 31 20", employee: "Mehgan Alexandra", type: "Regular Pay", hours: 9.25, hourlyRate: 75 },
+  { code: "33 99 99", employee: "Seth June", type: "Gormley - Lead Carpenter", hours: 4.33, hourlyRate: 90 },
+  { code: "26 50 00", employee: "Tommy", type: "Gormley Studio - Electrical PM", hours: 2.85, hourlyRate: 95 },
+];
+
+describe("laborRateMismatches", () => {
+  it("names each person off the sheet's rate, and codes the sheet has no rate or row for", () => {
+    expect(laborRateMismatches(studioLabor, studioTime)).toEqual([
+      `01 31 10: the sheet charges $95.00/h. In JobTread at another rate: Ty O'Steen 10.5 h at $90.00 ("Gormley - PM"); Seth June 3.17 h at $85.00 ("Berger - PM & Lead Carpenter").`,
+      `26 50 00: the Labor tab has no row for this code. JobTread: Tommy 2.85 h at $95.00 ("Gormley Studio - Electrical PM").`,
+      `33 99 99: the sheet has no rate for this code, so its hours count as $0 there. JobTread: Seth June 4.33 h at $90.00 ("Gormley - Lead Carpenter").`,
+    ]);
+  });
+  it("lists the rates under a labor gap", () => {
+    const p = checkCloseDollars(trackingTab(), "2026-10", { labor: 3240, laborRates: ["01 31 10: off"] });
+    expect(p).toHaveLength(2);
+    expect(p[0]).toMatch(/Check each against the contract/);
+    expect(p[1]).toBe("01 31 10: off");
+  });
+  it("leaves the rates out when the labor matches", () => {
+    expect(checkCloseDollars(trackingTab(), "2026-10", { labor: 3415, laborRates: ["01 31 10: off"] })).toEqual([]);
   });
 });
 

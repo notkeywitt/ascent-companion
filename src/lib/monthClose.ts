@@ -154,6 +154,8 @@ export interface CloseDollars {
   bills?: number | null;
   /** The month's labor cost. Leave out to skip; null as for `bills`. */
   labor?: number | null;
+  /** `laborRateMismatches`, listed under a labor gap. */
+  laborRates?: string[];
 }
 
 
@@ -249,16 +251,73 @@ export function checkCloseDollars(main: Grid, ym: string, jt: CloseDollars): str
     }
     const gap = Math.round((rows - c.want) * 100) / 100;
     if (Math.abs(gap) > c.slack) {
+      const rates = c.what === "labor" ? jt.laborRates ?? [] : [];
       problems.push(
         `The sheet's ${c.what} ${c.what === "bills" ? "come" : "comes"} to ${money(rows)}; JobTread has ${money(c.want)} for ${name} (${money(Math.abs(gap))} ${gap > 0 ? "over" : "short"}). ` +
           (c.what === "bills"
-            ? "A cost code's row is pulling the wrong amount, or a code has no row on the Tracking Sheet tab."
-            : "A code's labor is priced at a different rate than JobTread's, or a code has no row on the Tracking Sheet tab.") +
-          " Fix the sheet, then close.",
+            ? "A cost code's row is pulling the wrong amount, or a code has no row on the Tracking Sheet tab. Fix the sheet, then close."
+            : rates.length
+              ? "Where the rates differ is below. Check each against the contract, then fix the rate in JobTread or on the sheet's Service Cost Reference tab, and close."
+              : "A code's labor is priced at a different rate than JobTread's, or a code has no row on the Tracking Sheet tab. Fix the sheet, then close."),
       );
+      problems.push(...rates);
     }
   }
   return problems;
+}
+
+/** One time entry, as much as the rate check needs. */
+export interface LaborRateEntry {
+  code: string;
+  employee: string;
+  /** The pay type it was logged under, e.g. "Gormley Studio - PM". */
+  type: string;
+  hours: number;
+  hourlyRate: number;
+}
+
+/**
+ * Where JobTread's labor is not at the Labor tab's rate for its code. The tab
+ * charges one rate per code (its Service Cost Reference tab); JobTread charges
+ * each entry at the pay type picked for it. One line per code that differs,
+ * naming each person, hours, rate and pay type off the tab's rate, and the
+ * codes the tab has no rate or no row for. Which side matches the contract is
+ * a person's call, so this only says where to look. `labor` is the tab from
+ * A1 (`readTrackingSheet`).
+ */
+export function laborRateMismatches(labor: Grid, entries: LaborRateEntry[]): string[] {
+  const tab = readLabor(labor);
+  const byCode = new Map<string, Map<string, { employee: string; type: string; rate: number; hours: number }>>();
+  for (const e of entries) {
+    const code = String(e.code ?? "").replace(/\s+/g, " ").trim();
+    if (!CODE_RE.test(code) || !(e.hours > 0)) continue;
+    const rate = Math.round((Number(e.hourlyRate) || 0) * 100) / 100;
+    const key = `${e.employee}|${e.type}|${rate}`;
+    const groups = byCode.get(code) ?? new Map();
+    const g = groups.get(key) ?? { employee: e.employee || "?", type: e.type, rate, hours: 0 };
+    g.hours += e.hours;
+    groups.set(key, g);
+    byCode.set(code, groups);
+  }
+  const list = (gs: { employee: string; type: string; rate: number; hours: number }[]) =>
+    [...gs]
+      .sort((a, b) => b.hours - a.hours)
+      .map((g) => `${g.employee} ${Math.round(g.hours * 100) / 100} h at ${money(g.rate)}${g.type ? ` ("${g.type}")` : ""}`)
+      .join("; ");
+  const out: string[] = [];
+  for (const code of [...byCode.keys()].sort()) {
+    const groups = [...byCode.get(code)!.values()];
+    const row = tab.rows[code];
+    if (!row) {
+      out.push(`${code}: the Labor tab has no row for this code. JobTread: ${list(groups)}.`);
+    } else if (row.rate === null) {
+      out.push(`${code}: the sheet has no rate for this code, so its hours count as $0 there. JobTread: ${list(groups)}.`);
+    } else {
+      const off = groups.filter((g) => Math.abs(g.rate - row.rate!) > 0.005);
+      if (off.length) out.push(`${code}: the sheet charges ${money(row.rate)}/h. In JobTread at another rate: ${list(off)}.`);
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- one sheet
