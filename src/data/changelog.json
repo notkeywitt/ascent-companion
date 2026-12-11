@@ -1,5 +1,143 @@
 [
  {
+  "sha": "696a6adc",
+  "date": "2026-12-11T09:28:13-05:00",
+  "title": "labor filters: drop-downs share one row",
+  "plain": "The Labor page's filter drop-downs, Group by included, now share one row and stretch to fill it."
+ },
+ {
+  "sha": "1f76c557",
+  "date": "2026-12-11T09:24:22-05:00",
+  "title": "labor card: drop the jobtread link per entry",
+  "plain": "Labor card entries no longer carry a JobTread link; the button column is narrower again."
+ },
+ {
+  "sha": "2255e006",
+  "date": "2026-12-11T09:10:44-05:00",
+  "title": "labor card: narrow button column, note gets the room",
+  "plain": "Labor cards drop the empty space on the right, so each entry's note gets more room; Accept rate sits under the rate note it answers."
+ },
+ {
+  "sha": "f9500e81",
+  "date": "2026-12-11T09:07:00-05:00",
+  "title": "labor card: approved as a check beside the total",
+  "plain": "An approved entry now shows a small green check beside its total instead of an Approved label; unapproved entries keep their Approve button."
+ },
+ {
+  "sha": "f5b3cc3d",
+  "date": "2026-12-11T09:03:14-05:00",
+  "title": "labor card: rate on the cost code row",
+  "plain": "Labor cards show the pay rate once on each cost code row instead of on every entry; entries show their own rate only when a code mixes rates."
+ },
+ {
+  "sha": "d2a17f30",
+  "date": "2026-12-11T09:02:06-05:00",
+  "title": "labor card: group totals under the hours and total headings",
+  "plain": "Labor cards line up each employee's and cost code's hours and total under the Hours and Total headings."
+ },
+ {
+  "sha": "a6766031",
+  "date": "2026-12-11T08:59:43-05:00",
+  "title": "labor card: only cost codes start collapsed",
+  "plain": "Labor cards open with employees and their cost codes showing, and each cost code's entries collapsed."
+ },
+ {
+  "sha": "968caf54",
+  "date": "2026-12-11T08:42:32-05:00",
+  "title": "labor card: employees and codes start collapsed",
+  "plain": "Labor cards now open with each employee and cost code collapsed, so each card starts as a short list of people."
+ },
+ {
+  "sha": "c5631224",
+  "date": "2026-12-11T08:12:00-05:00",
+  "title": "labor card: back to the company cost code name in headings",
+  "plain": "Labor cost code headings show the company-wide cost code name again, so a rename in JobTread's cost code list shows everywhere."
+ },
+ {
+  "sha": "ea3a12c9",
+  "date": "2026-12-11T08:10:52-05:00",
+  "title": "labor card: code headings use the job's budget line name",
+  "plain": "Labor cost code headings now show the job's own budget line name from JobTread, such as 03 99 99 Lead Carpenter - Concrete."
+ },
+ {
+  "sha": "4c180257",
+  "date": "2026-12-11T07:37:52-05:00",
+  "title": "labor filters in the link, entries inset under their code",
+  "plain": "Labor filters (people, cost code, reviewed, dates, grouping) now stay in the page's link, so a copied link opens the same view, and entries sit further in under their cost code."
+ },
+ {
+  "sha": "5c9dbfa1",
+  "date": "2026-12-11T07:33:55-05:00",
+  "title": "labor card: rate hours total headings on the employee row",
+  "plain": "The labor cards' Rate, Hours and Total headings now sit on each employee's name row."
+ },
+ {
+  "sha": "803e9242",
+  "date": "2026-12-11T06:57:07-05:00",
+  "title": "tracking sheets all jobs: labor uses the labor page's card",
+  "plain": "The all-jobs Tracking sheet now shows labor in the same job cards as the Labor page, in JobTread's job order with Ascent's own jobs last."
+ },
+ {
+  "sha": "53148c8d",
+  "date": "2026-12-11T06:48:59-05:00",
+  "title": "codebase map: labor card shared with tracking sheet",
+  "plain": "No visible change; notes where the shared labor card lives."
+ },
+ {
+  "sha": "5827353a",
+  "date": "2026-12-11T06:48:52-05:00",
+  "title": "tracking sheet: labor uses the labor page's card",
+  "plain": "A job's Tracking sheet now shows its labor in the same card as the Labor page (employee, then cost code, then each entry), so the two always look alike."
+ },
+ {
+  "sha": "99a77e97",
+  "date": "2026-12-11T06:46:24-05:00",
+  "title": "side menu: bills opens the bills list",
+  "plain": "Bills in the side menu now opens the Bills list instead of the Bills Hub."
+ },
+ {
+  "sha": "5df3219c",
+  "date": "2026-12-11T06:40:10-05:00",
+  "title": "labor list: jobs in jobtread order, ascent jobs last",
+  "plain": "The Labor page lists jobs in the same order as JobTread's Jobs page, with Ascent's own jobs at the bottom."
+ },
+ {
+  "sha": "79ed8748",
+  "date": "2026-12-11T06:36:27-05:00",
+  "title": "labor list: collapsible groups, nested insets, tracking sheet link by the name",
+  "plain": "On the Labor page, each job, employee and cost code can now be collapsed, the groups sit in from each other, and the Tracking sheet link sits next to the job's name."
+ },
+ {
+  "sha": "c78074e1",
+  "date": "2026-12-11T06:30:15-05:00",
+  "title": "labor: tidy toolbar, today in period picker, group by in filters",
+  "plain": "The Labor page's toolbar now holds Today, the period and List or Calendar together, Group by sits with the other filters, and each job card has its own select-all box."
+ },
+ {
+  "sha": "da8eb5cc",
+  "date": "2026-12-11T06:21:30-05:00",
+  "title": "labor filters: one dropdown style",
+  "plain": "The Labor page's job, employee, cost code, reviewed and date filters now all look and behave like the same kind of drop-down."
+ },
+ {
+  "sha": "72d05ba3",
+  "date": "2026-12-11T06:20:30-05:00",
+  "title": "time entry pane: job, code, then date and times",
+  "plain": "The time entry pane now lists the job, then the cost code, then date, start, stop and hours on one row, with a small green check by the name when approved."
+ },
+ {
+  "sha": "e16a4cea",
+  "date": "2026-12-11T06:20:22-05:00",
+  "title": "labor list: notes up front, rate hours total columns",
+  "plain": "On the Labor page each entry now shows its note up front with the time under the date, and Rate, Hours and Total in labeled columns on the right."
+ },
+ {
+  "sha": "2dbae382",
+  "date": "2026-12-11T06:18:46-05:00",
+  "title": "labor: open on month view",
+  "plain": "The Labor page now opens on the month view instead of the week."
+ },
+ {
   "sha": "845e7d99",
   "date": "2026-12-11T06:02:22Z",
   "title": "labor: keep unsaved entry edits",
