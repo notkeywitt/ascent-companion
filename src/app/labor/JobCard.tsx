@@ -1,0 +1,460 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Button, Card, Checkbox, Loading, tableCls } from "@/components/ui";
+import { money } from "@/lib/money";
+import { orgParts, prettyClock } from "@/lib/orgTime";
+import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
+import { laborOptions } from "@/app/trackingsheet/TimeCodingCard";
+import { hoursLabel } from "@/app/trackingsheet/boardMath";
+import type { RateChange } from "@/lib/laborRateMatch";
+
+/**
+ * The Labor page's list: one card per group (a job, by default), then each
+ * employee, each cost code, and its entries. Every level collapses. The page
+ * (LaborClient) owns the data and every save.
+ */
+
+export interface Entry {
+  id: string;
+  date: string;
+  employee: string;
+  userId: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  hours: number;
+  cost: number;
+  hourlyRate: number;
+  type: string;
+  code: string;
+  codeName: string;
+  costItemId: string | null;
+  notes: string;
+  isApproved: boolean;
+  jobId: string;
+  jobName: string;
+}
+export interface BudgetLeaf {
+  id: string;
+  number: string;
+  name: string;
+  detail?: string;
+  costType?: string;
+  cost?: number;
+}
+
+export interface CostCode {
+  number: string;
+  name: string;
+  labor: number;
+  laborHours: number;
+  split: { labor: number };
+}
+export const dayLabel = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+
+export function spanLabel(e: Entry): string {
+  const s = orgParts(e.startedAt).time;
+  const t = orgParts(e.endedAt).time;
+  if (!s) return "";
+  return t ? `${prettyClock(s)} – ${prettyClock(t)}` : `${prettyClock(s)} – running`;
+}
+
+export const sum = (xs: Entry[], k: "hours" | "cost") => xs.reduce((a, e) => a + (e[k] || 0), 0);
+
+/** Group by a key, keeping first-seen order. */
+export function groupBy<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  for (const x of xs) {
+    const k = key(x);
+    const list = m.get(k);
+    if (list) list.push(x);
+    else m.set(k, [x]);
+  }
+  return [...m.entries()];
+}
+
+/* ------------------------------------------------------------------ one job */
+
+export function JobCard({
+  jobId,
+  name,
+  list,
+  writes,
+  budget,
+  leaves,
+  openId,
+  selected,
+  staged,
+  drafts,
+  onToggle,
+  onToggleAll,
+  changes,
+  adding,
+  approving,
+  onOpen,
+  onAdd,
+  onCancelAdd,
+  onApprove,
+  accepting,
+  onAccept,
+  onSaved,
+  ym,
+}: {
+  jobId: string;
+  name: string;
+  list: Entry[];
+  writes: boolean;
+  budget: Map<string, CostCode> | "error" | null;
+  leaves: BudgetLeaf[] | undefined;
+  openId: string;
+  selected: Set<string>;
+  staged: Map<string, unknown>;
+  drafts: Record<string, unknown>;
+  onToggle: (id: string) => void;
+  /** Tick (true) or untick every entry in this card. */
+  onToggleAll: (ids: string[], on: boolean) => void;
+  changes: Map<string, RateChange> | null;
+  adding: boolean;
+  approving: string;
+  onOpen: (e: Entry) => void;
+  onAdd: () => void;
+  onCancelAdd: () => void;
+  onApprove: (e: Entry) => void;
+  accepting: boolean;
+  onAccept: (e: Entry) => void;
+  onSaved: () => void;
+  ym: string;
+}) {
+  const options = useMemo(
+    () => (leaves ? laborOptions(leaves, list.map((e) => e.costItemId)) : []),
+    [leaves, list],
+  );
+  const byCode = useMemo(() => groupBy(list, (e) => e.code || "—"), [list]);
+  const allOn = list.length > 0 && list.every((e) => selected.has(e.id));
+  // Collapsed groups: "card", "e|<employee>", "c|<employee>|<code key>".
+  const [shut, setShut] = useState<Set<string>>(new Set());
+  const fold = (k: string) =>
+    setShut((s) => {
+      const next = new Set(s);
+      if (!next.delete(k)) next.add(k);
+      return next;
+    });
+
+  return (
+    <Card pad={false} className="overflow-hidden">
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 ${shut.has("card") ? "" : "border-b border-line"}`}>
+        <Fold open={!shut.has("card")} label={name} onClick={() => fold("card")} />
+        {list.length > 0 && (
+          <Checkbox
+            checked={allOn}
+            onChange={() => onToggleAll(list.map((e) => e.id), !allOn)}
+            aria-label={`Select all ${list.length} entries in ${name}`}
+          />
+        )}
+        <span className="flex min-w-0 flex-1 items-baseline gap-3">
+          <h2 className="min-w-0 truncate text-base font-semibold">{name}</h2>
+          {jobId && (
+            <Link
+              href={`/jobs-hub?jobId=${encodeURIComponent(jobId)}&ym=${ym}`}
+              className="shrink-0 text-xs font-semibold text-neutral-500 transition hover:text-accent"
+            >
+              Tracking sheet ↗
+            </Link>
+          )}
+        </span>
+        <span className="text-sm font-semibold tabular-nums">
+          {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
+        </span>
+        {jobId && (
+          <Button size="xs" variant="secondary" onClick={onAdd} disabled={adding}>
+            + Add time
+          </Button>
+        )}
+      </div>
+
+      {!shut.has("card") && (
+      <>
+      {adding && (
+        <div className="border-b border-line-soft p-3">
+          {leaves ? (
+            <AddTimeCard
+              jobId={jobId}
+              jobLabel={name}
+              codeOptions={options}
+              writes={writes}
+              onSaved={() => {
+                onCancelAdd();
+                onSaved();
+              }}
+              onClose={onCancelAdd}
+            />
+          ) : (
+            <Loading label="Loading the job's cost codes…" />
+          )}
+        </div>
+      )}
+
+      {budget && byCode.length > 0 && (
+        <div className="overflow-x-auto border-b border-line-soft">
+          {budget === "error" ? (
+            <p className="px-3 py-2 text-xs text-danger">The job&apos;s budget did not load.</p>
+          ) : (
+            <table className={tableCls.root}>
+              <thead>
+                <tr>
+                  <th className={tableCls.th}>Cost code</th>
+                  <th className={tableCls.thNum}>This period</th>
+                  <th className={tableCls.thNum}>Labor to date</th>
+                  <th className={tableCls.thNum}>Labor budget</th>
+                  <th className={tableCls.thNum}>Left</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byCode.map(([code, rows]) => {
+                  const c = budget.get(code);
+                  const left = c ? c.split.labor - c.labor : null;
+                  return (
+                    <tr key={code} className={tableCls.tr}>
+                      <td className={tableCls.td}>
+                        {code} {rows[0].codeName}
+                      </td>
+                      <td className={tableCls.tdNum}>{money(sum(rows, "cost"))}</td>
+                      <td className={tableCls.tdNum}>{c ? money(c.labor) : "…"}</td>
+                      <td className={tableCls.tdNum}>{c ? money(c.split.labor) : "…"}</td>
+                      <td className={`${tableCls.tdNum} ${left != null && left < 0 ? "text-danger" : ""}`}>
+                        {left == null ? "…" : money(left)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {groupBy(list, (e) => e.employee).map(([employee, rows]) => (
+        <section key={employee} className="border-b border-line-soft last:border-0">
+          <div className="flex items-center gap-2 bg-neutral-50 px-3 py-2 dark:bg-white/5">
+            <Fold open={!shut.has(`e|${employee}`)} label={employee} onClick={() => fold(`e|${employee}`)} />
+            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{employee}</h3>
+            <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+              {hoursLabel(sum(rows, "hours"))} · {money(sum(rows, "cost"))}
+            </span>
+          </div>
+          {!shut.has(`e|${employee}`) && (
+          <>
+          <div
+            aria-hidden
+            className={`hidden px-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-500 md:grid ${ENTRY_COLS}`}
+          >
+            <span className="col-start-3 text-right">Rate</span>
+            <span className="text-right">Hours</span>
+            <span className="text-right">Total</span>
+          </div>
+          {/* Each level sits in from the one above it: employee, then cost code, then its entries. */}
+          {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => (
+            <div key={key} className="pl-3 md:pl-4">
+              <div className="flex items-center gap-2 px-3 pb-1 pt-3 text-sm">
+                <Fold
+                  open={!shut.has(`c|${employee}|${key}`)}
+                  label={`${codeRows[0].code || "Uncoded"} ${codeRows[0].codeName}`}
+                  onClick={() => fold(`c|${employee}|${key}`)}
+                />
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
+                </span>
+                <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                  {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
+                </span>
+              </div>
+              {!shut.has(`c|${employee}|${key}`) && (
+              <div className="ml-3 divide-y divide-line-soft border-l border-line-soft md:ml-4">
+                {codeRows.map((e) => (
+                  <EntryRow
+                    key={e.id}
+                    entry={e}
+                    open={openId === e.id}
+                    selected={selected.has(e.id)}
+                    staged={staged.has(e.id) || e.id in drafts}
+                    onToggle={() => onToggle(e.id)}
+                    change={changes?.get(e.id)}
+                    writes={writes}
+                    approving={approving === e.id}
+                    accepting={accepting}
+                    onOpen={() => onOpen(e)}
+                    onApprove={() => onApprove(e)}
+                    onAccept={() => onAccept(e)}
+                  />
+                ))}
+              </div>
+              )}
+            </div>
+          ))}
+          </>
+          )}
+        </section>
+      ))}
+      </>
+      )}
+    </Card>
+  );
+}
+
+/** The arrow that collapses or expands one group of the list. */
+function Fold({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      aria-expanded={open}
+      aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
+      onClick={onClick}
+      className="!px-1"
+    >
+      <span
+        aria-hidden
+        className={`inline-block text-[9px] text-neutral-500 transition-transform dark:text-neutral-400 ${open ? "rotate-90" : ""}`}
+      >
+        ▶
+      </span>
+    </Button>
+  );
+}
+
+/* ---------------------------------------------------------------- one entry */
+
+// Wide screens: date, the note, then Rate / Hours / Total on the right, then the buttons.
+const ENTRY_COLS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_4.5rem_5.5rem_12rem] md:gap-x-3";
+
+function EntryRow({
+  entry: e,
+  open,
+  selected,
+  staged,
+  onToggle,
+  change,
+  writes,
+  approving,
+  accepting,
+  onOpen,
+  onApprove,
+  onAccept,
+}: {
+  entry: Entry;
+  open: boolean;
+  selected: boolean;
+  staged: boolean;
+  onToggle: () => void;
+  change?: RateChange;
+  writes: boolean;
+  approving: boolean;
+  accepting: boolean;
+  onOpen: () => void;
+  onApprove: () => void;
+  onAccept: () => void;
+}) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={open}
+      onClick={onOpen}
+      onKeyDown={(ev) => {
+        if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) {
+          ev.preventDefault();
+          onOpen();
+        }
+      }}
+      className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:items-start ${ENTRY_COLS} ${
+        open
+          ? "bg-accent/10"
+          : change
+            ? "bg-warn/15"
+            : "hover:bg-neutral-50 dark:hover:bg-white/5"
+      }`}
+    >
+      <span className="text-neutral-600 dark:text-neutral-300">
+        <span className="flex items-center gap-2">
+          <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
+            <Checkbox checked={selected} onChange={onToggle} aria-label="Select this entry" />
+          </span>
+          {dayLabel(e.date)}
+          {staged && <span className="text-[11px] font-semibold text-accent">changed</span>}
+        </span>
+        <span className="mt-0.5 hidden text-xs tabular-nums text-neutral-500 md:block dark:text-neutral-400">
+          {spanLabel(e)}
+        </span>
+      </span>
+      <span className="text-right tabular-nums md:hidden">
+        {hoursLabel(e.hours)} · {money(e.cost)}
+      </span>
+      <span className="col-span-2 flex flex-col gap-0.5 md:col-span-1">
+        <span className="order-2 whitespace-pre-wrap break-words text-sm text-neutral-900 md:order-1 dark:text-neutral-100">
+          {e.notes || <span className="text-neutral-400">No note</span>}
+        </span>
+        <span className="order-1 text-xs text-neutral-500 md:order-2 dark:text-neutral-400">
+          <span className="md:hidden">{spanLabel(e)} · </span>
+          {e.type || "No pay type"}
+          {e.hourlyRate ? <span className="md:hidden"> @ {money(e.hourlyRate)}/h</span> : null}
+          {change && (
+            <b className="block text-warn">
+              {change.moveTo
+                ? `Wrong cost code? → ${change.moveTo.number} ${change.moveTo.name}`
+                : change.type
+                  ? `→ ${change.type} @ ${money(change.rate)}/h${change.add ? " (new pay type)" : ""}`
+                  : `→ ${Number.isFinite(change.rate) ? `${money(change.rate)}/h: ` : ""}${change.why ?? "no pay type at that rate"}`}
+            </b>
+          )}
+        </span>
+      </span>
+      <span className="hidden text-right tabular-nums md:block">
+        {e.hourlyRate ? `${money(e.hourlyRate)}/h` : "—"}
+      </span>
+      <span className="hidden text-right tabular-nums md:block">{hoursLabel(e.hours)}</span>
+      <span className="hidden text-right tabular-nums md:block">{money(e.cost)}</span>
+      <span className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-span-1">
+        {(change?.type || change?.moveTo) && (
+          <Button
+            size="xs"
+            variant="secondary"
+            title={
+              change.moveTo
+                ? `Move this entry to ${change.moveTo.number} ${change.moveTo.name} in JobTread`
+                : `Move this entry to ${change.type} at ${money(change.rate)}/h in JobTread`
+            }
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onAccept();
+            }}
+            disabled={!writes || accepting}
+          >
+            {change.moveTo ? "Move code" : "Accept rate"}
+          </Button>
+        )}
+        {e.isApproved ? (
+          <span className="text-xs text-ok">✓ Approved</span>
+        ) : (
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onApprove();
+            }}
+            disabled={!writes || approving}
+          >
+            {approving ? "Approving…" : "Approve"}
+          </Button>
+        )}
+      </span>
+    </div>
+  );
+}
