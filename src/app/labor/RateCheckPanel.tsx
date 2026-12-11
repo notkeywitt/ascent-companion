@@ -3,15 +3,14 @@
 import { useState } from "react";
 
 import { CostCodeSelect, type Option } from "@/components/CostCodeSelect";
-import { Button, Card, Label, Select } from "@/components/ui";
+import { Button, Card, Input, Label, ListRow, MetaLine, SectionLabel, Select } from "@/components/ui";
 import { money } from "@/lib/money";
 import type { RateChange } from "@/lib/laborRateMatch";
 
 /**
- * Check pay rates, explained: the summary card (what "Accept all" will do) and
- * the card over an opened entry (why the check flagged it, a choice of switching
- * its rate or its cost code, and the ways to tell the check it is wrong). The
- * page owns the data and every save.
+ * Check pay rates: the summary card (every flagged job + code) and the card over
+ * an opened entry (change its rate, its cost code, or the map; keep it; skip
+ * it). The page owns the data and every save.
  */
 
 export interface CheckEntry {
@@ -54,10 +53,10 @@ export function RateSummary({
     const g = groups.get(k) ?? {
       label: c.rule || c.moveTo ? `${where(e)} · ${e.employee}` : where(e),
       note: c.moveTo
-        ? `Wrong cost code? Move to ${c.moveTo.number} ${c.moveTo.name}`
+        ? `Move to ${c.moveTo.number} ${c.moveTo.name}`
         : c.rule
-          ? "Employee's own pay type"
-          : `Map rate ${money(c.rate)}/h`,
+          ? `${e.employee}'s pay type`
+          : `Map ${money(c.rate)}/h`,
       ids: [],
       cost: 0,
       stuck: 0,
@@ -67,76 +66,49 @@ export function RateSummary({
     if (!c.type && !c.moveTo) g.stuck++;
     groups.set(k, g);
   }
-  const moves = [...changes.values()].filter((c) => c.moveTo).length;
-  const fixable = [...changes.values()].filter((c) => c.type || c.moveTo).length;
-  const stuck = changes.size - fixable;
   const total = [...groups.values()].reduce((n, g) => n + g.cost, 0);
 
   return (
-    <Card className="space-y-3 text-sm">
-      <div>
-        <p className="font-semibold">Pay rate check: {changes.size} {changes.size === 1 ? "entry" : "entries"} flagged</p>
-        <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">
-          Each job&apos;s cost codes have an hourly rate on the Labor Rates Map. Entries at a different rate move to the
-          employee&apos;s pay type at the map rate, which changes what they cost in JobTread ({signed(total)} in all).
-          {moves > 0 && (
-            <>
-              {" "}
-              {moves} {moves === 1 ? "entry is" : "entries are"} on the wrong cost code for the pay type (Principal time on
-              Project Management, say) and move to the right code instead.
-            </>
-          )}{" "}
-          <b>Accept all {fixable}</b> does all of it.
+    <Card pad={false} className="text-sm">
+      <div className="flex items-baseline justify-between gap-2 p-3 pb-2">
+        <p className="font-semibold">
+          {changes.size} {changes.size === 1 ? "entry" : "entries"} to fix
         </p>
+        <span className="tabular-nums text-neutral-600 dark:text-neutral-300">{signed(total)}</span>
+      </div>
+      <div className="border-t border-line-soft">
+        {[...groups.values()].map((g) => (
+          <ListRow
+            key={g.label}
+            wrap
+            onClick={() => onOpen(g.ids[0])}
+            label={<span className="font-normal">{g.label}</span>}
+            desc={
+              <MetaLine
+                items={[
+                  g.note,
+                  `${g.ids.length} ${g.ids.length === 1 ? "entry" : "entries"}`,
+                  g.stuck > 0 && <span className="text-warn">{g.stuck} can&apos;t change</span>,
+                ]}
+              />
+            }
+            trailing={<span className="shrink-0 text-sm tabular-nums">{signed(g.cost)}</span>}
+          />
+        ))}
       </div>
       {toAdd.length > 0 && (
-        <div>
-          <p className="text-xs font-semibold">
-            Add {toAdd.reduce((n, a) => n + a.who.length, 0)} pay types
-          </p>
-          <p className="text-xs text-neutral-600 dark:text-neutral-300">
-            These employees have no pay type for the job at the map rate, so the app adds one to their JobTread profile first:
-          </p>
+        <div className="border-t border-line-soft p-3">
+          <SectionLabel>New pay types</SectionLabel>
           <ul className="mt-1 space-y-0.5 text-xs">
             {toAdd.map((a) => (
               <li key={a.name}>
-                <b>{a.name}</b> at {money(a.rate)}/h: {a.who.join(", ")}
+                {a.name} · {money(a.rate)}/h
+                <span className="text-neutral-500"> · {a.who.join(", ")}</span>
               </li>
             ))}
           </ul>
         </div>
       )}
-      {stuck > 0 && (
-        <p className="text-xs text-warn">
-          {stuck} {stuck === 1 ? "entry" : "entries"} can&apos;t be changed. Open one to see why.
-        </p>
-      )}
-      <div>
-        <p className="text-xs font-semibold">By job and cost code</p>
-        <p className="text-xs text-neutral-500">Tap one to open its first entry, then switch its rate or its cost code, or tell the check it&apos;s wrong.</p>
-        <ul className="mt-1 divide-y divide-line">
-          {[...groups.values()].map((g) => (
-            <li key={g.label}>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => onOpen(g.ids[0])}
-                className="w-full justify-start whitespace-normal px-0 text-left font-normal text-neutral-800 dark:text-neutral-200"
-              >
-                <span className="min-w-0 flex-1">
-                  {g.label}
-                  <span className="block text-neutral-500">
-                    {g.note} · {g.ids.length}{" "}
-                    {g.ids.length === 1 ? "entry" : "entries"}
-                    {g.stuck ? ` (${g.stuck} can't change)` : ""}
-                  </span>
-                </span>
-                <span className="tabular-nums">{signed(g.cost)}</span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </div>
     </Card>
   );
 }
@@ -175,156 +147,141 @@ export function RateEntryFix({
   onMapRate: (rate: number | null) => void;
   onSkip: () => void;
 }) {
-  const now = `${e.type || "no pay type"} at ${money(e.hourlyRate)}/h`;
   // Both pickers open on the check's suggestion; any pay type or code can be picked instead.
   const newType = c.add && c.type && !types.some((t) => t.name === c.type) ? c.type : "";
   const [type, setType] = useState(c.type ?? e.type);
   const moveLines = c.moveTo ? codeOptions.filter((o) => o.number === c.moveTo?.number) : [];
   const suggestedLeaf = (moveLines.find((o) => /labor/i.test(o.costType ?? "")) ?? moveLines[0])?.id;
   const [leaf, setLeaf] = useState(suggestedLeaf ?? e.costItemId ?? "");
+  const [mapRate, setMapRate] = useState(String(e.hourlyRate > 0 ? e.hourlyRate : c.rate));
+  // Which button was pressed, so only it reads "Saving…".
+  const [pressed, setPressed] = useState("");
   const rateOf = (name: string) => (name === newType ? c.rate : types.find((t) => t.name === name)?.hourlyRate);
-  const picked = codeOptions.find((o) => o.id === leaf);
+  const newRate = rateOf(type);
+  const mapNum = Number(mapRate);
+  const mapOk = mapRate.trim() !== "" && Number.isFinite(mapNum) && mapNum > 0 && mapNum !== c.rate;
+  const press = (key: string, run: () => void) => {
+    setPressed(key);
+    run();
+  };
+  const label = (key: string, text: string) => (busy && pressed === key ? "Saving…" : text);
+  const firstName = e.employee.split(" ")[0] || e.employee;
+
   return (
-    <Card className="space-y-3 border-warn/50 text-sm">
-      <p className="font-semibold">Pay rate check</p>
-      <div className="space-y-1 text-xs text-neutral-700 dark:text-neutral-300">
-        {c.moveTo ? (
-          <p>
-            This entry is on <b>{e.type}</b> but filed under {e.code} {e.codeName}. That pay type belongs on{" "}
-            <b>
-              {c.moveTo.number} {c.moveTo.name}
-            </b>
-            , so either the cost code or the pay type is wrong.
-          </p>
-        ) : c.rule ? (
-          <p>
-            {e.employee} has a pay-type rule on Labor Rates: {where(e)} uses <b>{c.type ?? "a pay type"}</b>. This entry
-            is on {now}.
-          </p>
-        ) : (
-          <p>
-            The Labor Rates Map says {where(e)} pays <b>{money(c.rate)}/h</b>. This entry is on {now}.
-          </p>
-        )}
-        {!c.rule && c.type && !c.add && (
-          <p>
-            The check suggests <b>{c.type}</b>, {e.employee}&apos;s pay type for this job at {money(c.rate)}/h. It never
-            suggests a pay type named for another job.
-          </p>
-        )}
-        {c.add && (
-          <p>
-            {e.employee} has no pay type for this job at {money(c.rate)}/h. The check suggests adding <b>{c.type}</b> to
-            their JobTread profile.
-          </p>
-        )}
-        {!c.type && !c.moveTo && <p className="text-warn">No suggestion: {c.why}.</p>}
-      </div>
-      <div className="space-y-3 border-t border-line pt-2">
-        <p className="text-xs font-semibold">Switch the rate or the cost code</p>
-        <div>
-          <Label htmlFor="rc-rate">Pay rate</Label>
-          <Select id="rc-rate" value={type} onChange={(x) => setType(x.target.value)}>
-            {e.type && !types.some((t) => t.name === e.type) && <option value={e.type}>{e.type} (now)</option>}
+    <Card className="space-y-4 border-warn/50 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dt className="text-neutral-500">This entry</dt>
+        <dd>
+          {c.moveTo
+            ? `${e.type} · ${e.code} ${e.codeName}`
+            : `${e.type || "No pay type"} · ${money(e.hourlyRate)}/h`}
+        </dd>
+        <dt className="text-neutral-500">{c.moveTo ? "Should be" : c.rule ? `${firstName}'s rule` : "Map"}</dt>
+        <dd className="font-semibold">
+          {c.moveTo ? `${c.moveTo.number} ${c.moveTo.name}` : c.rule ? (c.type ?? "—") : `${money(c.rate)}/h`}
+        </dd>
+      </dl>
+      {!c.type && !c.moveTo && c.why && <p className="text-xs text-warn">{c.why[0].toUpperCase() + c.why.slice(1)}.</p>}
+
+      <div>
+        <Label htmlFor="rc-rate">Change rate</Label>
+        <div className="flex gap-2">
+          <Select id="rc-rate" className="min-w-0 flex-1" value={type} onChange={(x) => setType(x.target.value)}>
+            {e.type && !types.some((t) => t.name === e.type) && <option value={e.type}>{e.type}</option>}
             {newType && (
               <option value={newType}>
-                {newType} — {money(c.rate)}/h (new, the app adds it)
+                {newType} — {money(c.rate)}/h (new)
               </option>
             )}
             {types.map((t) => (
               <option key={t.name} value={t.name}>
                 {t.name} — {money(t.hourlyRate)}/h
-                {t.name === e.type ? " (now)" : ""}
               </option>
             ))}
           </Select>
-          {type !== e.type && rateOf(type) !== undefined && (
-            <p className="mt-0.5 text-[11px] text-neutral-500">
-              Cost goes from {money(e.cost)} to {money((rateOf(type) as number) * e.hours)}.
-            </p>
-          )}
           <Button
-            size="sm"
-            className="mt-1"
-            onClick={() => onSwitchRate(type, type === newType ? c.rate : undefined)}
+            onClick={() => press("rate", () => onSwitchRate(type, type === newType ? c.rate : undefined))}
             disabled={!writes || busy || !type || type === e.type}
           >
-            {busy ? "Working…" : `Switch to ${type}`}
+            {label("rate", "Save")}
           </Button>
         </div>
-        <div>
-          <Label>Cost code</Label>
-          {codeOptions.length ? (
-            <CostCodeSelect options={codeOptions} value={leaf} onChange={setLeaf} />
-          ) : (
-            <p className="text-[11px] text-neutral-500">Loading this job&apos;s cost codes…</p>
-          )}
-          <p className="mt-0.5 text-[11px] text-neutral-500">Keeps the pay type and the cost.</p>
-          <Button
-            size="sm"
-            className="mt-1"
-            onClick={() => onSwitchCode(leaf)}
-            disabled={!writes || busy || !leaf || leaf === e.costItemId}
-          >
-            {busy ? "Working…" : `Move to ${picked ? `${picked.number} ${picked.name}` : "this code"}`}
-          </Button>
-        </div>
-      </div>
-      <div className="space-y-2 border-t border-line pt-2">
-        <p className="text-xs font-semibold">Is this wrong? Fix the check</p>
-        {c.moveTo ? (
-          <Fix
-            label={`${e.code} ${e.codeName} is right for ${e.type}`}
-            hint={`Saves a pay-type rule for ${e.employee} on this job and code, so the check stops asking. The time clock picks ${e.type} here too.`}
-            onClick={onKeep}
-            busy={busy}
-          />
-        ) : c.rule ? (
-          <Fix
-            label={`Remove ${e.employee}'s rule for this job and code`}
-            hint="The check and the time clock go back to the Labor Rates Map here."
-            onClick={onDropRule}
-            busy={busy}
-          />
-        ) : (
-          <>
-            {e.type && (
-              <Fix
-                label={`Keep ${e.type} for ${e.employee} on this job and code`}
-                hint={`Saves a pay-type rule. The check stops flagging ${e.employee}'s time here, and the time clock picks ${e.type} too. Others on this code still follow the map.`}
-                onClick={onKeep}
-                busy={busy}
-              />
-            )}
-            {e.hourlyRate > 0 && (
-              <Fix
-                label={`Change the map rate to ${money(e.hourlyRate)}/h`}
-                hint="For everyone on this job and code."
-                onClick={() => onMapRate(e.hourlyRate)}
-                busy={busy}
-              />
-            )}
-            <Fix
-              label="Remove the map rate for this job and code"
-              hint="The check stops looking at this job and code."
-              onClick={() => onMapRate(null)}
-              busy={busy}
-            />
-          </>
+        {type !== e.type && newRate !== undefined && (
+          <p className="mt-1 text-xs tabular-nums text-neutral-500">
+            {money(e.cost)} → {money(newRate * e.hours)}
+          </p>
         )}
-        <Fix label="Skip this entry" hint="Only for this check. Nothing is saved." onClick={onSkip} busy={busy} />
+      </div>
+
+      <div>
+        <Label>Change code</Label>
+        {codeOptions.length ? (
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <CostCodeSelect options={codeOptions} value={leaf} onChange={setLeaf} />
+            </div>
+            <Button
+              onClick={() => press("code", () => onSwitchCode(leaf))}
+              disabled={!writes || busy || !leaf || leaf === e.costItemId}
+            >
+              {label("code", "Save")}
+            </Button>
+          </div>
+        ) : (
+          <p className="text-xs text-neutral-500">Loading…</p>
+        )}
+      </div>
+
+      {!c.rule && !c.moveTo && (
+        <div>
+          <Label htmlFor="rc-map">Change map</Label>
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500">$</span>
+              <Input
+                id="rc-map"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                className="pl-6 pr-8 tabular-nums"
+                value={mapRate}
+                onChange={(x) => setMapRate(x.target.value)}
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500">/h</span>
+            </div>
+            <Button onClick={() => press("map", () => onMapRate(mapNum))} disabled={busy || !mapOk}>
+              {label("map", "Save")}
+            </Button>
+          </div>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="mt-1 px-0"
+            onClick={() => press("unmap", () => onMapRate(null))}
+            disabled={busy}
+          >
+            {label("unmap", "Remove from map")}
+          </Button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2 border-t border-line-soft pt-3">
+        {c.rule ? (
+          <Button variant="secondary" size="sm" onClick={() => press("drop", onDropRule)} disabled={busy}>
+            {label("drop", `Remove ${firstName}'s rule`)}
+          </Button>
+        ) : (
+          e.type && (
+            <Button variant="secondary" size="sm" onClick={() => press("keep", onKeep)} disabled={busy}>
+              {label("keep", `Always keep for ${firstName}`)}
+            </Button>
+          )
+        )}
+        <Button variant="ghost" size="sm" onClick={onSkip} disabled={busy}>
+          Skip
+        </Button>
       </div>
     </Card>
-  );
-}
-
-function Fix({ label, hint, onClick, busy }: { label: string; hint: string; onClick: () => void; busy: boolean }) {
-  return (
-    <div>
-      <Button size="xs" variant="secondary" onClick={onClick} disabled={busy}>
-        {label}
-      </Button>
-      <p className="mt-0.5 text-[11px] text-neutral-500">{hint}</p>
-    </div>
   );
 }
