@@ -13,7 +13,6 @@ import {
   EmptyState,
   Input,
   Loading,
-  MetaLine,
   PageHeader,
   Segmented,
   Toggle,
@@ -36,7 +35,7 @@ import type { Entry as WeekEntry, User } from "@/app/employee-time/WeekCompare";
 import type { CostCodeDefault, PayTypeRule } from "@/lib/payTypeMatch";
 import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
 import { laborOptions, type TimeEntryRow } from "@/app/trackingsheet/TimeCodingCard";
-import { TimeFilterRow, TimeGroupSwitch, TimeRecodeCard, useTimeFilters } from "@/components/TimeEntryList";
+import { TimeFilterRow, TimeRecodeCard, useTimeFilters } from "@/components/TimeEntryList";
 import { LaborImport } from "@/app/labor-import/LaborImport";
 import { TimeEntriesEmailButton } from "@/app/employee-time/TimeEntriesEmailButton";
 import { EntryPanel, type EntryPatch } from "./EntryPanel";
@@ -751,7 +750,6 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       />
     </div>
   );
-  const shownIds = jobs.flatMap(([, list]) => list.map((e) => e.id));
   const picked = shown.filter((e) => selected.has(e.id));
   const pickedJobs = [...new Set(picked.map((e) => e.jobId))];
   useEffect(() => {
@@ -813,9 +811,6 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     />
   );
 
-  const totalHours = filters.shownHours;
-  const totalCost = filters.shownCost;
-  const unapproved = filters.visible.filter((e) => !e.isApproved).length;
   const jobName = (id: string, list: Entry[]) =>
     list[0]?.jobName ?? (pickedJob && pickedJob.id === id ? jobLabel(pickedJob) : "This job");
 
@@ -904,19 +899,27 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
             <Button variant="ghost" size="xs" aria-label="Next period" onClick={() => setAnchor(stepAnchor(kind, anchor, 1))}>
               ›
             </Button>
-            <Button variant="secondary" size="xs" className="ml-1" onClick={() => setAnchor(todayOrg())}>
-              Today
-            </Button>
           </div>
           <Segmented
             label="Review period"
             className="lg:ml-auto"
-            value={kind}
-            onChange={setKind}
-            options={PERIOD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+            value={kind === "day" && anchor === todayOrg() ? "today" : kind}
+            onChange={(k) => {
+              if (k === "today") {
+                setKind("day");
+                setAnchor(todayOrg());
+              } else setKind(k);
+            }}
+            options={[
+              { value: "today" as const, label: "Today" },
+              ...PERIOD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] })),
+            ]}
           />
+          {viewToggle}
         </div>
-        {entries && <TimeFilterRow filters={filters} className="border-t border-line-soft px-4 py-2.5" />}
+        {entries && (
+          <TimeFilterRow filters={filters} groupWithJob className="border-t border-line-soft px-4 py-2.5" />
+        )}
       </Card>
 
       {error && (
@@ -929,43 +932,8 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
         <Loading label="Loading the period's labor…" />
       ) : (
         <>
-          {/* ---- the results line: what's shown, then how it's arranged ---- */}
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <MetaLine
-              className="mr-auto text-[13px]"
-              items={[
-                `${filters.visible.length} ${filters.visible.length === 1 ? "entry" : "entries"}`,
-                hoursLabel(totalHours),
-                money(totalCost),
-                unapproved ? <span className="text-warn">{unapproved} not approved</span> : "all approved",
-                !writes && (
-                  <span className="text-warn" title="Edits and new time are not sent to JobTread from this copy of the app">
-                    JobTread saving off
-                  </span>
-                ),
-              ]}
-            />
-            <TimeGroupSwitch filters={filters} withJob />
-            {viewToggle}
-          </div>
           {jobs.length === 0 && (
             <EmptyState>No time in this period. Pick a job above to add time to it.</EmptyState>
-          )}
-          {shownIds.length > 0 && (
-            <div className="mb-2 flex items-center gap-3 px-3 text-xs text-neutral-500 dark:text-neutral-400">
-              <Checkbox
-                checked={shownIds.every((id) => selected.has(id))}
-                onChange={() =>
-                  setSelected(shownIds.every((id) => selected.has(id)) ? new Set() : new Set(shownIds))
-                }
-                label={selected.size > 0 ? `${selected.size} selected` : `Select all shown (${shownIds.length})`}
-              />
-              {selected.size > 0 && (
-                <Button variant="ghost" size="xs" onClick={() => setSelected(new Set())}>
-                  Clear
-                </Button>
-              )}
-            </div>
           )}
           <div className="space-y-4">
             {jobs.map(([jid, list, label]) => (
@@ -985,6 +953,16 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                   setSelected((s) => {
                     const next = new Set(s);
                     if (!next.delete(id)) next.add(id);
+                    return next;
+                  })
+                }
+                onToggleAll={(ids, on) =>
+                  setSelected((s) => {
+                    const next = new Set(s);
+                    for (const id of ids) {
+                      if (on) next.add(id);
+                      else next.delete(id);
+                    }
                     return next;
                   })
                 }
@@ -1166,6 +1144,7 @@ function JobCard({
   staged,
   drafts,
   onToggle,
+  onToggleAll,
   changes,
   adding,
   approving,
@@ -1189,6 +1168,8 @@ function JobCard({
   staged: Map<string, unknown>;
   drafts: Record<string, unknown>;
   onToggle: (id: string) => void;
+  /** Tick (true) or untick every entry in this card. */
+  onToggleAll: (ids: string[], on: boolean) => void;
   changes: Map<string, RateChange> | null;
   adding: boolean;
   approving: string;
@@ -1206,10 +1187,18 @@ function JobCard({
     [leaves, list],
   );
   const byCode = useMemo(() => groupBy(list, (e) => e.code || "—"), [list]);
+  const allOn = list.length > 0 && list.every((e) => selected.has(e.id));
 
   return (
     <Card pad={false} className="overflow-hidden">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line px-3 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-3">
+        {list.length > 0 && (
+          <Checkbox
+            checked={allOn}
+            onChange={() => onToggleAll(list.map((e) => e.id), !allOn)}
+            aria-label={`Select all ${list.length} entries in ${name}`}
+          />
+        )}
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{name}</h2>
         <span className="text-sm font-semibold tabular-nums">
           {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}

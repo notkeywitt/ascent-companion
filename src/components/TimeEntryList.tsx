@@ -467,7 +467,16 @@ function FilterSelect({
  * (the same as the job picker above them). For a page that already has a
  * toolbar above its list (Labor), where a wall of name chips would crowd it.
  */
-export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFilters; className?: string }) {
+export function TimeFilterRow({
+  filters: f,
+  className = "",
+  groupWithJob,
+}: {
+  filters: TimeFilters;
+  className?: string;
+  /** Add a Group by drop-down to the row, with "Job" among its choices (the all-jobs Labor page). */
+  groupWithJob?: boolean;
+}) {
   const who =
     f.employees.size === 0
       ? "Everyone"
@@ -536,6 +545,20 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
             </optgroup>
           )}
         </FilterSelect>
+        {groupWithJob && (
+          <FilterSelect
+            aria-label="Group by"
+            width="w-48"
+            value={f.groupBy}
+            onChange={(e) => f.setGroupBy(e.target.value as GroupBy)}
+          >
+            <option value="job">Group by job</option>
+            <option value="date">Group by date</option>
+            <option value="employee">Group by employee</option>
+            <option value="code">Group by cost code</option>
+            <option value="none">No grouping</option>
+          </FilterSelect>
+        )}
         {(f.on || f.day) && (
           <Button variant="ghost" size="xs" onClick={f.clear}>
             Clear filters
