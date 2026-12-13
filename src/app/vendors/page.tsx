@@ -716,7 +716,7 @@ function VendorCoiRow({ vendor, noExpiry }: { vendor: string; noExpiry: boolean 
           <span className="text-sm text-neutral-500">None on file</span>
         )}
         {file && noExpiry && file.name.includes(` COI - ${new Date().getFullYear()}`) && (
-          <p className="text-xs font-semibold text-warning">Certificate filed, add expiry date</p>
+          <Chip tone="warning">Certificate filed, add expiry date</Chip>
         )}
         <FileDrop
           accept="application/pdf"
