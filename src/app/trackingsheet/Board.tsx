@@ -385,9 +385,6 @@ export interface BoardEmbed {
   onAddNote?: () => void;
   /** Where the page's notices (writes off, month closed, restored changes) go: the job card. */
   alertsSlot?: HTMLElement | null;
-  /** Below xl in the standard layout: the Tools card goes here, under the job
-   *  card (owner, 2026-12-13), instead of over the lists. */
-  toolsSlot?: HTMLElement | null;
   summarySlot?: HTMLElement | null;
   /** Set (even to null while it mounts): the rings go here and `summarySlot`
    *  takes the figure alone (the Jobs page's job card, owner 2026-11-06). */
@@ -508,8 +505,6 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const lastFigure = useRef<number | null>(null);
   const onFigureChange = embed?.onFigureChange;
   const wide = Boolean(embed?.wide);
-  // The Tools card sits over the lists, or on the Jobs page's phone layout under the job card.
-  const toolsSlot = !wide && belowXl ? embed?.toolsSlot ?? null : null;
   useEffect(() => {
     if (figure === null) return;
     if (lastFigure.current !== null && lastFigure.current !== figure) onFigureChange?.();
@@ -2448,10 +2443,10 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           with either one open or shut. The cost code and Reviewed narrow both
           lists; people and dates narrow labor only (a bill has neither). On a
           phone it takes the budget column's place (the budget is not drawn
-          there); on the Jobs page's phone layout it sits under the job card
-          (`toolsSlot`). */}
-      {!allTime && ((card: React.ReactNode) => (toolsSlot ? createPortal(card, toolsSlot) : card))(
-        <Card pad={false} className={toolsSlot ? "overflow-hidden" : "mb-2 overflow-hidden"}>
+          there), directly over Labor (owner, 2026-12-13: it sat under the
+          Jobs page's job card for a day, with a gap above Labor). */}
+      {!allTime && (
+        <Card pad={false} className="mb-2 overflow-hidden">
           <div className="flex min-h-11 items-center gap-1.5 px-3 py-2">
             <span className="mr-auto" aria-hidden />
             <FilterIconButton
@@ -2553,7 +2548,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               </div>
             </div>
           )}
-        </Card>,
+        </Card>
       )}
 
       {!embed?.summarySlot && belowXl && summaryBlock}
@@ -2572,7 +2567,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           no other room for: a filter that silently drops two thirds of
           the month off the page. */}
       {!wide && (railHidden || billCodeFilter) && (
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className={`mb-2 flex-wrap items-center justify-between gap-2 ${billCodeFilter ? "flex" : "hidden lg:flex"}`}>
         <div className="flex min-w-0 items-center gap-3">
         {/* The budget column's way back, styled as the page's headings, in
             this row so it costs no height (owner, 2026-11-02). Desktop
@@ -2717,6 +2712,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             onOpenChange={setTimeBlockOpen}
             onFlag={(id, flagged) => void toggleTimeFlag(id, flagged)}
             headroomFor={timeHeadroomFor}
+            slim
           />
         </div>
       )}
