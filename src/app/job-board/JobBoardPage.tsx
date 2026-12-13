@@ -142,6 +142,8 @@ export function JobCard({
     alerts?: React.ReactNode;
     rings?: React.ReactNode;
     notes?: React.ReactNode;
+    /** Under the customer: the job's Drive folder, or the button that makes it. */
+    folder?: React.ReactNode;
   };
   footer?: React.ReactNode;
   /** Makes the customer name a button (the Jobs page's customer pop-up). */
@@ -234,6 +236,7 @@ export function JobCard({
             <div className="jc-name">
               {nameRow}
               {customer}
+              {hub.folder}
               {/* With B folded away, the details drop down from here. */}
               <Popover
                 open={open}
