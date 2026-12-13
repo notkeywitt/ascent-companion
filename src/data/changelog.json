@@ -1,5 +1,11 @@
 [
  {
+  "sha": "40a78088",
+  "date": "2026-12-13T16:43:56Z",
+  "title": "tracking sheet: one tools card for labor and bills",
+  "plain": "The tracking sheet now has one Tools card above the labor and bills lists, with one filter and one group button that work on both lists whether they are open or closed; on phones it takes the budget's spot."
+ },
+ {
   "sha": "e9a7aad7",
   "date": "2026-12-13T16:39:40Z",
   "title": "feature request button moves into phone menu",
