@@ -175,8 +175,6 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   const [ringsSlot, setRingsSlot] = useState<HTMLElement | null>(null);
   /** …and the sheet's notices (writes off, month closed …), under the card's head. */
   const [alertsSlot, setAlertsSlot] = useState<HTMLElement | null>(null);
-  /** …and, on a phone, the Tools card under the job card (owner, 2026-12-13). */
-  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   /** The rings' scope. All Time has no month, so the month picker and the
    *  month's Sync hide then (owner, 2026-11-02). A new board starts on This
    *  Month, so a new job or month does too. */
@@ -775,11 +773,6 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 </div>
               </Card>
             )}
-            {/* The board's Tools card, under the job card below xl (it sits over
-                the lists in the wide layout). Empty off the Bills tab. */}
-            {selected && !wide && onBoard && canTrackingSheet && (
-              <div ref={setToolsSlot} className="empty:hidden pad:mt-3 xl:hidden" />
-            )}
             {/* A picked job's card carries these in its head row (owner, 2026-11-06). */}
             {!selected && seesMoney && (
               <div className="order-first flex items-center justify-end gap-4 pad:absolute pad:right-4 pad:top-3 pad:z-10">
@@ -851,7 +844,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
              work on load and says so. */
           ym && (
             <Suspense fallback={null}>
-              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, toolsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onAllReviewed, onInvoiceDrift, onScopeChange: setRingScope, focusBill, onFocusBillDone: () => setFocusBill(null), laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
+              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onAllReviewed, onInvoiceDrift, onScopeChange: setRingScope, focusBill, onFocusBillDone: () => setFocusBill(null), laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
             </Suspense>
           )
         ) : tab === "plans" ? (

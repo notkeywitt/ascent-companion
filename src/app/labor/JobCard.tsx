@@ -147,6 +147,7 @@ export function JobCard({
   onFlag,
   headroomFor,
   drift,
+  slim = false,
 }: {
   jobId: string;
   name: string;
@@ -189,6 +190,9 @@ export function JobCard({
   headroomFor?: (code: string) => { remaining: number } | null;
   /** Entries that no longer match their draft client invoice (src/lib/invoiceDrift.ts), by id. */
   drift?: Record<string, RowMark>;
+  /** A header the height of the Tracking sheet's Bills row (owner, 2026-12-13):
+   *  a smaller name, and the buttons keep their tap size without adding height. */
+  slim?: boolean;
 }) {
   const options = useMemo(
     () => (leaves ? laborOptions(leaves, list.map((e) => e.costItemId)) : []),
@@ -214,7 +218,13 @@ export function JobCard({
 
   return (
     <Card pad={false} className="overflow-hidden">
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 ${cardOpen ? "border-b border-line" : ""}`}>
+      <div
+        // Slim: one line that never wraps (the name shortens instead), so the
+        // buttons' negative margin cannot overlap a second line.
+        className={`flex items-center px-3 py-3 ${
+          slim ? "gap-x-2 lg:py-2 [&>*]:-my-3 lg:[&>*]:-my-2" : "flex-wrap gap-x-3 gap-y-1"
+        } ${cardOpen ? "border-b border-line" : ""}`}
+      >
         <Fold open={cardOpen} label={name} onClick={foldCard} />
         {list.length > 0 && (
           <Checkbox
@@ -224,19 +234,28 @@ export function JobCard({
           />
         )}
         <span className="flex min-w-0 flex-1 items-baseline gap-3">
-          <h2 className="min-w-0 truncate text-base font-semibold">{name}</h2>
+          <h2 className={`min-w-0 truncate font-semibold ${slim ? "text-sm" : "text-base"}`}>{name}</h2>
           {head && (
-            <Link href={head.href} className="shrink-0 text-xs font-semibold text-neutral-500 transition hover:text-accent">
+            <Link
+              href={head.href}
+              className={`shrink-0 text-xs font-semibold text-neutral-500 transition hover:text-accent ${slim ? "hidden sm:inline" : ""}`}
+            >
               {head.label}
             </Link>
           )}
         </span>
         {tools}
-        <span className="text-sm font-semibold tabular-nums">
+        <span className={`text-sm font-semibold tabular-nums ${slim ? "shrink-0" : ""}`}>
           {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
         </span>
         {jobId && (
-          <Button size="xs" variant="secondary" onClick={onAdd} disabled={adding}>
+          <Button
+            size="xs"
+            variant={slim ? "ghost" : "secondary"}
+            onClick={onAdd}
+            disabled={adding}
+            className={slim ? "!px-1 !text-accent" : ""}
+          >
             + Add time
           </Button>
         )}

@@ -9,10 +9,12 @@ import {
   Card,
   Chip,
   EmptyState,
-  FilterChip,
   Loading,
   SectionLabel,
+  Segmented,
+  Select,
 } from "@/components/ui";
+import { FilterIconButton, SortIconButton } from "@/components/FilterSortButtons";
 import { SplitGrid } from "@/components/SplitGrid";
 import { BillPopup } from "./BillPopup";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
@@ -160,6 +162,9 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
   // month that silently opens short is how one gets missed.
   const [paidFilter, setPaidFilter] = useState<PaidFilter>("all");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
+  // The Tools card's filter and group panels start folded; its icons open them.
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
 
   // Read in an effect, not in the initial state: this page is server-rendered
   // too, and a first render that read `window` would disagree with the HTML.
@@ -567,82 +572,74 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
               </span>
             </div>
 
+            {/* THE TOOLS CARD, the same as a picked job's (owner, 2026-12-13): a
+                Filter icon (Show, Paid) and a Group icon over the labor and
+                bills, each opening its panel under the row. */}
             {(bills ?? []).length > 0 && (
-              <>
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <SectionLabel className="shrink-0">Show</SectionLabel>
-                  <FilterChip on={kindFilter === "all"} onClick={() => setKindFilter("all")}>
-                    All
-                  </FilterChip>
-                  <FilterChip
-                    on={kindFilter === "bill"}
-                    onClick={() => setKindFilter("bill")}
-                    title="Filed as a Bill — money Ascent still owes the vendor"
-                  >
-                    Bills
-                  </FilterChip>
-                  <FilterChip
-                    on={kindFilter === "expense"}
-                    onClick={() => setKindFilter("expense")}
-                    title="Filed as an Expense — already paid, on a card or out of pocket"
-                  >
-                    Expenses
-                  </FilterChip>
-                  {!pick && (
-                    <FilterChip
-                      on={kindFilter === "labor"}
-                      onClick={() => setKindFilter("labor")}
-                      title="The month's time entries, every job"
+              <Card pad={false} className="mb-2 overflow-hidden">
+                <div className="flex min-h-11 items-center gap-1.5 px-3 py-2">
+                  <span className="mr-auto" aria-hidden />
+                  <FilterIconButton
+                    open={filterOpen}
+                    onClick={() => setFilterOpen((o) => !o)}
+                    label="Filter bills and labor"
+                    count={(kindFilter !== "all" ? 1 : 0) + (paidFilter !== "all" ? 1 : 0)}
+                  />
+                  <SortIconButton
+                    open={sortOpen}
+                    onClick={() => setSortOpen((o) => !o)}
+                    label="Group bills and labor"
+                  />
+                </div>
+                {filterOpen && (
+                  <div className="border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+                    <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                      Show
+                    </div>
+                    <Select
+                      aria-label="Show"
+                      value={kindFilter}
+                      onChange={(e) => setKindFilter(e.target.value as KindFilter)}
+                      className="!py-1 !text-xs"
                     >
-                      Labor
-                    </FilterChip>
-                  )}
-                </div>
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <SectionLabel className="shrink-0">Paid</SectionLabel>
-                  <FilterChip on={paidFilter === "all"} onClick={() => setPaidFilter("all")}>
-                    All
-                  </FilterChip>
-                  <FilterChip
-                    on={paidFilter === "paid"}
-                    onClick={() => setPaidFilter("paid")}
-                    title="Paid in full in QuickBooks"
-                  >
-                    Paid
-                  </FilterChip>
-                  <FilterChip
-                    on={paidFilter === "unpaid"}
-                    onClick={() => setPaidFilter("unpaid")}
-                    title="Money still owed — part-paid bills included"
-                  >
-                    Unpaid
-                  </FilterChip>
-                </div>
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <SectionLabel className="shrink-0">Group</SectionLabel>
-                  <FilterChip
-                    on={groupBy === "none"}
-                    onClick={() => pickGroupBy("none")}
-                    title="The month's bills, newest first"
-                  >
-                    None
-                  </FilterChip>
-                  <FilterChip
-                    on={groupBy === "vendor"}
-                    onClick={() => pickGroupBy("vendor")}
-                    title="A folded pane per vendor, each with its own count and total"
-                  >
-                    Vendor
-                  </FilterChip>
-                  <FilterChip
-                    on={groupBy === "job"}
-                    onClick={() => pickGroupBy("job")}
-                    title="A folded pane per job, each with its own count and total"
-                  >
-                    Job
-                  </FilterChip>
-                </div>
-              </>
+                      <option value="all">All</option>
+                      <option value="bill">Bills (money still owed the vendor)</option>
+                      <option value="expense">Expenses (already paid)</option>
+                      {!pick && <option value="labor">Labor</option>}
+                    </Select>
+                    <div className="mb-1 mt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                      Paid
+                    </div>
+                    <Select
+                      aria-label="Paid"
+                      value={paidFilter}
+                      onChange={(e) => setPaidFilter(e.target.value as PaidFilter)}
+                      className="!py-1 !text-xs"
+                    >
+                      <option value="all">All</option>
+                      <option value="paid">Paid in full</option>
+                      <option value="unpaid">Unpaid (part-paid included)</option>
+                    </Select>
+                  </div>
+                )}
+                {sortOpen && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                      Group by
+                    </span>
+                    <Segmented
+                      label="Group by"
+                      value={groupBy}
+                      onChange={pickGroupBy}
+                      options={[
+                        { value: "none", label: "None" },
+                        { value: "vendor", label: "Vendor" },
+                        { value: "job", label: "Job" },
+                      ]}
+                    />
+                  </div>
+                )}
+              </Card>
             )}
 
             {/* The month's labor, every job — above the bills, as on a job's
