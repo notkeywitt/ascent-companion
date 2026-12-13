@@ -278,7 +278,7 @@ function VendorDetailCard({
           </div>
         </div>
 
-        <VendorCoiRow vendor={detail.name} />
+        <VendorCoiRow vendor={detail.name} noExpiry={!detail.coiExpires} />
         <CoiRequestRow accountId={detail.id} coi={coi} onChanged={onCoiChanged} />
 
         {contacts.map((c) => (
@@ -638,7 +638,7 @@ interface CoiFile {
  * COIs Drive folder, and a picker to file a new one as "<Vendor> COI - <year>".
  * See /api/vendor-coi.
  */
-function VendorCoiRow({ vendor }: { vendor: string }) {
+function VendorCoiRow({ vendor, noExpiry }: { vendor: string; noExpiry: boolean }) {
   const [file, setFile] = useState<CoiFile | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -714,6 +714,9 @@ function VendorCoiRow({ vendor }: { vendor: string }) {
           </a>
         ) : (
           <span className="text-sm text-neutral-500">None on file</span>
+        )}
+        {file && noExpiry && file.name.includes(` COI - ${new Date().getFullYear()}`) && (
+          <p className="text-xs font-semibold text-warning">Certificate filed, add expiry date</p>
         )}
         <FileDrop
           accept="application/pdf"
@@ -971,6 +974,9 @@ function Vendors() {
     if (!coiYears) return undefined;
     const year = coiYears[coiKey(name)];
     if (!year) return <Chip title="No certificate of insurance on file">No COI</Chip>;
+    if (year === thisYear && st?.needed) {
+      return <Chip tone="warning">Certificate filed, add expiry date</Chip>;
+    }
     return (
       <Chip tone={year >= thisYear ? "success" : "warning"} title={`Newest COI on file: ${year}`}>
         COI {year}

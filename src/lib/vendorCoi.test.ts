@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   billedSince,
   coiByVendor,
+  coiFilesByVendor,
+  coiNoExpiry,
   coiKey,
   coiNeeded,
   coiRegister,
@@ -133,5 +135,47 @@ describe("coiRegister", () => {
     expect(missingW9(r("A", "", { w9: false }))).toBe(true);
     expect(missingW9(r("B", "", { w9: true }))).toBe(false);
     expect(missingW9(r("C", "", { w9: false, needed: false }))).toBe(false);
+  });
+});
+
+describe("coiNoExpiry", () => {
+  const v = (name: string, coiExpires = "", vendorType = "Subcontractor", override: boolean | null = null) => ({
+    id: name,
+    name,
+    vendorType,
+    coiExpires,
+    override,
+  });
+  const files = coiFilesByVendor([
+    { name: "Acme COI - 2026.pdf", url: "u1", modified: "2026-10-01" },
+    { name: "Acme COI - 2026.pdf", url: "u2", modified: "2026-11-01" },
+    { name: "Old Co COI - 2025.pdf", url: "u3" },
+    { name: "Home Depot COI - 2026.pdf", url: "u4" },
+    { name: "Dated COI - 2026.pdf", url: "u5" },
+    { name: "Folder COI - 2026", isFolder: true },
+  ]);
+
+  it("keeps the newest file of the same year, with its link", () => {
+    expect(files["acme"]).toEqual({ year: 2026, name: "Acme COI - 2026.pdf", url: "u2" });
+    expect(files["folder"]).toBeUndefined();
+  });
+
+  it("flags a vendor filed this year with no expiry date", () => {
+    const out = coiNoExpiry([v("Acme")], files, 2026);
+    expect(out.map((x) => x.name)).toEqual(["Acme"]);
+    expect(out[0].file.url).toBe("u2");
+  });
+
+  it("skips a vendor with an expiry date, an older certificate, none filed, or no COI needed", () => {
+    expect(coiNoExpiry([v("Dated", "2027-01-01")], files, 2026)).toEqual([]);
+    expect(coiNoExpiry([v("Old Co")], files, 2026)).toEqual([]);
+    expect(coiNoExpiry([v("Nobody")], files, 2026)).toEqual([]);
+    expect(coiNoExpiry([v("Home Depot")], files, 2026)).toEqual([]);
+    expect(coiNoExpiry([v("Acme", "", "Subcontractor", false)], files, 2026)).toEqual([]);
+  });
+
+  it("matches a name Drive had to space out", () => {
+    const f = coiFilesByVendor([{ name: "A B Electric COI - 2026.pdf", url: "x" }]);
+    expect(coiNoExpiry([v("A/B Electric")], f, 2026)).toHaveLength(1);
   });
 });

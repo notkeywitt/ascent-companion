@@ -25,6 +25,7 @@ import { listCards } from "@/lib/safetyCards";
 import { lowSupplies } from "@/lib/supplies";
 import { lowFinding } from "@/lib/supplyRules";
 import { listTimeProblems } from "@/lib/timeSync";
+import { coiNoExpiryFindings } from "@/lib/vendorCoiFiles";
 
 interface PullSource {
   source: string;
@@ -73,6 +74,14 @@ const PULL: PullSource[] = [
     // Shop and office supplies at or under their reorder level (src/lib/supplies.ts).
     source: "supplies",
     load: async () => (await lowSupplies()).map(lowFinding),
+  },
+  {
+    // A certificate filed this year, the vendor's "COI Expires" empty (src/lib/vendorCoi.ts).
+    source: "coi-no-expiry",
+    load: async () => {
+      const { year, month, day } = companyDateParts(new Date());
+      return coiNoExpiryFindings(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+    },
   },
   {
     // First aid / CPR cards 30 days from expiry or past it (src/lib/safetyCardRules.ts).
