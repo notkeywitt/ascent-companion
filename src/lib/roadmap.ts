@@ -71,6 +71,7 @@ export const FEATURES: RoadmapFeature[] = [
     what: "Each employee's first-aid and CPR cards with expiry dates, warned before they lapse.",
     was: "Card scans in Office Management (2025-11). No expiry tracking.",
     size: "S",
+    built: "2026-12-13",
   },
   {
     id: "card-classify",

@@ -19,6 +19,8 @@ import { recentMonthlyCheckRuns } from "@/lib/invoiceReview/investigations";
 import { reviewWindow } from "@/lib/invoiceReview/schedule";
 import { DEFAULT_SETTINGS as REVIEW_SETTINGS } from "@/lib/invoiceReview/settings";
 import { money } from "@/lib/money";
+import { cardFindings } from "@/lib/safetyCardRules";
+import { listCards } from "@/lib/safetyCards";
 import { lowSupplies } from "@/lib/supplies";
 import { lowFinding } from "@/lib/supplyRules";
 import { listTimeProblems } from "@/lib/timeSync";
@@ -70,6 +72,15 @@ const PULL: PullSource[] = [
     // Shop and office supplies at or under their reorder level (src/lib/supplies.ts).
     source: "supplies",
     load: async () => (await lowSupplies()).map(lowFinding),
+  },
+  {
+    // First aid / CPR cards 30 days from expiry or past it (src/lib/safetyCardRules.ts).
+    source: "safety-cards",
+    load: async () => {
+      const { year, month, day } = companyDateParts(new Date());
+      const today = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      return cardFindings(await listCards(), today);
+    },
   },
 ];
 

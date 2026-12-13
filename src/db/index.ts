@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1kee-ca1nap";
+export const SCHEMA_FINGERPRINT = "1ktw-1yg1j7s";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1185,6 +1185,22 @@ async function applySchema() {
     )
   `);
   await getClient().execute(`CREATE INDEX IF NOT EXISTS vehicle_files_vehicle ON vehicle_files (vehicle_id)`);
+  // First aid / CPR cards (src/lib/safetyCards.ts).
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS safety_cards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id TEXT NOT NULL DEFAULT '',
+      employee_name TEXT NOT NULL,
+      card_type TEXT NOT NULL,
+      expires TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      scan BLOB,
+      scan_mime TEXT NOT NULL DEFAULT '',
+      scan_name TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT ''
+    )
+  `);
   await getClient().execute(`
     CREATE TABLE IF NOT EXISTS financial_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
