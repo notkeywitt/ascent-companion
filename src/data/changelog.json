@@ -1,5 +1,11 @@
 [
  {
+  "sha": "6b48a02c",
+  "date": "2026-12-13T11:14:01Z",
+  "title": "injury summary reminder on home",
+  "plain": "The Feb 1 to 7 note to post last year's injury summary (300A) now shows as a reminder card on Home instead of in the warnings list."
+ },
+ {
   "sha": "068e7842",
   "date": "2026-12-13T11:10:36Z",
   "title": "vendors: style the missing expiry note",
