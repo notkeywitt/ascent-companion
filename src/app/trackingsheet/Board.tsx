@@ -385,7 +385,7 @@ export interface BoardEmbed {
   /** Where the page's notices (writes off, month closed, restored changes) go: the job card. */
   alertsSlot?: HTMLElement | null;
   /** Below xl in the standard layout: the Tools card goes here, under the job
-   *  card (owner, 2026-12-13), instead of the lists' own filter buttons. */
+   *  card (owner, 2026-12-13), instead of over the lists. */
   toolsSlot?: HTMLElement | null;
   summarySlot?: HTMLElement | null;
   /** Set (even to null while it mounts): the rings go here and `summarySlot`
@@ -507,9 +507,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const lastFigure = useRef<number | null>(null);
   const onFigureChange = embed?.onFigureChange;
   const wide = Boolean(embed?.wide);
-  // The Tools card: the wide layout's, or a phone's under the job card.
+  // The Tools card sits over the lists, or on the Jobs page's phone layout under the job card.
   const toolsSlot = !wide && belowXl ? embed?.toolsSlot ?? null : null;
-  const toolsOn = wide || !!toolsSlot;
   useEffect(() => {
     if (figure === null) return;
     if (lastFigure.current !== null && lastFigure.current !== figure) onFigureChange?.();
@@ -1005,7 +1004,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
      *  what ties the banner below to the arc that set it. */
     color?: string;
   } | null>(null);
-  // The Labor block's filter and sort panels start folded; the icons open them.
+  // The Tools card's filter and sort panels start folded; its icons open them.
   const [laborFilterOpen, setLaborFilterOpen] = useState(false);
   const [laborSortOpen, setLaborSortOpen] = useState(false);
 
@@ -2411,8 +2410,6 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       ]}
     />
   );
-  const groupInBillsHeader =
-    mode === "bill" && filteredBills.length > 0 && nonSunsetBills.length > 0;
 
   const centerCol = (
     <>
@@ -2421,88 +2418,15 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       {/* Embedded with a `summarySlot`, the Jobs page shows these in its
           job card instead (createPortal at the foot of the board). */}
       {/* From xl it heads the bills AND coding columns (SplitGrid's `head`). */}
-      {!embed?.summarySlot && belowXl && summaryBlock}
-
-      {allTime ? (
-        <AllTimeLists data={contributors} loading={contributorsLoading} error={contributorsError} />
-      ) : (
-      <>
-
-      {/* THE LISTS' OWN ROW — what is being filtered on the left, how the
-          bills are arranged on the right.
-    
-          It used to carry "17 bills · $64,293.88" under a brand rule, and
-          that line said nothing the three block headers below do not say
-          better and per-block. What the spot is FOR is the thing there is
-          no other room for: a filter that silently drops two thirds of
-          the month off the page. */}
-      <div className={`mb-2 flex flex-wrap items-center justify-between gap-2 ${wide ? "hidden" : ""}`}>
-        <div className="flex min-w-0 items-center gap-3">
-        {/* The budget column's way back, styled as the page's headings, in
-            this row so it costs no height (owner, 2026-11-02). Desktop
-            only: below lg the rail folds under its own heading. */}
-        {railHidden && !wide && (
-          <button
-            type="button"
-            onClick={toggleRailHidden}
-            title="Show the budget column"
-            className="hidden shrink-0 items-center gap-2.5 transition hover:text-accent lg:flex"
-          >
-            <span aria-hidden className="h-0.5 w-5 shrink-0 rounded-pill bg-brand" />
-            <SectionLabel>Budget</SectionLabel>
-            <span aria-hidden className="text-[9px] text-neutral-500 dark:text-neutral-400">
-              →
-            </span>
-          </button>
-        )}
-        {billCodeFilter ? (
-          <button
-            type="button"
-            onClick={() => setBillCodeFilter(null)}
-            title="Clear this cost-code filter"
-            className="flex min-w-0 max-w-full items-center gap-2 rounded-control border border-accent bg-accent/10 py-1.5 pl-2.5 pr-2 text-left transition hover:bg-accent/20"
-          >
-            {/* The arc's own colour, so the banner and the slice that set
-                it are visibly the same thing. Falls back to the accent
-                when the pick came from the dropdown instead. */}
-            <span
-              aria-hidden
-              className="h-3 w-3 shrink-0 rounded-sm"
-              style={{ backgroundColor: billCodeFilter.color ?? "var(--accent)" }}
-            />
-            <span className="min-w-0 truncate">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                Filtered to
-              </span>{" "}
-              <span className="text-sm font-semibold">{billCodeFilter.label}</span>
-              <span className="ml-2 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                {filteredBills.length} of {data?.bills.length ?? 0} bill
-                {data?.bills.length === 1 ? "" : "s"}
-              </span>
-            </span>
-            <span
-              aria-hidden
-              className="shrink-0 text-sm font-semibold text-neutral-500 dark:text-neutral-400"
-            >
-              ✕
-            </span>
-          </button>
-        ) : null}
-        </div>
-        {/* Grouping switch: one Segmented control, so the three options
-            read as a set. The third is the client-facing rollup — what
-            the month bills, in the shape the customer sees it, and the
-            source of the printed summary. Not a drag surface. In By bill
-            it rides in the Bills block's header, open or closed (owner,
-            2026-11-06); the other two views have no such header. */}
-        {!groupInBillsHeader && groupSwitch}
-      </div>
-    
-      {/* THE TOOLS CARD (Jobs page, owner 2026-12-05): ONE filter and ONE sort for the
-          labor and bills lists, and Add note, above both. The cost code narrows
-          both lists; people and dates narrow labor only (a bill has neither).
-          On a phone it sits under the job card (`toolsSlot`). */}
-      {toolsOn && ((card: React.ReactNode) => (toolsSlot ? createPortal(card, toolsSlot) : card))(
+      {/* THE TOOLS CARD: ONE filter and ONE sort for the labor and bills lists,
+          and Add note, above both, on every layout (owner, 2026-12-13: the
+          lists' own buttons are gone). It is outside both lists, so it works
+          with either one open or shut. The cost code and Reviewed narrow both
+          lists; people and dates narrow labor only (a bill has neither). On a
+          phone it takes the budget column's place (the budget is not drawn
+          there); on the Jobs page's phone layout it sits under the job card
+          (`toolsSlot`). */}
+      {!allTime && ((card: React.ReactNode) => (toolsSlot ? createPortal(card, toolsSlot) : card))(
         <Card pad={false} className={toolsSlot ? "overflow-hidden" : "mb-2 overflow-hidden"}>
           <div className="flex min-h-11 items-center gap-1.5 px-3 py-2">
             <span className="mr-auto" aria-hidden />
@@ -2599,7 +2523,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                  Bills
+                  Group by
                 </span>
                 {groupSwitch}
               </div>
@@ -2608,6 +2532,78 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         </Card>,
       )}
 
+      {!embed?.summarySlot && belowXl && summaryBlock}
+
+      {allTime ? (
+        <AllTimeLists data={contributors} loading={contributorsLoading} error={contributorsError} />
+      ) : (
+      <>
+
+      {/* THE LISTS' OWN ROW — what is being filtered on the left, how the
+          bills are arranged on the right.
+    
+          It used to carry "17 bills · $64,293.88" under a brand rule, and
+          that line said nothing the three block headers below do not say
+          better and per-block. What the spot is FOR is the thing there is
+          no other room for: a filter that silently drops two thirds of
+          the month off the page. */}
+      {!wide && (railHidden || billCodeFilter) && (
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+        {/* The budget column's way back, styled as the page's headings, in
+            this row so it costs no height (owner, 2026-11-02). Desktop
+            only: below lg the rail folds under its own heading. */}
+        {railHidden && (
+          <button
+            type="button"
+            onClick={toggleRailHidden}
+            title="Show the budget column"
+            className="hidden shrink-0 items-center gap-2.5 transition hover:text-accent lg:flex"
+          >
+            <span aria-hidden className="h-0.5 w-5 shrink-0 rounded-pill bg-brand" />
+            <SectionLabel>Budget</SectionLabel>
+            <span aria-hidden className="text-[9px] text-neutral-500 dark:text-neutral-400">
+              →
+            </span>
+          </button>
+        )}
+        {billCodeFilter ? (
+          <button
+            type="button"
+            onClick={() => setBillCodeFilter(null)}
+            title="Clear this cost-code filter"
+            className="flex min-w-0 max-w-full items-center gap-2 rounded-control border border-accent bg-accent/10 py-1.5 pl-2.5 pr-2 text-left transition hover:bg-accent/20"
+          >
+            {/* The arc's own colour, so the banner and the slice that set
+                it are visibly the same thing. Falls back to the accent
+                when the pick came from the dropdown instead. */}
+            <span
+              aria-hidden
+              className="h-3 w-3 shrink-0 rounded-sm"
+              style={{ backgroundColor: billCodeFilter.color ?? "var(--accent)" }}
+            />
+            <span className="min-w-0 truncate">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                Filtered to
+              </span>{" "}
+              <span className="text-sm font-semibold">{billCodeFilter.label}</span>
+              <span className="ml-2 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                {filteredBills.length} of {data?.bills.length ?? 0} bill
+                {data?.bills.length === 1 ? "" : "s"}
+              </span>
+            </span>
+            <span
+              aria-hidden
+              className="shrink-0 text-sm font-semibold text-neutral-500 dark:text-neutral-400"
+            >
+              ✕
+            </span>
+          </button>
+        ) : null}
+        </div>
+      </div>
+      )}
+    
       {/* ---- this month's time entries ----
           THE LABOR CARD the Labor page draws (src/app/labor/JobCard.tsx), so
           a change to it shows on both pages: employee, then cost code, then
@@ -2666,17 +2662,6 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                 ? { href: `/labor?jobId=${encodeURIComponent(jobId)}&period=month&date=${ym}-01`, label: "Labor ↗" }
                 : null
             }
-            tools={
-              monthTime.length > 0 && !toolsOn ? (
-                <FilterIconButton
-                  open={laborFilterOpen}
-                  onClick={() => setLaborFilterOpen((o) => !o)}
-                  label="Filter labor"
-                  count={timeFilterCount(timeFilters)}
-                />
-              ) : null
-            }
-            top={laborFilterOpen && !toolsOn && monthTime.length > 0 ? <TimeFilterStrip filters={timeFilters} hideGroup /> : null}
             bottom={
               // BELOW xl the coding column isn't rendered, so the recode drawer
               // sits inline under the entries it acts on.
@@ -2745,13 +2730,8 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       />
     
       <BillListView
-        hideTools={toolsOn}
-        billReviewed={billReviewed}
-        setBillReviewed={setBillReviewed}
         billBlockOpen={billBlockOpen}
-        groupSwitch={groupInBillsHeader ? groupSwitch : null}
         billCodeFilter={billCodeFilter}
-        billCodeOptions={billCodeOptions}
         c={c}
         filteredBills={filteredBills}
         mode={mode}
@@ -3265,7 +3245,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     </>
   );
   // The budget column. In the hub it is its own tab (owner, 2026-12-05), never a column.
-  const renderRail = (hidden: boolean) => (
+  const renderRail = (hidden: boolean, phoneHidden = false) => (
     <BudgetRail
               budgetByCode={budgetByCode}
               c={c}
@@ -3285,6 +3265,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               railGroups={railGroups}
               railHidden={hidden}
               noHide={wide}
+              phoneHidden={phoneHidden}
               railRows={railRows}
               setCodeQuery={setCodeQuery}
               setCollapsedDivs={setCollapsedDivs}
@@ -3514,7 +3495,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
           thirdOpen={Boolean(openDocId)}
           head={!embed?.summarySlot && !belowXl ? summaryBlock : undefined}
         >
-          {wide ? <div /> : renderRail(railHidden)}
+          {wide ? <div /> : renderRail(railHidden, true)}
 
           {centerCol}
 

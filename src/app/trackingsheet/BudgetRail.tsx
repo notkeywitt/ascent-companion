@@ -32,6 +32,7 @@ export function BudgetRail({
   railGroups,
   railHidden,
   noHide = false,
+  phoneHidden = false,
   railRows,
   setCodeQuery,
   setCollapsedDivs,
@@ -58,6 +59,8 @@ export function BudgetRail({
   railHidden: boolean;
   /** No "Hide" button: the column is a tab of its own, not a column to close. */
   noHide?: boolean;
+  /** Not drawn below lg: on a phone the list Tools card takes its place (owner, 2026-12-13). */
+  phoneHidden?: boolean;
   railRows: Headroom[];
   setCodeQuery: Dispatch<SetStateAction<string>>;
   setCollapsedDivs: Dispatch<SetStateAction<Set<string>>>;
@@ -99,7 +102,7 @@ export function BudgetRail({
               hundred pixels. So the section stretches to the row instead and the
               BUTTON does the sticking, with the whole row to travel in. */}
           <section
-            className={`min-w-0 ${
+            className={`min-w-0 ${phoneHidden ? "hidden lg:block" : ""} ${
               railHidden ? "" : "overflow-hidden lg:sticky sticky-below-header lg:self-start"
             }`}
           >
