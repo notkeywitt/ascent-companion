@@ -124,6 +124,14 @@ Claude and app work waits on it.
   and for the big suppliers (e.g. Sunset). Then add links to your four blank
   waiver forms in the Lien Waivers tab.
 
+- [ ] **O21. Turn on lead alerts in Google Chat.** In the Chat space where you
+  want new web leads, ask AscentBot to post new web leads there. Until then the
+  leads are still filed in the app; nothing is posted.
+
+- [ ] **O22. Review the Drive move map.** In Drive → Office Cleanup Review →
+  "Drive move map", type OK or a change in the Decision column, then tell
+  Claude. Claude then does a dry run before moving anything.
+
 - [ ] **O16. Set a weekly inbox habit.**
   - Fifteen minutes every Friday: answer it, turn it into a task, or archive
     it.

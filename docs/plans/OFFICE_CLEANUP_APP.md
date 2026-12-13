@@ -107,11 +107,12 @@ below fill what's still missing.
     the All-Phase path once its mail arrives in office@ (Owner plan O14).
   - An Apps Script change. You approve the deploy.
 
-- [ ] **A9. Screen out spam web leads, and alert on real ones** — spam screen
-  deployed 2026-12-13 ("_Lead Spam"; "_Lead Not Spam" overrules). Phone
-  alert not built: the app has no phone push. The closest is AscentBot posting
-  new leads to a Google Chat space, which also needs the twice-daily run to
-  pick up leads. (S, Apps Script
+- [x] **A9. Screen out spam web leads, and alert on real ones** — spam screen
+  deployed 2026-12-13 ("_Lead Spam"; "_Lead Not Spam" overrules). Lead
+  alerts built 2026-12-13: AscentBot posts each new real lead to the Chat
+  space you choose, and the twice-daily run checks for leads. Nothing posts
+  until someone asks AscentBot in that space to post new web leads there
+  (Owner plan O21). (S, Apps Script
   plus the app)
   - The web-form pickup labeled four "family office" solicitations, and one
     using the company's own info@ address, as "_Lead Captured".
