@@ -1,5 +1,11 @@
 [
  {
+  "sha": "258b61b2",
+  "date": "2026-12-13T12:15:32-05:00",
+  "title": "invoices: connect bills and labor to a cloned invoice",
+  "plain": "A cloned invoice can now be connected to the month's bills and labor from the Jobs page or Invoice Status, so the app stops reading the month as not invoiced; the invoice itself is not changed."
+ },
+ {
   "sha": "40a78088",
   "date": "2026-12-13T16:43:56Z",
   "title": "tracking sheet: one tools card for labor and bills",
