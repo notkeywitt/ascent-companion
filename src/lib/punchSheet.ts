@@ -80,6 +80,17 @@ export interface PunchSheetState {
   pushError: string;
   /** An ISO time while a send is running, so two sends do not add a new row twice. */
   pushLock?: string;
+  /** The owner's-sheet comparison (src/lib/punchSheetOwner.ts): its tab and the admin's choices. */
+  owner?: OwnerLink;
+}
+
+/** Differences the admin said ours is right on, by keep key: the owner's value (t) and ours (o) when chosen. */
+export type OwnerKeep = Record<string, { t: string; o: string }>;
+
+export interface OwnerLink {
+  /** The tab, in the linked spreadsheet, that mirrors the owner's own sheet. */
+  gid: string;
+  keep: OwnerKeep;
 }
 
 /** What the Apps Script read returns (getPunchSheet). */
@@ -95,7 +106,15 @@ export type SheetOp =
   | { op: "add"; id: string; cells: string[] }
   | { op: "resolve"; id: string; col: number; use: "sheet" | "mine" }
   | { op: "dismiss"; id: string }
-  | { op: "setup"; columns: SheetColumn[]; setup: SheetSetup };
+  | { op: "setup"; columns: SheetColumn[]; setup: SheetSetup }
+  // Admin only (the owner's-sheet comparison):
+  | { op: "adopt"; id: string; values: Record<string, string> }
+  | { op: "owner-tab"; gid: string }
+  | { op: "owner-keep"; key: string; theirs: string; ours: string }
+  | { op: "owner-unkeep"; key: string };
+
+/** Ops only an admin may send. */
+export const ADMIN_OPS: SheetOp["op"][] = ["adopt", "owner-tab", "owner-keep", "owner-unkeep"];
 
 const KINDS: ColumnKind[] = ["text", "long", "choice", "date", "hidden"];
 const MAX_COLS = 40;
@@ -286,14 +305,28 @@ export function mergePull(
   });
 
   const rows = dataRows(read.values, setup, width);
-  const byKey = new Map<string, [number, string[]]>();
+  // A key can sit on more than one row (the owner numbers two items "9"):
+  // each item takes its own row when that row still holds the key, else the
+  // first one no other item has taken.
+  const byKey = new Map<string, [number, string[]][]>();
   const byRow = new Map<number, [number, string[]]>();
   for (const r of rows) {
     const k = keyOf(setup, r[1]);
-    if (k && !byKey.has(k)) byKey.set(k, r);
+    if (k) byKey.set(k, [...(byKey.get(k) ?? []), r]);
     byRow.set(r[0], r);
   }
   const used = new Set<number>();
+  const claimed = new Set<number>();
+  for (const item of state.items) {
+    const k = setup.keyCol >= 0 ? keyOf(setup, pad(item.cells, width)) || item.key : "";
+    const own = k && item.row > 0 ? byKey.get(k)?.find((r) => r[0] === item.row) : undefined;
+    if (own) claimed.add(own[0]);
+  }
+  const keyHit = (k: string, row: number) => {
+    const list = byKey.get(k);
+    if (!list) return undefined;
+    return list.find((r) => r[0] === row && row > 0) ?? list.find((r) => !used.has(r[0]) && !claimed.has(r[0]));
+  };
   const summary: PullSummary = { updated: 0, added: 0, conflicts: 0, gone: 0 };
 
   const items = state.items.map((item) => {
@@ -301,7 +334,7 @@ export function mergePull(
     const base = pad(item.base, width);
     const k = setup.keyCol >= 0 ? keyOf(setup, cells) || item.key : "";
     let hit: [number, string[]] | undefined;
-    if (k) hit = byKey.get(k) ?? (item.key ? byKey.get(item.key) : undefined);
+    if (k) hit = keyHit(k, item.row) ?? (item.key ? keyHit(item.key, item.row) : undefined);
     else if (item.row > 0) hit = byRow.get(item.row);
     if (!hit || used.has(hit[0])) {
       if (item.row > 0 && !item.gone) {
@@ -534,6 +567,33 @@ export function applySheetOp(
     }
     case "setup":
       return { ...state, columns: op.columns, setup: op.setup };
+    case "adopt":
+      // The owner's values, as they are: no closed-date fill (their row has its own).
+      return edit(op.id, (i) => {
+        const cells = pad(i.cells, state.columns.length);
+        const { statusCol } = state.setup;
+        let stat = {};
+        for (const [c, v] of Object.entries(op.values)) {
+          const col = Number(c);
+          if (col < 0 || col >= cells.length) continue;
+          if (col === statusCol && cells[col] !== v) stat = { statusBy: by, statusAt: at };
+          cells[col] = v;
+        }
+        return { ...i, cells, ...stat };
+      });
+    case "owner-tab":
+      return { ...state, owner: { gid: op.gid, keep: state.owner?.keep ?? {} } };
+    case "owner-keep":
+      return {
+        ...state,
+        owner: { gid: state.owner?.gid ?? "", keep: { ...state.owner?.keep, [op.key]: { t: op.theirs, o: op.ours } } },
+      };
+    case "owner-unkeep": {
+      if (!state.owner?.keep[op.key]) return state;
+      const keep = { ...state.owner.keep };
+      delete keep[op.key];
+      return { ...state, owner: { ...state.owner, keep } };
+    }
   }
 }
 
@@ -612,6 +672,29 @@ export function asSheetOp(v: unknown): SheetOp | null {
       const setup = columns && asSetup(o.setup, columns.length);
       return columns && setup ? { op: "setup", columns, setup } : null;
     }
+    case "adopt": {
+      if (!id || !o.values || typeof o.values !== "object") return null;
+      const values: Record<string, string> = {};
+      for (const [c, v] of Object.entries(o.values as Record<string, unknown>)) {
+        const col = int(c, 0, MAX_COLS - 1);
+        const value = str(v, 5000);
+        if (col === null || value === null) return null;
+        values[String(col)] = value;
+      }
+      return Object.keys(values).length ? { op: "adopt", id, values } : null;
+    }
+    case "owner-tab":
+      return typeof o.gid === "string" && /^\d{1,12}$/.test(o.gid) ? { op: "owner-tab", gid: o.gid } : null;
+    case "owner-keep": {
+      const key = str(o.key, 300);
+      const theirs = str(o.theirs, 5000);
+      const ours = str(o.ours, 5000);
+      return key && theirs !== null && ours !== null ? { op: "owner-keep", key, theirs, ours } : null;
+    }
+    case "owner-unkeep": {
+      const key = str(o.key, 300);
+      return key ? { op: "owner-unkeep", key } : null;
+    }
     default:
       return null;
   }
@@ -638,7 +721,23 @@ export function asSheetState(v: unknown): PunchSheetState {
     pushedAt: s(o.pushedAt),
     pushError: s(o.pushError),
     pushLock: o.pushLock ? s(o.pushLock) : undefined,
+    owner: asOwnerLink(o.owner),
   };
+}
+
+/** A stored owner link, read defensively. */
+export function asOwnerLink(v: unknown): OwnerLink | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const gid = typeof o.gid === "string" && /^\d{1,12}$/.test(o.gid) ? o.gid : "";
+  const keep: OwnerKeep = {};
+  if (o.keep && typeof o.keep === "object") {
+    for (const [k, val] of Object.entries(o.keep as Record<string, unknown>).slice(0, 2000)) {
+      const x = val as { t?: unknown; o?: unknown } | null;
+      if (x && typeof x === "object") keep[k.slice(0, 300)] = { t: s(x.t).slice(0, 5000), o: s(x.o).slice(0, 5000) };
+    }
+  }
+  return gid || Object.keys(keep).length ? { gid, keep } : undefined;
 }
 
 /** The to-do's name and description for a JobTread to-do made from an item. */

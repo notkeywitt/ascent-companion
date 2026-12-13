@@ -82,6 +82,15 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
   { id: "dirt-doctors-domain", title: "Ask Lopez Dirt Doctors to stop using ascentbuilding.com", group: "This week", added: ADDED, source: OTHER },
   { id: "project-database", title: "Unpublish the Project Database", group: "This week", note: "In the sheet: File, Share, Publish to web, Stop publishing.", added: ADDED, source: OTHER },
   { id: "o18", title: "Enter six insurance dates on Vendors and re-request four subs", group: "This week", links: [PAGE.vendors, DRIVE.insurance], added: ADDED, source: `${OWNER} O18` },
+  {
+    id: "berger-punch-mirror",
+    title: "Connect the owner's copy tabs in the Berger punch list sheet",
+    group: "This week",
+    note: "Open each Owner's copy tab, click cell A1, choose Allow access. Then on the punch list, Compare with owner's sheet, pick that tab.",
+    links: [{ label: "Berger punch list sheet", url: "https://docs.google.com/spreadsheets/d/1LmuusQUWZfaBPzwQstEog97msNcWT7ekrjpMlfB3SA8/edit#gid=1636024121" }],
+    added: "2026-12-13",
+    source: "Claude session, owner's punch list compare",
+  },
 
   // Data and security
   { id: "bookkeeper-email", title: "Give the bookkeeper a company email address", group: "Data and security", added: ADDED, source: OTHER },

@@ -3,9 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { createToDo, findMemberByEmail, getOrgUsers } from "@/lib/jobtread";
-import { requireOfficeLeadOrAdmin, requireOfficeOrAdmin } from "@/lib/officeOnly";
-import { applySheetOp, asSheetOp, sheetDate, taskText, type PunchSheetState } from "@/lib/punchSheet";
-import { deleteSheet, loadSheet, mutateSheet, pullSheet, pushSheet } from "@/lib/punchSheetStore";
+import { requireOfficeLeadOrAdmin, requireOfficeOrAdmin, sessionRole } from "@/lib/officeOnly";
+import { ADMIN_OPS, applySheetOp, asSheetOp, sheetDate, taskText, type PunchSheetState } from "@/lib/punchSheet";
+import { deleteSheet, loadSheet, mutateSheet, pullSheet, pushSheet, readSheet } from "@/lib/punchSheetStore";
 
 /**
  * One imported punch list (src/lib/punchSheet.ts).
@@ -18,6 +18,11 @@ import { deleteSheet, loadSheet, mutateSheet, pullSheet, pushSheet } from "@/lib
  *   POST { action: "push" }   → sends every waiting change to the linked sheet
  *   POST { action: "pull" }   → brings the sheet's changes in ({ summary })
  *   POST { action: "rename", title?, jobId?, jobName? }   office/lead/admin
+ *   POST { action: "owner" }  admin → { tabs, gid, tabTitle, read }: the tab that mirrors
+ *                               the owner's own sheet (picked with the "owner-tab" op), read
+ *                               as is. The page compares it with the list
+ *                               (src/lib/punchSheetOwner.ts). No tab picked yet: just { tabs }.
+ *                               The "adopt" and "owner-*" ops are admin only too.
  *   POST { action: "task", itemId, dueDate? }             office/lead/admin
  *                             → makes a JobTread to-do on the list's job, assigned to the
  *                               item's crew. A JobTread WRITE, behind writesEnabled().
@@ -78,6 +83,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         const denied = await requireOfficeOrAdmin();
         if (denied) return denied;
       }
+      if (ADMIN_OPS.includes(op.op) && (await sessionRole()) !== "admin") {
+        return fail("Only an admin can settle the owner's sheet.", 403);
+      }
       const at = new Date().toISOString();
       const saved = await mutateSheet(id, by, (s) => applySheetOp(s, op, by, at, sheetDate()));
       return saved ? NextResponse.json(saved) : fail("No such list.", 404);
@@ -108,6 +116,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       }
       case "task":
         return makeTask(id, by, body);
+      case "owner":
+        return ownerTab(id);
       default:
         return fail("Unknown action.", 400);
     }
@@ -170,4 +180,19 @@ async function makeTask(id: string, by: string, body: Record<string, unknown>) {
     await mutateSheet(id, by, setTask(undefined, claim)).catch(() => null);
     return fail(`JobTread did not take the to-do: ${message(e)}`, 502);
   }
+}
+
+/** Read the tab that mirrors the owner's own sheet. Admin only. */
+async function ownerTab(id: string) {
+  if ((await sessionRole()) !== "admin") return fail("Only an admin can compare with the owner's sheet.", 403);
+  const found = await loadSheet(id);
+  if (!found) return fail("No such list.", 404);
+  const { spreadsheetId, gid: ownGid } = found.meta;
+  const gid = found.state.owner?.gid ?? "";
+  const r = await readSheet(spreadsheetId, gid || ownGid);
+  const tabs = r.sheets.map((s) => ({ gid: String(s.gid), title: s.title })).filter((s) => s.gid !== ownGid);
+  if (!gid) return NextResponse.json({ tabs, gid: "" });
+  // The sheet answers with its first tab when the picked one is gone.
+  if (String(r.gid) !== gid) return NextResponse.json({ tabs, gid, missing: true });
+  return NextResponse.json({ tabs, gid, tabTitle: r.sheetTitle, read: { values: r.values, options: r.options } });
 }
