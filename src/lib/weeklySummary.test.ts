@@ -46,6 +46,13 @@ describe("parseSummary", () => {
     expect(ul.t === "ul" && ul.items).toEqual(["**Label:** a bullet", "second"]);
   });
 
+  it("reads an Inbox section of three number bullets like any other section", () => {
+    const i = parseSummary("# T\n\n### Inbox\n- **Older than 30 days:** 212 emails\n- **Overdue notices this week:** 3\n- **Wrote twice, no reply:** 1\n");
+    expect(i.blocks.map((b) => b.t)).toEqual(["h", "ul"]);
+    const ul = i.blocks[1];
+    expect(ul.t === "ul" && ul.items.length).toBe(3);
+  });
+
   it("shows only a Google Docs https link", () => {
     expect(parseSummary("<!-- doc: https://evil.example/x -->\n# T").docUrl).toBeNull();
     expect(parseSummary("<!-- doc: javascript:alert(1) -->\n# T").docUrl).toBeNull();
