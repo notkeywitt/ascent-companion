@@ -66,6 +66,8 @@ export const WORKSPACES: Workspace[] = [
       tab("new-hires", "/onboarding/office", "New Hires", "Invite a new hire, collect their signed forms"),
       tab("labor-rates", "/labor-rates", "Pay Rates", "Per-project pay rates & who has them"),
       tab("safety-meeting", "/safety-meeting", "Safety Meeting", "Pass the iPad and collect sign-ins"),
+      tab("incident-report", "/incident-report", "Incident Report", "Report an injury or a near miss"),
+      tab("injury-log", "/injury-log", "Injury Log", "Every incident report for the year, and the yearly injury log and summary to print"),
       tab("safety-cards", "/safety-cards", "First Aid Cards", "Each person's first aid and CPR cards, and when they expire"),
     ],
   },
@@ -282,7 +284,8 @@ export const MENU_ROWS: Record<string, string[]> = {
   admin: ["admin", "skins"],
   // People hub (2026-11-28): New Hires and Pay Rates are on its tab row
   // (src/components/HubTabs.tsx). Safety Meeting keeps its row: the foreman's page.
-  employees: ["employees", "safety-meeting"],
+  // Incident Report has its own row so the crew can reach it (2026-12-13).
+  employees: ["employees", "safety-meeting", "incident-report"],
   // Find hub (2026-11-28): Vendors and Bill Archive are on its tab row.
   // Vendors keeps its own rail entry (DESK_TOP).
   search: ["bill-search"],

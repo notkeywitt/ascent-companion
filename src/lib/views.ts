@@ -402,6 +402,10 @@ export const VIEWS: ViewDef[] = [
   { id: "safety-meeting", label: "Safety Meeting", group: "Field", paths: ["/safety-meeting", "/api/safety-meeting"] },
   // First aid / CPR cards (2026-12-13): office + admin. Companion DB only.
   { id: "safety-cards", label: "First Aid Cards", group: "Field", paths: ["/safety-cards", "/api/safety-cards"] },
+  // Incident reports (2026-12-13): every role files one from the phone. The
+  // injury log reads them all and prints the OSHA 300 and 300A: office + admin.
+  { id: "incident-report", label: "Incident Report", group: "Field", paths: ["/incident-report", "/api/incidents"] },
+  { id: "injury-log", label: "Injury Log", group: "Field", paths: ["/injury-log", "/api/injury-log"] },
   { id: "mileage", label: "Miles", group: "Field", paths: ["/mileage-tracker"] },
   { id: "employee-time", label: "Time", group: "Field", paths: ["/employee-time"] },
   // Final Inspection Punch List for every role (owner, 2026-11-20). Same
@@ -763,6 +767,8 @@ const FIELD_VIEWS: string[] = [
   // job's details, map, Schedule, Plans, Photos, Notes and Punch List. Its
   // money reads ride "recode" and "job-board", which field does not hold.
   "jobs-hub",
+  // Anyone on site can report an injury or a near miss (2026-12-13).
+  "incident-report",
 ];
 // Leads additionally see Sunset statements, and the Jobs Hub's money and the
 // tabs it draws (owner, 2026-11-03; the hub itself is a field view now): the job card's data ("job-board"), Tracking sheet

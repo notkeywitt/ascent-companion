@@ -22,6 +22,7 @@ import { readWaiverRows } from "@/lib/lienWaiverStore";
 import { reviewWindow } from "@/lib/invoiceReview/schedule";
 import { DEFAULT_SETTINGS as REVIEW_SETTINGS } from "@/lib/invoiceReview/settings";
 import { money } from "@/lib/money";
+import { postingFindings } from "@/lib/incidentRules";
 import { cardFindings } from "@/lib/safetyCardRules";
 import { listCards } from "@/lib/safetyCards";
 import { lowSupplies } from "@/lib/supplies";
@@ -95,6 +96,14 @@ const PULL: PullSource[] = [
       const { year, month, day } = companyDateParts(new Date());
       const today = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
       return cardFindings(await listCards(), today);
+    },
+  },
+  {
+    // Feb 1 to Feb 7: post last year's injury summary (300A) until Apr 30.
+    source: "injury-summary",
+    load: async () => {
+      const { year, month, day } = companyDateParts(new Date());
+      return postingFindings(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
     },
   },
 ];
