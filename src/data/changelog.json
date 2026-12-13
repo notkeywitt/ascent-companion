@@ -1,5 +1,11 @@
 [
  {
+  "sha": "33bb8cf1",
+  "date": "2026-12-13T17:51:18Z",
+  "title": "punch list: owner's copy tab may start with blank rows",
+  "plain": "The owner's sheet comparison still explains how to connect the owner's copy tab when that tab starts with blank rows."
+ },
+ {
   "sha": "14d2c2cf",
   "date": "2026-12-13T17:26:26Z",
   "title": "tracking sheet: all-jobs tools card, slim labor row",
