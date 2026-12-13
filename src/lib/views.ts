@@ -395,6 +395,8 @@ export const VIEWS: ViewDef[] = [
   },
   // Field
   { id: "safety-meeting", label: "Safety Meeting", group: "Field", paths: ["/safety-meeting", "/api/safety-meeting"] },
+  // First aid / CPR cards (2026-12-13): office + admin. Companion DB only.
+  { id: "safety-cards", label: "First Aid Cards", group: "Field", paths: ["/safety-cards", "/api/safety-cards"] },
   { id: "mileage", label: "Miles", group: "Field", paths: ["/mileage-tracker"] },
   { id: "employee-time", label: "Time", group: "Field", paths: ["/employee-time"] },
   // Final Inspection Punch List for every role (owner, 2026-11-20). Same

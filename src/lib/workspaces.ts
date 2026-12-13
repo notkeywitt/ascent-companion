@@ -66,6 +66,7 @@ export const WORKSPACES: Workspace[] = [
       tab("new-hires", "/onboarding/office", "New Hires", "Invite a new hire, collect their signed forms"),
       tab("labor-rates", "/labor-rates", "Pay Rates", "Per-project pay rates & who has them"),
       tab("safety-meeting", "/safety-meeting", "Safety Meeting", "Pass the iPad and collect sign-ins"),
+      tab("safety-cards", "/safety-cards", "First Aid Cards", "Each person's first aid and CPR cards, and when they expire"),
     ],
   },
   {

@@ -339,6 +339,11 @@
    "writes": true
   },
   {
+   "route": "/safety-cards",
+   "file": "src/app/safety-cards/page.tsx",
+   "writes": true
+  },
+  {
    "route": "/safety-meeting",
    "file": "src/app/safety-meeting/page.tsx",
    "writes": true
@@ -1063,6 +1068,11 @@
    "kind": "strip"
   },
   {
+   "from": "/employees",
+   "to": "/safety-cards",
+   "kind": "strip"
+  },
+  {
    "from": "/expenditure-history",
    "to": "/bill-search",
    "kind": "strip"
@@ -1254,6 +1264,11 @@
   },
   {
    "from": "/labor-rates",
+   "to": "/safety-cards",
+   "kind": "strip"
+  },
+  {
+   "from": "/labor-rates",
    "to": "/unbilled",
    "kind": "link"
   },
@@ -1393,6 +1408,11 @@
    "kind": "strip"
   },
   {
+   "from": "/onboarding/office",
+   "to": "/safety-cards",
+   "kind": "strip"
+  },
+  {
    "from": "/payments",
    "to": "/bill/[docId]",
    "kind": "link"
@@ -1418,6 +1438,11 @@
    "kind": "strip"
   },
   {
+   "from": "/payroll",
+   "to": "/safety-cards",
+   "kind": "strip"
+  },
+  {
    "from": "/requisitions",
    "to": "/supplies",
    "kind": "strip"
@@ -1436,6 +1461,26 @@
    "from": "/requisitions",
    "to": "/unbilled",
    "kind": "link"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/employees",
+   "kind": "strip"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/labor-rates",
+   "kind": "strip"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/onboarding/office",
+   "kind": "strip"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/payroll",
+   "kind": "strip"
   },
   {
    "from": "/schedule",
