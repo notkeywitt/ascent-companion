@@ -31,6 +31,7 @@ import { companyToday, previousMonth } from "@/lib/homeFacts";
 import { reviewWindow } from "@/lib/invoiceReview/schedule";
 import { DEFAULT_SETTINGS as REVIEW_SETTINGS } from "@/lib/invoiceReview/settings";
 import { getLastAmazonBillMonth, getLswddStatementBills } from "@/lib/jobtread";
+import { postingReminder } from "@/lib/incidentRules";
 import { addDays, lswddDayLabel, lswddPayReminder } from "@/lib/lswddPay";
 import { money } from "@/lib/money";
 import { resolveAllowedViews } from "@/lib/views";
@@ -225,6 +226,15 @@ const SOURCES: Source[] = [
         tone: "warning",
         popFrom: "",
       };
+    },
+  },
+  {
+    // Feb 1 to Feb 7: post last year's injury summary (300A) until Apr 30.
+    id: "injury-summary",
+    view: "injury-log",
+    load: async ({ today }) => {
+      const r = postingReminder(today);
+      return r && { ...r, tone: "warning", popFrom: "" };
     },
   },
   {

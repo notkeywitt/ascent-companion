@@ -218,20 +218,20 @@ export function summarize(rows: LogRow[]): Summary {
 }
 
 /**
- * The warnings-inbox row from Feb 1 to Feb 7: post last year's 300A, which
- * stays up from Feb 1 to Apr 30. `today` is "YYYY-MM-DD", company time.
+ * The reminder from Feb 1 to Feb 7 (src/lib/reminders.ts, a dated thing):
+ * post last year's 300A, which stays up from Feb 1 to Apr 30. `today` is
+ * "YYYY-MM-DD", company time. Null outside the window.
  */
-export function postingFindings(today: string) {
+export function postingReminder(today: string) {
   const [y, m, d] = today.split("-").map(Number);
-  if (m !== 2 || d > 7) return [];
-  return [
-    {
-      key: `300a-${y - 1}`,
-      kind: "post-300a",
-      title: "Post last year's injury summary (300A) — it stays up until Apr 30",
-      link: `/injury-log/summary?year=${y - 1}`,
-    },
-  ];
+  if (m !== 2 || d > 7) return null;
+  return {
+    key: `injury-summary:${y - 1}`,
+    title: "Post last year's injury summary (300A)",
+    body: "It stays up until Apr 30.",
+    href: `/injury-log/summary?year=${y - 1}`,
+    action: "Print the summary",
+  };
 }
 
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
