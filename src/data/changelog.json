@@ -1,5 +1,11 @@
 [
  {
+  "sha": "3bf53070",
+  "date": "2026-12-13T03:55:02Z",
+  "title": "weekly summary inbox health",
+  "plain": "The weekly office summary now ends with a short Inbox section: old emails, overdue notices, and people waiting on a reply."
+ },
+ {
   "sha": "14827cf6",
   "date": "2026-12-13T03:25:31Z",
   "title": "docs: office cleanup plans",
