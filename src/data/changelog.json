@@ -1,5 +1,17 @@
 [
  {
+  "sha": "14827cf6",
+  "date": "2026-12-13T03:25:31Z",
+  "title": "docs: office cleanup plans",
+  "plain": "Added a plan for tidying the office paperwork, Drive and email, split into what the app, Claude and the owner each do, plus a checklist of everything else from the review."
+ },
+ {
+  "sha": "5316c98e",
+  "date": "2026-12-13T03:24:17Z",
+  "title": "docs: office cleanup plans",
+  "plain": "Added a plan for tidying the office paperwork, Drive and email, split into what the app, Claude and the owner each do, plus a checklist of everything else from the review."
+ },
+ {
   "sha": "605b2eb7",
   "date": "2026-12-11T13:56:23-05:00",
   "title": "jobs: job card scrolls when short",
