@@ -1,5 +1,11 @@
 [
  {
+  "sha": "f94ab519",
+  "date": "2026-12-13T04:01:48Z",
+  "title": "first aid and cpr card roster",
+  "plain": "New First Aid Cards page lists each person's first aid and CPR cards with a photo of the card, and the warnings list flags a card 30 days before it expires and once it has."
+ },
+ {
   "sha": "3bf53070",
   "date": "2026-12-13T03:55:02Z",
   "title": "weekly summary inbox health",
