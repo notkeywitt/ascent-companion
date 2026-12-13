@@ -1,5 +1,29 @@
 [
  {
+  "sha": "068e7842",
+  "date": "2026-12-13T11:10:36Z",
+  "title": "vendors: style the missing expiry note",
+  "plain": "On a vendor's card, the missing expiry date note now shows as a clear yellow tag."
+ },
+ {
+  "sha": "c70a002d",
+  "date": "2026-12-13T11:10:00Z",
+  "title": "vendors: certificate filed, no expiry date",
+  "plain": "The Vendors page and the warnings now flag a vendor whose insurance certificate is filed this year but has no expiry date entered."
+ },
+ {
+  "sha": "b7c8ad41",
+  "date": "2026-12-13T11:04:29Z",
+  "title": "sunset drafts approve as bills, never expenses",
+  "plain": "Approving an old Sunset draft that still says Expense now sends it to QuickBooks as a Bill (or a Credit for a return), and Sunset credits that never reached QuickBooks now show in the warnings."
+ },
+ {
+  "sha": "7d29edaa",
+  "date": "2026-12-13T10:59:42Z",
+  "title": "make a new job's drive folder from the job template",
+  "plain": "The Jobs page's job card has a Make job folder link for office and admin: it names the folder like 2026-04 Berger and copies the job template's folders into 6) Projects/Jobs."
+ },
+ {
   "sha": "3efeb5bf",
   "date": "2026-12-13T10:59:42Z",
   "title": "incident reports and yearly injury log",

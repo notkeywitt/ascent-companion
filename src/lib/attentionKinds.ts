@@ -88,6 +88,13 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     href: () => "/payments",
     order: 101,
   },
+  // Sunset credits approved but not in QuickBooks, or left pending (src/lib/findingSources.ts).
+  "sunset-credits": {
+    label: "Sunset credits missing from QuickBooks",
+    noun: ["credit", "credits"],
+    view: "bill-approve",
+    order: 102,
+  },
   "tracking-sheet-risks": {
     label: "Tracking sheet columns to fix",
     noun: ["code", "codes"],
@@ -99,6 +106,14 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     noun: ["item", "items"],
     view: "supplies",
     order: 110,
+  },
+  // A certificate filed this year, no "COI Expires" date (src/lib/vendorCoi.ts).
+  "coi-no-expiry": {
+    label: "Certificates missing an expiry date",
+    noun: ["certificate", "certificates"],
+    view: "vendors",
+    href: () => "/vendors",
+    order: 117,
   },
   // First aid / CPR cards 30 days from expiry or past it (src/lib/safetyCardRules.ts).
   "safety-cards": {

@@ -4,7 +4,7 @@
 import { isSalesTaxLine, SALES_TAX_LINE_NAME, SALES_TAX_CSI } from "@/lib/salesTax";
 import { WARRANTY_CSI } from "@/lib/warranty";
 import { _jobCostKey, cachedRef, JOB_COST_TTL_MS, pageAll, pageEach, pave, type PaveConfig, PaveTooManyPagesError } from "./core";
-import { CF_COST_CODES, QBO_EXPENSE_ACCOUNT_ID } from "./billIngestion";
+import { approvalKind, CF_COST_CODES, QBO_EXPENSE_ACCOUNT_ID } from "./billIngestion";
 import type { QboPushTarget } from "@/lib/qboPushGuard";
 // TODO(per-cost-code): same idea grouped by costCode.number on the cost items of
 // each doc type, to show unbilled per code. Confirm the costItems group shape.
@@ -16,6 +16,8 @@ import type { QboPushTarget } from "@/lib/qboPushGuard";
 export interface DraftBill {
   id: string;
   name?: string;
+  /** A draft's: what Approve sends it as (approvalKind). A Sunset one is never an Expense. */
+  approvesAs?: "Bill" | "Credit" | "Expense";
   subject?: string;
   fromName?: string; // vendor name
   number?: string; // JobTread document number
@@ -115,6 +117,8 @@ export async function getAllDraftBills(
     cost: {},
     nonRecoverableTax: {},
     issueDate: {},
+    qboDocumentType: {},
+    account: { id: {}, name: {} },
     job: { id: {}, name: {}, location: { account: { name: {} } } },
   };
   const min = {
@@ -132,6 +136,10 @@ export async function getAllDraftBills(
       jobId: n?.job?.id,
       jobName: n?.job?.name,
       customerName: n?.job?.location?.account?.name,
+      approvesAs:
+        n?.status === "draft"
+          ? approvalKind({ ...n, accountId: n?.account?.id, accountName: n?.account?.name ?? n?.fromName })
+          : undefined,
     }));
 
   const walkWith = (nodes: Record<string, unknown>) =>
@@ -405,6 +413,8 @@ export async function getBillJournalSnapshot(
   nonRecoverableTax?: number;
   qboIsIgnored?: boolean;
   qboDocumentType?: string;
+  /** The QuickBooks paid-from account an Expense carries. */
+  qboAccountId?: string;
   jobId: string;
   /** The vendor account — what picks an Expense's paid-from account. */
   accountId?: string;
@@ -424,6 +434,7 @@ export async function getBillJournalSnapshot(
         nonRecoverableTax: {},
         qboIsIgnored: {},
         qboDocumentType: {},
+        qboAccountId: {},
         job: { id: {} },
         account: { id: {}, name: {} },
       },
@@ -440,6 +451,7 @@ export async function getBillJournalSnapshot(
       nonRecoverableTax: typeof d.nonRecoverableTax === "number" ? d.nonRecoverableTax : undefined,
       qboIsIgnored: typeof d.qboIsIgnored === "boolean" ? d.qboIsIgnored : undefined,
       qboDocumentType: d.qboDocumentType ?? undefined,
+      qboAccountId: d.qboAccountId ?? undefined,
       jobId: d.job?.id ?? "",
       accountId: d.account?.id ?? undefined,
       accountName: d.account?.name ?? undefined,
@@ -560,8 +572,11 @@ export async function setBillFields(
     },
   });
   const d = r?.updateDocument?.document ?? {};
-  if (fields.qboDocumentType && (d.qboDocumentType ?? "bill") !== fields.qboDocumentType) {
-    throw new Error(`JobTread kept Push as ${d.qboDocumentType === "purchase" ? "Expense" : "Bill"}.`);
+  // JobTread turns a negative "bill" into "vendorCredit" itself: that is Push as Bill.
+  const kept = d.qboDocumentType ?? "bill";
+  const asBill = kept === "bill" || kept === "vendorCredit";
+  if (fields.qboDocumentType && kept !== fields.qboDocumentType && !(fields.qboDocumentType === "bill" && asBill)) {
+    throw new Error(`JobTread kept Push as ${asBill ? "Bill" : "Expense"}.`);
   }
   return {
     saved: { name: d.name, qboIsIgnored: d.qboIsIgnored, qboDocumentType: d.qboDocumentType },
