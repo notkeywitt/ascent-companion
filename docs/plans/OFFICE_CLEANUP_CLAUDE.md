@@ -28,7 +28,10 @@ Changing one is an Apps Script change you approve first.
 - _todo
 - _Lead Captured
 - PAID
-- Sunset Invoices/Processed
+- Sunset Invoices/Processed, Sunset Invoices/In JobTread, Sunset Invoices/Not
+  in JobTread
+- _Lead Spam, _Lead Not Spam
+- every "Captured in JT/…" label (the to-do capture moves mail there)
 - Sunset Statements
 - ALLPHASE Processed
 - LSWDD/Processed
@@ -43,8 +46,11 @@ No filter may skip the inbox for vendor mail until that is changed on purpose.
 **Drive folders:**
 
 - appsheet/data and everything in it (the live Project Database and photos)
-- the 2) Invoicing tree, including its _trash and _ORPHANED_FOR_DELETION
-  folders
+- **"Invoices" at the top of My Drive: the live invoicing tree the bill
+  filing writes to.** Also 2) Invoicing, and the _trash and
+  _ORPHANED_FOR_DELETION folders
+- FUNCTION_REFERENCE.md and the MASTER_… context files (found by name; never
+  copy or archive them)
 - each job's Tracking Sheet
 - 5) Labor Reports
 - Safety Meetings
@@ -56,29 +62,40 @@ No filter may skip the inbox for vendor mail until that is changed on purpose.
   name there)
 
 Moving most of these is safe, because the script finds them by their Drive ID.
-Renaming or deleting them is not.
+Renaming or deleting them is not. Tool photos and the photos in published
+House Manuals must stay link-shared: the app shows them that way.
+
+The full technical check (what must change before a shared-drive move) was done
+2026-12-13; its findings are under C11.
 
 ## Paperwork
 
-- [ ] **C1. Revise the accident prevention program (APP)**
+- [x] **C1. → You write it (Owner plan O7).** Owner, 2026-12-13: Claude
+  writes no documents. Placeholder until then.
+  - Was: revise the accident prevention program (APP)
   - Claude drafts a new copy of "Ascent APP 2025" with the "Sample Company"
     wording replaced by Ascent's real details: names, job-site rules,
     first-aid people, emergency numbers, and the safety meeting schedule the
     app already runs.
   - Changes are marked for your review. You sign the policy letter (O7).
 
-- [ ] **C2. Draft lien waiver forms**
+- [x] **C2. → You supply the forms (Owner plan O2).** The app's Office
+  setting shows "Form not added yet" until they're added.
+  - Was: draft lien waiver forms
   - Four short forms: conditional and unconditional, for progress payments
     and for the final payment.
   - Washington has no required state form, so these are drafts for your
     attorney to approve (O2). They feed the app's lien waiver log (A1).
 
-- [ ] **C3. Draft the warranty letter and closeout package**
+- [x] **C3. → You write the warranty letter (Owner plan O4).** The closeout
+  checklist shows "Warranty letter not added yet" until then.
+  - Was: draft the warranty letter and closeout package
   - A warranty letter template (start date, length, what's covered, how to
     call it in), plus the closeout checklist wording for the app (A4).
   - Built on your warranty terms (O4).
 
-- [ ] **C4. Merge the SOPs into the app's SOPs page**
+- [x] **C4. → You write the merged SOPs (Owner plan O5).**
+  - Was: merge the SOPs into the app's SOPs page
   - Combine the "Ascent SOP Binder" draft, the older SOPs in 0) Operations
     (Billing, Invoice Management, Intake, Communicating with Architects), and
     the Office Manager and Shop Manager Procedures.
@@ -87,14 +104,18 @@ Renaming or deleting them is not.
   - Each finished SOP is loaded into the SOPs page, by the office or by a
     one-time import you approve.
 
-- [ ] **C5. Gather every renewal date**
+- [x] **C5. Gather every renewal date** — done 2026-12-13. "Renewals found"
+  sheet in Drive's Office Cleanup Review folder. Only the reseller permit had a
+  current date; six weren't found anywhere (see O9).
   - Read the license, bond, permit and policy PDFs in Drive: business license,
     GC and electrical bonds, reseller permit, contractor registration, L&I,
     general liability, auto, health plan, domain name, vehicle registrations.
   - List each with its expiry date and where the proof is filed, for the
     office to enter on the Renewals page (O9).
 
-- [ ] **C6. Catch up on subcontractor insurance certificates**
+- [x] **C6. Catch up on subcontractor insurance certificates** — list done
+  2026-12-13 ("Insurance certificates" sheet). JobTread refused Claude's save,
+  so the office enters the six dates (O18).
   - Read the 14 certificates filed in "Subcontracters/Insurance
     Certificates/2026" and list each vendor's expiry date to enter in
     JobTread. The office enters them; Claude does not write to JobTread here.
@@ -103,7 +124,7 @@ Renaming or deleting them is not.
 
 ## Drive
 
-- [ ] **C7. The move map**
+- [x] **C7. The move map** — "Drive move map" sheet, 2026-12-13
   - A spreadsheet of each of the ~60 loose top-level files and each overlapping
     folder (Invoices, Processed Invoices, Expenditures, EXP, Revenues, the
     Cost to Classify folders, the second Safety Meetings folder…).
@@ -114,7 +135,7 @@ Renaming or deleting them is not.
   - Files from 2021–2022 in 1) Office Management go to the archive.
   - You approve the map (O12).
 
-- [ ] **C8. The duplicates list**
+- [x] **C8. The duplicates list** — "Drive duplicates" sheet, 2026-12-13
   - One keeper per document, the rest to "_Archive":
     - the extra handbooks (keep the one you pick in O1)
     - the nine "Copy of Project Database" snapshots
@@ -137,14 +158,19 @@ Renaming or deleting them is not.
     never deletes. You approve the deploy and the real run.
   - Or the office does the moves by hand from the map.
 
-- [ ] **C10. Update the job folder template**
+- [x] **C10. Update the job folder template** — "*Job Template 2026*" made
+  in 6) Projects/Jobs, 2026-12-13. Retire the 2023 one once you've looked.
   - Build a new template folder that matches what live jobs actually use:
     Certifications, Takeoffs, Construction Binder, Geotech, Permits,
     Closeout, Lien Waivers and so on.
   - The 2023 template is retired once you approve. The app then makes each new
     job's folder from it (A6).
 
-- [ ] **C11. Shared drive readiness check**
+- [x] **C11. Shared drive readiness check** — done 2026-12-13. Before the
+  move: the Sunset invoice capture and four other Apps Script spots need a
+  shared-drive setting, House Manual Files must be found by its ID, AscentBot's
+  Drive search needs rewriting, office@ needs manager rights, and Electrical
+  Projects must be handed over by its owner.
   - Before the move to a shared drive (O11), list every place the app or the
     automation finds a folder by name or at the top level, what would break,
     and the small Apps Script changes needed.
@@ -158,25 +184,29 @@ Renaming or deleting them is not.
 
 ## Email
 
-- [ ] **C13. Draft the new label set**
+- [x] **C13. Draft the new label set** — done 2026-12-13
   - About 10 top labels, for example Bills, Clients, Subs, Insurance & HR,
     Banking, Leads, Permits, Personal and _Archive, with each client as a
     sub-label under Clients.
   - The automation labels stay exactly as they are. You approve the set.
 
-- [ ] **C14. Clean up the labels**
+- [x] **C14. Clean up the labels** — done 2026-12-13: 69 renamed into the new
+  groups, 14 small duplicates merged, 4 empty removed; top-level labels from
+  about 125 to 42
   - Merge the duplicate client labels: Berger / Kevin Berger, Gormley / Genna
     Gormley, and the four Velorum variants, one of them misspelled. Merging
     means relabeling their emails, then removing the extra label.
   - Remove labels with no emails that the automation doesn't use.
   - Claude shows you the full list first.
 
-- [ ] **C15. Triage the old inbox**
+- [x] **C15. Triage the old inbox** — list done ("Old inbox" sheet: 16 need
+  you, 32 done). Archiving: owner said not now, 2026-12-13.
   - Sort the 48 inbox emails older than 30 days into two groups:
     - "needs action", which goes to you as a short list
     - "done", which is archived once you say yes
 
-- [ ] **C16. Unsubscribe list and filter rules**
+- [x] **C16. Unsubscribe list and filter rules** — "Unsubscribe and filters"
+  sheet, 2026-12-13
   - List every newsletter and promotion to drop: the coffee promotions, the
     Shop app, Figma, Perigold, Intuit and trade-show marketing,
     offshore-staffing pitches, and association newsletters.
