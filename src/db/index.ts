@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1ktw-1yg1j7s";
+export const SCHEMA_FINGERPRINT = "1m65-1sbcfsf";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1201,6 +1201,49 @@ async function applySchema() {
       updated_by TEXT NOT NULL DEFAULT ''
     )
   `);
+  // Incident reports and their photos (src/lib/incidents.ts).
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS incidents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      occurred_at TEXT NOT NULL,
+      job_id TEXT NOT NULL DEFAULT '',
+      job_name TEXT NOT NULL DEFAULT '',
+      person_employee_id TEXT NOT NULL DEFAULT '',
+      person_name TEXT NOT NULL DEFAULT '',
+      person_title TEXT NOT NULL DEFAULT '',
+      is_employee INTEGER NOT NULL DEFAULT 0,
+      what_happened TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL DEFAULT '',
+      injury INTEGER NOT NULL DEFAULT 0,
+      body_part TEXT NOT NULL DEFAULT '',
+      injury_kind TEXT NOT NULL DEFAULT '',
+      treatment TEXT NOT NULL DEFAULT 'none',
+      days_away INTEGER NOT NULL DEFAULT 0,
+      days_light INTEGER NOT NULL DEFAULT 0,
+      lost_consciousness INTEGER NOT NULL DEFAULT 0,
+      died INTEGER NOT NULL DEFAULT 0,
+      witnesses TEXT NOT NULL DEFAULT '',
+      recordable TEXT NOT NULL DEFAULT '',
+      reported_by TEXT NOT NULL DEFAULT '',
+      reported_by_name TEXT NOT NULL DEFAULT '',
+      reported_at TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT ''
+    )
+  `);
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS incident_photos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      incident_id INTEGER NOT NULL,
+      file_name TEXT NOT NULL DEFAULT '',
+      mime TEXT NOT NULL,
+      size INTEGER NOT NULL DEFAULT 0,
+      bytes BLOB NOT NULL,
+      uploaded_at TEXT NOT NULL,
+      uploaded_by TEXT NOT NULL DEFAULT ''
+    )
+  `);
+  await getClient().execute(`CREATE INDEX IF NOT EXISTS incident_photos_incident ON incident_photos (incident_id)`);
   await getClient().execute(`
     CREATE TABLE IF NOT EXISTS financial_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -1637,6 +1637,51 @@ export const safetyCards = sqliteTable("safety_cards", {
 });
 
 /**
+ * INCIDENT REPORTS — every injury or near miss reported from the phone
+ * (src/lib/incidents.ts), and the yearly injury log built from them (the OSHA
+ * 300 log and 300A summary). `recordable` is the office's ruling: "" follows
+ * the rule in incidentRules.ts. Photos sit in `incident_photos`. Companion-only.
+ */
+export const incidents = sqliteTable("incidents", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  occurredAt: text("occurred_at").notNull(), // YYYY-MM-DDTHH:MM, company time
+  jobId: text("job_id").notNull().default(""),
+  jobName: text("job_name").notNull().default(""),
+  personEmployeeId: text("person_employee_id").notNull().default(""),
+  personName: text("person_name").notNull().default(""),
+  personTitle: text("person_title").notNull().default(""),
+  isEmployee: integer("is_employee", { mode: "boolean" }).notNull().default(false),
+  whatHappened: text("what_happened").notNull().default(""),
+  location: text("location").notNull().default(""),
+  injury: integer("injury", { mode: "boolean" }).notNull().default(false),
+  bodyPart: text("body_part").notNull().default(""),
+  injuryKind: text("injury_kind").notNull().default(""),
+  treatment: text("treatment").notNull().default("none"), // none | first-aid | doctor | hospital
+  daysAway: integer("days_away").notNull().default(0),
+  daysLight: integer("days_light").notNull().default(0),
+  lostConsciousness: integer("lost_consciousness", { mode: "boolean" }).notNull().default(false),
+  died: integer("died", { mode: "boolean" }).notNull().default(false),
+  witnesses: text("witnesses").notNull().default(""),
+  recordable: text("recordable").notNull().default(""), // "" | yes | no
+  reportedBy: text("reported_by").notNull().default(""),
+  reportedByName: text("reported_by_name").notNull().default(""),
+  reportedAt: text("reported_at").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(""),
+  updatedBy: text("updated_by").notNull().default(""),
+});
+
+export const incidentPhotos = sqliteTable("incident_photos", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  incidentId: integer("incident_id").notNull(),
+  fileName: text("file_name").notNull().default(""),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull().default(0),
+  bytes: blob("bytes", { mode: "buffer" }).notNull(),
+  uploadedAt: text("uploaded_at").notNull(),
+  uploadedBy: text("uploaded_by").notNull().default(""),
+});
+
+/**
  * SUPPLIES — what is on the shelf, and what is running low (src/lib/supplies.ts).
  * One list, two areas: `shop` (the Tools group's Shop Supplies page) and
  * `office` (the Office Dashboard's Office Supplies card). A row at or under its
