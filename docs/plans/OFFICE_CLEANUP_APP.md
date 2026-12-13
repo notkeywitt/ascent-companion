@@ -80,10 +80,9 @@ below fill what's still missing.
   - Waits on: the updated template (Claude plan C10) and your numbering
     choice.
 
-- [ ] **A7. One name style for change orders** (S)
-  - Change-order documents made from the app's change-order log use one fixed
-    name, for example "Berger - Change Order 09 - Kitchen window".
-  - Berger's documents use two styles today.
+- [x] **A7. One name style for change orders** (S) — not app work. The app
+  doesn't name these documents; they're typed by hand in Drive. Now a habit for
+  the office (Owner plan O17).
 
 ## Email
 
@@ -103,7 +102,7 @@ below fill what's still missing.
     every lead gets a same-day reply (one waited three days).
   - Pairs with the roadmap item "Leads import on a timer".
 
-- [ ] **A10. Inbox health line in the weekly summary** (S)
+- [x] **A10. Inbox health line in the weekly summary** (S) — built 2026-12-13
   - The weekly office summary adds three numbers:
     - inbox emails older than 30 days
     - overdue or past-due notices that arrived this week
