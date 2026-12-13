@@ -110,6 +110,7 @@ describe("comparing with the owner's sheet", () => {
 
   it("says when the mirror tab is not connected yet", () => {
     expect(ownerTabProblem({ values: [["#REF!"]], options: {} })).toMatch(/Allow access/);
+    expect(ownerTabProblem({ values: [[], [], [], ["#REF!"]], options: {} })).toMatch(/Allow access/);
     expect(compareOwner(ours(), { values: [["#REF!"]], options: {} }).problem).toMatch(/Allow access/);
     expect(ownerTabProblem(sheet(OWNER))).toBe("");
   });

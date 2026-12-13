@@ -99,10 +99,11 @@ const MATCH_AT = 0.5;
 
 /** Why the owner's tab cannot be read, or "". */
 export function ownerTabProblem(read: SheetRead): string {
-  const first = s(read.values[0]?.[0]).trim();
+  // The first filled cell: the tab may start with blank rows (room to tap A1 on a phone).
+  const first = read.values.flat().map((v) => s(v).trim()).find(Boolean) ?? "";
   const filledCells = read.values.reduce((n, r) => n + r.filter((v) => s(v).trim()).length, 0);
   if (/^#REF!/.test(first) && filledCells <= 1) {
-    return "The owner's copy tab is not connected yet. Open that tab in Google Sheets, click cell A1 and choose Allow access.";
+    return "The owner's copy tab is not connected yet. Open that tab in Google Sheets, click the cell showing #REF! and choose Allow access.";
   }
   if (/^#(REF|N\/A|ERROR)/.test(first) && filledCells <= 1) return `The owner's copy tab shows an error (${first}).`;
   if (filledCells === 0) return "The owner's copy tab is empty.";

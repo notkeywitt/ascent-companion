@@ -86,7 +86,7 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
     id: "berger-punch-mirror",
     title: "Connect the owner's copy tabs in the Berger punch list sheet",
     group: "This week",
-    note: "Open each Owner's copy tab, click cell A1, choose Allow access. Then on the punch list, Compare with owner's sheet, pick that tab.",
+    note: "Open each Owner's copy tab, click cell A4 (it shows #REF!), choose Allow access. Then on the punch list, Compare with owner's sheet, pick that tab.",
     links: [{ label: "Berger punch list sheet", url: "https://docs.google.com/spreadsheets/d/1LmuusQUWZfaBPzwQstEog97msNcWT7ekrjpMlfB3SA8/edit#gid=1636024121" }],
     added: "2026-12-13",
     source: "Claude session, owner's punch list compare",
