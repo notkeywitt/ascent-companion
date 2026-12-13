@@ -10,8 +10,9 @@ import { useAccess } from "@/components/AccessProvider";
 import { AppearanceCard } from "@/components/AppearanceCard";
 import { Sheet } from "@/components/Sheet";
 import { DesktopAlertsCard } from "@/components/DesktopAlertsCard";
+import { openFeatureRequest, useOpenRequests } from "@/components/FeatureRequestFab";
 import { useCopy, useCopyEdit } from "@/components/CopyProvider";
-import { ListCard, ListRow, SectionLabel, btn } from "@/components/ui";
+import { CountBadge, ListCard, ListRow, SectionLabel, btn } from "@/components/ui";
 import {
   BAR_PIN_EVENT,
   BAR_PIN_KEY,
@@ -136,6 +137,11 @@ export function AppMenu({
   const kloi = useKloi();
   const [pinning, setPinning] = useState(false);
   const [pin, setPinState] = useState("");
+  // Admin's phone drawer opens with New feature request: on a phone the
+  // floating circle covered Save buttons (owner, 2026-12-13).
+  const requestRow =
+    controlled && access.role === "admin" && access.can("requests") && pathname !== "/requests";
+  const openRequests = useOpenRequests(requestRow);
 
   // A menu whose whole job is to navigate has to close when it does.
   useEffect(() => {
@@ -291,6 +297,19 @@ export function AppMenu({
             <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
               Tap a page to put it on the bottom bar, in the last slot. This device only.
             </p>
+          )}
+          {!pinning && requestRow && (
+            <ListCard>
+              <ListRow
+                onClick={() => {
+                  setOpen(false);
+                  openFeatureRequest();
+                }}
+                label="New feature request"
+                desc="Ask for a change or a new feature"
+                badge={openRequests > 0 ? <CountBadge n={openRequests} /> : undefined}
+              />
+            </ListCard>
           )}
           {!pinning && (!account || pages || railPages) && top}
           {!pinning && railPages && (
