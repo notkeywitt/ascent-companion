@@ -1,5 +1,11 @@
 [
  {
+  "sha": "7eb084ed",
+  "date": "2026-12-13T12:04:09Z",
+  "title": "post each new web lead to a chosen chat space and check for leads twice a day",
+  "plain": "New website leads now come in twice a day on their own, and AscentBot posts each new one in the Chat space the office picks, with a link to the lead."
+ },
+ {
   "sha": "58152748",
   "date": "2026-12-13T06:56:22-05:00",
   "title": "update draft invoice: keep collapsed groups",
