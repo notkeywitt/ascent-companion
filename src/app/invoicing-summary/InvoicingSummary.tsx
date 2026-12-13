@@ -40,6 +40,7 @@ import {
 import { checkedAtLabel, clearedCount, openFindings, tally } from "@/app/trackingsheet/preSendMemory";
 import { FixSheet } from "./FixSheet";
 import { CloseMonth, type ClosedMark } from "@/app/trackingsheet/CloseMonth";
+import { InvoiceUpdateButton } from "@/app/trackingsheet/InvoiceUpdateButton";
 import type { Finding } from "@/lib/invoiceReview/types";
 import { useJobChecks, type JobRun } from "@/app/trackingsheet/usePreSendCheck";
 
@@ -376,6 +377,7 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
                     monthYm={data.periodKey}
                     closed={closedJobs[j.jtJobId] ?? null}
                     onClosed={(next) => setClosedJobs((m) => ({ ...m, [j.jtJobId]: next }))}
+                    onInvoiceUpdated={() => void load(data.periodKey, true)}
                     saving={savingField.startsWith(j.jtJobId)}
                     onPatch={(patch) => patchJob(j.jtJobId, patch)}
                     onSave={(field, patch) =>
@@ -806,6 +808,7 @@ function JobItem({
   monthYm,
   closed,
   onClosed,
+  onInvoiceUpdated,
   saving,
   onPatch,
   onSave,
@@ -822,6 +825,8 @@ function JobItem({
   monthYm: string;
   closed: ClosedMark;
   onClosed: (next: ClosedMark) => void;
+  /** A draft invoice was just rebuilt: re-read the month. */
+  onInvoiceUpdated: () => void;
   saving: boolean;
   onPatch: (patch: Partial<JobRow>) => void;
   onSave: (field: string, patch: Record<string, unknown>) => void;
@@ -835,6 +840,9 @@ function JobItem({
   // Every invoice gets its own card. An old payload with no list keeps the
   // single status line under the job name.
   const cards = job.invoiced ? job.invoices ?? [] : [];
+  // The month's draft client invoice, rebuilt in place from here as on the
+  // Tracking Sheet board (owner, 2026-12-13: phones had no way to update one).
+  const draft = cards.find((iv) => !iv.warranty && iv.status?.payment === "draft");
 
   return (
     <div ref={row} className={`px-4 py-3 ${job.include ? "" : "opacity-60"} ${focus ? "bg-accent/10" : ""}`}>
@@ -880,6 +888,16 @@ function JobItem({
           an invoiced job, so it is bigger than labor plus bills by the markup
           and the tax; the side-by-side prints cost against cost for that reason. */}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {draft && (
+          <InvoiceUpdateButton
+            jobId={job.jtJobId}
+            ym={monthYm}
+            month={monthLabel(monthYm)}
+            number={draft.number || null}
+            small
+            onUpdated={onInvoiceUpdated}
+          />
+        )}
         {job.invoiced && !cards.length && (
           <LinkButton href={job.links.jtInvoice} external>
             Invoice{job.invoiceNumber ? ` #${job.invoiceNumber}` : ""} ↗

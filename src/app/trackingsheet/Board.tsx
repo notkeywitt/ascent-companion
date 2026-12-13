@@ -384,6 +384,9 @@ export interface BoardEmbed {
   onAddNote?: () => void;
   /** Where the page's notices (writes off, month closed, restored changes) go: the job card. */
   alertsSlot?: HTMLElement | null;
+  /** Below xl in the standard layout: the Tools card goes here, under the job
+   *  card (owner, 2026-12-13), instead of the lists' own filter buttons. */
+  toolsSlot?: HTMLElement | null;
   summarySlot?: HTMLElement | null;
   /** Set (even to null while it mounts): the rings go here and `summarySlot`
    *  takes the figure alone (the Jobs page's job card, owner 2026-11-06). */
@@ -504,6 +507,9 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const lastFigure = useRef<number | null>(null);
   const onFigureChange = embed?.onFigureChange;
   const wide = Boolean(embed?.wide);
+  // The Tools card: the wide layout's, or a phone's under the job card.
+  const toolsSlot = !wide && belowXl ? embed?.toolsSlot ?? null : null;
+  const toolsOn = wide || !!toolsSlot;
   useEffect(() => {
     if (figure === null) return;
     if (lastFigure.current !== null && lastFigure.current !== figure) onFigureChange?.();
@@ -2494,9 +2500,10 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     
       {/* THE TOOLS CARD (Jobs page, owner 2026-12-05): ONE filter and ONE sort for the
           labor and bills lists, and Add note, above both. The cost code narrows
-          both lists; people and dates narrow labor only (a bill has neither). */}
-      {wide && (
-        <Card pad={false} className="mb-2 overflow-hidden">
+          both lists; people and dates narrow labor only (a bill has neither).
+          On a phone it sits under the job card (`toolsSlot`). */}
+      {toolsOn && ((card: React.ReactNode) => (toolsSlot ? createPortal(card, toolsSlot) : card))(
+        <Card pad={false} className={toolsSlot ? "overflow-hidden" : "mb-2 overflow-hidden"}>
           <div className="flex min-h-11 items-center gap-1.5 px-3 py-2">
             <span className="mr-auto" aria-hidden />
             <FilterIconButton
@@ -2598,7 +2605,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
               </div>
             </div>
           )}
-        </Card>
+        </Card>,
       )}
 
       {/* ---- this month's time entries ----
@@ -2660,7 +2667,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                 : null
             }
             tools={
-              monthTime.length > 0 && !wide ? (
+              monthTime.length > 0 && !toolsOn ? (
                 <FilterIconButton
                   open={laborFilterOpen}
                   onClick={() => setLaborFilterOpen((o) => !o)}
@@ -2669,7 +2676,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                 />
               ) : null
             }
-            top={laborFilterOpen && !wide && monthTime.length > 0 ? <TimeFilterStrip filters={timeFilters} hideGroup /> : null}
+            top={laborFilterOpen && !toolsOn && monthTime.length > 0 ? <TimeFilterStrip filters={timeFilters} hideGroup /> : null}
             bottom={
               // BELOW xl the coding column isn't rendered, so the recode drawer
               // sits inline under the entries it acts on.
@@ -2738,7 +2745,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
       />
     
       <BillListView
-        hideTools={wide}
+        hideTools={toolsOn}
         billReviewed={billReviewed}
         setBillReviewed={setBillReviewed}
         billBlockOpen={billBlockOpen}
