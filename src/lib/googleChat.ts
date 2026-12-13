@@ -47,6 +47,7 @@ import { callAppsScriptOrThrow } from "@/lib/appsScript";
 import { recordTypes, type BotArea } from "@/lib/botAccess";
 import { hasAnyWord, toolByName, type ChatTool } from "@/lib/chatTools";
 import { getJobs, type JobRef, type PaveConfig } from "@/lib/jobtread";
+import { leadAlertSpace, setLeadAlertSpace } from "@/lib/leadIngest";
 import { money0 } from "@/lib/money";
 
 /**
@@ -228,8 +229,10 @@ export const CHAT_SYSTEM = [
   "- When someone says which job this space is for, call link_space_to_job. If the space",
   "  has no job and a question names one job, answer it, then ask \"Want me to tie this",
   "  space to <job>?\" and link it on a yes.",
-  "- You cannot change JobTread. save_note and link_space_to_job only write to your own memory;",
-  "  report_gap only emails the office.",
+  "- When someone asks for new website leads to be posted in this space, or to stop, call",
+  "  post_new_leads_here.",
+  "- You cannot change JobTread. save_note, link_space_to_job and post_new_leads_here only",
+  "  write to your own memory; report_gap only emails the office.",
   "- Google Chat formatting: *bold* uses single asterisks, _italic_ underscores.",
   "  No markdown tables, no headings, no [text](url) links.",
   "- Three or more items (events, people, products, steps) are always a list: each item",
@@ -308,7 +311,7 @@ export function summarizeMileage(trips: MileageRow[], words: string[]) {
 }
 
 /** The bot's own tools: they act on an answer already written, so its text is kept. */
-const OWN_ACTIONS = new Set(["report_gap", "save_note", "link_space_to_job"]);
+const OWN_ACTIONS = new Set(["report_gap", "save_note", "link_space_to_job", "post_new_leads_here"]);
 
 /**
  * Collects the answer the bot posts from runChat's events. Text written before
@@ -513,7 +516,7 @@ export async function reportGap(ctx: BotContext, question: string, reason: strin
 }
 
 /**
- * AscentBot's own tools. Two write to the Companion's memory tables, never to
+ * AscentBot's own tools. Three write to the Companion's own tables, never to
  * JobTread; `report_gap` emails the office a question the bot could not answer.
  * Built per request around who is asking and where.
  */
@@ -556,6 +559,34 @@ export function botTools(ctx: BotContext): ChatTool[] {
         await linkSpaceJob(ctx.space, job, ctx.email);
         ctx.job = job;
         return { linked: true, job: job.jobName, job_id: job.jobId };
+      },
+    },
+    {
+      name: "post_new_leads_here",
+      description:
+        "Make this space the one where you post each new website lead (name, what they " +
+        "asked for, town, a link to the lead). Call it only when someone asks for new web " +
+        "leads to be posted here; stop: true when they ask to stop. One space at a time: " +
+        "choosing this space moves the posts away from any other.",
+      input_schema: {
+        type: "object",
+        properties: { stop: { type: "boolean", description: "True when the person asked to stop posting leads here." } },
+        additionalProperties: false,
+      },
+      handler: async (_cfg, input) => {
+        if (!ctx.space) return { done: false, reason: "This message came with no space." };
+        // Leads come from the office mailbox, so the people who may read it choose.
+        if (!ctx.areas.includes("email")) {
+          return { done: false, reason: "Only people with office mailbox access can choose this. Ask the office." };
+        }
+        const current = await leadAlertSpace();
+        if (input.stop === true) {
+          if (current !== ctx.space) return { done: false, reason: "New leads are not posted in this space." };
+          await setLeadAlertSpace("", ctx.email);
+          return { done: true, posting: false };
+        }
+        await setLeadAlertSpace(ctx.space, ctx.email);
+        return { done: true, posting: true, moved_from_another_space: Boolean(current && current !== ctx.space) };
       },
     },
     {

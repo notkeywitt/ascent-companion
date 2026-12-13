@@ -3,6 +3,8 @@ import { timingSafeEqual } from "node:crypto";
 
 import { auth, envAllowed } from "@/auth";
 import { runDigest } from "@/lib/digest/run";
+import { vercelOidcToken } from "@/lib/googleChatPost";
+import { ingestWebLeads } from "@/lib/leadIngest";
 import { DIGEST_GLOBAL } from "@/lib/digest/settings";
 import { scheduledReview, type ScheduledReview } from "@/lib/invoiceReview/schedule";
 import { DEFAULT_SETTINGS as REVIEW_SETTINGS } from "@/lib/invoiceReview/settings";
@@ -53,6 +55,23 @@ async function startScheduledReview(
 }
 
 /**
+ * File new website leads — the same capture the Leads page runs — so a lead
+ * reaches the board, and AscentBot's office Chat message, even on a day nobody
+ * opens Leads. Never throws: a mailbox blip must not fail the digest.
+ */
+async function captureLeads(req: NextRequest): Promise<Record<string, unknown>> {
+  try {
+    const result = await ingestWebLeads({ oidcToken: vercelOidcToken(req.headers) });
+    console.log(`[digest] website leads: ${JSON.stringify({ ...result, names: undefined })}`);
+    return result;
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error(`[digest] website leads failed: ${message}`);
+    return { ok: false, error: message };
+  }
+}
+
+/**
  * POST /api/digest/run — build today's digest and store it.
  *
  * TWO CALLERS, TWO CREDENTIALS. This is the one route in the feature that is
@@ -79,6 +98,10 @@ async function startScheduledReview(
  * schedule.ts — early looks on the 5th and 8th, then nightly from the 11th to
  * send day on the 15th) the scheduler call also starts that month's review.
  * Only the scheduler path does this; the "Refresh now" button never does.
+ *
+ * SO DOES THE LEADS CAPTURE. Each scheduler call also files new website leads
+ * (src/lib/leadIngest.ts), and AscentBot posts each new one to the office Chat
+ * space. Scheduler path only, like the review.
  *
  * TWO RESPONSE SHAPES, ON PURPOSE. The scheduler gets a synchronous, fully
  * awaited run — its invocation has nothing to "close", and its execution log
@@ -153,7 +176,11 @@ async function handle(req: NextRequest, allowSession: boolean) {
     const due = scheduledReview(new Date(), REVIEW_SETTINGS.schedule, DIGEST_GLOBAL.billingCutoffDay);
     const review = due ? startScheduledReview(req, due) : Promise.resolve(null);
     try {
-      const [digest, reviewOutcome] = await Promise.all([runAndLog(authorized.who), review]);
+      const [digest, reviewOutcome, leads] = await Promise.all([
+        runAndLog(authorized.who),
+        review,
+        captureLeads(req),
+      ]);
       return NextResponse.json({
         ok: true,
         ranBy: authorized.who,
@@ -167,6 +194,7 @@ async function handle(req: NextRequest, allowSession: boolean) {
           durationMs: r.durationMs,
         })),
         invoiceReview: reviewOutcome,
+        leads,
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : "Unknown error";
