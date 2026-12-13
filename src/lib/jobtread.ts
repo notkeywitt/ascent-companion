@@ -382,3 +382,5 @@ export { getClientBudgetInputs } from "./jobtread/clientBudget";
 export type { ClientBudgetRead } from "./jobtread/clientBudget";
 export { createChangeOrder, getChangeOrderForm, getChangeOrderLog } from "./jobtread/changeOrders";
 export type { CoFormData } from "./jobtread/changeOrders";
+export { getWaiverBills } from "./jobtread/lienWaiverBills";
+export type { WaiverBill } from "./jobtread/lienWaiverBills";

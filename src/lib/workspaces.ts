@@ -204,6 +204,7 @@ export const BILLS_TABS: WorkspaceTab[] = [
   // mail (was Mail Check) are its sections; /needs-project and /vendor-mail redirect.
   tab("email", "/email", "Inbox", "Invoice emails to log, stuck bills, and the vendor mail check"),
   tab("accounts-payable", "/accounts-payable", "Accounts Payable", "The month's bills, paid or not (no Sunset, no Expenses)"),
+  tab("lien-waivers", "/lien-waivers", "Lien Waivers", "Conditional and unconditional waivers on each sub's bills"),
   tab("payments", "/payments", "Sunset Statements", "Pay a statement & reconcile its invoices"),
   tab("lswdd", "/lswdd", "LSWDD Statement", "Split the dump's monthly statement across jobs"),
   tab("amazon-import", "/amazon-import", "Amazon Import", "Monthly Amazon report → batch of bills"),
@@ -214,6 +215,7 @@ export const OUTSIDE_WORKSPACES: Record<string, string> = {
   "bill-manage": "/add-bill: the header's Add bill button and the Bills dashboard tab; the rest is write routes",
   email: "Tab on the Bills page and available in search",
   "accounts-payable": "Tab on the Bills page and available in search",
+  "lien-waivers": "Tab on the Bills page and available in search",
   payments: "Tab on the Bills page and available in search",
   lswdd: "Tab on the Bills page and available in search",
   "amazon-import": "Tab on the Bills page and available in search",

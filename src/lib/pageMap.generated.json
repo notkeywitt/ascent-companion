@@ -258,6 +258,11 @@
    "writes": true
   },
   {
+   "route": "/lien-waivers",
+   "file": "src/app/lien-waivers/page.tsx",
+   "writes": true
+  },
+  {
    "route": "/login",
    "file": "src/app/login/page.tsx"
   },
@@ -869,6 +874,11 @@
   },
   {
    "from": "/bills-hub",
+   "to": "/lien-waivers",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
    "to": "/lswdd",
    "kind": "link"
   },
@@ -910,6 +920,11 @@
   {
    "from": "/bills",
    "to": "/email",
+   "kind": "link"
+  },
+  {
+   "from": "/bills",
+   "to": "/lien-waivers",
    "kind": "link"
   },
   {
@@ -1940,6 +1955,10 @@
   {
    "from": "/leads",
    "to": "/clients"
+  },
+  {
+   "from": "/lien-waivers",
+   "to": "/bills"
   },
   {
    "from": "/logs",

@@ -17,6 +17,7 @@ import {
   coiState,
   type VendorCoiRow,
 } from "@/lib/vendorCoi";
+import { lienWaiversNeeded } from "@/lib/lienWaivers";
 
 /**
  * COI request state for the Vendors page (owner, 2026-11-09). Rules in
@@ -30,6 +31,8 @@ import {
  *         Records a COI request. "" clears it.
  *   POST { accountId, coiNeeded: true | false | null }
  *         The office's "COI needed" choice. null = Auto.
+ *   POST { accountId, lienWaivers: true | false | null }
+ *         The office's "Needs lien waivers" choice. null = Auto.
  *
  * Writes only the companion table, never JobTread. The expiry date is saved
  * through /api/vendor-details. Gated by the "vendors" view (src/lib/views.ts).
@@ -85,6 +88,7 @@ export async function GET(req: NextRequest) {
       const last = lastBill.get(v.id) ?? "";
       if (!f && !r && !last) continue;
       const override = r?.coiNeeded == null ? null : r.coiNeeded === 1;
+      const lienOverride = r?.lienWaivers == null ? null : r.lienWaivers === 1;
       const vendorType = f?.vendorType ?? "";
       const coiExpires = f?.coiExpires ?? "";
       vendors.push({
@@ -100,6 +104,8 @@ export async function GET(req: NextRequest) {
         lastRequestedOn: r?.lastRequestedOn ?? "",
         needed: coiNeeded(v.name, vendorType, override),
         state: coiState(coiExpires, today),
+        lienOverride,
+        lienNeeded: lienWaiversNeeded(vendorType, lienOverride),
       });
     }
     const request = coiRequestList(vendors, today).map((v) => v.id);
@@ -146,6 +152,21 @@ export async function POST(req: NextRequest) {
     }
 
     const accountId = String(body.accountId ?? "").trim();
+    if (accountId && "lienWaivers" in body) {
+      const lw = body.lienWaivers;
+      if (lw !== null && typeof lw !== "boolean") {
+        return NextResponse.json({ error: "lienWaivers must be true, false or null." }, { status: 400 });
+      }
+      const lienVal = lw === null ? null : lw ? 1 : 0;
+      await db
+        .insert(vendorCoi)
+        .values({ accountId, lienWaivers: lienVal, updatedBy: by, updatedAt: now })
+        .onConflictDoUpdate({
+          target: vendorCoi.accountId,
+          set: { lienWaivers: lienVal, updatedBy: by, updatedAt: now },
+        });
+      return NextResponse.json({ ok: true });
+    }
     if (!accountId || !("coiNeeded" in body)) {
       return NextResponse.json(
         { error: "Pass { accountIds, requestedOn } or { accountId, coiNeeded }." },

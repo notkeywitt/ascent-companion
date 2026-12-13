@@ -53,6 +53,14 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     view: "bill-review",
     order: 40,
   },
+  // A tracked vendor's bill paid without its lien waivers (src/lib/lienWaivers.ts).
+  "lien-waivers": {
+    label: "Lien waivers missing",
+    noun: ["waiver", "waivers"],
+    view: "lien-waivers",
+    href: () => "/lien-waivers",
+    order: 45,
+  },
   "draft-bills": {
     label: "Draft bills past the cutoff",
     noun: ["bill", "bills"],

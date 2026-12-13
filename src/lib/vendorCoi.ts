@@ -167,6 +167,10 @@ export interface VendorCoiRow extends CoiVendorInput {
   holdHarmless: string;
   needed: boolean;
   state: CoiState;
+  /** The office's "Needs lien waivers" choice: null = Auto (src/lib/lienWaivers.ts). */
+  lienOverride?: boolean | null;
+  /** The vendor gives lien waivers, after the choice above. */
+  lienNeeded?: boolean;
 }
 
 /** The date 365 days before `todayIso`. A bill on or after it counts. */

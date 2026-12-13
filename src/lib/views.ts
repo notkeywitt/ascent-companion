@@ -378,6 +378,11 @@ export const VIEWS: ViewDef[] = [
     group: "Financials",
     paths: ["/accounts-payable", "/api/accounts-payable", "/api/check-mailed"],
   },
+  // Lien Waivers — a tab of the Bills dashboard: each tracked vendor's bills
+  // with the conditional and unconditional waivers received (src/lib/lienWaivers.ts).
+  // Office + admin. Reads JobTread only; /api/lien-waivers writes the companion
+  // database (dates, files, the blank form links). /api/lien-waivers/file serves a kept file.
+  { id: "lien-waivers", label: "Lien Waivers", group: "Financials", paths: ["/lien-waivers", "/api/lien-waivers"] },
   { id: "lswdd", label: "LSWDD Statement", group: "Financials", paths: ["/lswdd", "/api/lswdd"] },
   // Bill Clones — re-file a vendor's month of Expenses as Bills: clone, switch,
   // approve (pushes to QuickBooks), void the originals. Every step is a live
