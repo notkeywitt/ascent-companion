@@ -1,5 +1,11 @@
 [
  {
+  "sha": "14d2c2cf",
+  "date": "2026-12-13T17:26:26Z",
+  "title": "tracking sheet: all-jobs tools card, slim labor row",
+  "plain": "The all-jobs view's Show, Paid and Group choices now sit in the same Tools card as a single job's, the Labor row is the same height as the Bills row, and the Tools card sits right on top of Labor."
+ },
+ {
   "sha": "e637d104",
   "date": "2026-12-13T17:24:33Z",
   "title": "punch list: compare with the owner's sheet",
