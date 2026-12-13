@@ -1,5 +1,11 @@
 [
  {
+  "sha": "91820e68",
+  "date": "2026-12-13T13:34:37Z",
+  "title": "add owner to-dos page and /owner-todos sync",
+  "plain": "New Admin page, Owner To-Dos: your own checklist of office cleanup steps, each tick saved as a to-do on the Office job in JobTread, with a Copy for Claude button."
+ },
+ {
   "sha": "a218e5c2",
   "date": "2026-12-13T12:20:15Z",
   "title": "docs: office cleanup lead alerts and labels",
