@@ -1,5 +1,11 @@
 [
  {
+  "sha": "74aadcad",
+  "date": "2026-12-13T11:25:42-05:00",
+  "title": "invoice status: update draft invoice; jobs page: tools card on phones",
+  "plain": "Invoice Status cards now have an Update draft invoice button, and on a phone the Jobs page shows the Tools card (filter, group, approve, invoice, add note) under the job's details."
+ },
+ {
   "sha": "dc2f2262",
   "date": "2026-12-13T09:22:39-05:00",
   "title": "lswdd pay reminder admin only",
