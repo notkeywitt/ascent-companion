@@ -331,7 +331,7 @@ export function restoreLineItems(state: DraftInvoiceState): Record<string, unkno
  * PURE — close the rebuilt groups the draft had closed in JobTread. A group
  * matches by its name path (division > code > group); new groups stay open.
  */
-export function carryCollapsed<T extends { _type?: string; name?: string; lineItems?: any[] }>(
+export function carryCollapsed<T extends { _type?: string; name?: string; lineItems?: unknown[] }>(
   state: DraftInvoiceState,
   items: T[],
 ): T[] {
@@ -343,7 +343,7 @@ export function carryCollapsed<T extends { _type?: string; name?: string; lineIt
     list.map((i) => {
       if (i?._type !== "costGroup") return i;
       const path = prefix + (i.name ?? "");
-      return { ...i, ...(closed.has(path) ? { showChildren: false } : {}), lineItems: walkItems(i.lineItems ?? [], path + "|") };
+      return { ...i, ...(closed.has(path) ? { showChildren: false } : {}), lineItems: walkItems((i.lineItems ?? []) as T[], path + "|") };
     });
   return walkItems(items, "");
 }
