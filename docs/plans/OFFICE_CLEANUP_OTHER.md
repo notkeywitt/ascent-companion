@@ -81,9 +81,12 @@ would do it: **You** (owner or office manager), **Claude** (with your yes), or
   Sunset Expenses sent on and before Dec 1 (723850, 724560–2, 724221, 725747,
   723837), approve the four pending Sunset credits, and fix credit 719377
   (filed against the checking account). — You or the bookkeeper
-- [ ] **Fix Sunset bills landing in QuickBooks as expenses instead of bills**,
-  which the bookkeeper flagged Dec 1, "like last month". Claude can trace where
-  it happens. — Claude finds the cause, App fixes it
+- [x] **Fix Sunset bills landing in QuickBooks as expenses instead of bills**
+  — built 2026-12-13 (owner approved). Approving an old Sunset draft now makes
+  a Bill or Credit, never an Expense; a new warning lists Sunset credits that
+  never reached QuickBooks.
+  - Cause: from Oct 23 to Nov 18 the app and the Apps Script deliberately
+    filed Sunset invoices as Expenses, and old drafts kept that setting.
 - [ ] **Ask Sunset for one monthly statement** and reconcile against it once a
   month, instead of working through ~130 emails. — You
 - [ ] **Have checks show which Sunset accounts they cover.** The November check

@@ -16,7 +16,10 @@ below fill what's still missing.
 
 ## Paperwork
 
-- [ ] **A1. Lien waivers per subcontractor payment** (M, new)
+- [x] **A1. Lien waivers per subcontractor payment** (M) — built 2026-12-13
+  (Bills → Lien Waivers). On Auto only the 7 vendors whose JobTread Type is
+  Subcontractor are tracked: set the rest, and suppliers like Sunset, to Yes
+  on the Vendors page (Owner plan O20).
   - For each subcontractor bill: conditional waiver requested and received
     before payment, and unconditional waiver received once the payment clears.
   - The waiver PDF is filed in the job's Drive folder.
@@ -27,7 +30,10 @@ below fill what's still missing.
   - Waits on: you picking the waiver forms (Owner plan O2).
   - Add to `src/lib/roadmap.ts` when approved.
 
-- [ ] **A2. Incident reports and the yearly injury log** (M, extends roadmap
+- [x] **A2. Incident reports and the yearly injury log** — built 2026-12-13.
+  The Feb 1–7 summary reminder is a card on Home (owner's choice). The printed
+  300A leaves address, industry code, average employees and hours to fill in
+  by hand. (M, extends roadmap
   `safety-forms`)
   - Incident and near-miss report on the phone, filed to Drive the same way
     safety meetings are.
@@ -37,13 +43,15 @@ below fill what's still missing.
     which must stay up from Feb 1 to Apr 30.
   - Why: no injury log or incident forms were found.
 
-- [ ] **A3. First-aid and CPR card roster** (S, roadmap `cert-roster`, already
+- [x] **A3. First-aid and CPR card roster** — built 2026-12-13 (Employees →
+  First Aid Cards). (S, roadmap `cert-roster`, already
   listed)
   - Each employee's card with its expiry date, warned 30 days out.
   - Why: L&I expects a first-aid-trained person on every job site. The cards
     are scanned in Office Management with no expiry tracking.
 
-- [ ] **A4. Job closeout checklist** (M, new)
+- [x] **A4. Job closeout checklist** (M) — built 2026-12-13 (Jobs → Closeout),
+  plus a "One-year walk-through booked" item that clears the 11-month warning.
   - One checklist per job, beside the punch list:
     - final punch list signed off
     - final inspection passed
@@ -58,7 +66,8 @@ below fill what's still missing.
     files found were vendor warranty PDFs.
   - Waits on: your warranty terms (Owner plan O4).
 
-- [ ] **A5. Insurance certificates: "filed but no expiry date"** (S)
+- [x] **A5. Insurance certificates: "filed but no expiry date"** (S) — built
+  2026-12-13. Nothing writes to the AppSheet Vendors folder any more.
   - When the back end files a subcontractor's insurance certificate (COI) PDF
     and the vendor still has no expiry date in JobTread, show it on the Vendors
     page and in the warnings inbox. Today a filed certificate with no date just
@@ -71,7 +80,8 @@ below fill what's still missing.
 
 ## Drive
 
-- [ ] **A6. New job folder made from the template** (M)
+- [x] **A6. New job folder made from the template** (M) — built and deployed
+  2026-12-13 ("Make job folder" on the job card).
   - When a job is set up, the app makes its Drive folder from the job
     template, named in the numbering style you choose (Owner plan O3), for
     example "2026-04 Berger".
@@ -86,7 +96,10 @@ below fill what's still missing.
 
 ## Email
 
-- [ ] **A8. "Processed" labels that mean processed** (S, Apps Script)
+- [x] **A8. "Processed" labels that mean processed** (S, Apps Script) —
+  deployed 2026-12-13. "Processed" stays (it stops double reads); each new
+  Sunset email also gets "In JobTread" or "Not in JobTread". No code ever used
+  "ALLPHASE Processed".
   - Today "Sunset Invoices/Processed" is put on Sunset mail when it is read in,
     not when the bill reaches JobTread, so 710 "processed" emails are still
     unread. "ALLPHASE Processed" was on none of the ~50 All-Phase emails.
@@ -94,7 +107,11 @@ below fill what's still missing.
     the All-Phase path once its mail arrives in office@ (Owner plan O14).
   - An Apps Script change. You approve the deploy.
 
-- [ ] **A9. Screen out spam web leads, and alert on real ones** (S, Apps Script
+- [ ] **A9. Screen out spam web leads, and alert on real ones** — spam screen
+  deployed 2026-12-13 ("_Lead Spam"; "_Lead Not Spam" overrules). Phone
+  alert not built: the app has no phone push. The closest is AscentBot posting
+  new leads to a Google Chat space, which also needs the twice-daily run to
+  pick up leads. (S, Apps Script
   plus the app)
   - The web-form pickup labeled four "family office" solicitations, and one
     using the company's own info@ address, as "_Lead Captured".

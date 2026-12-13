@@ -114,9 +114,15 @@ Claude and app work waits on it.
   another company). File the three certificates that came by email but aren't
   in Drive: Dirt Doctors, Island Custom Woodworks, Dan's Custom Masonry.
 
-- [ ] **O19. Delete the leftover "stuck" copy of the create-all-invoices
-  change on GitHub** (Branches page). Its work is live; Claude isn't allowed
-  to delete it.
+- [ ] **O19. Delete three leftover "stuck" copies on GitHub** (Branches
+  page): stuck/jobs-board-create-all-invoices, stuck/lien-waivers and
+  stuck/lien-waivers-fix. Their work is live; Claude isn't allowed to delete
+  them.
+
+- [ ] **O20. Choose which vendors give lien waivers.** On the Vendors page set
+  "Lien waivers" to Yes for each sub whose JobTread Type isn't Subcontractor,
+  and for the big suppliers (e.g. Sunset). Then add links to your four blank
+  waiver forms in the Lien Waivers tab.
 
 - [ ] **O16. Set a weekly inbox habit.**
   - Fifteen minutes every Friday: answer it, turn it into a task, or archive
