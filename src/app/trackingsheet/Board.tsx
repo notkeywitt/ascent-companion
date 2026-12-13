@@ -31,6 +31,7 @@ import { useBillMove } from "@/components/BillMove";
 import { JtLink } from "@/components/JtLink";
 import { InvoiceDraftButton } from "./InvoiceDraftButton";
 import { InvoiceUpdateButton } from "./InvoiceUpdateButton";
+import { InvoiceConnectButton, useConnectable } from "./InvoiceConnectButton";
 import { InvoiceDriftTag } from "@/components/InvoiceDriftTag";
 import type { RowMark } from "@/lib/invoiceDrift";
 import type { InvoiceDrift } from "@/lib/jobtread";
@@ -1186,6 +1187,15 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   // the bills and entries that are off carry a tag, and the reason sits by
   // Update draft invoice (src/lib/invoiceDrift.ts). Office and admin only.
   const checksDrift = canManage && (role === "admin" || role === "office");
+  // An invoice dated this month that carries open bills and labor but none of
+  // the links (a clone made in JobTread): offer Connect, not Create, which
+  // would bill them a second time (owner, 2026-12-13).
+  const connectable = useConnectable(
+    jobId,
+    ym,
+    checksDrift && !!recon && !reconReady && !draftInvoice && toBeInvoiced(recon) > 0.005,
+    reconNonce,
+  );
   const [invoiceDrift, setInvoiceDrift] = useState<InvoiceDrift | null>(null);
   const onInvoiceDrift = embed?.onInvoiceDrift;
   useEffect(() => {
@@ -2087,6 +2097,20 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
         small={small}
         onUpdated={afterInvoice}
       />
+    ) : connectable.length ? (
+      <>
+        {connectable.map((p) => (
+          <InvoiceConnectButton
+            key={p.invoiceId}
+            jobId={jobId}
+            ym={ym}
+            invoiceId={p.invoiceId}
+            number={p.number}
+            small={small}
+            onDone={afterInvoice}
+          />
+        ))}
+      </>
     ) : (
       <InvoiceDraftButton
         jobId={jobId}
