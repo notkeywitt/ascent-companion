@@ -11,7 +11,7 @@ import { AttentionList, useAttention } from "@/components/TodayQueue";
  * own page's gate) and the unpaid bills.
  */
 // Written as routes so the Page Map's scan sees the hub's links.
-const MENU = ["/bills", "/email", "/accounts-payable", "/payments", "/lswdd", "/amazon-import", "/bill-clone"];
+const MENU = ["/bills", "/email", "/accounts-payable", "/lien-waivers", "/payments", "/lswdd", "/amazon-import", "/bill-clone"];
 const BILL_QUEUES = new Set(["to-log", "stuck", "w:flagged-bills", "w:draft-bills"]);
 
 export function BillsHub({ saved }: { saved: unknown }) {

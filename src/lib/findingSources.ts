@@ -17,6 +17,8 @@ import { getPaveConfig, hasGrant } from "@/lib/config";
 import { DIGEST_GLOBAL } from "@/lib/digest/settings";
 import { report, resolveSource, type FindingInput } from "@/lib/findings";
 import { recentMonthlyCheckRuns } from "@/lib/invoiceReview/investigations";
+import { waiverFindings, WARN_FROM } from "@/lib/lienWaivers";
+import { readWaiverRows } from "@/lib/lienWaiverStore";
 import { getSunsetCreditsNotInQbo, sunsetCreditStuck } from "@/lib/jobtread";
 import { reviewWindow } from "@/lib/invoiceReview/schedule";
 import { DEFAULT_SETTINGS as REVIEW_SETTINGS } from "@/lib/invoiceReview/settings";
@@ -101,6 +103,18 @@ const PULL: PullSource[] = [
     // Shop and office supplies at or under their reorder level (src/lib/supplies.ts).
     source: "supplies",
     load: async () => (await lowSupplies()).map(lowFinding),
+  },
+  {
+    // A tracked vendor's bill paid with no conditional lien waiver, or paid 30
+    // days ago with no unconditional one (src/lib/lienWaivers.ts). Bills from
+    // WARN_FROM on. With no JobTread grant the read throws and reports nothing.
+    source: "lien-waivers",
+    load: async () => {
+      if (!hasGrant()) throw new Error("no grant");
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: COMPANY_TZ });
+      const rows = await readWaiverRows(getPaveConfig(), { sinceIso: WARN_FROM });
+      return waiverFindings(rows, today);
+    },
   },
   {
     // A certificate filed this year, the vendor's "COI Expires" empty (src/lib/vendorCoi.ts).

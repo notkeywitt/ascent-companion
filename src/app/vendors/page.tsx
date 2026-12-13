@@ -360,6 +360,12 @@ function CoiRequestRow({
     { label: "Yes", value: true, title: "Always include in COI requests" },
     { label: "No", value: false, title: "Never include in COI requests" },
   ];
+  const lienOverride = coi?.lienOverride ?? null;
+  const lienChoices: { label: string; value: boolean | null; title: string }[] = [
+    { label: "Auto", value: null, title: "Yes when JobTread's Type field says Subcontractor" },
+    { label: "Yes", value: true, title: "Track lien waivers on this vendor's bills" },
+    { label: "No", value: false, title: "Never track lien waivers for this vendor" },
+  ];
 
   return (
     <>
@@ -398,6 +404,24 @@ function CoiRequestRow({
           ))}
           {coi && override === null && (
             <span className="text-xs text-neutral-500">{coi.needed ? "Needs one" : "Not needed"}</span>
+          )}
+        </div>
+      </div>
+      <div className={`${rowCls} flex-wrap`}>
+        <span className={rowLabelCls}>Lien waivers</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {lienChoices.map((c) => (
+            <FilterChip
+              key={c.label}
+              on={lienOverride === c.value}
+              onClick={() => !busy && lienOverride !== c.value && post({ accountId, lienWaivers: c.value })}
+              title={c.title}
+            >
+              {c.label}
+            </FilterChip>
+          ))}
+          {lienOverride === null && (
+            <span className="text-xs text-neutral-500">{coi?.lienNeeded ? "Needs them" : "Not needed"}</span>
           )}
         </div>
         {error && <p className="w-full text-xs text-danger">{error}</p>}

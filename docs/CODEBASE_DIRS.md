@@ -654,6 +654,7 @@ cross-device BACKUP for a staged draft; localStorage is the primary),
 `tool_job_excludes` (the tool schedule's plan — `lib/toolScheduleStore.ts`; `task_tool_rules`
 is read as a fallback; `tool_kind_members`, `tool_kind_codes` and `task_code_rules` are retired and unread),
 `company_details` + `company_documents` (Ascent's own tax rate, P&O and permit numbers, and the permit files — `src/lib/companyDetails.ts`),
+`lien_waivers` + `lien_waiver_forms` (each bill's conditional and unconditional lien waiver: date and file; the four blank form links — `src/lib/lienWaivers.ts`),
 `mileage_open_trips` (the started-but-not-ended trip, one row per driver — the
 cross-device backup for the phone's copy; a finished trip goes to the Mileage
 sheet instead, see `src/lib/mileageTrip.ts`),

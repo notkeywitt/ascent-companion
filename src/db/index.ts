@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1m65-1sbcfsf";
+export const SCHEMA_FINGERPRINT = "1mum-1cbe1q4";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1642,6 +1642,34 @@ async function applySchema() {
       account_id TEXT PRIMARY KEY,
       last_requested_on TEXT NOT NULL DEFAULT '',
       coi_needed INTEGER,
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    )
+  `);
+  try {
+    await getClient().execute("ALTER TABLE vendor_coi ADD COLUMN lien_waivers INTEGER");
+  } catch {
+    /* column already exists */
+  }
+  // Lien waivers received per bill, and the four blank forms (lib/lienWaivers.ts).
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS lien_waivers (
+      bill_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      received_on TEXT NOT NULL,
+      file_name TEXT NOT NULL DEFAULT '',
+      mime TEXT NOT NULL DEFAULT '',
+      size INTEGER NOT NULL DEFAULT 0,
+      bytes BLOB,
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (bill_id, kind)
+    )
+  `);
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS lien_waiver_forms (
+      key TEXT PRIMARY KEY,
+      url TEXT NOT NULL DEFAULT '',
       updated_by TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL
     )

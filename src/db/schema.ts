@@ -2159,6 +2159,8 @@ export const botUsers = sqliteTable("bot_users", {
  * last_requested_on  "YYYY-MM-DD" of the last COI request, or "".
  * coi_needed         1 = needs a COI, 0 = never asked, NULL = decide from the
  *                    vendor's JobTread Type and COI_EXEMPT_NAMES.
+ * lien_waivers       1 = gives lien waivers, 0 = does not, NULL = decide from
+ *                    the vendor's JobTread Type (src/lib/lienWaivers.ts).
  *
  * Seeded once with the Oct 23, 2026 request (COI_REQUEST_SEED).
  */
@@ -2166,6 +2168,37 @@ export const vendorCoi = sqliteTable("vendor_coi", {
   accountId: text("account_id").primaryKey(),
   lastRequestedOn: text("last_requested_on").notNull().default(""),
   coiNeeded: integer("coi_needed"),
+  lienWaivers: integer("lien_waivers"),
+  updatedBy: text("updated_by").notNull().default(""),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/**
+ * LIEN WAIVERS (src/lib/lienWaivers.ts). One row per JobTread vendor bill and
+ * kind ("conditional" | "unconditional"): the date it came in and, when the
+ * office kept it, the file in the row as a BLOB (4 MB cap, the
+ * `company_documents` rules). Companion-only; nothing here is JobTread data.
+ */
+export const lienWaivers = sqliteTable(
+  "lien_waivers",
+  {
+    billId: text("bill_id").notNull(), // JobTread document id
+    kind: text("kind").notNull(),
+    receivedOn: text("received_on").notNull(), // YYYY-MM-DD
+    fileName: text("file_name").notNull().default(""),
+    mime: text("mime").notNull().default(""),
+    size: integer("size").notNull().default(0),
+    bytes: blob("bytes", { mode: "buffer" }),
+    updatedBy: text("updated_by").notNull().default(""),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.billId, t.kind] })],
+);
+
+/** The four blank lien waiver forms the office links, by key (WAIVER_FORMS). */
+export const lienWaiverForms = sqliteTable("lien_waiver_forms", {
+  key: text("key").primaryKey(),
+  url: text("url").notNull().default(""),
   updatedBy: text("updated_by").notNull().default(""),
   updatedAt: text("updated_at").notNull(),
 });

@@ -57,6 +57,14 @@ export const FEATURES: RoadmapFeature[] = [
     built: "2026-11-20",
   },
   {
+    id: "lien-waivers",
+    title: "Lien waivers",
+    cls: "compliance",
+    what: "Conditional and unconditional lien waivers on each subcontractor's bills, and on suppliers the office picks, with a warning when a bill is paid without one.",
+    size: "M",
+    built: "2026-12-13",
+  },
+  {
     id: "tax-reports",
     title: "Sales tax, L&I and 1099 reports",
     cls: "compliance",
