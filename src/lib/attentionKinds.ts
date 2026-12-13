@@ -99,6 +99,14 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     view: "supplies",
     order: 110,
   },
+  // A certificate filed this year, no "COI Expires" date (src/lib/vendorCoi.ts).
+  "coi-no-expiry": {
+    label: "Certificates missing an expiry date",
+    noun: ["certificate", "certificates"],
+    view: "vendors",
+    href: () => "/vendors",
+    order: 117,
+  },
   // First aid / CPR cards 30 days from expiry or past it (src/lib/safetyCardRules.ts).
   "safety-cards": {
     label: "First aid and CPR cards to renew",
