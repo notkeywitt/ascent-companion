@@ -57,6 +57,7 @@ import { buildInvoiceDraft, type InvoiceDraftSource } from "./invoiceDraft";
 import {
   draftFingerprint,
   draftUpdateRefusal,
+  carryCollapsed,
   planDraftUpdate,
   restoreLineItems,
   sendDraftUpdate,
@@ -163,8 +164,8 @@ const draft = (): DraftInvoiceState => ({
     line({ id: "L4", name: "Deposit", unitCost: -1000, unitPrice: -1000, cost: -1000, price: -1000, code: "CD", costCodeId: "CC-CD", jobCostItemId: "LEAF-CD", isTaxable: false }),
   ],
   groups: [
-    { id: "G1", name: "31 00 00 Earthwork", description: null, parentId: null },
-    { id: "G2", name: "Dirt Doctors Bill INV-f29", description: "Beach Shack - Dirt Doctors", parentId: "G1" },
+    { id: "G1", name: "31 00 00 Earthwork", description: null, parentId: null, showChildren: true },
+    { id: "G2", name: "Dirt Doctors Bill INV-f29", description: "Beach Shack - Dirt Doctors", parentId: "G1", showChildren: true },
   ],
   bills: [
     { id: "B1", label: "Dirt Doctors #7", cost: 430, status: "pending" },
@@ -217,6 +218,23 @@ describe("planDraftUpdate", () => {
     expect(p.refs.removeTime.map((t) => t.id)).toEqual(["T9"]);
     expect(p.billIds).toEqual(["B1"]);
     expect(p.timeEntryIds).toEqual(["T1"]);
+  });
+});
+
+describe("carryCollapsed", () => {
+  it("closes a rebuilt group that was closed on the draft, by name path", () => {
+    const st = draft();
+    st.groups[1].showChildren = false;
+    const tree = [
+      { _type: "costGroup", name: "31 00 00 Earthwork", lineItems: [
+        { _type: "costGroup", name: "Dirt Doctors Bill INV-f29", lineItems: [] },
+        { _type: "costGroup", name: "Other Bill", lineItems: [] },
+      ] },
+    ];
+    const out = carryCollapsed(st, tree) as any[];
+    expect(out[0].showChildren).toBeUndefined();
+    expect(out[0].lineItems[0].showChildren).toBe(false);
+    expect(out[0].lineItems[1].showChildren).toBeUndefined();
   });
 });
 

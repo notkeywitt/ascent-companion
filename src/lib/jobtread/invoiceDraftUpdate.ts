@@ -67,6 +67,8 @@ export interface DraftInvoiceGroup {
   name: string;
   description: string | null;
   parentId: string | null;
+  /** false = the group is collapsed in JobTread. */
+  showChildren: boolean;
 }
 /** A bill the draft references. */
 export interface DraftRefBill {
@@ -163,7 +165,7 @@ export async function readDraftInvoice(cfg: PaveConfig, id: string): Promise<Dra
     jobCostItem?: Ref;
     costGroup?: Ref;
   };
-  type GroupRow = { id: string; name?: string | null; description?: string | null; parentCostGroup?: Ref };
+  type GroupRow = { id: string; name?: string | null; description?: string | null; showChildren?: boolean | null; parentCostGroup?: Ref };
   type DocRow = { id: string; type?: string; status?: string; number?: number | null; cost?: number; account?: { name?: string | null } | null };
   type TimeRow = { id: string; startedAt?: string | null; user?: { name?: string | null } | null };
   const walk = <T,>(conn: string, nodes: Record<string, unknown>) =>
@@ -189,7 +191,7 @@ export async function readDraftInvoice(cfg: PaveConfig, id: string): Promise<Dra
       jobCostItem: { id: {} },
       costGroup: { id: {} },
     }),
-    walk<GroupRow>("costGroups", { id: {}, name: {}, description: {}, parentCostGroup: { id: {} } }),
+    walk<GroupRow>("costGroups", { id: {}, name: {}, description: {}, showChildren: {}, parentCostGroup: { id: {} } }),
     walk<DocRow>("referencedDocuments", { id: {}, type: {}, status: {}, number: {}, cost: {}, account: { name: {} } }),
     walk<TimeRow>("referencedTimeEntries", { id: {}, startedAt: {}, user: { name: {} } }),
   ]);
@@ -228,6 +230,7 @@ export async function readDraftInvoice(cfg: PaveConfig, id: string): Promise<Dra
       name: String(g.name ?? ""),
       description: g.description ?? null,
       parentId: g.parentCostGroup?.id ?? null,
+      showChildren: g.showChildren !== false,
     })),
     bills: docs
       .filter((x) => x.type === "vendorBill")
@@ -314,6 +317,7 @@ export function restoreLineItems(state: DraftInvoiceState): Record<string, unkno
         _type: "costGroup",
         name: (g.name || "Group").slice(0, 250),
         ...(g.description ? { description: g.description } : {}),
+        ...(g.showChildren ? {} : { showChildren: false }),
         lineItems: under(g.id),
       })),
     ...state.lines
@@ -321,6 +325,27 @@ export function restoreLineItems(state: DraftInvoiceState): Record<string, unkno
       .map(copyLine),
   ];
   return under(null);
+}
+
+/**
+ * PURE — close the rebuilt groups the draft had closed in JobTread. A group
+ * matches by its name path (division > code > group); new groups stay open.
+ */
+export function carryCollapsed<T extends { _type?: string; name?: string; lineItems?: any[] }>(
+  state: DraftInvoiceState,
+  items: T[],
+): T[] {
+  const byId = new Map(state.groups.map((g) => [g.id, g] as const));
+  const pathOf = (g: DraftInvoiceGroup): string => (g.parentId && byId.has(g.parentId) ? pathOf(byId.get(g.parentId)!) + "|" : "") + g.name;
+  const closed = new Set(state.groups.filter((g) => !g.showChildren).map(pathOf));
+  if (!closed.size) return items;
+  const walkItems = (list: T[], prefix: string): T[] =>
+    list.map((i) => {
+      if (i?._type !== "costGroup") return i;
+      const path = prefix + (i.name ?? "");
+      return { ...i, ...(closed.has(path) ? { showChildren: false } : {}), lineItems: walkItems(i.lineItems ?? [], path + "|") };
+    });
+  return walkItems(items, "");
 }
 
 /** A line on the draft that the rebuilt invoice will not have as it is. */
@@ -406,7 +431,7 @@ export function planDraftUpdate(
   const kept = keep ?? offLines.filter((o) => o.keepByDefault).map((o) => o.id);
   const keptLines = state.lines.filter((l) => kept.includes(l.id) && offLines.some((o) => o.id === l.id));
 
-  const lineItems = [...built.input.lineItems, ...keptLines.map(copyLine), ...deposits.map(copyLine)];
+  const lineItems = [...carryCollapsed(state, built.input.lineItems), ...keptLines.map(copyLine), ...deposits.map(copyLine)];
   const depositPrice = r2(deposits.reduce((s, l) => s + l.price, 0));
   const afterPrice = r2(built.price + keptLines.reduce((s, l) => s + l.price, 0) + depositPrice);
 
