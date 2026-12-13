@@ -1,5 +1,11 @@
 [
  {
+  "sha": "e637d104",
+  "date": "2026-12-13T17:24:33Z",
+  "title": "punch list: compare with the owner's sheet",
+  "plain": "On a customer punch list, an admin can now compare our list with the owner's own sheet, take the owner's changes into ours, or mark ours as right and get a list of what to update in the owner's sheet."
+ },
+ {
   "sha": "258b61b2",
   "date": "2026-12-13T12:15:32-05:00",
   "title": "invoices: connect bills and labor to a cloned invoice",
