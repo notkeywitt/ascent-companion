@@ -1,5 +1,11 @@
 [
  {
+  "sha": "e9a7aad7",
+  "date": "2026-12-13T16:39:40Z",
+  "title": "feature request button moves into phone menu",
+  "plain": "On a phone, the round New feature request button no longer covers Save buttons; it is now the first row in the bottom menu."
+ },
+ {
   "sha": "74aadcad",
   "date": "2026-12-13T11:25:42-05:00",
   "title": "invoice status: update draft invoice; jobs page: tools card on phones",
