@@ -1,5 +1,11 @@
 [
  {
+  "sha": "d3f2aa27",
+  "date": "2026-12-13T11:32:38Z",
+  "title": "docs: office cleanup app items done",
+  "plain": "Updated the office cleanup plan: every app item is built, and the owner's remaining steps are listed."
+ },
+ {
   "sha": "d6455b33",
   "date": "2026-12-13T11:24:49Z",
   "title": "job closeout checklist",
