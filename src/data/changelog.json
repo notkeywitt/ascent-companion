@@ -1,5 +1,11 @@
 [
  {
+  "sha": "d6455b33",
+  "date": "2026-12-13T11:24:49Z",
+  "title": "job closeout checklist",
+  "plain": "Each job now has a Closeout tab beside the Punch List: final punch list, inspection, lien waivers, warranty letter and start date, house manual, final invoice and photos, each with a date and who, plus a warning to book the one-year walk-through."
+ },
+ {
   "sha": "3a95bcc2",
   "date": "2026-12-13T04:07:54Z",
   "title": "lien waivers on subs' bills",
