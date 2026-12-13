@@ -100,6 +100,14 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     href: () => "/safety-cards",
     order: 115,
   },
+  // Feb 1 to Feb 7: post last year's 300A (src/lib/incidentRules.ts).
+  "injury-summary": {
+    label: "Injury summary to post",
+    noun: ["summary", "summaries"],
+    view: "injury-log",
+    href: () => `/injury-log/summary?year=${new Date().getFullYear() - 1}`,
+    order: 116,
+  },
 };
 
 /**

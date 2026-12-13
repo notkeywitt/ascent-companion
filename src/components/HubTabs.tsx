@@ -37,6 +37,7 @@ export const HUBS = {
     { view: "new-hires", href: "/onboarding/office", label: "New Hires" },
     { view: "labor-rates", href: "/labor-rates", label: "Pay Rates" },
     { view: "time-sync", href: "/payroll", label: "Payroll" },
+    { view: "injury-log", href: "/injury-log", label: "Injury Log", also: ["/injury-log/print", "/injury-log/summary"] },
     { view: "safety-cards", href: "/safety-cards", label: "First Aid Cards" },
   ],
   // Find (2026-11-28).

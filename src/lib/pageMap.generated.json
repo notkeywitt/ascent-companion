@@ -196,6 +196,24 @@
    "writes": true
   },
   {
+   "route": "/incident-report",
+   "file": "src/app/incident-report/page.tsx",
+   "writes": true
+  },
+  {
+   "route": "/injury-log",
+   "file": "src/app/injury-log/page.tsx",
+   "writes": true
+  },
+  {
+   "route": "/injury-log/print",
+   "file": "src/app/injury-log/print/page.tsx"
+  },
+  {
+   "route": "/injury-log/summary",
+   "file": "src/app/injury-log/summary/page.tsx"
+  },
+  {
    "route": "/invoice-review",
    "file": "src/app/invoice-review/page.tsx",
    "writes": true
@@ -1054,6 +1072,11 @@
   },
   {
    "from": "/employees",
+   "to": "/injury-log",
+   "kind": "strip"
+  },
+  {
+   "from": "/employees",
    "to": "/labor-rates",
    "kind": "strip"
   },
@@ -1130,6 +1153,46 @@
   {
    "from": "/house-manual",
    "to": "/unbilled",
+   "kind": "strip"
+  },
+  {
+   "from": "/incident-report",
+   "to": "/unbilled",
+   "kind": "link"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/employees",
+   "kind": "strip"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/injury-log/print",
+   "kind": "link"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/injury-log/summary",
+   "kind": "link"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/labor-rates",
+   "kind": "strip"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/onboarding/office",
+   "kind": "strip"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/payroll",
+   "kind": "strip"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/safety-cards",
    "kind": "strip"
   },
   {
@@ -1250,6 +1313,11 @@
   {
    "from": "/labor-rates",
    "to": "/employees",
+   "kind": "strip"
+  },
+  {
+   "from": "/labor-rates",
+   "to": "/injury-log",
    "kind": "strip"
   },
   {
@@ -1394,6 +1462,11 @@
   },
   {
    "from": "/onboarding/office",
+   "to": "/injury-log",
+   "kind": "strip"
+  },
+  {
+   "from": "/onboarding/office",
    "to": "/labor-rates",
    "kind": "strip"
   },
@@ -1425,6 +1498,11 @@
   {
    "from": "/payroll",
    "to": "/employees",
+   "kind": "strip"
+  },
+  {
+   "from": "/payroll",
+   "to": "/injury-log",
    "kind": "strip"
   },
   {
@@ -1465,6 +1543,11 @@
   {
    "from": "/safety-cards",
    "to": "/employees",
+   "kind": "strip"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/injury-log",
    "kind": "strip"
   },
   {
@@ -1901,6 +1984,14 @@
   {
    "from": "/historical-cost",
    "to": "/admin"
+  },
+  {
+   "from": "/injury-log/print",
+   "to": "/injury-log"
+  },
+  {
+   "from": "/injury-log/summary",
+   "to": "/injury-log"
   },
   {
    "from": "/invoice-review",
