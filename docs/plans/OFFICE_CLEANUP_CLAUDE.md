@@ -1,6 +1,6 @@
 # OFFICE_CLEANUP_CLAUDE.md — what Claude does, with your yes first
 
-Status: draft for the owner — 2026-12-13. Part of
+Status: draft — 2026-12-13, for the owner. Part of
 [OFFICE_CLEANUP_PLAN.md](OFFICE_CLEANUP_PLAN.md).
 
 Claude can do each of these in a session, but only after you approve that step.

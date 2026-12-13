@@ -1,6 +1,6 @@
 # OFFICE_CLEANUP_APP.md — what the app takes on
 
-Status: draft for the owner — 2026-12-13. Part of
+Status: draft — 2026-12-13, for the owner. Part of
 [OFFICE_CLEANUP_PLAN.md](OFFICE_CLEANUP_PLAN.md).
 
 These are changes to the app (and its Apps Script back end) so the paperwork,

@@ -1,6 +1,6 @@
 # OFFICE_CLEANUP_PLAN.md — master plan: paperwork, Drive and email
 
-Status: draft for the owner — 2026-12-13
+Status: draft — 2026-12-13, for the owner
 
 This plan comes from a read-only review of the office mailbox (last 90 days) and
 the office Drive on 2026-12-13. It covers three areas:

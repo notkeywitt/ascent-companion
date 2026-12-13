@@ -1,6 +1,6 @@
 # OFFICE_CLEANUP_OWNER.md — what you do personally
 
-Status: draft for the owner — 2026-12-13. Part of
+Status: draft — 2026-12-13, for the owner. Part of
 [OFFICE_CLEANUP_PLAN.md](OFFICE_CLEANUP_PLAN.md).
 
 These need your judgment, your signature, a phone call, or a setting only you

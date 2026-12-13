@@ -1,6 +1,6 @@
 # OFFICE_CLEANUP_OTHER.md — everything else from the review
 
-Status: open — 2026-12-13. Part of
+Status: in progress — 2026-12-13. Part of
 [OFFICE_CLEANUP_PLAN.md](OFFICE_CLEANUP_PLAN.md).
 
 The items from the 2026-12-13 mailbox and Drive review that aren't paperwork,
