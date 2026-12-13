@@ -1,5 +1,11 @@
 [
  {
+  "sha": "dc2f2262",
+  "date": "2026-12-13T09:22:39-05:00",
+  "title": "lswdd pay reminder admin only",
+  "plain": "The LSWDD past-due and pay-by reminder now shows only for admin, not office staff."
+ },
+ {
   "sha": "91820e68",
   "date": "2026-12-13T13:34:37Z",
   "title": "add owner to-dos page and /owner-todos sync",
