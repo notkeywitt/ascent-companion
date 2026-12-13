@@ -16,6 +16,7 @@ import { Donut } from "@/components/Donut";
 import { HeaderTitle } from "@/components/HeaderTitle";
 import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
+import { JobFolderButton } from "@/components/JobFolderButton";
 import dynamic from "next/dynamic";
 import { DraftInvoicingEmail } from "@/components/PackageEmail";
 import { CheckForBills } from "@/components/CheckForBills";
@@ -693,6 +694,17 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                     alerts: wide && onBoard && canTrackingSheet ? <div ref={setAlertsSlot} className="empty:hidden" /> : undefined,
                     rings:
                       onBoard && canTrackingSheet ? <div ref={setRingsSlot} /> : undefined,
+                    // The job's Drive folder, or the button that makes it from
+                    // the job template (office and admin, owner 2026-12-13).
+                    folder:
+                      (role === "admin" || role === "office") && can("office") ? (
+                        <JobFolderButton
+                          key={selected.id}
+                          jobId={selected.id}
+                          jobName={jobLabel(selected)}
+                          customer={details.get(selected.id)!.customer || selected.customer || ""}
+                        />
+                      ) : undefined,
                     // The job's notes: only this job's, newest first.
                     notes: (
                       <NotesPanel

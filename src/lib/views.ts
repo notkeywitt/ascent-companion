@@ -461,7 +461,10 @@ export const VIEWS: ViewDef[] = [
   // live on the server, plus links to the office pages. /api/office carries its
   // to-do WRITES (create, edit, delete), so it rides the same gate: a role
   // without the page must not reach them by calling the route directly.
-  { id: "office", label: "Office Dashboard", group: "Office", paths: ["/office", "/api/office"] },
+  // /api/jobs-hub/job-folder (the Jobs page's "Make job folder": a new
+  // Drive folder from the job template) rides it too, office + admin; a longer
+  // path wins, so it leaves the "jobs-hub" gate every role holds.
+  { id: "office", label: "Office Dashboard", group: "Office", paths: ["/office", "/api/office", "/api/jobs-hub/job-folder"] },
   // Roadmap — the features the Drive survey (2026-11-17) proposed, ranked by
   // the office. Votes only; office + admin by default.
   // Company renewals calendar — companion DB only (company_details key "renewals").
