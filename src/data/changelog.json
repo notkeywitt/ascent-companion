@@ -1,5 +1,11 @@
 [
  {
+  "sha": "3a95bcc2",
+  "date": "2026-12-13T04:07:54Z",
+  "title": "lien waivers on subs' bills",
+  "plain": "A new Lien Waivers tab on the Bills page tracks the conditional and unconditional waivers on each subcontractor's bills (and suppliers you pick on the Vendors page), and warns when a bill is paid without one."
+ },
+ {
   "sha": "6b48a02c",
   "date": "2026-12-13T11:14:01Z",
   "title": "injury summary reminder on home",
