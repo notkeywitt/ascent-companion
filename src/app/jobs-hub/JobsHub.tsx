@@ -42,6 +42,7 @@ const NotesPanel = dynamic(() => import("@/components/NotesPanel").then((m) => m
 const Board = dynamic(() => import("@/app/trackingsheet/Board").then((m) => m.Board));
 const PunchList = dynamic(() => import("./PunchList").then((m) => m.PunchList));
 const PreconChecklist = dynamic(() => import("./PreconChecklist").then((m) => m.PreconChecklist));
+const JobCloseout = dynamic(() => import("./JobCloseout").then((m) => m.JobCloseout));
 const ChangeOrders = dynamic(() => import("@/app/change-orders/ChangeOrders").then((m) => m.ChangeOrders));
 const ClientsBrowser = dynamic(() => import("@/app/clients/ClientsBrowser").then((m) => m.ClientsBrowser));
 const CustomerPopup = dynamic(() => import("@/app/clients/CustomerPopup").then((m) => m.CustomerPopup));
@@ -83,7 +84,7 @@ const InvoicingSummary = dynamic(() => import("@/app/invoicing-summary/Invoicing
 type HubJob = MapJob & { customer?: string | null };
 // "month" is the all-jobs view (no job picked); "checks" and "status" are the
 // month's invoice review and invoice status, with or without a job.
-type Tab = "sheet" | "rail" | "schedule" | "plans" | "photos" | "precon" | "punch" | "co" | "record" | "budget" | "specs" | "manual" | "month" | "checks" | "status";
+type Tab = "sheet" | "rail" | "schedule" | "plans" | "photos" | "precon" | "punch" | "closeout" | "co" | "record" | "budget" | "specs" | "manual" | "month" | "checks" | "status";
 
 /** Ascent's own jobs — customer "Ascent" (Office, Shop, Electrical) — stay out of
  *  the list and the totals: overhead, not client work (owner, 2026-11-01). */
@@ -421,6 +422,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
       const qTab = q.get("tab");
       if (qTab === "schedule") setTab("schedule");
       else if (qTab === "checks" || qTab === "status") setTab(qTab);
+      else if (qTab === "closeout") setTab("closeout");
       else if (canTrackingSheet) {
         setTab("sheet");
         setLaborFocus(readLaborFocus(q));
@@ -517,6 +519,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 ? [{ value: "precon" as const, label: "Precon" }]
                 : []),
               { value: "punch" as const, label: "Punch List" },
+              ...(can("closeout") ? [{ value: "closeout" as const, label: "Closeout" }] : []),
               ...(can("change-orders") ? [{ value: "co" as const, label: "Change Orders" }] : []),
               // The job's own pages, drawn here instead of opened (owner, 2026-11-02).
               // Each shows only to someone who holds its view.
@@ -852,6 +855,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           <PreconChecklist key={selected.id} jobId={selected.id} />
         ) : tab === "punch" ? (
           <PunchList key={selected.id} jobId={selected.id} />
+        ) : tab === "closeout" && can("closeout") ? (
+          <JobCloseout key={selected.id} jobId={selected.id} jobName={selected.name} onOpen={switchTab} canManual={can("house-manual")} />
         ) : tab === "co" && can("change-orders") ? (
           <ChangeOrders key={selected.id} jobId={selected.id} />
         ) : tab === "record" && can("clients") ? (

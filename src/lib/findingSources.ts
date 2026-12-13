@@ -17,6 +17,7 @@ import { getPaveConfig, hasGrant } from "@/lib/config";
 import { DIGEST_GLOBAL } from "@/lib/digest/settings";
 import { report, resolveSource, type FindingInput } from "@/lib/findings";
 import { recentMonthlyCheckRuns } from "@/lib/invoiceReview/investigations";
+import { asCloseoutState, walkthroughFinding } from "@/lib/jobCloseout";
 import { waiverFindings, WARN_FROM } from "@/lib/lienWaivers";
 import { readWaiverRows } from "@/lib/lienWaiverStore";
 import { getSunsetCreditsNotInQbo, sunsetCreditStuck } from "@/lib/jobtread";
@@ -131,6 +132,20 @@ const PULL: PullSource[] = [
       const { year, month, day } = companyDateParts(new Date());
       const today = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
       return cardFindings(await listCards(), today);
+    },
+  },
+  {
+    // A job's one-year walk-through to book, 11 months after the warranty
+    // start date on its Closeout tab (src/lib/jobCloseout.ts).
+    source: "closeout",
+    load: async () => {
+      await ensureDb();
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: COMPANY_TZ });
+      const res = await rawDb().execute(`SELECT job_id AS jobId, value FROM job_closeouts`);
+      return res.rows.flatMap((r) => {
+        const f = walkthroughFinding(String(r.jobId), asCloseoutState(JSON.parse(String(r.value))), today);
+        return f ? [f] : [];
+      });
     },
   },
 ];

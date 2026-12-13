@@ -61,6 +61,13 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     href: () => "/lien-waivers",
     order: 45,
   },
+  // A job's one-year walk-through, 11 months after its warranty start (src/lib/jobCloseout.ts).
+  closeout: {
+    label: "One-year walk-throughs to book",
+    noun: ["job", "jobs"],
+    view: "closeout",
+    order: 115,
+  },
   "draft-bills": {
     label: "Draft bills past the cutoff",
     noun: ["bill", "bills"],

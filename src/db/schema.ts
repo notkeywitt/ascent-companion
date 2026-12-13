@@ -2195,6 +2195,24 @@ export const lienWaivers = sqliteTable(
   (t) => [primaryKey({ columns: [t.billId, t.kind] })],
 );
 
+/**
+ * A job's Closeout checklist (src/lib/jobCloseout.ts), one JSON row per job.
+ * `job_closeout_settings` holds company-wide links (the warranty letter).
+ */
+export const jobCloseouts = sqliteTable("job_closeouts", {
+  jobId: text("job_id").primaryKey(), // JobTread job id
+  value: text("value").notNull(),
+  updatedAt: text("updated_at").notNull(),
+  updatedBy: text("updated_by").notNull().default(""), // signed-in email
+});
+
+export const jobCloseoutSettings = sqliteTable("job_closeout_settings", {
+  key: text("key").primaryKey(), // "warranty-letter"
+  value: text("value").notNull().default(""),
+  updatedBy: text("updated_by").notNull().default(""),
+  updatedAt: text("updated_at").notNull(),
+});
+
 /** The four blank lien waiver forms the office links, by key (WAIVER_FORMS). */
 export const lienWaiverForms = sqliteTable("lien_waiver_forms", {
   key: text("key").primaryKey(),

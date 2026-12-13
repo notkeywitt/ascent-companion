@@ -655,6 +655,7 @@ cross-device BACKUP for a staged draft; localStorage is the primary),
 is read as a fallback; `tool_kind_members`, `tool_kind_codes` and `task_code_rules` are retired and unread),
 `company_details` + `company_documents` (Ascent's own tax rate, P&O and permit numbers, and the permit files — `src/lib/companyDetails.ts`),
 `lien_waivers` + `lien_waiver_forms` (each bill's conditional and unconditional lien waiver: date and file; the four blank form links — `src/lib/lienWaivers.ts`),
+`job_closeouts` + `job_closeout_settings` (a job's closeout checklist, one JSON row per job; the warranty letter link — `src/lib/jobCloseout.ts`),
 `mileage_open_trips` (the started-but-not-ended trip, one row per driver — the
 cross-device backup for the phone's copy; a finished trip goes to the Mileage
 sheet instead, see `src/lib/mileageTrip.ts`),
