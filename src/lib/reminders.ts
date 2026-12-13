@@ -93,6 +93,7 @@ const SOURCES: Source[] = [
     // The model: unchanged timing (from the day before LSWDD's last open day).
     id: "lswdd-pay",
     view: "lswdd",
+    adminOnly: true,
     load: async ({ today }) => {
       if (!hasGrant()) return null;
       const s = await getLswddStatementBills(getPaveConfig());
