@@ -17,10 +17,18 @@ import { cached } from "@/lib/homeFacts";
  * `app/layout.tsx`. The /requests page has its own form, so the circle hides there.
  * Its badge counts the open requests (owner, 2026-12-09: the count lives here,
  * not in Needs attention).
+ *
+ * On a phone the circle covered Save buttons, so there it is a row at the top
+ * of the bottom menu instead (owner, 2026-12-13); the row calls
+ * `openFeatureRequest`. The circle shows from `pad` up.
  */
 
+const OPEN_EVENT = "ascent:feature-request-open";
+/** Opens the request form sheet from anywhere (the phone menu's row). */
+export const openFeatureRequest = () => window.dispatchEvent(new Event(OPEN_EVENT));
+
 /** Open feature requests, cached per tab for ten minutes. A failed read is 0. */
-function useOpenRequests(on: boolean): number {
+export function useOpenRequests(on: boolean): number {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!on) return;
@@ -55,6 +63,12 @@ export function FeatureRequestFab() {
   const shows = role === "admin" && can("requests") && path !== "/requests";
   const openCount = useOpenRequests(shows);
 
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, show);
+    return () => window.removeEventListener(OPEN_EVENT, show);
+  }, []);
+
   if (!shows) return null;
 
   return (
@@ -63,7 +77,7 @@ export function FeatureRequestFab() {
         type="button"
         aria-label={openCount ? `New feature request (${openCount} open)` : "New feature request"}
         onClick={() => setOpen(true)}
-        className="fixed bottom-[calc(var(--tabbar-h)+1rem)] right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-fg shadow-lg transition hover:bg-accent-hover active:scale-95"
+        className="fixed bottom-[calc(var(--tabbar-h)+1rem)] right-4 z-10 hidden h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-fg shadow-lg transition hover:bg-accent-hover active:scale-95 pad:flex"
       >
         <RequestMark />
         {openCount > 0 && <CountBadge n={openCount} className="absolute -right-1 -top-1" />}
