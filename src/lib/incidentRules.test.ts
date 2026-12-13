@@ -5,7 +5,7 @@ import {
   cleanReport,
   isRecordable,
   logRows,
-  postingFindings,
+  postingReminder,
   recordableByRule,
   summarize,
   type Incident,
@@ -95,12 +95,12 @@ describe("the 300 log and 300A summary", () => {
   });
 });
 
-describe("the posting warning", () => {
+describe("the posting reminder", () => {
   it("shows from Feb 1 to Feb 7 for last year's summary", () => {
-    expect(postingFindings("2027-01-31")).toEqual([]);
-    expect(postingFindings("2027-02-01")[0].link).toBe("/injury-log/summary?year=2026");
-    expect(postingFindings("2027-02-07")).toHaveLength(1);
-    expect(postingFindings("2027-02-08")).toEqual([]);
+    expect(postingReminder("2027-01-31")).toBeNull();
+    expect(postingReminder("2027-02-01")?.href).toBe("/injury-log/summary?year=2026");
+    expect(postingReminder("2027-02-07")).not.toBeNull();
+    expect(postingReminder("2027-02-08")).toBeNull();
   });
 });
 
