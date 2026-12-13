@@ -1,5 +1,23 @@
 [
  {
+  "sha": "58152748",
+  "date": "2026-12-13T06:56:22-05:00",
+  "title": "update draft invoice: keep collapsed groups",
+  "plain": "Updating a draft invoice now keeps the groups you had collapsed in JobTread collapsed, instead of opening everything."
+ },
+ {
+  "sha": "fde9cd2b",
+  "date": "2026-12-13T06:55:13-05:00",
+  "title": "update draft invoice: keep collapsed groups",
+  "plain": "Updating a draft invoice now keeps the groups you had collapsed in JobTread collapsed, instead of opening everything."
+ },
+ {
+  "sha": "7cfc3def",
+  "date": "2026-12-13T06:54:19-05:00",
+  "title": "update draft invoice: keep collapsed groups",
+  "plain": "Updating a draft invoice now keeps the groups you had collapsed in JobTread collapsed, instead of opening everything."
+ },
+ {
   "sha": "d3f2aa27",
   "date": "2026-12-13T11:32:38Z",
   "title": "docs: office cleanup app items done",
