@@ -1,5 +1,11 @@
 [
  {
+  "sha": "3efeb5bf",
+  "date": "2026-12-13T10:59:42Z",
+  "title": "incident reports and yearly injury log",
+  "plain": "Anyone can now report an injury or near miss from their phone, and the office gets an Injury Log that marks which reports are recordable and prints the yearly injury log (300) and the summary to post (300A), with a reminder in the warnings list Feb 1 to 7."
+ },
+ {
   "sha": "73434ca2",
   "date": "2026-12-13T04:07:56Z",
   "title": "docs: office cleanup progress",
