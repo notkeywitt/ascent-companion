@@ -166,6 +166,14 @@ export const FEATURES: RoadmapFeature[] = [
     built: "2026-11-23",
   },
   {
+    id: "closeout",
+    title: "Job closeout checklist",
+    cls: "projects",
+    what: "Per job: final punch list, final inspection, final lien waivers, warranty letter and start date, house manual, final invoice and closeout photos, each with a date and who. A warning to book the one-year walk-through.",
+    size: "S",
+    built: "2026-12-13",
+  },
+  {
     id: "bid-log",
     title: "Subcontractor bid log",
     cls: "projects",

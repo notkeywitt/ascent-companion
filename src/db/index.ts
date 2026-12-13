@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1mum-1cbe1q4";
+export const SCHEMA_FINGERPRINT = "1n9l-1t6fy1c";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1670,6 +1670,23 @@ async function applySchema() {
     CREATE TABLE IF NOT EXISTS lien_waiver_forms (
       key TEXT PRIMARY KEY,
       url TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    )
+  `);
+  // A job's Closeout checklist and its company-wide links (lib/jobCloseout.ts).
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS job_closeouts (
+      job_id TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      updated_by TEXT NOT NULL DEFAULT ''
+    )
+  `);
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS job_closeout_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL DEFAULT '',
       updated_by TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL
     )

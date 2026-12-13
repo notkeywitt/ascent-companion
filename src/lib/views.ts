@@ -414,6 +414,10 @@ export const VIEWS: ViewDef[] = [
   // The Jobs page's Precon tab: a job's 27 preconstruction steps. Office, admin
   // and leads tick it (owner, 2026-11-23). Writes only the companion DB.
   { id: "precon", label: "Precon Checklist", group: "Field", paths: ["/api/precon-checklist"] },
+  // The Jobs page's Closeout tab: a job's closeout checklist (src/lib/jobCloseout.ts).
+  // Office, admin and leads, as Precon. Writes only the companion DB; reads the
+  // job's lien waivers (JobTread bills, read-only) for the final-waivers item.
+  { id: "closeout", label: "Closeout Checklist", group: "Field", paths: ["/api/job-closeout"] },
   // Batch add (lib/toolBatch.ts): every role captures through /api/tools/batch;
   // only "tools-batch-analyze" (office + admin) asks the office Mac to analyze.
   { id: "tools", label: "Tools", group: "Field", paths: ["/tools", "/tool-tracker", "/api/tools/trailer", "/api/tools/batch", "/api/ocr-serial"] },
@@ -789,6 +793,7 @@ const LEAD_VIEWS: string[] = [
   "specs",
   "house-manual",
   "precon",
+  "closeout",
 ];
 // The admin-only consoles — access control + the audit log. No one below admin
 // gets these by default (a per-user grant can still hand them to an individual).
