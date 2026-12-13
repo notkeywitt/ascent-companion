@@ -10,7 +10,7 @@ first, and its rules win over the defaults in `SKILL.md`.
 ## Sections
 
 - Order: Needs you, Heads-ups, Billing, Invoicing, Leads, Requisitions & crew
-  requests, People & payroll, Office upkeep, Systems, Coming up.
+  requests, People & payroll, Office upkeep, Systems, Coming up, Inbox.
 - **Heads-ups:** something that went wrong this week and how it was fixed
   (e.g. invoices went to placeholder client emails, then re-sent). What
   happened, who it touched, the fix, anything still open. Skip if nothing broke.

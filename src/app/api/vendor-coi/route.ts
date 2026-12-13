@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callAppsScriptOrThrow, callAppsScriptResponse } from "@/lib/appsScript";
-import { coiByVendor } from "@/lib/vendorCoi";
+import { callAppsScriptResponse } from "@/lib/appsScript";
+import { listCoiFiles } from "@/lib/vendorCoiFiles";
 
 /**
  * A vendor's certificate of insurance (COI), filed as a PDF in the Vendor COIs
@@ -9,7 +9,8 @@ import { coiByVendor } from "@/lib/vendorCoi";
  *
  *   GET  ?vendor=<name>          → { ok, file: { name, url, updated } | null }
  *   GET  ?all=1                  → { years: { "<vendor key>": newest year } }
- *                                  — the vendor list's COI marks, from ONE
+ *                                  plus `files` (year, name, Drive link) — the
+ *                                  vendor list's COI marks, from ONE
  *                                  read-only listing of the folder (the bridge's
  *                                  listDriveFolder), not one lookup per vendor
  *   POST { vendor, pdfBase64 }   → { ok, file }
@@ -21,24 +22,12 @@ export const maxDuration = 60;
 /** Vercel refuses a request body over 4.5 MB; base64 adds a third. */
 const MAX_PDF_BYTES = 3 * 1024 * 1024;
 
-/** The Vendor COIs folder — VENDOR_COI_FOLDER_ID in ascent-appscript VendorCoi.js. */
-const COI_FOLDER_ID = "1plJrn5OyeTRFJiHyYY8C4pOFYWBQBFsJ";
-
-/** The folder listing, held ten minutes: every bill list's COI dots read it. */
-let listed: { at: number; body: { years: Record<string, number>; truncated: boolean } } | null = null;
-const LIST_TTL_MS = 10 * 60 * 1000;
-
 export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get("all") === "1") {
-    if (listed && Date.now() - listed.at < LIST_TTL_MS) return NextResponse.json(listed.body);
     try {
-      const r = await callAppsScriptOrThrow<{ children?: { name: string; isFolder: boolean }[]; truncated?: boolean }>(
-        { action: "listDriveFolder", id: COI_FOLDER_ID },
-        { timeoutMs: 50_000 },
-      );
-      const files = (r.children ?? []).filter((c) => !c.isFolder).map((c) => c.name);
-      listed = { at: Date.now(), body: { years: coiByVendor(files), truncated: !!r.truncated } };
-      return NextResponse.json(listed.body);
+      const { files, truncated } = await listCoiFiles();
+      const years = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, f.year]));
+      return NextResponse.json({ years, files, truncated });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }

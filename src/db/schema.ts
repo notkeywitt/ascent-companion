@@ -1618,6 +1618,70 @@ export const vehicleFiles = sqliteTable("vehicle_files", {
 });
 
 /**
+ * FIRST AID / CPR CARDS — each employee's cards (src/lib/safetyCards.ts). The
+ * card's photo or scan sits in the row as a BLOB. A card 30 days from expiry or
+ * past it reports to the warnings inbox. Companion-only.
+ */
+export const safetyCards = sqliteTable("safety_cards", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  employeeId: text("employee_id").notNull().default(""), // the roster's Employee ID
+  employeeName: text("employee_name").notNull(),
+  cardType: text("card_type").notNull(), // first-aid | cpr | both | other
+  expires: text("expires").notNull().default(""), // YYYY-MM-DD
+  note: text("note").notNull().default(""),
+  scan: blob("scan", { mode: "buffer" }),
+  scanMime: text("scan_mime").notNull().default(""),
+  scanName: text("scan_name").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(""),
+  updatedBy: text("updated_by").notNull().default(""),
+});
+
+/**
+ * INCIDENT REPORTS — every injury or near miss reported from the phone
+ * (src/lib/incidents.ts), and the yearly injury log built from them (the OSHA
+ * 300 log and 300A summary). `recordable` is the office's ruling: "" follows
+ * the rule in incidentRules.ts. Photos sit in `incident_photos`. Companion-only.
+ */
+export const incidents = sqliteTable("incidents", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  occurredAt: text("occurred_at").notNull(), // YYYY-MM-DDTHH:MM, company time
+  jobId: text("job_id").notNull().default(""),
+  jobName: text("job_name").notNull().default(""),
+  personEmployeeId: text("person_employee_id").notNull().default(""),
+  personName: text("person_name").notNull().default(""),
+  personTitle: text("person_title").notNull().default(""),
+  isEmployee: integer("is_employee", { mode: "boolean" }).notNull().default(false),
+  whatHappened: text("what_happened").notNull().default(""),
+  location: text("location").notNull().default(""),
+  injury: integer("injury", { mode: "boolean" }).notNull().default(false),
+  bodyPart: text("body_part").notNull().default(""),
+  injuryKind: text("injury_kind").notNull().default(""),
+  treatment: text("treatment").notNull().default("none"), // none | first-aid | doctor | hospital
+  daysAway: integer("days_away").notNull().default(0),
+  daysLight: integer("days_light").notNull().default(0),
+  lostConsciousness: integer("lost_consciousness", { mode: "boolean" }).notNull().default(false),
+  died: integer("died", { mode: "boolean" }).notNull().default(false),
+  witnesses: text("witnesses").notNull().default(""),
+  recordable: text("recordable").notNull().default(""), // "" | yes | no
+  reportedBy: text("reported_by").notNull().default(""),
+  reportedByName: text("reported_by_name").notNull().default(""),
+  reportedAt: text("reported_at").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(""),
+  updatedBy: text("updated_by").notNull().default(""),
+});
+
+export const incidentPhotos = sqliteTable("incident_photos", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  incidentId: integer("incident_id").notNull(),
+  fileName: text("file_name").notNull().default(""),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull().default(0),
+  bytes: blob("bytes", { mode: "buffer" }).notNull(),
+  uploadedAt: text("uploaded_at").notNull(),
+  uploadedBy: text("uploaded_by").notNull().default(""),
+});
+
+/**
  * SUPPLIES — what is on the shelf, and what is running low (src/lib/supplies.ts).
  * One list, two areas: `shop` (the Tools group's Shop Supplies page) and
  * `office` (the Office Dashboard's Office Supplies card). A row at or under its
@@ -2095,6 +2159,8 @@ export const botUsers = sqliteTable("bot_users", {
  * last_requested_on  "YYYY-MM-DD" of the last COI request, or "".
  * coi_needed         1 = needs a COI, 0 = never asked, NULL = decide from the
  *                    vendor's JobTread Type and COI_EXEMPT_NAMES.
+ * lien_waivers       1 = gives lien waivers, 0 = does not, NULL = decide from
+ *                    the vendor's JobTread Type (src/lib/lienWaivers.ts).
  *
  * Seeded once with the Oct 23, 2026 request (COI_REQUEST_SEED).
  */
@@ -2102,6 +2168,55 @@ export const vendorCoi = sqliteTable("vendor_coi", {
   accountId: text("account_id").primaryKey(),
   lastRequestedOn: text("last_requested_on").notNull().default(""),
   coiNeeded: integer("coi_needed"),
+  lienWaivers: integer("lien_waivers"),
+  updatedBy: text("updated_by").notNull().default(""),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/**
+ * LIEN WAIVERS (src/lib/lienWaivers.ts). One row per JobTread vendor bill and
+ * kind ("conditional" | "unconditional"): the date it came in and, when the
+ * office kept it, the file in the row as a BLOB (4 MB cap, the
+ * `company_documents` rules). Companion-only; nothing here is JobTread data.
+ */
+export const lienWaivers = sqliteTable(
+  "lien_waivers",
+  {
+    billId: text("bill_id").notNull(), // JobTread document id
+    kind: text("kind").notNull(),
+    receivedOn: text("received_on").notNull(), // YYYY-MM-DD
+    fileName: text("file_name").notNull().default(""),
+    mime: text("mime").notNull().default(""),
+    size: integer("size").notNull().default(0),
+    bytes: blob("bytes", { mode: "buffer" }),
+    updatedBy: text("updated_by").notNull().default(""),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.billId, t.kind] })],
+);
+
+/**
+ * A job's Closeout checklist (src/lib/jobCloseout.ts), one JSON row per job.
+ * `job_closeout_settings` holds company-wide links (the warranty letter).
+ */
+export const jobCloseouts = sqliteTable("job_closeouts", {
+  jobId: text("job_id").primaryKey(), // JobTread job id
+  value: text("value").notNull(),
+  updatedAt: text("updated_at").notNull(),
+  updatedBy: text("updated_by").notNull().default(""), // signed-in email
+});
+
+export const jobCloseoutSettings = sqliteTable("job_closeout_settings", {
+  key: text("key").primaryKey(), // "warranty-letter"
+  value: text("value").notNull().default(""),
+  updatedBy: text("updated_by").notNull().default(""),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/** The four blank lien waiver forms the office links, by key (WAIVER_FORMS). */
+export const lienWaiverForms = sqliteTable("lien_waiver_forms", {
+  key: text("key").primaryKey(),
+  url: text("url").notNull().default(""),
   updatedBy: text("updated_by").notNull().default(""),
   updatedAt: text("updated_at").notNull(),
 });

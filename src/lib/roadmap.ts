@@ -57,6 +57,14 @@ export const FEATURES: RoadmapFeature[] = [
     built: "2026-11-20",
   },
   {
+    id: "lien-waivers",
+    title: "Lien waivers",
+    cls: "compliance",
+    what: "Conditional and unconditional lien waivers on each subcontractor's bills, and on suppliers the office picks, with a warning when a bill is paid without one.",
+    size: "M",
+    built: "2026-12-13",
+  },
+  {
     id: "tax-reports",
     title: "Sales tax, L&I and 1099 reports",
     cls: "compliance",
@@ -71,6 +79,7 @@ export const FEATURES: RoadmapFeature[] = [
     what: "Each employee's first-aid and CPR cards with expiry dates, warned before they lapse.",
     was: "Card scans in Office Management (2025-11). No expiry tracking.",
     size: "S",
+    built: "2026-12-13",
   },
   {
     id: "card-classify",
@@ -157,6 +166,14 @@ export const FEATURES: RoadmapFeature[] = [
     built: "2026-11-23",
   },
   {
+    id: "closeout",
+    title: "Job closeout checklist",
+    cls: "projects",
+    what: "Per job: final punch list, final inspection, final lien waivers, warranty letter and start date, house manual, final invoice and closeout photos, each with a date and who. A warning to book the one-year walk-through.",
+    size: "S",
+    built: "2026-12-13",
+  },
+  {
     id: "bid-log",
     title: "Subcontractor bid log",
     cls: "projects",
@@ -200,9 +217,18 @@ export const FEATURES: RoadmapFeature[] = [
     id: "safety-forms",
     title: "Safety inspections, JSAs & incidents",
     cls: "field",
-    what: "Walk-around inspections, job safety analyses and incident reports on the phone, filed to Drive like safety meetings.",
+    what: "Walk-around inspections and job safety analyses on the phone, filed to Drive like safety meetings.",
     was: "Appendixes of the Ascent APP 2025; L&I Claims folder.",
     size: "M",
+  },
+  {
+    id: "incident-log",
+    title: "Incident reports & injury log",
+    cls: "compliance",
+    what: "Report an injury or near miss from the phone; the office sees the year's reports, which are recordable, and prints the injury log (300) and the summary to post (300A).",
+    was: "Appendixes of the Ascent APP 2025; L&I Claims folder.",
+    size: "M",
+    built: "2026-12-13",
   },
   {
     id: "safety-dupes",

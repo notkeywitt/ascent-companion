@@ -196,7 +196,8 @@ export async function POST(req: NextRequest) {
       const shared = ((list.shared as { projects?: { projectId: string }[] }[]) ?? []).some((s) =>
         (s.projects ?? []).some((p) => String(p.projectId) === projectId),
       );
-      const one = await planOneSheet(job, ym, shared);
+      // The close refreshes the bills just before this, so they are held to JobTread's too.
+      const one = await planOneSheet(job, ym, shared, { billsRefreshed: true });
       if (one.plan.action !== "copy") {
         return NextResponse.json(
           { error: one.plan.reasons.join(" ") || "The close would not file this sheet.", plan: one.plan },

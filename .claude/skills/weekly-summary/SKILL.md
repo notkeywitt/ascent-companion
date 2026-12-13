@@ -56,6 +56,7 @@ Run the reads in parallel. Each source feeds named sections.
 | Requisitions | Not reachable from a Claude Code session today (Apps Script web app behind the app's sign-in). Write one line under Requisitions: "Not checked — open /requisitions." unless the user pastes the list. | Requisitions |
 | Signal chats | Not reachable from a Claude Code session today (messages live in the companion DB, sent by the office Mac mini). Same treatment as requisitions. If the user pastes an export, use it. | any section |
 | Open leads | JobTread customers whose customer **Status** custom field is "New Lead" (see `src/lib/leads.ts`: page the Status field's values, then read each account's `createdAt`, "Lead Source", "Notes", contact). The app's next steps live in its own DB, which a session can't read: write "next step?" unless the user pastes them. | Leads |
+| Inbox health | Gmail `search_threads`, count only (page until no `nextPageToken`): `in:inbox older_than:30d`; notices this week `after:<Mon> before:<Sun>` with `overdue OR "past due" OR "final notice" OR "reminder of payment"` (skip our own sent mail); vendors or clients with two or more messages to the office this week and no reply from the office (check each thread's last sender). | Inbox |
 | Calendar, next week | Google Calendar `list_events` on the office calendar, Mon–Sat after the summary week. Only meetings Casey or Ty attend. | Coming up |
 
 Status words in JobTread: `denied` **is** a voided bill. Leave voided bills out
@@ -64,7 +65,7 @@ of the summary entirely, and out of every count and total.
 ### 3. Sort into sections
 
 Default sections, in this order. `preferences.md` wins where it differs.
-Drop a section that has nothing in it. Do not write "Nothing this week".
+Drop a section that has nothing in it (except Inbox). Do not write "Nothing this week".
 
 1. **Needs you** — decisions or replies Casey or Ty owe. Name who. Max 5 items.
 2. **Billing (vendor bills in)** — count and total of bills entered, the large
@@ -82,6 +83,11 @@ Drop a section that has nothing in it. Do not write "Nothing this week".
 8. **Systems** — app issues Casey or Ty would act on, AscentBot questions it
    could not answer. One line each.
 9. **Coming up** — next week's dates and deadlines.
+10. **Inbox** — always three short bullets, even when a number is 0: emails in the
+    inbox older than 30 days; overdue or past-due notices that arrived this
+    week (name the senders); vendors or clients who wrote twice with no reply
+    from the office (name them). Numbers only, no commentary. This section is
+    never dropped.
 
 Leave out: marketing mail, newsletters, vendor receipts already captured as
 bills, personal mail, verification codes, spam pitches.

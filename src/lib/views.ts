@@ -378,6 +378,11 @@ export const VIEWS: ViewDef[] = [
     group: "Financials",
     paths: ["/accounts-payable", "/api/accounts-payable", "/api/check-mailed"],
   },
+  // Lien Waivers — a tab of the Bills dashboard: each tracked vendor's bills
+  // with the conditional and unconditional waivers received (src/lib/lienWaivers.ts).
+  // Office + admin. Reads JobTread only; /api/lien-waivers writes the companion
+  // database (dates, files, the blank form links). /api/lien-waivers/file serves a kept file.
+  { id: "lien-waivers", label: "Lien Waivers", group: "Financials", paths: ["/lien-waivers", "/api/lien-waivers"] },
   { id: "lswdd", label: "LSWDD Statement", group: "Financials", paths: ["/lswdd", "/api/lswdd"] },
   // Bill Clones — re-file a vendor's month of Expenses as Bills: clone, switch,
   // approve (pushes to QuickBooks), void the originals. Every step is a live
@@ -395,6 +400,12 @@ export const VIEWS: ViewDef[] = [
   },
   // Field
   { id: "safety-meeting", label: "Safety Meeting", group: "Field", paths: ["/safety-meeting", "/api/safety-meeting"] },
+  // First aid / CPR cards (2026-12-13): office + admin. Companion DB only.
+  { id: "safety-cards", label: "First Aid Cards", group: "Field", paths: ["/safety-cards", "/api/safety-cards"] },
+  // Incident reports (2026-12-13): every role files one from the phone. The
+  // injury log reads them all and prints the OSHA 300 and 300A: office + admin.
+  { id: "incident-report", label: "Incident Report", group: "Field", paths: ["/incident-report", "/api/incidents"] },
+  { id: "injury-log", label: "Injury Log", group: "Field", paths: ["/injury-log", "/api/injury-log"] },
   { id: "mileage", label: "Miles", group: "Field", paths: ["/mileage-tracker"] },
   { id: "employee-time", label: "Time", group: "Field", paths: ["/employee-time"] },
   // Final Inspection Punch List for every role (owner, 2026-11-20). Same
@@ -403,6 +414,10 @@ export const VIEWS: ViewDef[] = [
   // The Jobs page's Precon tab: a job's 27 preconstruction steps. Office, admin
   // and leads tick it (owner, 2026-11-23). Writes only the companion DB.
   { id: "precon", label: "Precon Checklist", group: "Field", paths: ["/api/precon-checklist"] },
+  // The Jobs page's Closeout tab: a job's closeout checklist (src/lib/jobCloseout.ts).
+  // Office, admin and leads, as Precon. Writes only the companion DB; reads the
+  // job's lien waivers (JobTread bills, read-only) for the final-waivers item.
+  { id: "closeout", label: "Closeout Checklist", group: "Field", paths: ["/api/job-closeout"] },
   // Batch add (lib/toolBatch.ts): every role captures through /api/tools/batch;
   // only "tools-batch-analyze" (office + admin) asks the office Mac to analyze.
   { id: "tools", label: "Tools", group: "Field", paths: ["/tools", "/tool-tracker", "/api/tools/trailer", "/api/tools/batch", "/api/ocr-serial"] },
@@ -455,7 +470,10 @@ export const VIEWS: ViewDef[] = [
   // live on the server, plus links to the office pages. /api/office carries its
   // to-do WRITES (create, edit, delete), so it rides the same gate: a role
   // without the page must not reach them by calling the route directly.
-  { id: "office", label: "Office Dashboard", group: "Office", paths: ["/office", "/api/office"] },
+  // /api/jobs-hub/job-folder (the Jobs page's "Make job folder": a new
+  // Drive folder from the job template) rides it too, office + admin; a longer
+  // path wins, so it leaves the "jobs-hub" gate every role holds.
+  { id: "office", label: "Office Dashboard", group: "Office", paths: ["/office", "/api/office", "/api/jobs-hub/job-folder"] },
   // Roadmap — the features the Drive survey (2026-11-17) proposed, ranked by
   // the office. Votes only; office + admin by default.
   // Company renewals calendar — companion DB only (company_details key "renewals").
@@ -756,6 +774,8 @@ const FIELD_VIEWS: string[] = [
   // job's details, map, Schedule, Plans, Photos, Notes and Punch List. Its
   // money reads ride "recode" and "job-board", which field does not hold.
   "jobs-hub",
+  // Anyone on site can report an injury or a near miss (2026-12-13).
+  "incident-report",
 ];
 // Leads additionally see Sunset statements, and the Jobs Hub's money and the
 // tabs it draws (owner, 2026-11-03; the hub itself is a field view now): the job card's data ("job-board"), Tracking sheet
@@ -773,6 +793,7 @@ const LEAD_VIEWS: string[] = [
   "specs",
   "house-manual",
   "precon",
+  "closeout",
 ];
 // The admin-only consoles — access control + the audit log. No one below admin
 // gets these by default (a per-user grant can still hand them to an individual).

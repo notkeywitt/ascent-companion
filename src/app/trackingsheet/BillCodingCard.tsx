@@ -33,7 +33,7 @@ import { InvoiceAttachment } from "@/components/InvoiceViewer";
 import type { LineEdit } from "@/lib/billLineMath";
 import type { LineOpsView } from "./useLineOps";
 import { descriptionForCode, round2 } from "@/lib/billLineMath";
-import { evenSplit, lineCents, otherQty, pairCents, roundQty } from "@/lib/splitLine";
+import { evenSplit, lineCents, otherQty, pairCents, roundQty, splitGroups } from "@/lib/splitLine";
 import { isTaxRecoverable, SALES_TAX_LINE_NAME } from "@/lib/salesTax";
 import { money, money0 } from "@/lib/money";
 import { ClosedMonthNote } from "@/components/ClosedMonthNote";
@@ -794,6 +794,8 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
         )
       : [];
   const partnerOf = (lineId: string) => splitAdds.find((a) => a.splitOf === lineId);
+  /** Splits already saved: their lines drawn together, joined like a staged pair. */
+  const savedSplits = splitGroups(lines);
   /** The subtotal and total on screen with each split pair counted as the
    *  line it came from, so a split moves no money. Summed from the lines:
    *  math.total is already rounded to the cent. */
@@ -1669,7 +1671,13 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               )}
 
               <ul className="divide-y divide-line-strong/70 border-y border-line-strong/70">
-                {lines.map((l, i) => {
+                {savedSplits.flat().map((i) => {
+                  const l = lines[i];
+                  // A saved split: where this line sits in its joined group.
+                  const group = savedSplits.find((g) => g.includes(i)) ?? [i];
+                  const joined = group.length > 1;
+                  const joinFirst = group[0] === i;
+                  const joinLast = group[group.length - 1] === i;
                   const current = leafOf(l);
                   const moved = staged.has(l.id);
                   const code = codeOf(l);
@@ -1695,7 +1703,9 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                   return (
                     <li
                       key={l.id}
-                      className={`relative py-4 ${partner ? "pl-3.5" : ""} ${
+                      className={`relative py-4 ${partner || joined ? "pl-3.5" : ""} ${
+                        joined && !joinFirst ? "!border-t-0" : ""
+                      } ${
                         mergeInto || gone || bought ? "opacity-50" : ""
                       } ${gone ? "line-through" : ""}`}
                     >
@@ -1711,6 +1721,26 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                           aria-hidden
                           className="pointer-events-none absolute bottom-4 left-0 top-5 w-2 rounded-l-control border-y-2 border-l-2 border-accent"
                         />
+                      )}
+                      {/* The same bracket across a saved split's lines. */}
+                      {joined && (
+                        <span
+                          aria-hidden
+                          className={`pointer-events-none absolute left-0 w-2 border-l-2 border-accent ${
+                            joinFirst ? "top-5 rounded-tl-control border-t-2" : "top-0"
+                          } ${joinLast ? "bottom-4 rounded-bl-control border-b-2" : "bottom-0"}`}
+                        />
+                      )}
+                      {joined && !joinFirst && (
+                        <div className="mb-2 flex items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                          <span className="h-px flex-1 border-t border-dashed border-accent/60" />
+                          {joinLast && (
+                            <span className="shrink-0 tabular-nums">
+                              Split · together {money(group.reduce((s, j) => s + lines[j].cost, 0))}
+                            </span>
+                          )}
+                          <span className="h-px flex-1 border-t border-dashed border-accent/60" />
+                        </div>
                       )}
                       {(gone || bought) && (
                         <span className="absolute right-0 top-0 text-[10px] font-semibold leading-none text-warn no-underline">
@@ -1765,6 +1795,12 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                               <span className="min-w-0 truncate text-sm font-medium">
                                 {l.name || "(unnamed line)"}
                               </span>
+                              {/* Locked once approved, but still worth reading. */}
+                              {l.quantity != null && l.unitCost != null && (
+                                <span className="ml-auto shrink-0 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
+                                  {roundQty(l.quantity)} × {money(l.unitCost)}
+                                </span>
+                              )}
                               <span className="min-w-[6.5rem] shrink-0 text-right text-[19px] font-medium leading-none tracking-tight tabular-nums">
                                 {money(l.cost)}
                               </span>

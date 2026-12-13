@@ -66,6 +66,9 @@ export const WORKSPACES: Workspace[] = [
       tab("new-hires", "/onboarding/office", "New Hires", "Invite a new hire, collect their signed forms"),
       tab("labor-rates", "/labor-rates", "Pay Rates", "Per-project pay rates & who has them"),
       tab("safety-meeting", "/safety-meeting", "Safety Meeting", "Pass the iPad and collect sign-ins"),
+      tab("incident-report", "/incident-report", "Incident Report", "Report an injury or a near miss"),
+      tab("injury-log", "/injury-log", "Injury Log", "Every incident report for the year, and the yearly injury log and summary to print"),
+      tab("safety-cards", "/safety-cards", "First Aid Cards", "Each person's first aid and CPR cards, and when they expire"),
     ],
   },
   {
@@ -108,10 +111,10 @@ export const WORKSPACES: Workspace[] = [
     title: "Bills",
     desc: "Bills to code, and bills arriving from the inbox, the mail and the monthly statements.",
     tabs: [
-      // The hub leads (owner, 2026-11-30): the rail and the menu row open it.
-      tab("bills-hub", "/bills-hub", "Bills Hub", "What is waiting, unpaid bills, and every bill page"),
+      // Bills leads (owner, 2026-12-11): the rail and the menu row open the Bills list.
       // Inbox, Add bill and the statement pages are tabs on the Bills tab row (BILLS_TABS).
       tab("bills", "/bills", "Bills", "Draft bills to code, with the open bill beside the list"),
+      tab("bills-hub", "/bills-hub", "Bills Hub", "What is waiting, unpaid bills, and every bill page"),
     ],
   },
   {
@@ -204,6 +207,7 @@ export const BILLS_TABS: WorkspaceTab[] = [
   // mail (was Mail Check) are its sections; /needs-project and /vendor-mail redirect.
   tab("email", "/email", "Inbox", "Invoice emails to log, stuck bills, and the vendor mail check"),
   tab("accounts-payable", "/accounts-payable", "Accounts Payable", "The month's bills, paid or not (no Sunset, no Expenses)"),
+  tab("lien-waivers", "/lien-waivers", "Lien Waivers", "Conditional and unconditional waivers on each sub's bills"),
   tab("payments", "/payments", "Sunset Statements", "Pay a statement & reconcile its invoices"),
   tab("lswdd", "/lswdd", "LSWDD Statement", "Split the dump's monthly statement across jobs"),
   tab("amazon-import", "/amazon-import", "Amazon Import", "Monthly Amazon report → batch of bills"),
@@ -214,6 +218,7 @@ export const OUTSIDE_WORKSPACES: Record<string, string> = {
   "bill-manage": "/add-bill: the header's Add bill button and the Bills dashboard tab; the rest is write routes",
   email: "Tab on the Bills page and available in search",
   "accounts-payable": "Tab on the Bills page and available in search",
+  "lien-waivers": "Tab on the Bills page and available in search",
   payments: "Tab on the Bills page and available in search",
   lswdd: "Tab on the Bills page and available in search",
   "amazon-import": "Tab on the Bills page and available in search",
@@ -279,7 +284,8 @@ export const MENU_ROWS: Record<string, string[]> = {
   admin: ["admin", "skins"],
   // People hub (2026-11-28): New Hires and Pay Rates are on its tab row
   // (src/components/HubTabs.tsx). Safety Meeting keeps its row: the foreman's page.
-  employees: ["employees", "safety-meeting"],
+  // Incident Report has its own row so the crew can reach it (2026-12-13).
+  employees: ["employees", "safety-meeting", "incident-report"],
   // Find hub (2026-11-28): Vendors and Bill Archive are on its tab row.
   // Vendors keeps its own rail entry (DESK_TOP).
   search: ["bill-search"],

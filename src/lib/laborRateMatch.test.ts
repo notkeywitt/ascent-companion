@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { matchPayType } from "./payTypeMatch";
 import {
   findMismatches,
-  mapPayTypeName,
+  jobPayTypeName,
   mapRules,
   rateChanges,
   typeAtRate,
@@ -12,7 +12,14 @@ import {
 } from "./laborRateMatch";
 
 describe("labor rates map", () => {
-  const row = (id: string, userId: string, code: string, hourlyRate: number) => ({ id, userId, jobId: "j", code, hourlyRate });
+  const row = (id: string, userId: string, code: string, hourlyRate: number) => ({
+    id,
+    userId,
+    jobId: "j",
+    jobName: "Moon Spring Farm LLC — Pole Barn",
+    code,
+    hourlyRate,
+  });
 
   it("assigns the employee's pay type at the map rate, and adds one they lack", () => {
     const members = [
@@ -26,15 +33,15 @@ describe("labor rates map", () => {
     );
     expect([...out]).toEqual([
       ["1", { rate: 60, type: "Lead", add: false }],
-      ["2", { rate: 60, type: "Labor $60", add: true }],
-      ["5", { rate: 60, type: "Labor $60", add: true }],
+      ["2", { rate: 60, type: "Moon Spring Farm Pole Barn - 06", add: true }],
+      ["5", { rate: 60, type: "Moon Spring Farm Pole Barn - 06", add: true }],
     ]);
   });
 
   it("puts the employee's own rule for the job + code ahead of the map", () => {
     // Casey bills Studio's Project Management at $110 (Gormley Studio - Principal); the map
-    // says $95, and Casey also holds Burgess - Principal at $95. Without the rule the check
-    // moves the entry to Burgess; with it, the entry is left alone.
+    // says $95, and Casey also holds Burgess - Principal at $95. Burgess is another job, so
+    // the check offers a Studio pay type at $95; with the rule, the entry is left alone.
     const members = [
       {
         userId: "c",
@@ -45,11 +52,14 @@ describe("labor rates map", () => {
       },
     ];
     const map = [{ jobId: "j", costCode: "01", hourlyRate: 95 }];
+    const studio = "Genna Gormley — Studio";
     const e = [
-      { ...row("1", "c", "01", 110), type: "Gormley Studio - Principal" },
-      { ...row("2", "c", "01", 95), type: "Burgess - Principal" },
+      { ...row("1", "c", "01", 110), jobName: studio, codeName: "Principal", type: "Gormley Studio - Principal" },
+      { ...row("2", "c", "01", 95), jobName: studio, codeName: "Principal", type: "Burgess - Principal" },
     ];
-    expect(rateChanges(e, map, members).get("1")).toEqual({ rate: 95, type: "Burgess - Principal", add: false });
+    // The name the app would add is already Casey's, at $110.
+    expect(rateChanges(e, map, members).get("1")).toMatchObject({ rate: 95, type: null, add: false });
+    expect(rateChanges(e, map, members).get("1")?.why).toContain("Gormley Studio - Principal");
     const rule = { jtUserId: "c", jobId: "j", costCode: "01", payType: "Gormley Studio - Principal" };
     expect([...rateChanges(e, map, members, [rule])]).toEqual([
       ["2", { rate: 110, type: "Gormley Studio - Principal", add: false, rule: true }],
@@ -72,9 +82,57 @@ describe("labor rates map", () => {
     expect(rateChanges([at("Berger - Principal", "01 31 10", "Project Management")], [], [], [rule], codes).size).toBe(0);
   });
 
-  it("names an added pay type for its rate", () => {
-    expect(mapPayTypeName(85)).toBe("Labor $85");
-    expect(mapPayTypeName(85.5)).toBe("Labor $85.50");
+  it("never picks a pay type named for another job, and offers one named for this job", () => {
+    const types = [
+      { name: "Regular Pay", hourlyRate: 75 },
+      { name: "Moon Spring Main House - PM", hourlyRate: 95 },
+      { name: "Gormley Studio - PM", hourlyRate: 95 },
+      { name: "Field Work - Electrical", hourlyRate: 120 },
+      { name: "PM", hourlyRate: 85 },
+    ];
+    const studio = "Genna Gormley — Studio";
+    expect(typeAtRate(types, 95, studio)).toBe("Gormley Studio - PM");
+    expect(typeAtRate(types, 95, "Moon Spring Farm LLC — Main House")).toBe("Moon Spring Main House - PM");
+    expect(typeAtRate(types, 95, "Moon Spring Farm LLC — Pole Barn")).toBeNull();
+    expect(typeAtRate(types, 120, studio)).toBeNull(); // "Field Work" is no part of the job's name
+    expect(typeAtRate(types, 85, studio)).toBe("PM"); // names no job
+    expect(typeAtRate(types, 95)).toBe("Moon Spring Main House - PM"); // no job name: rate only
+
+    const inUse = ["Gormley - PM", "Gormley Studio - PM", "Moon Spring Pole Barn - General Labor"];
+    expect(jobPayTypeName(studio, "01 31 10", "Project Management", inUse)).toBe("Gormley Studio - Project Management");
+    expect(jobPayTypeName("Moon Spring Farm LLC — Pole Barn", "06 10 00", "06 10 00 Rough Carpentry", inUse)).toBe(
+      "Moon Spring Pole Barn - Rough Carpentry",
+    );
+    expect(jobPayTypeName("Doug Smith — Cozy Cabin", "26 50 00", "", inUse)).toBe("Doug Smith Cozy Cabin - 26 50 00");
+
+    // Bret's Pole Barn time at $75: he holds Moon Spring Main House's PM at $95, not Pole Barn's.
+    const out = rateChanges(
+      [{ ...row("1", "b", "01 31 10", 75), codeName: "Project Management", type: "Regular Pay" }],
+      [{ jobId: "j", costCode: "01 31 10", hourlyRate: 95 }],
+      [{ userId: "b", types }],
+    );
+    expect(out.get("1")).toEqual({ rate: 95, type: "Moon Spring Farm Pole Barn - Project Management", add: true });
+  });
+
+  it("prefers the job's pay type whose role fits the cost code, and skips one that belongs on another code", () => {
+    const types = [
+      { name: "Ferron - PM", hourlyRate: 85 },
+      { name: "Ferron - Lead Carpenter", hourlyRate: 85 },
+    ];
+    expect(typeAtRate(types, 85, "Ferron — Otis Perkins Addition", "Lead Carpenter")).toBe("Ferron - Lead Carpenter");
+    const codes = [
+      { number: "01 31 10", name: "Project Management" },
+      { number: "06 10 00", name: "General Labor" },
+    ];
+    const out = rateChanges(
+      [{ ...row("1", "t", "06 10 00", 75), jobName: "Ferron — Otis Perkins Addition", codeName: "General Labor" }],
+      [{ jobId: "j", costCode: "06 10 00", hourlyRate: 85 }],
+      [{ userId: "t", types: [types[0]] }],
+      [],
+      codes,
+    );
+    // Ferron - PM belongs on Project Management, so the check offers a General Labor pay type instead.
+    expect(out.get("1")).toEqual({ rate: 85, type: "Ferron - General Labor", add: true });
   });
 
   it("adds no pay type it can't: unreadable, name taken at another rate, or at the limit of 20", () => {
@@ -84,7 +142,7 @@ describe("labor rates map", () => {
       [{ jobId: "j", costCode: "06", hourlyRate: 85 }],
       [
         { userId: "x", types: [], ratesReadable: false },
-        { userId: "y", types: [{ name: "Labor $85", hourlyRate: 80 }] },
+        { userId: "y", types: [{ name: "Moon Spring Farm Pole Barn - 06", hourlyRate: 80 }] },
         { userId: "z", types: full },
       ],
     );
@@ -103,9 +161,9 @@ describe("labor rates map", () => {
       ],
       [{ userId: "a", types: nineteen }],
     );
-    expect(out.get("1")).toEqual({ rate: 85, type: "Labor $85", add: true });
+    expect(out.get("1")).toEqual({ rate: 85, type: "Moon Spring Farm Pole Barn - 06", add: true });
     expect(out.get("2")?.type).toBeNull();
-    expect(out.get("3")).toEqual({ rate: 85, type: "Labor $85", add: true });
+    expect(out.get("3")).toEqual({ rate: 85, type: "Moon Spring Farm Pole Barn - 06", add: true });
   });
 
   it("never picks a leave pay type, and leaves leave entries alone", () => {
@@ -117,13 +175,13 @@ describe("labor rates map", () => {
     expect(typeAtRate(types, 75)).toBeNull();
     const out = rateChanges(
       [
-        { id: "1", userId: "a", jobId: "j", code: "06", hourlyRate: 40, type: "Regular Pay" },
-        { id: "2", userId: "a", jobId: "j", code: "06", hourlyRate: 40, type: "Sick Pay" },
+        { ...row("1", "a", "06", 40), type: "Regular Pay" },
+        { ...row("2", "a", "06", 40), type: "Sick Pay" },
       ],
       [{ jobId: "j", costCode: "06", hourlyRate: 75 }],
       [{ userId: "a", types }],
     );
-    expect([...out]).toEqual([["1", { rate: 75, type: "Labor $75", add: true }]]);
+    expect([...out]).toEqual([["1", { rate: 75, type: "Moon Spring Farm Pole Barn - 06", add: true }]]);
   });
 
   it("prefers Regular Pay when it is at the rate", () => {
@@ -155,6 +213,10 @@ describe("labor rates map", () => {
     const rules = [...own, ...mapRules(map, "u", types)];
     expect(mapRules(map, "u", types)).toHaveLength(3);
     const pick = (jobId: string, costCode: string) => matchPayType(rules, { jtUserId: "u", jobId, costCode });
+    // A pay type named for job k is never the map's pick on job j.
+    const named = [{ name: "Keeler - PM", hourlyRate: 85 }];
+    const jobNames = new Map([["j", "Ferron — Addition"], ["k", "Amanda Keeler — Remodel"]]);
+    expect(mapRules(map, "u", named, jobNames).map((r) => r.jobId)).toEqual(["k"]);
     expect(pick("j", "06")).toBe("Labor $85"); // the map beats the job-wide rule
     expect(pick("j", "09")).toBe("Regular Pay"); // the code's own rule beats the map
     expect(pick("j", "07")).toBe("Lead"); // no map pay type: the job-wide rule

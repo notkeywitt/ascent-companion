@@ -39,11 +39,34 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     },
     order: 10,
   },
+  // A draft client invoice that no longer holds what its bills and labor say
+  // (src/lib/invoiceDrift.ts). One row per bill or time entry that is off.
+  "invoice-drift": {
+    label: "Draft invoices that don't match their bills and labor",
+    noun: ["change", "changes"],
+    view: "bill-manage",
+    order: 15,
+  },
   "flagged-bills": {
     label: "Bills flagged for a correction",
     noun: ["bill", "bills"],
     view: "bill-review",
     order: 40,
+  },
+  // A tracked vendor's bill paid without its lien waivers (src/lib/lienWaivers.ts).
+  "lien-waivers": {
+    label: "Lien waivers missing",
+    noun: ["waiver", "waivers"],
+    view: "lien-waivers",
+    href: () => "/lien-waivers",
+    order: 45,
+  },
+  // A job's one-year walk-through, 11 months after its warranty start (src/lib/jobCloseout.ts).
+  closeout: {
+    label: "One-year walk-throughs to book",
+    noun: ["job", "jobs"],
+    view: "closeout",
+    order: 115,
   },
   "draft-bills": {
     label: "Draft bills past the cutoff",
@@ -72,6 +95,13 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     href: () => "/payments",
     order: 101,
   },
+  // Sunset credits approved but not in QuickBooks, or left pending (src/lib/findingSources.ts).
+  "sunset-credits": {
+    label: "Sunset credits missing from QuickBooks",
+    noun: ["credit", "credits"],
+    view: "bill-approve",
+    order: 102,
+  },
   "tracking-sheet-risks": {
     label: "Tracking sheet columns to fix",
     noun: ["code", "codes"],
@@ -83,6 +113,22 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     noun: ["item", "items"],
     view: "supplies",
     order: 110,
+  },
+  // A certificate filed this year, no "COI Expires" date (src/lib/vendorCoi.ts).
+  "coi-no-expiry": {
+    label: "Certificates missing an expiry date",
+    noun: ["certificate", "certificates"],
+    view: "vendors",
+    href: () => "/vendors",
+    order: 117,
+  },
+  // First aid / CPR cards 30 days from expiry or past it (src/lib/safetyCardRules.ts).
+  "safety-cards": {
+    label: "First aid and CPR cards to renew",
+    noun: ["card", "cards"],
+    view: "safety-cards",
+    href: () => "/safety-cards",
+    order: 115,
   },
 };
 

@@ -7,6 +7,7 @@ import {
   expenseAccountFor,
   setBillFields,
   setBillStatus,
+  sunsetApprovalFields,
 } from "@/lib/jobtread";
 import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { journalBillWrite } from "@/lib/billJournal";
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
   const docId = (body.docId ?? "").trim();
-  const status = body.status as Status;
+  let status = body.status as Status;
   if (!docId || !ALLOWED.includes(status)) {
     return NextResponse.json(
       { error: `docId and status (${ALLOWED.join("|")}) required` },
@@ -54,7 +55,26 @@ export async function POST(req: NextRequest) {
     // approval passes through here, so the two fields are made to agree here.
     if (status !== "draft") {
       const snap = await getBillJournalSnapshot(cfg, docId);
-      if (snap && isExpenseDoc(snap) && (snap.qboDocumentType !== "purchase" || snap.name !== "Expense")) {
+      // Sunset never goes to QuickBooks as an Expense (owner, 2026-11-18): a
+      // draft still set up as one goes as a Bill, or a Credit when negative,
+      // and is approved for payment (pending), not marked paid.
+      const sunset = snap && snap.status === "draft" ? sunsetApprovalFields(snap) : null;
+      if (snap && sunset) {
+        await journalBillWrite({
+          route: "/api/bill-status",
+          action: "bill.fields.set",
+          cfg,
+          docId,
+          field: "qboDocumentType",
+          priorField: "qboDocumentType",
+          attempted: sunset.qboDocumentType,
+          // setBillFields throws if JobTread keeps Push as Expense, which
+          // refuses the approval rather than send it as an Expense.
+          run: async () => (await setBillFields(cfg, docId, sunset)).saved,
+          after: (saved) => saved.qboDocumentType,
+        });
+        status = "pending";
+      } else if (snap && isExpenseDoc(snap) && (snap.qboDocumentType !== "purchase" || snap.name !== "Expense")) {
         await journalBillWrite({
           route: "/api/bill-status",
           action: "bill.fields.set",

@@ -2,19 +2,18 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@/auth";
-import { getPaveConfig } from "@/lib/config";
-import { getBillLinesForJob, getJobBillsForMonth, getJobTimeEntriesForMonth } from "@/lib/jobtread";
 import { closeProgress, isYm, type LaborMonthCheck, type SheetPlan } from "@/lib/monthClose";
 import {
   advanceSheets,
   filedStamps,
+  invoicedJobIds,
   markFiled,
   planOneSheet,
   readSheetList,
   SHEET_JOBS_TAG,
-  type SheetJob,
+  type JtMonthFigures,
 } from "@/lib/monthCloseServer";
-import { readLabor, readSubVendor, totalJtLabor, totalJtLines } from "@/lib/invoiceReview/sheetCompare";
+import { readLabor, readSubVendor } from "@/lib/invoiceReview/sheetCompare";
 
 /**
  * The tracking-sheet month close. Rules: src/lib/monthClose.ts.
@@ -23,7 +22,10 @@ import { readLabor, readSubVendor, totalJtLabor, totalJtLines } from "@/lib/invo
  *   sheet (or the one `projectId`): what the close would do (copy into a
  *   block, leave a filed block, or skip a broken sheet), the target block from
  *   a finalize dry run, the Labor tab's month check, and the sheet's bills and
- *   labor beside JobTread's. `ym` defaults to the sheets' month.
+ *   labor beside JobTread's. `ym` defaults to the sheets' month. Only jobs
+ *   with a client invoice for the month count toward its close.
+ * GET ?ym=YYYY-MM&invoiced=1 — just the JobTread job ids with a client invoice
+ *   for the month: Home's chip counts its "N of M closed" over these.
  *
  * POST { op:"markFiled", projectId, ym } — a sheet whose block already holds
  *   the month counts as closed. Re-checked here first.
@@ -49,9 +51,11 @@ export interface MonthCloseRow {
   /** The sheet now. Null when it could not be read. */
   sheet: { bills: number; laborHours: number; laborCost: number } | null;
   /** JobTread for the month. Null when it could not be read. */
-  jt: { bills: number; uncoded: number; laborHours: number; laborCost: number; unapprovedHours: number } | null;
+  jt: JtMonthFigures | null;
   /** When the month was filed on this sheet (the `finalize` stamp), or "". */
   closedAt: string;
+  /** The job has a client invoice for the month, so it holds the close. Null when JobTread could not be read. */
+  invoiced: boolean | null;
 }
 
 export interface MonthClosePreview {
@@ -79,30 +83,16 @@ async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): 
   return out;
 }
 
-async function jtFigures(job: SheetJob, year: number, month: number): Promise<MonthCloseRow["jt"]> {
-  const cfg = getPaveConfig();
-  const [bills, entries] = await Promise.all([
-    getJobBillsForMonth(cfg, job.jtJobId, year, month, true, true),
-    getJobTimeEntriesForMonth(cfg, job.jtJobId, year, month),
-  ]);
-  const lines = await getBillLinesForJob(cfg, job.jtJobId, bills.map((x) => x.id));
-  const t = totalJtLines(bills, lines);
-  const labor = Object.values(totalJtLabor(entries));
-  const sum = (k: "hours" | "cost" | "unapprovedHours") =>
-    Math.round(labor.reduce((s, v) => s + v[k], 0) * 100) / 100;
-  return {
-    bills: t.total,
-    uncoded: t.uncoded.length,
-    laborHours: sum("hours"),
-    laborCost: sum("cost"),
-    unapprovedHours: sum("unapprovedHours"),
-  };
-}
-
 export async function GET(req: NextRequest) {
   const asked = req.nextUrl.searchParams.get("ym") ?? "";
   const onlyProject = req.nextUrl.searchParams.get("projectId") ?? "";
   if (asked && !isYm(asked)) return NextResponse.json({ error: 'Pass ym as "YYYY-MM".' }, { status: 400 });
+  if (req.nextUrl.searchParams.get("invoiced") === "1") {
+    if (!asked) return NextResponse.json({ error: 'Pass ym as "YYYY-MM".' }, { status: 400 });
+    const ids = await invoicedJobIds(asked);
+    if (!ids) return NextResponse.json({ error: "Could not read JobTread's invoices." }, { status: 502 });
+    return NextResponse.json({ ym: asked, jtJobIds: [...ids] });
+  }
 
   let list;
   try {
@@ -111,18 +101,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: errMsg(e) }, { status: 502 });
   }
   const ym = asked || list.sheetsYm;
-  const [year, month] = ym.split("-").map(Number);
   const jobs = onlyProject ? list.jobs.filter((j) => j.id === onlyProject) : list.jobs;
   if (onlyProject && !jobs.length) {
     return NextResponse.json({ error: "No tracking sheet is wired to that project." }, { status: 404 });
   }
-  const stamps = await filedStamps(ym).catch(() => new Map<string, string>());
+  const [stamps, invoiced] = await Promise.all([
+    filedStamps(ym).catch(() => new Map<string, string>()),
+    invoicedJobIds(ym),
+  ]);
 
   const rows = await pool(jobs, 4, async (job): Promise<MonthCloseRow> => {
-    const [one, jt] = await Promise.all([
-      planOneSheet(job, ym, list.shared.has(job.id)),
-      jtFigures(job, year, month).catch(() => null),
-    ]);
+    const one = await planOneSheet(job, ym, list.shared.has(job.id));
     let sheet: MonthCloseRow["sheet"] = null;
     if (one.read) {
       const l = readLabor(one.read.labor);
@@ -145,8 +134,9 @@ export async function GET(req: NextRequest) {
           }
         : null,
       sheet,
-      jt,
+      jt: one.jt,
       closedAt: stamps.get(job.id) ?? "",
+      invoiced: invoiced ? invoiced.has(job.jtJobId) : null,
     };
   });
 
@@ -157,7 +147,7 @@ export async function GET(req: NextRequest) {
     sheetsYm: list.sheetsYm,
     paused: list.paused,
     rows,
-    progress: closeProgress(rows.map((r) => r.projectId), closed),
+    progress: closeProgress(rows.filter((r) => r.invoiced !== false).map((r) => r.projectId), closed),
   };
   return NextResponse.json(body);
 }

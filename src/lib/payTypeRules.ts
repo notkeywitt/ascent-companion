@@ -8,7 +8,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db, ensureDb } from "@/db";
 import { costCodeDefaults, payTypeRules } from "@/db/schema";
 import { getPaveConfig, hasGrant } from "@/lib/config";
-import { getOrgUsers } from "@/lib/jobtread";
+import { getJobs, getOrgUsers } from "@/lib/jobtread";
 import { listCodeRates } from "@/lib/laborCodeRates";
 import { mapRules } from "@/lib/laborRateMatch";
 import type { CostCodeDefault, PayTypeRule } from "@/lib/payTypeMatch";
@@ -38,10 +38,11 @@ export async function listPayTypeRules(jtUserId?: string): Promise<PayTypeRule[]
  * the Labor Rates Map's (each job + code whose map rate they hold a pay type
  * at). In that order `matchPayType` picks the person's rule for the code, then
  * the map, then the person's rule for the whole job. When their pay types
- * can't be read, only their own rules.
+ * can't be read, only their own rules. The job names keep a pay type named
+ * for another job out of the map's picks.
  */
 export async function listClockPayTypeRules(jtUserId: string): Promise<PayTypeRule[]> {
-  const [own, map, types] = await Promise.all([
+  const [own, map, types, jobs] = await Promise.all([
     listPayTypeRules(jtUserId),
     listCodeRates().catch(() => []),
     hasGrant()
@@ -49,8 +50,10 @@ export async function listClockPayTypeRules(jtUserId: string): Promise<PayTypeRu
           .then((users) => users.find((u) => u.id === jtUserId)?.types)
           .catch(() => undefined)
       : undefined,
+    hasGrant() ? getJobs(getPaveConfig(), true).catch(() => []) : [],
   ]);
-  return types ? [...own, ...mapRules(map, jtUserId, types)] : own;
+  const jobNames = new Map(jobs.map((j) => [j.id, [j.customer, j.name].filter(Boolean).join(" — ")]));
+  return types ? [...own, ...mapRules(map, jtUserId, types, jobNames)] : own;
 }
 
 /** Add a rule, or replace the pay type on the one already there for that set. */

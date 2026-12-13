@@ -26,6 +26,59 @@ export function coiByVendor(fileNames: string[]): Record<string, number> {
   return out;
 }
 
+/** One filed certificate: its year, and the Drive link that opens it. */
+export interface CoiFile {
+  year: number;
+  name: string;
+  url: string;
+}
+
+/**
+ * Folder listing → each vendor's newest filed certificate, keyed by `coiKey`.
+ * Same name rule as `coiByVendor`; a tie on year keeps the later modified one.
+ */
+export function coiFilesByVendor(
+  children: { name: string; url?: string; modified?: string; isFolder?: boolean }[],
+): Record<string, CoiFile> {
+  const out: Record<string, CoiFile & { modified: string }> = {};
+  for (const c of children) {
+    if (c.isFolder) continue;
+    const m = c.name.match(/^(.+?) COI - (\d{4})\b/);
+    if (!m) continue;
+    const key = coiKey(m[1]);
+    const year = Number(m[2]);
+    const modified = c.modified ?? "";
+    const cur = out[key];
+    if (!cur || year > cur.year || (year === cur.year && modified > cur.modified)) {
+      out[key] = { year, name: c.name, url: c.url ?? "", modified };
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(out).map(([k, { year, name, url }]) => [k, { year, name, url }]),
+  );
+}
+
+/**
+ * Vendors with a certificate filed this year but no "COI Expires" date, for a
+ * vendor that needs a COI. A–Z. A certificate from an earlier year is not
+ * this: the vendor is simply behind.
+ */
+export function coiNoExpiry(
+  vendors: Pick<CoiVendorInput, "id" | "name" | "vendorType" | "coiExpires" | "override">[],
+  files: Record<string, CoiFile>,
+  year: number,
+): (typeof vendors[number] & { file: CoiFile })[] {
+  const out: (typeof vendors[number] & { file: CoiFile })[] = [];
+  for (const v of vendors) {
+    if (v.coiExpires) continue;
+    const file = files[coiKey(v.name)];
+    if (!file || file.year !== year) continue;
+    if (!coiNeeded(v.name, v.vendorType, v.override)) continue;
+    out.push({ ...v, file });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /*
  * ── COI requests (owner, 2026-11-09) ───────────────────────────────────────
  * The Vendors page records when a vendor's COI expires (JobTread's "COI
@@ -167,6 +220,10 @@ export interface VendorCoiRow extends CoiVendorInput {
   holdHarmless: string;
   needed: boolean;
   state: CoiState;
+  /** The office's "Needs lien waivers" choice: null = Auto (src/lib/lienWaivers.ts). */
+  lienOverride?: boolean | null;
+  /** The vendor gives lien waivers, after the choice above. */
+  lienNeeded?: boolean;
 }
 
 /** The date 365 days before `todayIso`. A bill on or after it counts. */

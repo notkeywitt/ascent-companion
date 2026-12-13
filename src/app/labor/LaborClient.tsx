@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Dialog } from "@/components/Dialog";
 import { JobPicker, jobLabel, type JobRef } from "@/components/JobPicker";
@@ -9,19 +8,16 @@ import {
   Banner,
   Button,
   Card,
-  Checkbox,
   EmptyState,
-  QuietInput,
+  Input,
   Loading,
-  MetaLine,
   PageHeader,
   Segmented,
   Toggle,
-  tableCls,
 } from "@/components/ui";
 import { toast } from "@/components/Toast";
 import { money } from "@/lib/money";
-import { orgParts, prettyClock } from "@/lib/orgTime";
+import { orgParts } from "@/lib/orgTime";
 import { setUrlParam } from "@/lib/urlParam";
 import {
   PERIOD_KINDS,
@@ -36,13 +32,20 @@ import type { Entry as WeekEntry, User } from "@/app/employee-time/WeekCompare";
 import type { CostCodeDefault, PayTypeRule } from "@/lib/payTypeMatch";
 import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
 import { laborOptions, type TimeEntryRow } from "@/app/trackingsheet/TimeCodingCard";
-import { TimeFilterRow, TimeGroupSwitch, TimeRecodeCard, useTimeFilters } from "@/components/TimeEntryList";
+import { TimeFilterRow, TimeRecodeCard, useTimeFilters } from "@/components/TimeEntryList";
 import { LaborImport } from "@/app/labor-import/LaborImport";
 import { TimeEntriesEmailButton } from "@/app/employee-time/TimeEntriesEmailButton";
-import { EntryPanel } from "./EntryPanel";
+import { EntryPanel, type EntryPatch } from "./EntryPanel";
+import { CalendarEntryPanel } from "./CalendarEntryPanel";
+import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import { rateChanges, type CodeRate, type RateChange } from "@/lib/laborRateMatch";
 import { RateEntryFix, RateSummary } from "./RateCheckPanel";
 import { downloadLaborRatesMap } from "@/app/labor-rates/mapCsvDownload";
+import { JobCard, dayLabel, inCardOrder, jobCardOrder, saveApproval, type BudgetLeaf, type CostCode, type Entry } from "./JobCard";
+import { useAccess } from "@/components/AccessProvider";
+import { useInvoiceDrift } from "@/lib/useInvoiceDrift";
+import { InvoiceUpdateButton } from "@/app/trackingsheet/InvoiceUpdateButton";
+import { monthLabel } from "@/lib/billingMonths";
 
 /** What Check pay rates reads once per press. */
 interface RateCheckData {
@@ -50,7 +53,6 @@ interface RateCheckData {
   members: { userId: string; membershipId: string; name: string; types: { name: string; hourlyRate: number }[]; ratesReadable?: boolean }[];
   rules: PayTypeRule[];
 }
-import { hoursLabel } from "@/app/trackingsheet/boardMath";
 
 /**
  * THE LABOR PAGE — the weekly, half-month and monthly labor review on one
@@ -64,76 +66,12 @@ import { hoursLabel } from "@/app/trackingsheet/boardMath";
  * here and nothing needs a Save. The budget columns read /api/jobs/cost-detail.
  */
 
-interface Entry {
-  id: string;
-  date: string;
-  employee: string;
-  userId: string;
-  startedAt: string | null;
-  endedAt: string | null;
-  hours: number;
-  cost: number;
-  hourlyRate: number;
-  type: string;
-  code: string;
-  codeName: string;
-  costItemId: string | null;
-  notes: string;
-  isApproved: boolean;
-  jobId: string;
-  jobName: string;
-}
 
-interface BudgetLeaf {
-  id: string;
-  number: string;
-  name: string;
-  detail?: string;
-  costType?: string;
-  cost?: number;
-}
-
-interface CostCode {
-  number: string;
-  name: string;
-  labor: number;
-  laborHours: number;
-  split: { labor: number };
-}
 interface CostDetail {
   divisions: { codes: CostCode[] }[];
 }
 
 const KIND_LABEL: Record<PeriodKind, string> = { day: "Day", week: "Week", half: "Half month", month: "Month" };
-
-const dayLabel = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
-    timeZone: "UTC",
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-
-function spanLabel(e: Entry): string {
-  const s = orgParts(e.startedAt).time;
-  const t = orgParts(e.endedAt).time;
-  if (!s) return "";
-  return t ? `${prettyClock(s)} – ${prettyClock(t)}` : `${prettyClock(s)} – running`;
-}
-
-const sum = (xs: Entry[], k: "hours" | "cost") => xs.reduce((a, e) => a + (e[k] || 0), 0);
-
-/** Group by a key, keeping first-seen order. */
-function groupBy<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
-  const m = new Map<string, T[]>();
-  for (const x of xs) {
-    const k = key(x);
-    const list = m.get(k);
-    if (list) list.push(x);
-    else m.set(k, [x]);
-  }
-  return [...m.entries()];
-}
 
 function todayOrg(): string {
   return orgParts(new Date().toISOString()).date;
@@ -145,17 +83,6 @@ interface ClosedPeriod {
   at: string;
   by: string;
   draftUrl: string;
-}
-
-/** Approve one entry (POST /api/time-entry). Returns the error, or "" when saved. */
-async function saveApproval(id: string): Promise<string> {
-  const r = await fetch("/api/time-entry", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id, isApproved: true }),
-  });
-  const b = await r.json();
-  return b.error || (b.previewed ? b.message || "Not saved" : "");
 }
 
 /** What the calendar view needs (the Time page's Split View inputs); null = not offered. */
@@ -176,7 +103,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const [kind, setKind] = useState<PeriodKind>(() => {
     const k = params.get("period") as PeriodKind | null;
     if (k && PERIOD_KINDS.includes(k)) return k;
-    return params.get("ym") ? "month" : "week";
+    return "month";
   });
   const [anchor, setAnchor] = useState(() => {
     const d = params.get("date");
@@ -227,6 +154,29 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     };
   }, [from, to, reloadKey]);
 
+  /* ---- draft client invoices that no longer match (src/lib/invoiceDrift.ts) ----
+     Office and admin only: the check and Update draft invoice are theirs. A
+     job whose labor changed on a reload (an edit, an approval, a move) is
+     checked again at once. */
+  const { can, role } = useAccess();
+  const officeRole = role === "admin" || role === "office";
+  const drift = useInvoiceDrift(officeRole && can("bill-manage"));
+  const prints = useRef<{ period: string; byJob: Map<string, string> } | null>(null);
+  useEffect(() => {
+    if (!entries) return;
+    const period = `${from}|${to}`;
+    const byJob = new Map<string, string>();
+    for (const e of entries) {
+      byJob.set(e.jobId, `${byJob.get(e.jobId) ?? ""}${e.id}:${e.date}:${e.hours}:${e.cost}:${e.costItemId}:${e.isApproved};`);
+    }
+    const prev = prints.current;
+    prints.current = { period, byJob };
+    if (!prev || prev.period !== period) return;
+    for (const id of new Set([...prev.byJob.keys(), ...byJob.keys()])) {
+      if (id && prev.byJob.get(id) !== byJob.get(id)) void drift.recheck(id);
+    }
+  }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ---- per-job budget leaves (the legal codes for an edit or a new entry) ---- */
   const [leaves, setLeaves] = useState<Record<string, BudgetLeaf[]>>({});
   const loadLeaves = useCallback(
@@ -272,24 +222,19 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
 
   // The Tracking Sheet's own filters and Group switch. Job (the page's
   // original job → employee → code layout) stays the default.
-  const filters = useTimeFilters(shown, { resetKey: `${jobId}|${from}`, defaultGroupBy: "job" });
+  const filters = useTimeFilters(shown, { resetKey: `${jobId}|${from}`, defaultGroupBy: "job", url: true });
   const byJob = filters.groupBy === "job";
 
   const jobs = useMemo(() => {
-    const inCard = (a: Entry, b: Entry) =>
-      a.employee.localeCompare(b.employee) ||
-      a.code.localeCompare(b.code, undefined, { numeric: true }) ||
-      String(a.startedAt).localeCompare(String(b.startedAt));
     // While Check pay rates has found changes, show only those entries.
     const onlyChanged = changes && changes.size > 0 ? changes : null;
     const out: [string, Entry[], string][] = [];
     for (const g of filters.groups) {
-      const list = [...(g.entries as Entry[])].filter((e) => !onlyChanged || onlyChanged.has(e.id)).sort(inCard);
+      const list = [...(g.entries as Entry[])].filter((e) => !onlyChanged || onlyChanged.has(e.id)).sort(inCardOrder);
       if (list.length) out.push([byJob ? list[0].jobId : "", list, g.label || "All time"]);
     }
-    // Internal jobs (Ascent Office, Shop) sink to the bottom of the list.
-    const internal = (l: Entry[]) => (byJob && /^(ascent office|shop)\b/i.test(l[0]?.jobName ?? "") ? 1 : 0);
-    out.sort((a, b) => internal(a[1]) - internal(b[1]));
+    // Jobs in JobTread's Jobs page order, Ascent's own last.
+    if (byJob) out.sort((a, b) => jobCardOrder(a[1][0]?.jobName ?? "", b[1][0]?.jobName ?? ""));
     // A picked job with nothing in the period still gets its card, so time can
     // be added to it.
     if (jobId && shown.length === 0) out.push([jobId, [], ""]);
@@ -315,11 +260,28 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
 
   const belowXl = useIsBelowXl();
   const [openId, setOpenId] = useState("");
+  // Each opened entry's unsaved edit, kept here so opening another entry or
+  // closing the panel does not lose it. Save writes one entry and drops it.
+  const [drafts, setDrafts] = useState<Record<string, EntryPatch>>({});
+  const setDraft = (id: string, patch: EntryPatch) =>
+    setDrafts((d) => {
+      if (!Object.keys(patch).length) {
+        if (!(id in d)) return d;
+        const rest = { ...d };
+        delete rest[id];
+        return rest;
+      }
+      return { ...d, [id]: patch };
+    });
   // Ticked entries: the right column then shows the bulk card. Code and rate
   // changes wait in `staged` for Save; approving writes at once.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [staged, setStaged] = useState<Map<string, { costItemId?: string; type?: string }>>(new Map());
   const [savingBulk, setSavingBulk] = useState(false);
+  useUnsavedChanges(
+    Object.keys(drafts).length > 0 || staged.size > 0,
+    "You have unsaved changes to time entries. Leave without saving?",
+  );
   useEffect(() => {
     setSelected(new Set());
     setStaged(new Map());
@@ -519,6 +481,49 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     }
   }
 
+  /**
+   * The opened flagged entry's own choice: put it on any of the employee's pay
+   * types (adding the suggested one first when `addAt` is set), or move it to
+   * any labor cost code on its job. Same writes as Accept.
+   */
+  async function switchEntry(e: Entry, patch: { type: string; addAt?: number } | { costItemId: string }) {
+    if (!writes) return toast("Writes are off, so nothing is sent to JobTread.", { tone: "error" });
+    setChecking(true);
+    try {
+      if ("type" in patch && patch.addAt !== undefined) {
+        const membershipId = check?.members.find((m) => m.userId === e.userId)?.membershipId;
+        if (!membershipId) return toast(`Could not find ${e.employee} in JobTread.`, { tone: "error" });
+        const r = await fetch("/api/labor-rates/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "applyRate",
+            membershipIds: [membershipId],
+            rate: { name: patch.type, hourlyRate: patch.addAt },
+          }),
+        });
+        const b = await r.json().catch(() => ({}));
+        const res = (b.results ?? [])[0] as { ok: boolean; error?: string } | undefined;
+        if (b.error || b.previewed || (res && !res.ok))
+          return toast(b.error || b.message || res?.error || `Could not add ${patch.type}.`, { tone: "error" });
+      }
+      const body = "type" in patch ? { id: e.id, type: patch.type } : { id: e.id, costItemId: patch.costItemId };
+      const r = await fetch("/api/time-entry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok || b.error || b.previewed) return toast(b.error || b.message || `HTTP ${r.status}`, { tone: "error" });
+      toast("type" in patch ? `Switched to ${patch.type} in JobTread.` : "Moved to the new cost code in JobTread.");
+      setOpenId("");
+      reload();
+      if ("type" in patch && patch.addAt !== undefined) await loadCheck();
+    } finally {
+      setChecking(false);
+    }
+  }
+
   /** The fixes for a wrong flag. Each saves to the companion database, never JobTread. */
   async function fixCheck(e: Entry, fix: "keep" | "dropRule" | "map", rate: number | null = null) {
     if (!check) return;
@@ -656,11 +661,15 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     <div className="space-y-3">
       {openChange && (
         <RateEntryFix
+          key={`${openEntry.id}|${openChange.type}|${openChange.moveTo?.number}|${openOptions.length > 0}`}
           entry={openEntry}
           change={openChange}
+          types={check?.members.find((m) => m.userId === openEntry.userId)?.types ?? []}
+          codeOptions={openOptions}
           writes={writes}
           busy={checking}
-          onAccept={() => void acceptOne(openEntry.id)}
+          onSwitchRate={(type, addAt) => void switchEntry(openEntry, { type, addAt })}
+          onSwitchCode={(costItemId) => void switchEntry(openEntry, { costItemId })}
           onKeep={() => void fixCheck(openEntry, "keep")}
           onDropRule={() => void fixCheck(openEntry, "dropRule")}
           onMapRate={(rate) => void fixCheck(openEntry, "map", rate)}
@@ -673,7 +682,10 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
         jobId={openEntry.jobId}
         codeOptions={openOptions}
         writes={writes}
+        patch={drafts[openRow.id] ?? {}}
+        onStage={(p) => setDraft(openRow.id, p)}
         onSaved={() => {
+          setDraft(openRow.id, {});
           setOpenId("");
           setBudgets({});
           reload();
@@ -682,7 +694,6 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       />
     </div>
   );
-  const shownIds = jobs.flatMap(([, list]) => list.map((e) => e.id));
   const picked = shown.filter((e) => selected.has(e.id));
   const pickedJobs = [...new Set(picked.map((e) => e.jobId))];
   useEffect(() => {
@@ -744,9 +755,6 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     />
   );
 
-  const totalHours = filters.shownHours;
-  const totalCost = filters.shownCost;
-  const unapproved = filters.visible.filter((e) => !e.isApproved).length;
   const jobName = (id: string, list: Entry[]) =>
     list[0]?.jobName ?? (pickedJob && pickedJob.id === id ? jobLabel(pickedJob) : "This job");
 
@@ -779,7 +787,10 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
               writes={writes}
               leaves={leaves[e.jobId]}
               loadLeaves={loadLeaves}
+              patch={drafts[e.id] ?? {}}
+              onStage={(p) => setDraft(e.id, p)}
               onSaved={() => {
+                setDraft(e.id, {});
                 close();
                 reloadWeek();
               }}
@@ -816,12 +827,12 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
             </Button>
             {kind === "day" ? (
               <span className="w-40">
-                <QuietInput
+                <Input
                   type="date"
                   aria-label="Pick a day"
                   value={anchor}
                   onChange={(e) => isIsoDay(e.target.value) && setAnchor(e.target.value)}
-                  className="py-1.5 font-semibold"
+                  className="font-semibold"
                 />
               </span>
             ) : (
@@ -832,19 +843,27 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
             <Button variant="ghost" size="xs" aria-label="Next period" onClick={() => setAnchor(stepAnchor(kind, anchor, 1))}>
               ›
             </Button>
-            <Button variant="secondary" size="xs" className="ml-1" onClick={() => setAnchor(todayOrg())}>
-              Today
-            </Button>
           </div>
           <Segmented
             label="Review period"
             className="lg:ml-auto"
-            value={kind}
-            onChange={setKind}
-            options={PERIOD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+            value={kind === "day" && anchor === todayOrg() ? "today" : kind}
+            onChange={(k) => {
+              if (k === "today") {
+                setKind("day");
+                setAnchor(todayOrg());
+              } else setKind(k);
+            }}
+            options={[
+              { value: "today" as const, label: "Today" },
+              ...PERIOD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] })),
+            ]}
           />
+          {viewToggle}
         </div>
-        {entries && <TimeFilterRow filters={filters} className="border-t border-line-soft px-4 py-2.5" />}
+        {entries && (
+          <TimeFilterRow filters={filters} groupWithJob className="border-t border-line-soft px-4 py-2.5" />
+        )}
       </Card>
 
       {error && (
@@ -857,43 +876,8 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
         <Loading label="Loading the period's labor…" />
       ) : (
         <>
-          {/* ---- the results line: what's shown, then how it's arranged ---- */}
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <MetaLine
-              className="mr-auto text-[13px]"
-              items={[
-                `${filters.visible.length} ${filters.visible.length === 1 ? "entry" : "entries"}`,
-                hoursLabel(totalHours),
-                money(totalCost),
-                unapproved ? <span className="text-warn">{unapproved} not approved</span> : "all approved",
-                !writes && (
-                  <span className="text-warn" title="Edits and new time are not sent to JobTread from this copy of the app">
-                    JobTread saving off
-                  </span>
-                ),
-              ]}
-            />
-            <TimeGroupSwitch filters={filters} withJob />
-            {viewToggle}
-          </div>
           {jobs.length === 0 && (
             <EmptyState>No time in this period. Pick a job above to add time to it.</EmptyState>
-          )}
-          {shownIds.length > 0 && (
-            <div className="mb-2 flex items-center gap-3 px-3 text-xs text-neutral-500 dark:text-neutral-400">
-              <Checkbox
-                checked={shownIds.every((id) => selected.has(id))}
-                onChange={() =>
-                  setSelected(shownIds.every((id) => selected.has(id)) ? new Set() : new Set(shownIds))
-                }
-                label={selected.size > 0 ? `${selected.size} selected` : `Select all shown (${shownIds.length})`}
-              />
-              {selected.size > 0 && (
-                <Button variant="ghost" size="xs" onClick={() => setSelected(new Set())}>
-                  Clear
-                </Button>
-              )}
-            </div>
           )}
           <div className="space-y-4">
             {jobs.map(([jid, list, label]) => (
@@ -908,10 +892,21 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                 openId={openId}
                 selected={selected}
                 staged={staged}
+                drafts={drafts}
                 onToggle={(id) =>
                   setSelected((s) => {
                     const next = new Set(s);
                     if (!next.delete(id)) next.add(id);
+                    return next;
+                  })
+                }
+                onToggleAll={(ids, on) =>
+                  setSelected((s) => {
+                    const next = new Set(s);
+                    for (const id of ids) {
+                      if (on) next.add(id);
+                      else next.delete(id);
+                    }
                     return next;
                   })
                 }
@@ -935,6 +930,23 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                   reload();
                 }}
                 ym={from.slice(0, 7)}
+                drift={drift.marks.time}
+                tools={
+                  jid && drift.marks.jobs[jid]
+                    ? drift.marks.jobs[jid].months.map((m) => (
+                        <InvoiceUpdateButton
+                          key={m}
+                          small
+                          jobId={jid}
+                          ym={m}
+                          month={monthLabel(m)}
+                          number={null}
+                          writes={writes}
+                          onUpdated={() => void drift.recheck(jid)}
+                        />
+                      ))
+                    : undefined
+                }
               />
             ))}
           </div>
@@ -1067,72 +1079,6 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   );
 }
 
-/**
- * The calendar's edit panel: a tapped block as the Tracking Sheet's time card.
- * The calendar's entry carries no cost code name, so the card shows the number.
- */
-function CalendarEntryPanel({
-  e,
-  who,
-  name,
-  writes,
-  leaves,
-  loadLeaves,
-  onSaved,
-  onClose,
-}: {
-  e: WeekEntry;
-  who: string;
-  name: string;
-  writes: boolean;
-  leaves: BudgetLeaf[] | undefined;
-  loadLeaves: (jobId: string) => void;
-  onSaved: () => void;
-  onClose: () => void;
-}) {
-  useEffect(() => loadLeaves(e.jobId), [loadLeaves, e.jobId]);
-  const options = useMemo(
-    () => (leaves ? laborOptions(leaves, [e.costItemId]) : []),
-    [leaves, e.costItemId],
-  );
-  if (!e.startedAt) {
-    return (
-      <Card>
-        <p className="text-xs text-neutral-500">
-          Saving this entry in JobTread — tap it again in a moment to edit.
-        </p>
-      </Card>
-    );
-  }
-  const row: TimeEntryRow = {
-    id: e.id,
-    employee: name,
-    startedAt: e.startedAt,
-    endedAt: e.endedAt ?? null,
-    hours: e.minutes / 60,
-    minutes: e.minutes,
-    cost: e.cost ?? 0,
-    code: e.costCode,
-    codeName: "",
-    notes: e.notes,
-    isApproved: e.approved,
-    costItemId: e.costItemId || null,
-    type: e.payType,
-    userId: who,
-  };
-  return (
-    <EntryPanel
-      key={e.id}
-      entry={row}
-      jobId={e.jobId}
-      codeOptions={options}
-      writes={writes}
-      onSaved={onSaved}
-      onClose={onClose}
-    />
-  );
-}
-
 function useIsBelowXl() {
   const [below, setBelow] = useState(false);
   useEffect(() => {
@@ -1143,303 +1089,4 @@ function useIsBelowXl() {
     return () => mq.removeEventListener("change", update);
   }, []);
   return below;
-}
-
-/* ------------------------------------------------------------------ one job */
-
-function JobCard({
-  jobId,
-  name,
-  list,
-  writes,
-  budget,
-  leaves,
-  openId,
-  selected,
-  staged,
-  onToggle,
-  changes,
-  adding,
-  approving,
-  onOpen,
-  onAdd,
-  onCancelAdd,
-  onApprove,
-  accepting,
-  onAccept,
-  onSaved,
-  ym,
-}: {
-  jobId: string;
-  name: string;
-  list: Entry[];
-  writes: boolean;
-  budget: Map<string, CostCode> | "error" | null;
-  leaves: BudgetLeaf[] | undefined;
-  openId: string;
-  selected: Set<string>;
-  staged: Map<string, unknown>;
-  onToggle: (id: string) => void;
-  changes: Map<string, RateChange> | null;
-  adding: boolean;
-  approving: string;
-  onOpen: (e: Entry) => void;
-  onAdd: () => void;
-  onCancelAdd: () => void;
-  onApprove: (e: Entry) => void;
-  accepting: boolean;
-  onAccept: (e: Entry) => void;
-  onSaved: () => void;
-  ym: string;
-}) {
-  const options = useMemo(
-    () => (leaves ? laborOptions(leaves, list.map((e) => e.costItemId)) : []),
-    [leaves, list],
-  );
-  const byCode = useMemo(() => groupBy(list, (e) => e.code || "—"), [list]);
-
-  return (
-    <Card pad={false} className="overflow-hidden">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line px-3 py-3">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{name}</h2>
-        <span className="text-sm font-semibold tabular-nums">
-          {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
-        </span>
-        {jobId && (
-          <>
-            <Link
-              href={`/jobs-hub?jobId=${encodeURIComponent(jobId)}&ym=${ym}`}
-              className="text-xs font-semibold text-neutral-500 transition hover:text-accent"
-            >
-              Tracking sheet ↗
-            </Link>
-            <Button size="xs" variant="secondary" onClick={onAdd} disabled={adding}>
-              + Add time
-            </Button>
-          </>
-        )}
-      </div>
-
-      {adding && (
-        <div className="border-b border-line-soft p-3">
-          {leaves ? (
-            <AddTimeCard
-              jobId={jobId}
-              jobLabel={name}
-              codeOptions={options}
-              writes={writes}
-              onSaved={() => {
-                onCancelAdd();
-                onSaved();
-              }}
-              onClose={onCancelAdd}
-            />
-          ) : (
-            <Loading label="Loading the job's cost codes…" />
-          )}
-        </div>
-      )}
-
-      {budget && byCode.length > 0 && (
-        <div className="overflow-x-auto border-b border-line-soft">
-          {budget === "error" ? (
-            <p className="px-3 py-2 text-xs text-danger">The job&apos;s budget did not load.</p>
-          ) : (
-            <table className={tableCls.root}>
-              <thead>
-                <tr>
-                  <th className={tableCls.th}>Cost code</th>
-                  <th className={tableCls.thNum}>This period</th>
-                  <th className={tableCls.thNum}>Labor to date</th>
-                  <th className={tableCls.thNum}>Labor budget</th>
-                  <th className={tableCls.thNum}>Left</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byCode.map(([code, rows]) => {
-                  const c = budget.get(code);
-                  const left = c ? c.split.labor - c.labor : null;
-                  return (
-                    <tr key={code} className={tableCls.tr}>
-                      <td className={tableCls.td}>
-                        {code} {rows[0].codeName}
-                      </td>
-                      <td className={tableCls.tdNum}>{money(sum(rows, "cost"))}</td>
-                      <td className={tableCls.tdNum}>{c ? money(c.labor) : "…"}</td>
-                      <td className={tableCls.tdNum}>{c ? money(c.split.labor) : "…"}</td>
-                      <td className={`${tableCls.tdNum} ${left != null && left < 0 ? "text-danger" : ""}`}>
-                        {left == null ? "…" : money(left)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-
-      {groupBy(list, (e) => e.employee).map(([employee, rows]) => (
-        <section key={employee} className="border-b border-line-soft last:border-0">
-          <div className="flex items-baseline gap-2 bg-neutral-50 px-3 py-2 dark:bg-white/5">
-            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{employee}</h3>
-            <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-              {hoursLabel(sum(rows, "hours"))} · {money(sum(rows, "cost"))}
-            </span>
-          </div>
-          {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => (
-            <div key={key}>
-              <div className="flex items-baseline gap-2 px-3 pb-1 pt-3 text-sm">
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
-                </span>
-                <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
-                </span>
-              </div>
-              <div className="divide-y divide-line-soft">
-                {codeRows.map((e) => (
-                  <EntryRow
-                    key={e.id}
-                    entry={e}
-                    open={openId === e.id}
-                    selected={selected.has(e.id)}
-                    staged={staged.has(e.id)}
-                    onToggle={() => onToggle(e.id)}
-                    change={changes?.get(e.id)}
-                    writes={writes}
-                    approving={approving === e.id}
-                    accepting={accepting}
-                    onOpen={() => onOpen(e)}
-                    onApprove={() => onApprove(e)}
-                    onAccept={() => onAccept(e)}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </section>
-      ))}
-    </Card>
-  );
-}
-
-/* ---------------------------------------------------------------- one entry */
-
-function EntryRow({
-  entry: e,
-  open,
-  selected,
-  staged,
-  onToggle,
-  change,
-  writes,
-  approving,
-  accepting,
-  onOpen,
-  onApprove,
-  onAccept,
-}: {
-  entry: Entry;
-  open: boolean;
-  selected: boolean;
-  staged: boolean;
-  onToggle: () => void;
-  change?: RateChange;
-  writes: boolean;
-  approving: boolean;
-  accepting: boolean;
-  onOpen: () => void;
-  onApprove: () => void;
-  onAccept: () => void;
-}) {
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={open}
-      onClick={onOpen}
-      onKeyDown={(ev) => {
-        if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) {
-          ev.preventDefault();
-          onOpen();
-        }
-      }}
-      className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:grid-cols-[8rem_10rem_minmax(8rem,12rem)_4.5rem_5.5rem_minmax(0,1fr)] md:items-baseline ${
-        open
-          ? "bg-accent/10"
-          : change
-            ? "bg-warn/15"
-            : "hover:bg-neutral-50 dark:hover:bg-white/5"
-      }`}
-    >
-      <span className="flex items-center gap-2 text-neutral-600 dark:text-neutral-300">
-        <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
-          <Checkbox checked={selected} onChange={onToggle} aria-label="Select this entry" />
-        </span>
-        {dayLabel(e.date)}
-        {staged && <span className="text-[11px] font-semibold text-accent">changed</span>}
-      </span>
-      <span className="text-right tabular-nums md:order-none md:text-left md:text-neutral-500">
-        <span className="md:hidden">
-          {hoursLabel(e.hours)} · {money(e.cost)}
-        </span>
-        <span className="hidden md:inline">{spanLabel(e)}</span>
-      </span>
-      <span className="col-span-2 text-xs text-neutral-500 md:col-span-1 md:text-sm dark:text-neutral-400">
-        <span className="md:hidden">{spanLabel(e)} · </span>
-        {e.type || "No pay type"}
-        {e.hourlyRate ? ` @ ${money(e.hourlyRate)}/h` : ""}
-        {change && (
-          <b className="block text-warn">
-            {change.moveTo
-              ? `Wrong cost code? → ${change.moveTo.number} ${change.moveTo.name}`
-              : change.type
-                ? `→ ${change.type} @ ${money(change.rate)}/h${change.add ? " (new pay type)" : ""}`
-                : `→ ${Number.isFinite(change.rate) ? `${money(change.rate)}/h: ` : ""}${change.why ?? "no pay type at that rate"}`}
-          </b>
-        )}
-      </span>
-      <span className="hidden text-right tabular-nums md:block">{hoursLabel(e.hours)}</span>
-      <span className="hidden text-right tabular-nums md:block">{money(e.cost)}</span>
-      <span className="col-span-2 whitespace-pre-wrap break-words text-[13px] text-neutral-700 md:order-last md:col-span-full dark:text-neutral-300">
-        {e.notes || <span className="text-neutral-400">No note</span>}
-      </span>
-      <span className="col-span-2 flex items-center justify-end gap-2 md:col-span-1">
-        {(change?.type || change?.moveTo) && (
-          <Button
-            size="xs"
-            variant="secondary"
-            title={
-              change.moveTo
-                ? `Move this entry to ${change.moveTo.number} ${change.moveTo.name} in JobTread`
-                : `Move this entry to ${change.type} at ${money(change.rate)}/h in JobTread`
-            }
-            onClick={(ev) => {
-              ev.stopPropagation();
-              onAccept();
-            }}
-            disabled={!writes || accepting}
-          >
-            {change.moveTo ? "Move code" : "Accept rate"}
-          </Button>
-        )}
-        {e.isApproved ? (
-          <span className="text-xs text-ok">✓ Approved</span>
-        ) : (
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              onApprove();
-            }}
-            disabled={!writes || approving}
-          >
-            {approving ? "Approving…" : "Approve"}
-          </Button>
-        )}
-      </span>
-    </div>
-  );
 }

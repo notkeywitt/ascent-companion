@@ -31,6 +31,7 @@ import { getInstructionTexts } from "./instructions";
 import { DIGEST_GLOBAL } from "./settings";
 import { report } from "@/lib/findings";
 import { refreshSunsetFindings } from "@/lib/sunsetFindings";
+import { sweepDraftInvoices } from "@/lib/invoiceDrift";
 import { readActiveDismissals, saveDigest } from "./store";
 import type { DigestCheck, DigestPayload, StoredCheckResult } from "./types";
 
@@ -246,6 +247,9 @@ export async function runDigest(now: Date = new Date()): Promise<DigestPayload> 
   // Sunset rows refresh on the digest timer too. Started first and run beside
   // the checks, so it adds no time unless it outlasts them; it never throws.
   const sunset = refreshSunsetFindings();
+  // Draft invoices checked against their bills and labor, the same way: it
+  // catches a change made in JobTread itself. Never throws.
+  const drafts = sweepDraftInvoices({ force: true });
   const [checks, instructions, dismissed] = await Promise.all([
     resolveChecks(),
     getInstructionTexts(),
@@ -255,5 +259,6 @@ export async function runDigest(now: Date = new Date()): Promise<DigestPayload> 
   await saveDigest(payload);
   await reportDraftBills(payload);
   payload.log.push(`[${new Date().toISOString()}] ${await sunset}`);
+  payload.log.push(`[${new Date().toISOString()}] ${await drafts}`);
   return payload;
 }

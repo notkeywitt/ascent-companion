@@ -15,6 +15,7 @@ const SECTIONS = [
   { id: "inbox", label: "Inbox", href: "/email", view: "email" },
   { id: "add", label: "Add doc", href: "/add-bill", view: "bill-manage" },
   { id: "payable", label: "Accounts Payable", href: "/accounts-payable", view: "accounts-payable" },
+  { id: "waivers", label: "Lien Waivers", href: "/lien-waivers", view: "lien-waivers" },
   { id: "sunset", label: "Sunset Statements", href: "/payments", view: "payments" },
   { id: "lswdd", label: "LSWDD Statements", href: "/lswdd", view: "lswdd" },
   { id: "amazon", label: "Amazon Import", href: "/amazon-import", view: "amazon-import" },

@@ -236,19 +236,22 @@ export function sunsetSwitchBlocker(d: {
   return "";
 }
 
+/** The Pave filter for Sunset's documents, by its account id when the env names it, else by name. */
+function sunsetVendorWhere(path: string[] = []): unknown[] {
+  const sunsetId = (process.env.JT_SUNSET_VENDOR_ID ?? "").trim();
+  return sunsetId
+    ? [[...path, "account", "id"], sunsetId]
+    : [[...path, "account", "name"], "like", "%Sunset Builders%"];
+}
+
 /**
  * Every DRAFT Sunset vendor bill in the org that still needs the switch.
  * Read-only. Lines come from a second, org-wide cost-item read joined by
  * document id — nesting them in the paged documents read would 413.
  */
 export async function getDraftSunsetBills(cfg: PaveConfig): Promise<DraftSunsetBill[]> {
-  const sunsetId = (process.env.JT_SUNSET_VENDOR_ID ?? "").trim();
-  const vendor = sunsetId
-    ? [["account", "id"], sunsetId]
-    : [["account", "name"], "like", "%Sunset Builders%"];
-  const lineVendor = sunsetId
-    ? [["document", "account", "id"], sunsetId]
-    : [["document", "account", "name"], "like", "%Sunset Builders%"];
+  const vendor = sunsetVendorWhere();
+  const lineVendor = sunsetVendorWhere(["document"]);
   const [rows, lines] = await Promise.all([
     pageAll<any>(cfg, {
       label: "organization.documents (draft Sunset bills)",
@@ -336,6 +339,159 @@ export async function getDraftSunsetBills(cfg: PaveConfig): Promise<DraftSunsetB
 
 export function isExpenseDoc(d: { name?: string | null; qboDocumentType?: string | null }): boolean {
   return d.qboDocumentType === "purchase" || d.name === "Expense";
+}
+
+/** The fields that decide what approving a draft sends to QuickBooks. */
+interface ApprovalDoc {
+  name?: string | null;
+  qboDocumentType?: string | null;
+  qboAccountId?: string | null;
+  cost?: number | null;
+  accountId?: string | null;
+  accountName?: string | null;
+}
+
+/**
+ * What approving this draft sends to QuickBooks. A Sunset document is a Bill,
+ * or a Credit when negative, whatever its fields still say: the drafts filed as
+ * Expenses before 2026-11-18 are turned on approval (sunsetApprovalFields).
+ * Anyone else: an Expense when either field says so.
+ */
+export function approvalKind(d: ApprovalDoc): SunsetDocName | "Expense" {
+  if (isSunsetVendor({ id: d.accountId, name: d.accountName })) return sunsetDocName(d.cost);
+  if (isExpenseDoc(d)) return "Expense";
+  return (d.cost ?? 0) < 0 ? "Credit" : "Bill";
+}
+
+/**
+ * The fields to write before a Sunset document leaves draft, or null when it
+ * may go as it is. One still set up as an Expense (Push as Expense, a
+ * credit-card credit, or the Banner Bank paid-from account) becomes a Bill, or
+ * a Credit when negative, with Push as Bill, which clears the paid-from
+ * account. JobTread files a negative Bill as a vendor credit itself.
+ */
+export function sunsetApprovalFields(d: ApprovalDoc): { name: SunsetDocName; qboDocumentType: "bill" } | null {
+  if (!isSunsetVendor({ id: d.accountId, name: d.accountName })) return null;
+  const asExpense =
+    isExpenseDoc(d) || d.qboDocumentType === "creditCardCredit" || d.qboAccountId === QBO_SUNSET_EXPENSE_ACCOUNT_ID;
+  return asExpense ? { name: sunsetDocName(d.cost), qboDocumentType: "bill" } : null;
+}
+
+/** Days after approval a Sunset credit may wait for its QuickBooks id. */
+export const SUNSET_CREDIT_APPROVED_DAYS = 2;
+/** Days a Sunset credit may sit pending: JobTread sends a credit only once it is approved. */
+export const SUNSET_CREDIT_PENDING_DAYS = 14;
+
+/**
+ * Why a Sunset credit needs a look, or null. Approved with no QuickBooks id
+ * SUNSET_CREDIT_APPROVED_DAYS after approval (`closedAt`), or still pending
+ * SUNSET_CREDIT_PENDING_DAYS after it was made. Not a credit, not meant for
+ * QuickBooks, or already there: null.
+ */
+export function sunsetCreditStuck(
+  d: {
+    status?: string | null;
+    cost?: number | null;
+    qboId?: string | null;
+    qboIsIgnored?: boolean | null;
+    createdAt?: string | null;
+    closedAt?: string | null;
+  },
+  now: Date,
+): "approved" | "pending" | null {
+  if ((d.cost ?? 0) >= 0 || d.qboId || d.qboIsIgnored) return null;
+  const days = (iso?: string | null) => {
+    const t = iso ? Date.parse(iso) : NaN;
+    return Number.isNaN(t) ? 0 : (now.getTime() - t) / 86_400_000;
+  };
+  if (d.status === "approved") {
+    return days(d.closedAt || d.createdAt) >= SUNSET_CREDIT_APPROVED_DAYS ? "approved" : null;
+  }
+  if (d.status === "pending") return days(d.createdAt) >= SUNSET_CREDIT_PENDING_DAYS ? "pending" : null;
+  return null;
+}
+
+/** A Sunset credit sent onward from draft that has no QuickBooks id yet. */
+export interface SunsetCreditRow {
+  id: string;
+  externalId: string;
+  status: string;
+  cost: number;
+  qboIsIgnored: boolean;
+  createdAt: string;
+  closedAt: string;
+  jobId: string;
+  jobName: string;
+}
+
+/**
+ * READ — every pending or approved Sunset credit with no QuickBooks id. Small:
+ * the filter leaves a couple of dozen rows. `sunsetCreditStuck` decides which
+ * are late.
+ */
+export async function getSunsetCreditsNotInQbo(cfg: PaveConfig): Promise<SunsetCreditRow[]> {
+  type Node = {
+    id: string;
+    externalId?: string | null;
+    status?: string | null;
+    cost?: number | null;
+    qboId?: string | null;
+    qboIsIgnored?: boolean | null;
+    createdAt?: string | null;
+    closedAt?: string | null;
+    account?: { id?: string; name?: string } | null;
+    job?: { id?: string; name?: string } | null;
+  };
+  const rows = await pageAll<Node>(cfg, {
+    label: "organization.documents (Sunset credits not in QuickBooks)",
+    query: (args) => ({
+      organization: {
+        $: { id: cfg.orgId },
+        id: {},
+        documents: {
+          $: {
+            where: {
+              and: [
+                ["type", "vendorBill"],
+                ["status", "in", ["pending", "approved"]],
+                ["cost", "<", 0],
+                ["qboId", null],
+                sunsetVendorWhere(),
+              ],
+            },
+            ...args,
+          },
+          nextPage: {},
+          nodes: {
+            id: {},
+            externalId: {},
+            status: {},
+            cost: {},
+            qboId: {},
+            qboIsIgnored: {},
+            createdAt: {},
+            closedAt: {},
+            account: { id: {}, name: {} },
+            job: { id: {}, name: {} },
+          },
+        },
+      },
+    }),
+    pick: (a) => a?.organization?.documents,
+  });
+  return rows
+    .filter((d) => !d.qboId && isSunsetVendor({ id: d.account?.id, name: d.account?.name }))
+    .map((d) => ({
+      id: String(d.id),
+      externalId: d.externalId ?? "",
+      status: d.status ?? "",
+      cost: typeof d.cost === "number" ? d.cost : 0,
+      qboIsIgnored: !!d.qboIsIgnored,
+      createdAt: d.createdAt ?? "",
+      closedAt: d.closedAt ?? "",
+      jobId: d.job?.id ?? "",
+      jobName: d.job?.name ?? "",
+    }));
 }
 
 /**

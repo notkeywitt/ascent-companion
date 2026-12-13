@@ -16,10 +16,12 @@ import { Donut } from "@/components/Donut";
 import { HeaderTitle } from "@/components/HeaderTitle";
 import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
+import { JobFolderButton } from "@/components/JobFolderButton";
 import dynamic from "next/dynamic";
 import { DraftInvoicingEmail } from "@/components/PackageEmail";
 import { CheckForBills } from "@/components/CheckForBills";
 import { ApproveAllBills } from "@/components/ApproveAllBills";
+import { CreateAllInvoices } from "@/components/CreateAllInvoices";
 import { SheetSyncButton } from "@/components/SheetSyncSettings";
 import { monthJobRows, monthWarrantyRow, useMonthJobs } from "@/app/trackingsheet/MonthJobDonuts";
 import { WARRANTY_SLICE_KEY } from "@/lib/warranty";
@@ -29,6 +31,7 @@ import type { MapJob } from "@/lib/lopezMap";
 import { PRECON_PHASES, type JobsPageCard } from "@/lib/jobBoard";
 import { money0 } from "@/lib/money";
 import { appScrollTo, appScrollY } from "@/lib/appScroll";
+import { useInvoiceDrift } from "@/lib/useInvoiceDrift";
 
 import { JobPhotos, JobPlans, useJobFiles } from "./JobFiles";
 
@@ -39,6 +42,7 @@ const NotesPanel = dynamic(() => import("@/components/NotesPanel").then((m) => m
 const Board = dynamic(() => import("@/app/trackingsheet/Board").then((m) => m.Board));
 const PunchList = dynamic(() => import("./PunchList").then((m) => m.PunchList));
 const PreconChecklist = dynamic(() => import("./PreconChecklist").then((m) => m.PreconChecklist));
+const JobCloseout = dynamic(() => import("./JobCloseout").then((m) => m.JobCloseout));
 const ChangeOrders = dynamic(() => import("@/app/change-orders/ChangeOrders").then((m) => m.ChangeOrders));
 const ClientsBrowser = dynamic(() => import("@/app/clients/ClientsBrowser").then((m) => m.ClientsBrowser));
 const CustomerPopup = dynamic(() => import("@/app/clients/CustomerPopup").then((m) => m.CustomerPopup));
@@ -80,7 +84,7 @@ const InvoicingSummary = dynamic(() => import("@/app/invoicing-summary/Invoicing
 type HubJob = MapJob & { customer?: string | null };
 // "month" is the all-jobs view (no job picked); "checks" and "status" are the
 // month's invoice review and invoice status, with or without a job.
-type Tab = "sheet" | "rail" | "schedule" | "plans" | "photos" | "precon" | "punch" | "co" | "record" | "budget" | "specs" | "manual" | "month" | "checks" | "status";
+type Tab = "sheet" | "rail" | "schedule" | "plans" | "photos" | "precon" | "punch" | "closeout" | "co" | "record" | "budget" | "specs" | "manual" | "month" | "checks" | "status";
 
 /** Ascent's own jobs — customer "Ascent" (Office, Shop, Electrical) — stay out of
  *  the list and the totals: overhead, not client work (owner, 2026-11-01). */
@@ -264,6 +268,11 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
     };
   }, [seesMoney, ym, monthRefresh]);
 
+  // Jobs whose draft client invoice no longer matches its bills and labor
+  // (src/lib/invoiceDrift.ts): a ⚠ on the row. Office and admin only.
+  const drift = useInvoiceDrift(seesMoney && can("bill-manage") && (role === "admin" || role === "office"));
+  const onInvoiceDrift = drift.reload;
+
   // The open job's board says when its last bill is marked (or unmarked)
   // Reviewed, so the blue check moves without a reload.
   const onAllReviewed = useCallback((jobId: string, all: boolean) => {
@@ -413,6 +422,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
       const qTab = q.get("tab");
       if (qTab === "schedule") setTab("schedule");
       else if (qTab === "checks" || qTab === "status") setTab(qTab);
+      else if (qTab === "closeout") setTab("closeout");
       else if (canTrackingSheet) {
         setTab("sheet");
         setLaborFocus(readLaborFocus(q));
@@ -509,6 +519,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 ? [{ value: "precon" as const, label: "Precon" }]
                 : []),
               { value: "punch" as const, label: "Punch List" },
+              ...(can("closeout") ? [{ value: "closeout" as const, label: "Closeout" }] : []),
               ...(can("change-orders") ? [{ value: "co" as const, label: "Change Orders" }] : []),
               // The job's own pages, drawn here instead of opened (owner, 2026-11-02).
               // Each shows only to someone who holds its view.
@@ -631,6 +642,16 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                             className={`flex w-full items-center gap-2 rounded-inner px-2 py-1 text-left text-[13px] hover:bg-line-soft ${j.id === selectedId ? "bg-accent/10 font-semibold shadow-[inset_3px_0_0_rgb(var(--accent))]" : j.id === hoverId ? "bg-line-soft" : ""}`}
                           >
                             <span className="min-w-0 flex-1 truncate">{jobLabel(j)}</span>
+                            {drift.marks.jobs[j.id] && (
+                              <span
+                                role="img"
+                                aria-label={drift.marks.jobs[j.id].title}
+                                title={drift.marks.jobs[j.id].title}
+                                className="shrink-0 text-[12px] font-bold text-warn"
+                              >
+                                ⚠
+                              </span>
+                            )}
                             {seesMoney && allReviewed.has(j.id) && (
                               <span
                                 role="img"
@@ -676,6 +697,17 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                     alerts: wide && onBoard && canTrackingSheet ? <div ref={setAlertsSlot} className="empty:hidden" /> : undefined,
                     rings:
                       onBoard && canTrackingSheet ? <div ref={setRingsSlot} /> : undefined,
+                    // The job's Drive folder, or the button that makes it from
+                    // the job template (office and admin, owner 2026-12-13).
+                    folder:
+                      (role === "admin" || role === "office") && can("office") ? (
+                        <JobFolderButton
+                          key={selected.id}
+                          jobId={selected.id}
+                          jobName={jobLabel(selected)}
+                          customer={details.get(selected.id)!.customer || selected.customer || ""}
+                        />
+                      ) : undefined,
                     // The job's notes: only this job's, newest first.
                     notes: (
                       <NotesPanel
@@ -734,6 +766,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 <div className="flex shrink-0 flex-col items-center gap-2 border-t border-line-soft pt-3">
                   <div className="flex flex-wrap items-start justify-center gap-2">
                     <DraftInvoicingEmail ym={ym} />
+                    <CreateAllInvoices ym={ym} />
                     <ApproveAllBills ym={ym} />
                   </div>
                   <div ref={setSyncResultSlot} className="w-full text-center empty:hidden" />
@@ -811,7 +844,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
              work on load and says so. */
           ym && (
             <Suspense fallback={null}>
-              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onAllReviewed, onScopeChange: setRingScope, focusBill, onFocusBillDone: () => setFocusBill(null), laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
+              <Board key={`${selected.id}-${ym}`} embed={{ jobId: selected.id, ym, actions: jobActions, statuses: jobStatuses, wide, view: tab === "rail" ? "budget" : undefined, alertsSlot, onAddNote, summarySlot, ringsSlot, scopeSlot, onFigureChange: refreshMonth, onAllReviewed, onInvoiceDrift, onScopeChange: setRingScope, focusBill, onFocusBillDone: () => setFocusBill(null), laborFocus, noteDocs, onBillNote, onOpenBill: setOpenDocId }} />
             </Suspense>
           )
         ) : tab === "plans" ? (
@@ -822,6 +855,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           <PreconChecklist key={selected.id} jobId={selected.id} />
         ) : tab === "punch" ? (
           <PunchList key={selected.id} jobId={selected.id} />
+        ) : tab === "closeout" && can("closeout") ? (
+          <JobCloseout key={selected.id} jobId={selected.id} jobName={selected.name} onOpen={switchTab} canManual={can("house-manual")} />
         ) : tab === "co" && can("change-orders") ? (
           <ChangeOrders key={selected.id} jobId={selected.id} />
         ) : tab === "record" && can("clients") ? (

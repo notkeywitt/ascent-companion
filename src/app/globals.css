@@ -1024,6 +1024,12 @@ textarea:focus-visible {
   flex-direction: column;
   gap: 1rem;
   min-height: 0;
+  /* A short card scrolls instead of squeezing the body to nothing. */
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.jc::-webkit-scrollbar {
+  display: none;
 }
 .jc-head {
   align-items: flex-start;
@@ -1049,7 +1055,7 @@ textarea:focus-visible {
 }
 .jc-body {
   display: flex;
-  flex: 1 1 0%;
+  flex: 1 0 auto;
   gap: 1.5rem;
   justify-content: space-between;
   min-height: 0;

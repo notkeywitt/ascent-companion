@@ -17,6 +17,7 @@ export function InvoiceDraftButton({
   month,
   jobTitle,
   writes,
+  small = false,
   onCreated,
 }: {
   jobId: string;
@@ -25,6 +26,8 @@ export function InvoiceDraftButton({
   month: string;
   jobTitle: string;
   writes: boolean;
+  /** The bills' toolbar size. */
+  small?: boolean;
   onCreated: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -44,14 +47,16 @@ export function InvoiceDraftButton({
       const j = await res.json();
       if (!res.ok || j?.error) throw new Error(j?.error || `Request failed (${res.status})`);
       setMade({ url: j.url, price: j.price, previewed: j.previewed, warning: j.warning });
-      if (j.wrote) onCreated();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Create failed.");
     } finally {
       setBusy(false);
     }
   };
+  // On close, not on create: the board then swaps this button for Update
+  // draft invoice, which would take the result and its link off screen.
   const close = () => {
+    if (made && !made.previewed) onCreated();
     setOpen(false);
     setMade(null);
     setError("");
@@ -59,7 +64,7 @@ export function InvoiceDraftButton({
 
   return (
     <>
-      <Button variant="secondary" className="min-h-11" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size={small ? "xs" : undefined} className={small ? "" : "min-h-11"} onClick={() => setOpen(true)}>
         Create draft invoice
       </Button>
       {open && (

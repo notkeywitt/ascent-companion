@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Banner,
   Button,
@@ -10,10 +10,10 @@ import {
   FilterChip,
   IconButton,
   Label,
-  QuietInput,
+  Input,
   Segmented,
   Select,
-  quietInputCls,
+  SelectButton,
 } from "@/components/ui";
 import { Menu, MenuItem, MenuSeparator } from "@/components/Menu";
 import { CostCodeSelect, type Option } from "@/components/CostCodeSelect";
@@ -32,6 +32,7 @@ import {
   weekStart,
 } from "@/lib/timeEntryDates";
 import { money, money0 } from "@/lib/money";
+import { setUrlParam } from "@/lib/urlParam";
 
 /**
  * THE MONTH'S TIME ENTRIES — one list, rendered by both surfaces that show it.
@@ -196,6 +197,12 @@ export function useTimeFilters(
      * reads a crew's week, so it opens flat.
      */
     defaultGroupBy?: GroupBy;
+    /**
+     * Keep the filters in the address bar (people, costcode, reviewed, days,
+     * dayFrom, dayTo, group), so a copied link opens the same view. Read once
+     * on load; written back as they change.
+     */
+    url?: boolean;
   } = {},
 ): TimeFilters {
   const codeOf = opts.codeOf ?? ((t: TimeEntryRow) => t.code);
@@ -226,6 +233,45 @@ export function useTimeFilters(
   useEffect(() => {
     clear();
   }, [resetKey, clear]);
+
+  // A shared link's filters, read once (after the reset above, which runs first).
+  const urlRead = useRef(false);
+  const useUrl = Boolean(opts.url);
+  useEffect(() => {
+    if (!useUrl || urlRead.current) return;
+    urlRead.current = true;
+    const q = new URLSearchParams(window.location.search);
+    const people = (q.get("people") ?? "").split(",").filter(Boolean);
+    if (people.length) setEmployees(new Set(people));
+    setCode(q.get("costcode") ?? "");
+    const r = q.get("reviewed");
+    if (r === "yes" || r === "no") setReviewed(r);
+    const d = q.get("days") ?? "";
+    setDay(d);
+    if (d === CUSTOM_RANGE) {
+      setFrom(q.get("dayFrom") ?? "");
+      setTo(q.get("dayTo") ?? "");
+    } else if (d.startsWith(WEEK)) {
+      const w = rangeOfSelection(d, "", "");
+      if (w) {
+        setFrom(w.from);
+        setTo(w.to);
+      }
+    }
+    const g = q.get("group") as GroupBy | null;
+    if (g && ["none", "date", "employee", "code", "job"].includes(g)) setGroupBy(g);
+  }, [useUrl]);
+  const defaultGroup = opts.defaultGroupBy ?? "none";
+  useEffect(() => {
+    if (!useUrl || !urlRead.current) return;
+    setUrlParam("people", [...employees].join(","));
+    setUrlParam("costcode", code);
+    setUrlParam("reviewed", reviewed);
+    setUrlParam("days", day);
+    setUrlParam("dayFrom", day === CUSTOM_RANGE ? from : "");
+    setUrlParam("dayTo", day === CUSTOM_RANGE ? to : "");
+    setUrlParam("group", groupBy === defaultGroup ? "" : groupBy);
+  }, [useUrl, employees, code, reviewed, day, from, to, groupBy, defaultGroup]);
 
   const toggleEmployee = useCallback((name: string) => {
     setEmployees((prev) => {
@@ -442,13 +488,41 @@ export function timeFilterCount(f: TimeFilters): number {
   );
 }
 
+/** A filter drop-down in the app's one field look: the standard bordered
+ *  `Select`, with the same "▾" the job picker and the employee menu draw. */
+function FilterSelect({
+  width,
+  children,
+  ...props
+}: { width: string } & React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className={`relative block max-w-full ${width}`}>
+      <Select {...props} className="appearance-none truncate pr-8">
+        {children}
+      </Select>
+      <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400">
+        ▾
+      </span>
+    </span>
+  );
+}
+
 /**
- * The filters as ONE quiet row: an Employees drop-down (ticks, so several can
- * be picked), then cost code, reviewed and date. For a page that already has a
+ * The filters as ONE row: an Employees drop-down (ticks, so several can be
+ * picked), then cost code, reviewed and date, all in the standard field look
+ * (the same as the job picker above them). For a page that already has a
  * toolbar above its list (Labor), where a wall of name chips would crowd it.
  */
-export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFilters; className?: string }) {
-  const quiet = `${quietInputCls} min-w-0 max-w-full py-1.5 pr-8 text-sm`;
+export function TimeFilterRow({
+  filters: f,
+  className = "",
+  groupWithJob,
+}: {
+  filters: TimeFilters;
+  className?: string;
+  /** Add a Group by drop-down to the row, with "Job" among its choices (the all-jobs Labor page). */
+  groupWithJob?: boolean;
+}) {
   const who =
     f.employees.size === 0
       ? "Everyone"
@@ -459,21 +533,11 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
     <div className={className}>
       <div className="flex flex-wrap items-center gap-2">
         {f.present.employees.length > 0 && (
+          <span className="block min-w-[8.5rem] flex-1">
           <Menu
             align="start"
             className="max-h-80"
-            trigger={
-              <Button
-                variant="ghost"
-                size="sm"
-                className={`bg-neutral-100 dark:bg-white/10 ${
-                  f.employees.size ? "text-accent" : "font-normal text-neutral-900 dark:text-neutral-100"
-                }`}
-              >
-                <span className="max-w-[12rem] truncate">{who}</span>
-                <span aria-hidden className="text-[10px] text-neutral-400">▾</span>
-              </Button>
-            }
+            trigger={<SelectButton className={f.employees.size ? "font-medium text-accent" : ""}>{who}</SelectButton>}
           >
             <MenuItem closeOnClick={false} onClick={() => f.setEmployees(new Set())}>
               <span className="w-4 text-accent">{f.employees.size === 0 ? "✓" : ""}</span>
@@ -487,26 +551,27 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
               </MenuItem>
             ))}
           </Menu>
+          </span>
         )}
-        <select aria-label="Cost code" value={f.code} onChange={(e) => f.setCode(e.target.value)} className={`${quiet} w-60`}>
+        <FilterSelect aria-label="Cost code" width="min-w-[10rem] flex-[1.5]" value={f.code} onChange={(e) => f.setCode(e.target.value)}>
           <option value="">All cost codes</option>
           {f.present.codes.map((c) => (
             <option key={c.number || UNCODED} value={c.number || UNCODED}>
               {c.number ? `${c.number} ${c.name}` : "Uncoded"}
             </option>
           ))}
-        </select>
-        <select
+        </FilterSelect>
+        <FilterSelect
           aria-label="Reviewed"
+          width="min-w-[8.5rem] flex-1"
           value={f.reviewed}
           onChange={(e) => f.setReviewed(e.target.value as "" | "yes" | "no")}
-          className={`${quiet} w-44`}
         >
           <option value="">Reviewed or not</option>
           <option value="yes">Reviewed</option>
           <option value="no">Not reviewed</option>
-        </select>
-        <select aria-label="Date" value={f.day} onChange={(e) => f.pickDate(e.target.value)} className={`${quiet} w-52`}>
+        </FilterSelect>
+        <FilterSelect aria-label="Date" width="min-w-[8.5rem] flex-1" value={f.day} onChange={(e) => f.pickDate(e.target.value)}>
           <option value="">All dates</option>
           <optgroup label="A range">
             <option value={CUSTOM_RANGE}>Custom range…</option>
@@ -525,7 +590,21 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
               ))}
             </optgroup>
           )}
-        </select>
+        </FilterSelect>
+        {groupWithJob && (
+          <FilterSelect
+            aria-label="Group by"
+            width="min-w-[8.5rem] flex-1"
+            value={f.groupBy}
+            onChange={(e) => f.setGroupBy(e.target.value as GroupBy)}
+          >
+            <option value="job">Group by job</option>
+            <option value="date">Group by date</option>
+            <option value="employee">Group by employee</option>
+            <option value="code">Group by cost code</option>
+            <option value="none">No grouping</option>
+          </FilterSelect>
+        )}
         {(f.on || f.day) && (
           <Button variant="ghost" size="xs" onClick={f.clear}>
             Clear filters
@@ -535,7 +614,7 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
       {f.range && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <span className="w-44">
-            <QuietInput
+            <Input
               aria-label="From"
               type="date"
               value={f.from}
@@ -543,12 +622,12 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
                 f.pickDate(CUSTOM_RANGE);
                 f.setFrom(e.target.value);
               }}
-              className="py-1.5"
+              className="py-2"
             />
           </span>
           <span className="text-neutral-400">to</span>
           <span className="w-44">
-            <QuietInput
+            <Input
               aria-label="To"
               type="date"
               value={f.to}
@@ -556,7 +635,7 @@ export function TimeFilterRow({ filters: f, className = "" }: { filters: TimeFil
                 f.pickDate(CUSTOM_RANGE);
                 f.setTo(e.target.value);
               }}
-              className="py-1.5"
+              className="py-2"
             />
           </span>
           {f.from && f.to && f.from > f.to && (

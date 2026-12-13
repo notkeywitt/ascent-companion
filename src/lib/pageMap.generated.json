@@ -196,6 +196,24 @@
    "writes": true
   },
   {
+   "route": "/incident-report",
+   "file": "src/app/incident-report/page.tsx",
+   "writes": true
+  },
+  {
+   "route": "/injury-log",
+   "file": "src/app/injury-log/page.tsx",
+   "writes": true
+  },
+  {
+   "route": "/injury-log/print",
+   "file": "src/app/injury-log/print/page.tsx"
+  },
+  {
+   "route": "/injury-log/summary",
+   "file": "src/app/injury-log/summary/page.tsx"
+  },
+  {
    "route": "/invoice-review",
    "file": "src/app/invoice-review/page.tsx",
    "writes": true
@@ -255,6 +273,11 @@
   {
    "route": "/leads/research/[id]",
    "file": "src/app/leads/research/[id]/page.tsx",
+   "writes": true
+  },
+  {
+   "route": "/lien-waivers",
+   "file": "src/app/lien-waivers/page.tsx",
    "writes": true
   },
   {
@@ -336,6 +359,11 @@
   {
    "route": "/roadmap",
    "file": "src/app/roadmap/page.tsx",
+   "writes": true
+  },
+  {
+   "route": "/safety-cards",
+   "file": "src/app/safety-cards/page.tsx",
    "writes": true
   },
   {
@@ -869,6 +897,11 @@
   },
   {
    "from": "/bills-hub",
+   "to": "/lien-waivers",
+   "kind": "link"
+  },
+  {
+   "from": "/bills-hub",
    "to": "/lswdd",
    "kind": "link"
   },
@@ -910,6 +943,11 @@
   {
    "from": "/bills",
    "to": "/email",
+   "kind": "link"
+  },
+  {
+   "from": "/bills",
+   "to": "/lien-waivers",
    "kind": "link"
   },
   {
@@ -1049,6 +1087,11 @@
   },
   {
    "from": "/employees",
+   "to": "/injury-log",
+   "kind": "strip"
+  },
+  {
+   "from": "/employees",
    "to": "/labor-rates",
    "kind": "strip"
   },
@@ -1060,6 +1103,11 @@
   {
    "from": "/employees",
    "to": "/payroll",
+   "kind": "strip"
+  },
+  {
+   "from": "/employees",
+   "to": "/safety-cards",
    "kind": "strip"
   },
   {
@@ -1120,6 +1168,46 @@
   {
    "from": "/house-manual",
    "to": "/unbilled",
+   "kind": "strip"
+  },
+  {
+   "from": "/incident-report",
+   "to": "/unbilled",
+   "kind": "link"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/employees",
+   "kind": "strip"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/injury-log/print",
+   "kind": "link"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/injury-log/summary",
+   "kind": "link"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/labor-rates",
+   "kind": "strip"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/onboarding/office",
+   "kind": "strip"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/payroll",
+   "kind": "strip"
+  },
+  {
+   "from": "/injury-log",
+   "to": "/safety-cards",
    "kind": "strip"
   },
   {
@@ -1244,12 +1332,22 @@
   },
   {
    "from": "/labor-rates",
+   "to": "/injury-log",
+   "kind": "strip"
+  },
+  {
+   "from": "/labor-rates",
    "to": "/onboarding/office",
    "kind": "strip"
   },
   {
    "from": "/labor-rates",
    "to": "/payroll",
+   "kind": "strip"
+  },
+  {
+   "from": "/labor-rates",
+   "to": "/safety-cards",
    "kind": "strip"
   },
   {
@@ -1379,6 +1477,11 @@
   },
   {
    "from": "/onboarding/office",
+   "to": "/injury-log",
+   "kind": "strip"
+  },
+  {
+   "from": "/onboarding/office",
    "to": "/labor-rates",
    "kind": "strip"
   },
@@ -1390,6 +1493,11 @@
   {
    "from": "/onboarding/office",
    "to": "/payroll",
+   "kind": "strip"
+  },
+  {
+   "from": "/onboarding/office",
+   "to": "/safety-cards",
    "kind": "strip"
   },
   {
@@ -1409,12 +1517,22 @@
   },
   {
    "from": "/payroll",
+   "to": "/injury-log",
+   "kind": "strip"
+  },
+  {
+   "from": "/payroll",
    "to": "/labor-rates",
    "kind": "strip"
   },
   {
    "from": "/payroll",
    "to": "/onboarding/office",
+   "kind": "strip"
+  },
+  {
+   "from": "/payroll",
+   "to": "/safety-cards",
    "kind": "strip"
   },
   {
@@ -1436,6 +1554,31 @@
    "from": "/requisitions",
    "to": "/unbilled",
    "kind": "link"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/employees",
+   "kind": "strip"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/injury-log",
+   "kind": "strip"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/labor-rates",
+   "kind": "strip"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/onboarding/office",
+   "kind": "strip"
+  },
+  {
+   "from": "/safety-cards",
+   "to": "/payroll",
+   "kind": "strip"
   },
   {
    "from": "/schedule",
@@ -1858,6 +2001,14 @@
    "to": "/admin"
   },
   {
+   "from": "/injury-log/print",
+   "to": "/injury-log"
+  },
+  {
+   "from": "/injury-log/summary",
+   "to": "/injury-log"
+  },
+  {
    "from": "/invoice-review",
    "to": "/"
   },
@@ -1931,11 +2082,19 @@
   },
   {
    "from": "/labor",
+   "to": "/labor-rates"
+  },
+  {
+   "from": "/labor",
    "to": "/trackingsheet"
   },
   {
    "from": "/leads",
    "to": "/clients"
+  },
+  {
+   "from": "/lien-waivers",
+   "to": "/bills"
   },
   {
    "from": "/logs",
@@ -1988,6 +2147,10 @@
   {
    "from": "/trackingsheet",
    "to": "/historical-cost"
+  },
+  {
+   "from": "/trackingsheet",
+   "to": "/labor"
   },
   {
    "from": "/trackingsheet",

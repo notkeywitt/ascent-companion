@@ -278,7 +278,7 @@ function VendorDetailCard({
           </div>
         </div>
 
-        <VendorCoiRow vendor={detail.name} />
+        <VendorCoiRow vendor={detail.name} noExpiry={!detail.coiExpires} />
         <CoiRequestRow accountId={detail.id} coi={coi} onChanged={onCoiChanged} />
 
         {contacts.map((c) => (
@@ -360,6 +360,12 @@ function CoiRequestRow({
     { label: "Yes", value: true, title: "Always include in COI requests" },
     { label: "No", value: false, title: "Never include in COI requests" },
   ];
+  const lienOverride = coi?.lienOverride ?? null;
+  const lienChoices: { label: string; value: boolean | null; title: string }[] = [
+    { label: "Auto", value: null, title: "Yes when JobTread's Type field says Subcontractor" },
+    { label: "Yes", value: true, title: "Track lien waivers on this vendor's bills" },
+    { label: "No", value: false, title: "Never track lien waivers for this vendor" },
+  ];
 
   return (
     <>
@@ -398,6 +404,24 @@ function CoiRequestRow({
           ))}
           {coi && override === null && (
             <span className="text-xs text-neutral-500">{coi.needed ? "Needs one" : "Not needed"}</span>
+          )}
+        </div>
+      </div>
+      <div className={`${rowCls} flex-wrap`}>
+        <span className={rowLabelCls}>Lien waivers</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {lienChoices.map((c) => (
+            <FilterChip
+              key={c.label}
+              on={lienOverride === c.value}
+              onClick={() => !busy && lienOverride !== c.value && post({ accountId, lienWaivers: c.value })}
+              title={c.title}
+            >
+              {c.label}
+            </FilterChip>
+          ))}
+          {lienOverride === null && (
+            <span className="text-xs text-neutral-500">{coi?.lienNeeded ? "Needs them" : "Not needed"}</span>
           )}
         </div>
         {error && <p className="w-full text-xs text-danger">{error}</p>}
@@ -638,7 +662,7 @@ interface CoiFile {
  * COIs Drive folder, and a picker to file a new one as "<Vendor> COI - <year>".
  * See /api/vendor-coi.
  */
-function VendorCoiRow({ vendor }: { vendor: string }) {
+function VendorCoiRow({ vendor, noExpiry }: { vendor: string; noExpiry: boolean }) {
   const [file, setFile] = useState<CoiFile | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -714,6 +738,9 @@ function VendorCoiRow({ vendor }: { vendor: string }) {
           </a>
         ) : (
           <span className="text-sm text-neutral-500">None on file</span>
+        )}
+        {file && noExpiry && file.name.includes(` COI - ${new Date().getFullYear()}`) && (
+          <Chip tone="warning">Certificate filed, add expiry date</Chip>
         )}
         <FileDrop
           accept="application/pdf"
@@ -971,6 +998,9 @@ function Vendors() {
     if (!coiYears) return undefined;
     const year = coiYears[coiKey(name)];
     if (!year) return <Chip title="No certificate of insurance on file">No COI</Chip>;
+    if (year === thisYear && st?.needed) {
+      return <Chip tone="warning">Certificate filed, add expiry date</Chip>;
+    }
     return (
       <Chip tone={year >= thisYear ? "success" : "warning"} title={`Newest COI on file: ${year}`}>
         COI {year}

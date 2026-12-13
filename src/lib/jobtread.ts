@@ -158,6 +158,8 @@ export {
   sendDraftUpdate,
 } from "./jobtread/invoiceDraftUpdate";
 export type { DraftUpdatePlan, DraftUpdateResult, OffLine } from "./jobtread/invoiceDraftUpdate";
+export { checkDraftInvoice, compareDraft, listDraftInvoices } from "./jobtread/invoiceDrift";
+export type { DriftMark, DriftReason, InvoiceDrift } from "./jobtread/invoiceDrift";
 export type {
   StageLine,
   MonthlyStaging,
@@ -182,6 +184,12 @@ export {
   sunsetSwitchBlocker,
   getDraftSunsetBills,
   isExpenseDoc,
+  approvalKind,
+  sunsetApprovalFields,
+  sunsetCreditStuck,
+  getSunsetCreditsNotInQbo,
+  SUNSET_CREDIT_APPROVED_DAYS,
+  SUNSET_CREDIT_PENDING_DAYS,
   createVendorBill,
   replaceBillLines,
   replaceStoppedMessage,
@@ -356,6 +364,7 @@ export type {
   PackageInvoice,
 } from "./jobtread/clientInvoiceRefs";
 export { getMonthInvoiceDetails } from "./jobtread/clientInvoiceDetail";
+export { getInvoicedJobIds } from "./jobtread/invoicedJobs";
 export type { MonthInvoice } from "./jobtread/clientInvoiceDetail";
 export {
   uploadFileToJobFolder,
@@ -379,3 +388,5 @@ export { getClientBudgetInputs } from "./jobtread/clientBudget";
 export type { ClientBudgetRead } from "./jobtread/clientBudget";
 export { createChangeOrder, getChangeOrderForm, getChangeOrderLog } from "./jobtread/changeOrders";
 export type { CoFormData } from "./jobtread/changeOrders";
+export { getWaiverBills } from "./jobtread/lienWaiverBills";
+export type { WaiverBill } from "./jobtread/lienWaiverBills";

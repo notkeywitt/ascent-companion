@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Chip, Dialog, MetaLine, Select, btn } from "@/components/ui";
 import { Sheet } from "@/components/Sheet";
 import { money } from "@/lib/money";
-import { closeProgress, nextMonth, recordsLabel, sheetsCatchUp, shortMonth } from "@/lib/monthClose";
+import { closeProgress, nextMonth, recordsLabel, sheetsCatchUp, shortMonth, syncLosses } from "@/lib/monthClose";
 import { runSheetOp } from "@/components/TrackingSheetSync";
 import type { MonthClosePreview, MonthCloseRow } from "@/app/api/month-close/route";
 
@@ -24,12 +24,15 @@ import type { MonthClosePreview, MonthCloseRow } from "@/app/api/month-close/rou
 interface SheetJob {
   id: string;
   label: string;
+  jtJobId?: string;
 }
 
 interface ChipState {
   sheetsYm: string;
   paused: boolean;
   jobs: SheetJob[];
+  /** The jobs that must close the month: those with a client invoice for it. */
+  holding: SheetJob[];
   closed: Set<string>;
 }
 
@@ -37,16 +40,25 @@ async function readChip(): Promise<ChipState> {
   const list = await fetch("/api/tracking-sheet", { cache: "no-store" }).then((r) => r.json());
   if (list?.error) throw new Error(list.error);
   const sheetsYm = `${list.defaultYear}-${String(list.defaultMonth).padStart(2, "0")}`;
-  const acts = await fetch(`/api/month-actions?ym=${sheetsYm}`, { cache: "no-store" })
-    .then((r) => r.json())
-    .catch(() => ({ runs: [] }));
+  const [acts, inv] = await Promise.all([
+    fetch(`/api/month-actions?ym=${sheetsYm}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .catch(() => ({ runs: [] })),
+    // A job with no client invoice for the month does not hold its close. Unread: every job holds it.
+    fetch(`/api/month-close?ym=${sheetsYm}&invoiced=1`, { cache: "no-store" })
+      .then((r) => r.json())
+      .catch(() => null),
+  ]);
+  const invoiced = Array.isArray(inv?.jtJobIds) ? new Set<string>(inv.jtJobIds as string[]) : null;
+  const jobs = ((list?.jobs as SheetJob[]) ?? []).filter((j) => j.id);
   const closed = new Set<string>(
     ((acts?.runs as { action: string; scope: string }[]) ?? []).filter((r) => r.action === "finalize").map((r) => r.scope),
   );
   return {
     sheetsYm,
     paused: list?.sync?.paused === true,
-    jobs: ((list?.jobs as SheetJob[]) ?? []).filter((j) => j.id),
+    jobs,
+    holding: invoiced ? jobs.filter((j) => invoiced.has(j.jtJobId ?? "")) : jobs,
     closed,
   };
 }
@@ -79,7 +91,7 @@ export function MonthCloseChip({
   if (!state) return null;
 
   const behind = sheetsCatchUp(state.sheetsYm, homeYm);
-  const p = closeProgress(state.jobs.map((j) => j.id), state.closed);
+  const p = closeProgress(state.holding.map((j) => j.id), state.closed);
   const name = shortMonth(state.sheetsYm).replace(/ '\d\d$/, "");
 
   return (
@@ -94,7 +106,9 @@ export function MonthCloseChip({
         </button>
       ) : (
         <button type="button" onClick={() => setOpen(true)} className={btn("ghost", "xs", "min-h-8")}>
-          {p.done ? `${name}: closed` : `${name}: ${p.closed} of ${p.total} closed`}
+          {p.done
+            ? `${name}: all closed · move to ${shortMonth(nextMonth(state.sheetsYm)).replace(/ '\d\d$/, "")}`
+            : `${name}: ${p.closed} of ${p.total} closed`}
         </button>
       )}
       {behind && catchUp && (
@@ -202,8 +216,11 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
     setPreview(b as MonthClosePreview);
   };
 
+  // A sheet with no client invoice for the month is counted apart: it does not hold the close.
+  const holding = preview ? preview.rows.filter((r) => r.invoiced !== false) : [];
+  const noInvoice = preview ? preview.rows.length - holding.length : 0;
   const counts = preview
-    ? (["copy", "filed", "skip"] as const).map((a) => preview.rows.filter((r) => r.plan.action === a).length)
+    ? (["copy", "filed", "skip"] as const).map((a) => holding.filter((r) => r.plan.action === a).length)
     : null;
 
   // "Close the rest": every sheet, for the sheets' month, not yet closed.
@@ -214,6 +231,29 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
   const canCloseRest =
     !!preview && !projectId && preview.ym === preview.sheetsYm && !preview.progress.done && !restDone;
 
+  // Every job with an invoice is closed but the sheets are still on the month:
+  // the last close ran before a job without an invoice stopped counting.
+  const canMoveOn = !!preview && !projectId && preview.ym === preview.sheetsYm && preview.progress.done && !restDone;
+  const moveOn = async () => {
+    if (!preview) return;
+    setRestBusy(true);
+    const adv = await fetch("/api/month-close", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op: "advance", ym: preview.ym }),
+    })
+      .then((x) => x.json())
+      .catch(() => ({ error: "The sheets' month did not move." }));
+    setRestBusy(false);
+    setRestDone(
+      adv?.error
+        ? `The sheets' month did not move: ${adv.error}`
+        : adv?.advanced
+          ? `The sheets moved to ${shortMonth(String(adv.advanced))}.`
+          : "The sheets' month did not move. Preview again to see which sheet is still open.",
+    );
+  };
+
   const closeRest = async () => {
     if (!preview) return;
     setConfirmRest(false);
@@ -222,6 +262,10 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
     const say = (id: string, s: string) => setRowState((prev) => ({ ...prev, [id]: s }));
     for (const r of preview.rows) {
       if (r.closedAt) continue;
+      if (r.invoiced === false) {
+        say(r.projectId, "No client invoice this month. Left as it is.");
+        continue;
+      }
       try {
         if (r.plan.action === "filed") {
           const res = await fetch("/api/month-close", {
@@ -233,7 +277,8 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
           say(r.projectId, "Already filed. Left as it is.");
         } else if (r.plan.action === "copy") {
           say(r.projectId, "Refreshing the bills…");
-          await runSheetOp(r.projectId, "sync", m, y);
+          const lost = syncLosses(await runSheetOp(r.projectId, "sync", m, y));
+          if (lost) throw new Error(lost);
           say(r.projectId, "Filing…");
           const f = await runSheetOp(r.projectId, "finalize", m, y);
           say(r.projectId, `Filed as "${f.monthLabel ?? ""}" at ${f.targetRange ?? ""}.`);
@@ -300,12 +345,18 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
               `${counts[0]} to file`,
               `${counts[1]} filed`,
               `${counts[2]} skipped`,
+              ...(noInvoice ? [`${noInvoice} with no invoice`] : []),
               preview.paused ? "Automatic sync paused" : "Automatic sync running",
             ]}
           />
           {canCloseRest && (
             <Button variant="secondary" className="min-h-11 w-full" onClick={() => setConfirmRest(true)} disabled={restBusy}>
               {restBusy ? "Closing the rest…" : `Close the rest of ${shortMonth(preview.ym)}`}
+            </Button>
+          )}
+          {canMoveOn && (
+            <Button className="min-h-11 w-full" onClick={moveOn} disabled={restBusy}>
+              {restBusy ? "Moving…" : `Every invoiced job is closed. Move the sheets to ${shortMonth(nextMonth(preview.ym))}`}
             </Button>
           )}
           {restDone && <p className="text-sm font-semibold">{restDone}</p>}
@@ -334,14 +385,20 @@ export function MonthClosePanel({ ym, jobs }: { ym: string; jobs: SheetJob[] }) 
         >
           <ul className="space-y-1 text-sm">
             <li>
-              {preview.rows.filter((r) => r.plan.action === "copy" && !r.closedAt).length} sheets: refresh the bills from
-              JobTread, then file CURRENT INVOICE.
+              {preview.rows.filter((r) => r.plan.action === "copy" && !r.closedAt && r.invoiced !== false).length} sheets:
+              refresh the bills from JobTread, then file CURRENT INVOICE.
             </li>
+            {preview.rows.some((r) => r.invoiced === false && !r.closedAt) && (
+              <li>
+                {preview.rows.filter((r) => r.invoiced === false && !r.closedAt).length} sheets have no client invoice for{" "}
+                {shortMonth(preview.ym)}. They stay as they are.
+              </li>
+            )}
             <li>{counts[1]} sheets already hold the month. They stay as they are.</li>
             {counts[2] > 0 && (
               <li className="text-danger">
                 {counts[2]} skipped and not filed:{" "}
-                {preview.rows
+                {holding
                   .filter((r) => r.plan.action === "skip")
                   .map((r) => r.label)
                   .join(", ")}
@@ -395,13 +452,20 @@ function PreviewRow({ row, result }: { row: MonthCloseRow; result?: string }) {
       )}
       <ul className="mt-1.5 space-y-0.5 text-[12px]">
         {result && <li className={result.startsWith("Failed") ? "text-danger" : "font-semibold"}>{result}</li>}
+        {row.invoiced === false && !row.closedAt && (
+          <li className="text-neutral-500 dark:text-neutral-400">
+            No client invoice for this month, so this sheet does not hold up the close.
+          </li>
+        )}
         {row.plan.reasons.map((r) => (
           <li key={r} className={row.plan.action === "skip" ? "text-danger" : "text-neutral-500 dark:text-neutral-400"}>
             {r}
           </li>
         ))}
         {row.plan.action === "copy" && billsOff && (
-          <li className="text-neutral-500 dark:text-neutral-400">The close refreshes the sheet&apos;s bills to JobTread&apos;s first.</li>
+          <li className="text-neutral-500 dark:text-neutral-400">
+            The close refreshes the sheet&apos;s bills from JobTread first, and stops if they still don&apos;t match.
+          </li>
         )}
         {row.plan.action === "copy" && hoursOff && (
           <li className="text-warn">
