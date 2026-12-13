@@ -23,6 +23,7 @@ export const HUBS = {
   admin: [
     { view: "admin", href: "/admin", label: "Access" },
     { view: "skins", href: "/admin/skins", label: "Skins" },
+    { view: "owner-todos", href: "/admin/owner-todos", label: "Owner To-Dos" },
     { view: "ascentbot", href: "/ascentbot", label: "AscentBot" },
     { view: "page-copy", href: "/admin/copy", label: "Look & Text", also: ["/theme"] },
     { view: "logs", href: "/logs", label: "Audit", also: ["/journal", "/ai-cost", "/admin/activity"] },

@@ -73,3 +73,13 @@ Each sub-plan has checkboxes. Tick them as items land. When every box is
 ticked, the still-true rules move to the doc that owns them (the SOPs page, the
 handbook, `THEME.md`/`CLAUDE.md` for app rules), open app features go to
 `src/lib/roadmap.ts`, and these five files are deleted.
+
+## How Claude checks progress
+
+Every step for you or the bookkeeper is also on Admin → Owner To-Dos, which
+ticks a to-do on the Office job named "Owner: <the step>". The list itself is
+`src/lib/ownerTodos.ts`; each item's `source` names the plan and item it came
+from. To learn what you finished, Claude runs `/owner-todos`: it reads those
+Office job to-dos from JobTread, records the done ones in the list, ticks the
+matching box in these plans and ships. The page's "Copy for Claude" button gives
+the same status as text to paste into any chat.

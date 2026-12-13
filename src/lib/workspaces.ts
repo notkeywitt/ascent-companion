@@ -171,6 +171,8 @@ export const WORKSPACES: Workspace[] = [
       tab("admin", "/admin", "Access", "Who can sign in, and what each role can open"),
       // Its own menu row so the phone menu can link it (owner, 2026-11-21, kept 2026-11-27).
       tab("skins", "/admin/skins", "Skins", "Set a person's skin on all their devices"),
+      // Its own menu row so the owner reaches it from the phone (2026-12-13).
+      tab("owner-todos", "/admin/owner-todos", "Owner To-Dos", "Your own to-do list: tick each step as you finish it"),
       tab("ascentbot", "/ascentbot", "AscentBot", "Who can ask the Chat bot, and what each role's answers may include"),
       // Pairs joined by a PageTabs row (stage 6): Look & Text opens Page Text
       // (Theme beside it), Audit opens System Logs (Financial Journal beside it).
@@ -281,7 +283,7 @@ export const MENU_SINGLE_WORKSPACES = new Set(["close", "clients"]);
  *  row at the owner's ask, and AI Scripts keeps its rail entry (OWN_ENTRY_UNDER).
  *  Each hub's tab row: HUBS in src/components/HubTabs.tsx. */
 export const MENU_ROWS: Record<string, string[]> = {
-  admin: ["admin", "skins"],
+  admin: ["admin", "skins", "owner-todos"],
   // People hub (2026-11-28): New Hires and Pay Rates are on its tab row
   // (src/components/HubTabs.tsx). Safety Meeting keeps its row: the foreman's page.
   // Incident Report has its own row so the crew can reach it (2026-12-13).
