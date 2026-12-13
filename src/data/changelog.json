@@ -1,5 +1,17 @@
 [
  {
+  "sha": "068e7842",
+  "date": "2026-12-13T11:10:36Z",
+  "title": "vendors: style the missing expiry note",
+  "plain": "On a vendor's card, the missing expiry date note now shows as a clear yellow tag."
+ },
+ {
+  "sha": "c70a002d",
+  "date": "2026-12-13T11:10:00Z",
+  "title": "vendors: certificate filed, no expiry date",
+  "plain": "The Vendors page and the warnings now flag a vendor whose insurance certificate is filed this year but has no expiry date entered."
+ },
+ {
   "sha": "b7c8ad41",
   "date": "2026-12-13T11:04:29Z",
   "title": "sunset drafts approve as bills, never expenses",
