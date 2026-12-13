@@ -10,7 +10,10 @@ import {
   pageAll,
   pageEach,
   pave,
+  approvalKind,
   expenseAccountFor,
+  sunsetApprovalFields,
+  sunsetCreditStuck,
   QBO_EXPENSE_ACCOUNT_ID,
   QBO_SUNSET_EXPENSE_ACCOUNT_ID,
   setBillFields,
@@ -761,6 +764,89 @@ describe("setBillFields — Push as", () => {
     await expect(write({ name: "Expense", qboDocumentType: "purchase" }, "bill")).rejects.toThrow(
       "JobTread kept Push as Bill.",
     );
+  });
+
+  it("takes a vendor credit as Push as Bill: JobTread turns a negative Bill into one", async () => {
+    const sent = await write({ name: "Credit", qboDocumentType: "bill" }, "vendorCredit");
+    expect(sent.qboAccountId).toBeNull();
+  });
+
+  it("refuses when a credit-card credit stays one", async () => {
+    await expect(write({ name: "Credit", qboDocumentType: "bill" }, "creditCardCredit")).rejects.toThrow(
+      "JobTread kept Push as Expense.",
+    );
+  });
+});
+
+/**
+ * Sunset never reaches QuickBooks as an Expense (owner, 2026-11-18). The ~95
+ * drafts filed as Expenses before then are turned on approval.
+ */
+describe("approvalKind", () => {
+  const sunset = { accountName: "Sunset Builders Supply" };
+  it("sends a Sunset draft as a Bill, or a Credit when negative, whatever it says", () => {
+    expect(approvalKind({ ...sunset, name: "Expense", qboDocumentType: "purchase", cost: 42 })).toBe("Bill");
+    expect(approvalKind({ ...sunset, name: "Expense", qboDocumentType: "purchase", cost: -42 })).toBe("Credit");
+    expect(approvalKind({ ...sunset, name: "Bill", qboDocumentType: "bill", cost: 42 })).toBe("Bill");
+    expect(approvalKind({ ...sunset, name: "Bill", qboDocumentType: "vendorCredit", cost: -5 })).toBe("Credit");
+  });
+  it("keeps everyone else's Expense an Expense", () => {
+    expect(approvalKind({ accountName: "Lowe's", name: "Expense", cost: 42 })).toBe("Expense");
+    expect(approvalKind({ accountName: "Lowe's", qboDocumentType: "purchase", cost: 42 })).toBe("Expense");
+    expect(approvalKind({ accountName: "Lowe's", name: "Bill", qboDocumentType: "bill", cost: 42 })).toBe("Bill");
+    expect(approvalKind({ accountName: "Lowe's", name: "Bill", cost: -3 })).toBe("Credit");
+  });
+});
+
+describe("sunsetApprovalFields", () => {
+  const old = {
+    accountName: "Sunset Builders Supply",
+    name: "Expense",
+    qboDocumentType: "purchase",
+    qboAccountId: QBO_SUNSET_EXPENSE_ACCOUNT_ID,
+    cost: 58.9,
+  };
+  it("turns a Sunset Expense into a Bill with Push as Bill", () => {
+    expect(sunsetApprovalFields(old)).toEqual({ name: "Bill", qboDocumentType: "bill" });
+  });
+  it("turns a negative one into a Credit", () => {
+    expect(sunsetApprovalFields({ ...old, cost: -63.69 })).toEqual({ name: "Credit", qboDocumentType: "bill" });
+    expect(
+      sunsetApprovalFields({ ...old, name: "Credit", qboDocumentType: "creditCardCredit", cost: -63.69 }),
+    ).toEqual({ name: "Credit", qboDocumentType: "bill" });
+  });
+  it("catches either field, or the Banner Bank account alone", () => {
+    expect(sunsetApprovalFields({ ...old, qboDocumentType: "bill", qboAccountId: null })).not.toBeNull();
+    expect(sunsetApprovalFields({ ...old, name: "Bill", qboAccountId: null })).not.toBeNull();
+    expect(sunsetApprovalFields({ ...old, name: "Bill", qboDocumentType: "bill" })).not.toBeNull();
+  });
+  it("leaves a Sunset Bill or Credit as it is", () => {
+    expect(sunsetApprovalFields({ ...old, name: "Bill", qboDocumentType: "bill", qboAccountId: null })).toBeNull();
+    expect(
+      sunsetApprovalFields({ ...old, name: "Bill", qboDocumentType: "vendorCredit", qboAccountId: null, cost: -5 }),
+    ).toBeNull();
+  });
+  it("never touches another vendor's Expense", () => {
+    expect(sunsetApprovalFields({ ...old, accountName: "Lowe's", qboAccountId: QBO_EXPENSE_ACCOUNT_ID })).toBeNull();
+  });
+});
+
+describe("sunsetCreditStuck", () => {
+  const now = new Date("2026-12-13T18:00:00Z");
+  const credit = { cost: -149.59, qboId: null, qboIsIgnored: false, createdAt: "2026-10-27T17:23:51Z", closedAt: null };
+  it("flags an approved credit with no QuickBooks id after 2 days", () => {
+    expect(sunsetCreditStuck({ ...credit, status: "approved", closedAt: "2026-12-11T17:00:00Z" }, now)).toBe("approved");
+    expect(sunsetCreditStuck({ ...credit, status: "approved", closedAt: "2026-12-12T19:00:00Z" }, now)).toBeNull();
+  });
+  it("flags a credit still pending after 14 days", () => {
+    expect(sunsetCreditStuck({ ...credit, status: "pending" }, now)).toBe("pending");
+    expect(sunsetCreditStuck({ ...credit, status: "pending", createdAt: "2026-12-03T19:04:43Z" }, now)).toBeNull();
+  });
+  it("leaves credits in QuickBooks, not meant for it, drafts and bills alone", () => {
+    expect(sunsetCreditStuck({ ...credit, status: "approved", qboId: "vendorCredit:1" }, now)).toBeNull();
+    expect(sunsetCreditStuck({ ...credit, status: "approved", qboIsIgnored: true }, now)).toBeNull();
+    expect(sunsetCreditStuck({ ...credit, status: "draft" }, now)).toBeNull();
+    expect(sunsetCreditStuck({ ...credit, status: "pending", cost: 12 }, now)).toBeNull();
   });
 });
 

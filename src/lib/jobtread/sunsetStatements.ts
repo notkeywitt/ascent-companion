@@ -10,7 +10,7 @@ import { _getJobBudgetUncached, type BudgetItem, getJobBudget, getSalesTaxByDoc,
 import { createLine, deleteLine } from "./homeJobBoard";
 import type { CsiAmount, InvoicePreviewMeta, UninvoicedBillLine, UninvoicedBills } from "./invoiceStaging";
 import { externalIdWithSuffix } from "@/lib/externalId";
-import { BUYBACK_CSI, type BuybackLineArgs, createVendorBill, findShopBuybackBills, getJobHeaderInfo, isExpenseDoc, pickBuybackTarget, resolveShopBuybackLeaf, resolveShopJobId } from "./billIngestion";
+import { approvalKind, BUYBACK_CSI, type BuybackLineArgs, createVendorBill, findShopBuybackBills, getJobHeaderInfo, isExpenseDoc, pickBuybackTarget, resolveShopBuybackLeaf, resolveShopJobId } from "./billIngestion";
 import { OFFICE_JOB_ID } from "./tasks";
 // ---------------------------------------------------------------------------
 // SUNSET STATEMENT BILLS — one draft Bill per monthly statement, on the Office
@@ -1550,7 +1550,11 @@ export async function getAllBillsForMonth(
       monthInvoiceExists: jobsWithInvoice.has(job.id),
       amountPaid: typeof b.amountPaid === "number" ? b.amountPaid : 0,
       balance: typeof b.balance === "number" ? b.balance : 0,
-      isExpense: isExpenseDoc(b),
+      // A draft reads as what Approve will send: a Sunset one is never an Expense.
+      isExpense:
+        b.status === "draft"
+          ? approvalKind({ ...b, accountName: b.account?.name ?? b.fromName }) === "Expense"
+          : isExpenseDoc(b),
       jobId: job.id,
       jobName: job.name ?? "",
       customerName: job.location?.account?.name ?? "",

@@ -13,9 +13,11 @@
  */
 import { ensureDb, rawDb } from "@/db";
 import { companyDateParts, COMPANY_TZ } from "@/lib/billing";
+import { getPaveConfig, hasGrant } from "@/lib/config";
 import { DIGEST_GLOBAL } from "@/lib/digest/settings";
 import { report, resolveSource, type FindingInput } from "@/lib/findings";
 import { recentMonthlyCheckRuns } from "@/lib/invoiceReview/investigations";
+import { getSunsetCreditsNotInQbo, sunsetCreditStuck } from "@/lib/jobtread";
 import { reviewWindow } from "@/lib/invoiceReview/schedule";
 import { DEFAULT_SETTINGS as REVIEW_SETTINGS } from "@/lib/invoiceReview/settings";
 import { money } from "@/lib/money";
@@ -67,6 +69,32 @@ const PULL: PullSource[] = [
         title: `${r.employee || "Unknown"} ${r.date}${r.jobLabel ? ` on ${r.jobLabel}` : ""}: ${r.detail}`,
         link: "/payroll?section=sync",
       })),
+  },
+  {
+    // Sunset credits JobTread has not sent to QuickBooks: approved 2 days with
+    // no QuickBooks id, or pending 14 days (sent only once approved). Read-only.
+    source: "sunset-credits",
+    load: async () => {
+      if (!hasGrant()) throw new Error("JT_GRANT_KEY is not set.");
+      const now = new Date();
+      return (await getSunsetCreditsNotInQbo(getPaveConfig())).flatMap((c) => {
+        const why = sunsetCreditStuck(c, now);
+        if (!why) return [];
+        const what = `Sunset credit ${c.externalId || c.id}${c.jobName ? ` on ${c.jobName}` : ""} ${money(c.cost)}`;
+        return [
+          {
+            key: c.id,
+            kind: `sunset-credit-${why}`,
+            subject: c.jobName,
+            title:
+              why === "approved"
+                ? `${what} is approved but not in QuickBooks`
+                : `${what} is still pending, so it is not in QuickBooks`,
+            link: `/bill/${c.id}${c.jobId ? `?jobId=${encodeURIComponent(c.jobId)}` : ""}`,
+          },
+        ];
+      });
+    },
   },
   {
     // Shop and office supplies at or under their reorder level (src/lib/supplies.ts).

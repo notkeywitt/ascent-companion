@@ -54,6 +54,8 @@ interface Draft {
   customerName?: string;
   /** "Bill" or "Expense" — the document's own name in JobTread. */
   name?: string;
+  /** What Approve sends a draft as. A Sunset draft goes as a Bill even when named Expense. */
+  approvesAs?: "Bill" | "Credit" | "Expense";
   fromName?: string;
   number?: string;
   externalId?: string;
@@ -64,6 +66,9 @@ interface Draft {
   /** Marked reviewed in the coding card (companion-local, /api/coding-queue). */
   reviewed?: boolean;
 }
+
+/** Filed as an Expense; a draft by what Approve will send it as. */
+const isExpense = (b: Draft) => (b.approvesAs ? b.approvesAs === "Expense" : b.name === "Expense");
 
 /** Bills dated before this day never show in the list (the owner's call, 2026-11-19). */
 const FIRST_DAY = "2026-09-01";
@@ -177,7 +182,7 @@ export function BillsBrowser() {
           (!ym || (b.issueDate ?? "").slice(0, 7) === ym) &&
           (!day || b.issueDate === day) &&
           (!jobId || b.jobId === jobId) &&
-          (kind === "all" || (b.name === "Expense") === (kind === "expense")) &&
+          (kind === "all" || isExpense(b) === (kind === "expense")) &&
           (!q ||
             [b.fromName, b.jobName, b.externalId, b.number].some((s) =>
               (s ?? "").toLowerCase().includes(q),
@@ -264,7 +269,7 @@ export function BillsBrowser() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             docId: b.id,
-            status: b.name === "Expense" ? "approved" : "pending",
+            status: isExpense(b) ? "approved" : "pending",
           }),
         });
         const j = await r.json();
