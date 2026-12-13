@@ -1618,6 +1618,25 @@ export const vehicleFiles = sqliteTable("vehicle_files", {
 });
 
 /**
+ * FIRST AID / CPR CARDS — each employee's cards (src/lib/safetyCards.ts). The
+ * card's photo or scan sits in the row as a BLOB. A card 30 days from expiry or
+ * past it reports to the warnings inbox. Companion-only.
+ */
+export const safetyCards = sqliteTable("safety_cards", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  employeeId: text("employee_id").notNull().default(""), // the roster's Employee ID
+  employeeName: text("employee_name").notNull(),
+  cardType: text("card_type").notNull(), // first-aid | cpr | both | other
+  expires: text("expires").notNull().default(""), // YYYY-MM-DD
+  note: text("note").notNull().default(""),
+  scan: blob("scan", { mode: "buffer" }),
+  scanMime: text("scan_mime").notNull().default(""),
+  scanName: text("scan_name").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(""),
+  updatedBy: text("updated_by").notNull().default(""),
+});
+
+/**
  * SUPPLIES — what is on the shelf, and what is running low (src/lib/supplies.ts).
  * One list, two areas: `shop` (the Tools group's Shop Supplies page) and
  * `office` (the Office Dashboard's Office Supplies card). A row at or under its

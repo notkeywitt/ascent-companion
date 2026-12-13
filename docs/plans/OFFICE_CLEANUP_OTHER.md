@@ -30,6 +30,10 @@ would do it: **You** (owner or office manager), **Claude** (with your yes), or
 
 ## Protecting personal and company data
 
+- [ ] **Unpublish the Project Database.** It is published to the web for
+  anyone, not just link-shared. In the sheet: File → Share → Publish to web →
+  Stop publishing. Nothing in the app needs it. — You
+
 - [ ] **Stop emailing ID numbers and birthdates.** Use the insurance agent's
   secure upload link instead of plain email. — You
 - [ ] **Give the bookkeeper a company address**, or settle on one account, and
@@ -61,13 +65,22 @@ would do it: **You** (owner or office manager), **Claude** (with your yes), or
   replying "please code this to…", which leaves no searchable record. That's
   how a July Lopez bill went unentered until the vendor chased it. — You decide
   the habit, App supports it
-- [ ] **Check Absolute Asbestos**: two invoices for the same $7,175.05
+- [x] **Check Absolute Asbestos** — OK: 50% deposit and 50% final on one
+  proposal (Beach Shack), both paid.
+  - Was: two invoices for the same $7,175.05
   (INV1673 paid Nov 9, INV1699 paid Dec 9). Probably deposit and final, but
   confirm it isn't a duplicate. — Claude checks in JobTread, You confirm
+- [ ] **Find Madrona Paintworks' October Berger bill.** It isn't in JobTread
+  under Berger. An $85,020.07 Madrona bill on the Ferron job has labor dates
+  through Oct 29 and may be the Berger invoice filed on the wrong job. — You
 - [ ] **Hold Madrona Paintworks' original Berger invoice.** You agreed to a
   $5,400 cut on Dec 9. Pay only the corrected invoice. — You
 - [ ] **Get Sunset's three missing credits into QuickBooks** (flagged Nov 16).
   — You or the bookkeeper
+- [ ] **Sunset in QuickBooks, by hand (bookkeeper):** remove the five
+  Sunset Expenses sent on and before Dec 1 (723850, 724560–2, 724221, 725747,
+  723837), approve the four pending Sunset credits, and fix credit 719377
+  (filed against the checking account). — You or the bookkeeper
 - [ ] **Fix Sunset bills landing in QuickBooks as expenses instead of bills**,
   which the bookkeeper flagged Dec 1, "like last month". Claude can trace where
   it happens. — Claude finds the cause, App fixes it
@@ -75,8 +88,9 @@ would do it: **You** (owner or office manager), **Claude** (with your yes), or
   month, instead of working through ~130 emails. — You
 - [ ] **Have checks show which Sunset accounts they cover.** The November check
   run took nine days of back-and-forth. — You or the bookkeeper
-- [ ] **Confirm the Lopez Dirt Doctors overdue notice ($6,081, Gormley, Oct
-  16) is paid.** — Claude checks, You confirm
+- [x] **Confirm the Lopez Dirt Doctors overdue notice** — paid in JobTread;
+  the July Moon Spring bills are in and paid too.
+  - Was: the $6,081 Gormley notice from Oct 16.
 
 ## Client billing
 

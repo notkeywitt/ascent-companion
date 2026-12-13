@@ -9,7 +9,8 @@ Claude and app work waits on it.
 
 ## 1. Decisions (week 1)
 
-- [ ] **O1. Pick the one real Employee Handbook.**
+- [x] **O1. Pick the one real Employee Handbook.** — Brand Formatted
+  (2026-12-13).
   - There are five versions loose at the top of Drive.
   - The app's Handbook page currently shows "ASCENT Employee Handbook (Brand
     Formatted)" from Nov 29.
@@ -21,7 +22,7 @@ Claude and app work waits on it.
     they already use.
   - Washington has no required state form, so a lawyer's ok matters here.
 
-- [ ] **O3. Choose a job numbering style.**
+- [x] **O3. Choose a job numbering style.** — "2026-04 Berger" (2026-12-13).
   - For example "2026-04 Berger" (year, then the job's number that year, then
     the client).
   - This sets how new job folders are named (A6). Old folders can keep their
@@ -36,15 +37,17 @@ Claude and app work waits on it.
 - [ ] **O5. Settle the SOP conflicts** that Claude flags while merging them
   (C4), and give each finished SOP your ok.
 
-- [ ] **O6. Confirm your headcount.**
+- [x] **O6. Confirm your headcount.** — more than 10 in 2026, so the injury
+  log and the posted yearly summary are required.
   - If Ascent had more than 10 employees at any point last year, the yearly
     injury log and posted summary are required, not optional.
   - The app builds them either way (A2).
 
 ## 2. Paperwork
 
-- [ ] **O7. Sign the revised accident prevention program** once you've
-  reviewed Claude's draft (C1). Go over it with the crew at the next safety
+- [ ] **O7. Revise and sign the accident prevention program.** You write the
+  changes (replace the "Sample Company" wording with Ascent's details), then
+  sign the policy letter. Go over it with the crew at the next safety
   meeting.
 
 - [ ] **O8. Tighten the subcontractor agreement.**
@@ -96,6 +99,24 @@ Claude and app work waits on it.
 - [ ] **O15. Move personal mail out of office@.**
   - Call State Farm (home and auto) and the loan and card companies whose
     statements come to office@, and give them a personal address.
+
+- [ ] **O17. Name change orders one way.** "Berger - Change Order 09 -
+  Kitchen window". They're typed by hand in Drive, so it's a habit, not an app
+  change.
+
+- [ ] **O18. Enter six insurance dates on the Vendors page.** JobTread
+  wouldn't let Claude save them: Absolute Asbestos 2027-08-25, Det Spec Drywall
+  2027-05-01, Element Smart Roofing 2027-07-31, JBM Home Services 2027-04-04,
+  Montello Designs 2027-03-31 (certificate made out to L&I, not Ascent — ask
+  for a corrected one), Scrivanich Natural Stone 2027-09-27. Re-request:
+  Flower Mountain, Preferred Plumbing, Mighty Tidy, Pounders (expires Dec 16),
+  plus A1 Welding and Screaming Arrow (scans unreadable) and BRX (made out to
+  another company). File the three certificates that came by email but aren't
+  in Drive: Dirt Doctors, Island Custom Woodworks, Dan's Custom Masonry.
+
+- [ ] **O19. Delete the leftover "stuck" copy of the create-all-invoices
+  change on GitHub** (Branches page). Its work is live; Claude isn't allowed
+  to delete it.
 
 - [ ] **O16. Set a weekly inbox habit.**
   - Fifteen minutes every Friday: answer it, turn it into a task, or archive

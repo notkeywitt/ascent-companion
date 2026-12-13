@@ -100,6 +100,14 @@ export const WARNING_KINDS: Record<string, WarningKind> = {
     view: "supplies",
     order: 110,
   },
+  // First aid / CPR cards 30 days from expiry or past it (src/lib/safetyCardRules.ts).
+  "safety-cards": {
+    label: "First aid and CPR cards to renew",
+    noun: ["card", "cards"],
+    view: "safety-cards",
+    href: () => "/safety-cards",
+    order: 115,
+  },
 };
 
 /**
