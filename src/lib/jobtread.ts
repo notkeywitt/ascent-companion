@@ -158,6 +158,8 @@ export {
   sendDraftUpdate,
 } from "./jobtread/invoiceDraftUpdate";
 export type { DraftUpdatePlan, DraftUpdateResult, OffLine } from "./jobtread/invoiceDraftUpdate";
+export { prepareInvoiceConnect, sendInvoiceConnect } from "./jobtread/invoiceConnect";
+export type { ConnectPlan, ConnectResult } from "./jobtread/invoiceConnect";
 export { checkDraftInvoice, compareDraft, listDraftInvoices } from "./jobtread/invoiceDrift";
 export type { DriftMark, DriftReason, InvoiceDrift } from "./jobtread/invoiceDrift";
 export type {

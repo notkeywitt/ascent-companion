@@ -41,6 +41,7 @@ import { checkedAtLabel, clearedCount, openFindings, tally } from "@/app/trackin
 import { FixSheet } from "./FixSheet";
 import { CloseMonth, type ClosedMark } from "@/app/trackingsheet/CloseMonth";
 import { InvoiceUpdateButton } from "@/app/trackingsheet/InvoiceUpdateButton";
+import { InvoiceConnectButton } from "@/app/trackingsheet/InvoiceConnectButton";
 import type { Finding } from "@/lib/invoiceReview/types";
 import { useJobChecks, type JobRun } from "@/app/trackingsheet/usePreSendCheck";
 
@@ -843,6 +844,13 @@ function JobItem({
   // The month's draft client invoice, rebuilt in place from here as on the
   // Tracking Sheet board (owner, 2026-12-13: phones had no way to update one).
   const draft = cards.find((iv) => !iv.warranty && iv.status?.payment === "draft");
+  // The job check still finds labor and bills to invoice while the month has a
+  // sent invoice: it may be a clone with none of the links (owner, 2026-12-13).
+  const f = run?.mem?.result.figures;
+  const connectTo =
+    f && f.toBeInvoiced > AGREE
+      ? cards.filter((iv) => iv.id && !iv.warranty && iv.status && iv.status.payment !== "draft" && iv.status.payment !== "void")
+      : [];
 
   return (
     <div ref={row} className={`px-4 py-3 ${job.include ? "" : "opacity-60"} ${focus ? "bg-accent/10" : ""}`}>
@@ -898,6 +906,20 @@ function JobItem({
             onUpdated={onInvoiceUpdated}
           />
         )}
+        {connectTo.map((iv) => (
+          <InvoiceConnectButton
+            key={`connect-${iv.id}`}
+            jobId={job.jtJobId}
+            ym={monthYm}
+            invoiceId={iv.id}
+            number={iv.number || null}
+            small
+            onDone={() => {
+              onInvoiceUpdated();
+              onCheck();
+            }}
+          />
+        ))}
         {job.invoiced && !cards.length && (
           <LinkButton href={job.links.jtInvoice} external>
             Invoice{job.invoiceNumber ? ` #${job.invoiceNumber}` : ""} ↗
