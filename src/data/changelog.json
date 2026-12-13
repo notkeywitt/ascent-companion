@@ -1,5 +1,11 @@
 [
  {
+  "sha": "a218e5c2",
+  "date": "2026-12-13T12:20:15Z",
+  "title": "docs: office cleanup lead alerts and labels",
+  "plain": "Updated the office cleanup plan with the new lead alerts, the mail labeling and the owner's next steps."
+ },
+ {
   "sha": "7eb084ed",
   "date": "2026-12-13T12:04:09Z",
   "title": "post each new web lead to a chosen chat space and check for leads twice a day",
