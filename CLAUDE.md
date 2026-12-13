@@ -93,6 +93,13 @@ output. When a check fails, fix what it names; never work around it.
   task is a design decision, schema change, the lander, or a "Stop and ask"
   change, stop and ask the owner to switch to Opus before starting.
 
+## Owner to-dos
+
+When a task leaves a step only the owner can do, add it to
+`src/lib/ownerTodos.ts` in the same ship and tell the owner in one line. It
+shows on Admin → Owner To-Dos. To learn what the owner has finished, run
+`/owner-todos`.
+
 ## Stop and ask
 
 Get the owner's ok before you change any of these:

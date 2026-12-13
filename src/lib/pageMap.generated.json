@@ -30,6 +30,11 @@
    "writes": true
   },
   {
+   "route": "/admin/owner-todos",
+   "file": "src/app/admin/owner-todos/page.tsx",
+   "writes": true
+  },
+  {
    "route": "/admin/skins",
    "file": "src/app/admin/skins/page.tsx"
   },
@@ -678,6 +683,11 @@
   {
    "from": "/admin",
    "to": "/admin/copy",
+   "kind": "strip"
+  },
+  {
+   "from": "/admin",
+   "to": "/admin/owner-todos",
    "kind": "strip"
   },
   {
@@ -1910,6 +1920,10 @@
   },
   {
    "from": "/admin/copy",
+   "to": "/admin"
+  },
+  {
+   "from": "/admin/owner-todos",
    "to": "/admin"
   },
   {
