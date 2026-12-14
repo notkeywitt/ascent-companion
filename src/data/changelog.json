@@ -1,5 +1,11 @@
 [
  {
+  "sha": "59f6fb80",
+  "date": "2026-12-14T08:34:42-05:00",
+  "title": "wip deposit overhaul, not shipped",
+  "plain": "Work in progress on the new deposit card; not live yet."
+ },
+ {
   "sha": "783b0237",
   "date": "2026-12-14T12:50:33Z",
   "title": "invoice review: calmer send-day warning, fewer false code and repeat-bill flags",
