@@ -66,8 +66,64 @@ export interface SheetItem {
   /** Who last changed the status ("sheet" = it came in from the sheet), and when. */
   statusBy?: string;
   statusAt?: string;
+  /**
+   * Cells changed in the app (column → the value before, the value now, who,
+   * when), so the admin knows what to copy into the owner's own sheet
+   * (src/lib/punchSheetOwner.ts). Dropped when the sheet or the owner's value
+   * replaces the cell, or once the owner's sheet shows the same value.
+   */
+  appEdits?: Record<string, AppEdit>;
+  /** The item was added in the app, and the owner's sheet does not have it yet. */
+  appAdded?: { by: string; at: string };
   updatedAt: string;
   updatedBy: string;
+}
+
+export interface AppEdit {
+  from: string;
+  to: string;
+  by: string;
+  at: string;
+}
+
+/** Record the app's changes to an item's cells: every column that differs between `before` and `after`. */
+export function withAppEdits(item: SheetItem, before: string[], after: string[], by: string, at: string): SheetItem {
+  const edits = { ...item.appEdits };
+  let changed = false;
+  for (let c = 0; c < after.length; c++) {
+    const was = s(before[c]);
+    const now = s(after[c]);
+    if (was === now) continue;
+    const prior = edits[String(c)];
+    const from = prior ? prior.from : was;
+    if (from === now) delete edits[String(c)];
+    else edits[String(c)] = { from, to: now, by, at };
+    changed = true;
+  }
+  if (!changed) return item;
+  return { ...item, appEdits: Object.keys(edits).length ? edits : undefined };
+}
+
+/** Forget the app's change to these columns (the sheet's or the owner's value replaced it). */
+export function dropAppEdits(item: SheetItem, cols: number[]): SheetItem {
+  if (!item.appEdits || !cols.some((c) => item.appEdits![String(c)])) return item;
+  const edits = { ...item.appEdits };
+  for (const c of cols) delete edits[String(c)];
+  return { ...item, appEdits: Object.keys(edits).length ? edits : undefined };
+}
+
+/** App changes still to copy into the owner's sheet: changed cells, plus items added in the app. */
+export function appChangeCount(state: PunchSheetState): number {
+  let n = 0;
+  for (const i of state.items) {
+    if (i.gone) continue;
+    if (i.appAdded) {
+      n++;
+      continue;
+    }
+    for (const [c, e] of Object.entries(i.appEdits ?? {})) if (s(i.cells[Number(c)]) === e.to) n++;
+  }
+  return n;
 }
 
 export interface PunchSheetState {
@@ -103,7 +159,8 @@ export interface SheetRead {
 export type SheetOp =
   | { op: "set"; id: string; col: number; value: string }
   | { op: "crew"; id: string; crew: string[] }
-  | { op: "add"; id: string; cells: string[] }
+  /** `owner`: taken from the owner's sheet (the compare), so not an app change to copy back. */
+  | { op: "add"; id: string; cells: string[]; owner?: boolean }
   | { op: "resolve"; id: string; col: number; use: "sheet" | "mine" }
   | { op: "dismiss"; id: string }
   | { op: "setup"; columns: SheetColumn[]; setup: SheetSetup }
@@ -349,6 +406,8 @@ export function mergePull(
     const fresh = item.row === 0;
     const conflicts: Record<string, string> = {};
     let changed = false;
+    // A hand edit in our sheet replaced the app's value: nothing of the app's to copy any more.
+    const fromSheet: number[] = [];
     for (let c = 0; c < width; c++) {
       const sv = sheet[c];
       const b = fresh ? sv : base[c];
@@ -361,6 +420,7 @@ export function mergePull(
         cells[c] = sv;
         base[c] = sv;
         changed = true;
+        fromSheet.push(c);
       } else if (m === sv) {
         base[c] = sv;
       } else {
@@ -371,7 +431,7 @@ export function mergePull(
     summary.conflicts += newConflicts;
     if (changed) summary.updated++;
     const next: SheetItem = {
-      ...item,
+      ...dropAppEdits(item, fromSheet),
       key: keyOf(setup, sheet),
       row,
       cells,
@@ -536,7 +596,9 @@ export function applySheetOp(
           if (!doneNow && doneBefore && before !== op.value && cells[closedDateCol] === today) cells[closedDateCol] = "";
         }
         const stat = op.col === statusCol && before !== op.value ? { statusBy: by, statusAt: at } : {};
-        return { ...i, cells, ...stat };
+        // An item added in the app is listed whole; its cells need no edit log.
+        const logged = i.appAdded ? i : withAppEdits(i, pad(i.cells, cells.length), cells, by, at);
+        return { ...logged, cells, ...stat };
       });
     }
     case "crew":
@@ -550,8 +612,9 @@ export function applySheetOp(
         const cells = [...i.cells];
         const base = [...i.base];
         base[op.col] = theirs;
+        const kept = op.use === "sheet" ? dropAppEdits(i, [op.col]) : i;
         if (op.use === "sheet") cells[op.col] = theirs;
-        return { ...i, cells, base, conflicts: Object.keys(conflicts).length ? conflicts : undefined };
+        return { ...kept, cells, base, conflicts: Object.keys(conflicts).length ? conflicts : undefined };
       });
     case "dismiss":
       return { ...state, items: state.items.filter((i) => !(i.id === op.id && (i.gone || i.row === 0))) };
@@ -562,7 +625,19 @@ export function applySheetOp(
       if (!cells.some((v) => v.trim())) return state;
       return {
         ...state,
-        items: [...state.items, { id: op.id, key: "", row: 0, cells, base: cells.map(() => ""), crew: [], ...stamp }],
+        items: [
+          ...state.items,
+          {
+            id: op.id,
+            key: "",
+            row: 0,
+            cells,
+            base: cells.map(() => ""),
+            crew: [],
+            ...(op.owner ? {} : { appAdded: { by, at } }),
+            ...stamp,
+          },
+        ],
       };
     }
     case "setup":
@@ -579,7 +654,7 @@ export function applySheetOp(
           if (col === statusCol && cells[col] !== v) stat = { statusBy: by, statusAt: at };
           cells[col] = v;
         }
-        return { ...i, cells, ...stat };
+        return { ...dropAppEdits(i, Object.keys(op.values).map(Number)), cells, ...stat };
       });
     case "owner-tab":
       return { ...state, owner: { gid: op.gid, keep: state.owner?.keep ?? {} } };
@@ -659,7 +734,7 @@ export function asSheetOp(v: unknown): SheetOp | null {
     }
     case "add": {
       const cells = strs(o.cells, MAX_COLS);
-      return id && cells ? { op: "add", id, cells } : null;
+      return id && cells ? { op: "add", id, cells, ...(o.owner === true ? { owner: true } : {}) } : null;
     }
     case "resolve": {
       const col = int(o.col, 0, MAX_COLS - 1);

@@ -28,15 +28,26 @@ type Answer = { tabs: Tab[]; gid: string; tabTitle?: string; missing?: boolean; 
 
 const shown = (v: string) => (v.trim() ? v : "(blank)");
 
+/** "Ty, Dec 14" for an app change: the name part of the email and the day. */
+function whoWhen(e: { by: string; at: string }): string {
+  const name = e.by.split("@")[0] ?? "";
+  const who = name ? name[0].toUpperCase() + name.slice(1) : "someone";
+  const day = e.at ? new Date(e.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  return day ? `${who}, ${day}` : who;
+}
+
 export function OwnerCompare({
   id,
   state,
   onOp,
+  onLoaded,
   onClose,
 }: {
   id: string;
   state: PunchSheetState;
   onOp: (op: SheetOp) => Promise<boolean>;
+  /** The list as saved after the read (app changes the owner's sheet now shows are forgotten). */
+  onLoaded: (d: { state: PunchSheetState; version: number }) => void;
   onClose: () => void;
 }) {
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -59,6 +70,7 @@ export function OwnerCompare({
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) throw new Error(d.error || `Could not read the owner's sheet (${r.status}).`);
       setAnswer(d);
+      if (d.state) onLoaded(d);
       setReadAt(new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));
       const owner = (d.tabs as Tab[]).find((t) => /owner/i.test(t.title));
       setPick(d.gid && !d.missing ? d.gid : (owner ?? d.tabs[0])?.gid ?? "");
@@ -67,6 +79,7 @@ export function OwnerCompare({
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
@@ -96,7 +109,7 @@ export function OwnerCompare({
     run({ op: "adopt", id: ch.itemId, values: Object.fromEntries(diffs.map((d) => [String(d.col), d.theirs])) }, "Our list now matches");
   const keepOurs = (d: { keepKey: string }, theirs: string, ours: string) =>
     run({ op: "owner-keep", key: d.keepKey, theirs, ours }, "Added to the owner's sheet to-do");
-  const addOwnerItem = (o: OwnerOnly) => run({ op: "add", id: crypto.randomUUID(), cells: o.cells }, "Added to our list");
+  const addOwnerItem = (o: OwnerOnly) => run({ op: "add", id: crypto.randomUUID(), cells: o.cells, owner: true }, "Added to our list");
   const undo = (keepKey: string) => run({ op: "owner-unkeep", key: keepKey });
 
   const needTab = answer && (!answer.gid || answer.missing || picking);
@@ -155,29 +168,59 @@ export function OwnerCompare({
               <>
                 <Changed items={compare.changed} busy={busy} onOwner={takeOwner} onOurs={(d) => keepOurs(d, d.theirs, d.ours)} />
                 <OnlyOwner items={compare.ownerOnly.filter((o) => !o.kept)} busy={busy} onAdd={addOwnerItem} onLeave={(o) => keepOurs(o, o.cells.join("\t"), "")} />
-                <OnlyOurs items={compare.oursOnly.filter((o) => !o.kept)} busy={busy} onOurs={(o) => keepOurs(o, "", o.title)} />
+                <OnlyOurs items={compare.oursOnly.filter((o) => !o.kept && !o.added)} busy={busy} onOurs={(o) => keepOurs(o, "", o.title)} />
                 {todo && (todo.cells.length > 0 || todo.ownerOnly.length > 0 || todo.oursOnly.length > 0) && (
                   <section className="space-y-2">
-                    <SectionHeading>Update the owner&apos;s sheet by hand</SectionHeading>
+                    <SectionHeading
+                      trailing={
+                        <span className="text-xs text-neutral-500">
+                          {todo.cells.length + todo.oursOnly.length + todo.ownerOnly.length}
+                        </span>
+                      }
+                    >
+                      Copy to the owner&apos;s sheet
+                    </SectionHeading>
                     <p className="text-xs text-neutral-500">
-                      You said ours is right on these. Change them in the owner&apos;s sheet; each one leaves this list once the two match.
+                      Changes made in the app, and differences you said ours is right on. Make them in the owner&apos;s sheet; each one
+                      leaves this list once the owner&apos;s sheet matches.
                     </p>
                     <Card pad={false} className="divide-y divide-line-soft">
-                      {todo.cells.map((d) => (
-                        <TodoRow key={d.keepKey} onUndo={() => undo(d.keepKey)} busy={busy}>
-                          Row {d.item.ownerRow}
-                          {d.item.key ? `, #${d.item.key}` : ""} {d.item.title}: set {d.header} to &ldquo;{shown(d.ours)}&rdquo; (now &ldquo;
-                          {shown(d.theirs)}&rdquo;)
-                        </TodoRow>
-                      ))}
-                      {todo.oursOnly.map((o) => (
-                        <TodoRow key={o.keepKey} onUndo={() => undo(o.keepKey)} busy={busy}>
-                          Add {o.key ? `#${o.key} ` : ""}
-                          {o.title}
-                        </TodoRow>
-                      ))}
+                      {todo.cells.map((d) =>
+                        d.fromApp && !d.kept ? (
+                          <TodoRow
+                            key={d.keepKey}
+                            action="Use the owner's"
+                            onAction={() => takeOwner(d.item, [d])}
+                            busy={busy}
+                            note={`Changed in the app by ${whoWhen(d.app!)}`}
+                          >
+                            Row {d.item.ownerRow}
+                            {d.item.key ? `, #${d.item.key}` : ""} {d.item.title}: set {d.header} to &ldquo;{shown(d.ours)}&rdquo; (now
+                            &ldquo;{shown(d.theirs)}&rdquo;)
+                          </TodoRow>
+                        ) : (
+                          <TodoRow key={d.keepKey} action="Undo" onAction={() => undo(d.keepKey)} busy={busy}>
+                            Row {d.item.ownerRow}
+                            {d.item.key ? `, #${d.item.key}` : ""} {d.item.title}: set {d.header} to &ldquo;{shown(d.ours)}&rdquo; (now
+                            &ldquo;{shown(d.theirs)}&rdquo;)
+                          </TodoRow>
+                        ),
+                      )}
+                      {todo.oursOnly.map((o) =>
+                        o.added && !o.kept ? (
+                          <TodoRow key={o.keepKey} busy={busy} note={`Added in the app by ${whoWhen(o.added)}`}>
+                            Add {o.key ? `#${o.key} ` : ""}
+                            {o.title}
+                          </TodoRow>
+                        ) : (
+                          <TodoRow key={o.keepKey} action="Undo" onAction={() => undo(o.keepKey)} busy={busy}>
+                            Add {o.key ? `#${o.key} ` : ""}
+                            {o.title}
+                          </TodoRow>
+                        ),
+                      )}
                       {todo.ownerOnly.map((o) => (
-                        <TodoRow key={o.keepKey} onUndo={() => undo(o.keepKey)} busy={busy}>
+                        <TodoRow key={o.keepKey} action="Undo" onAction={() => undo(o.keepKey)} busy={busy}>
                           Remove row {o.ownerRow}
                           {o.key ? `, #${o.key}` : ""} {o.title}
                         </TodoRow>
@@ -205,7 +248,7 @@ function Changed({
   onOwner: (ch: OwnerChanged, diffs: OwnerDiff[]) => void;
   onOurs: (d: OwnerDiff) => void;
 }) {
-  const live = items.map((ch) => ({ ch, diffs: ch.diffs.filter((d) => !d.kept) })).filter((x) => x.diffs.length);
+  const live = items.map((ch) => ({ ch, diffs: ch.diffs.filter((d) => !d.kept && !d.fromApp) })).filter((x) => x.diffs.length);
   if (!live.length) return null;
   return (
     <section className="space-y-2">
@@ -235,6 +278,12 @@ function Changed({
                   <span className="text-neutral-500">Owner&apos;s: </span>
                   {shown(d.theirs)}
                 </p>
+                {d.app && (
+                  <p className="mt-1 text-xs text-neutral-500">
+                    Ours was changed in the app by {whoWhen(d.app)} (it was &ldquo;{shown(d.app.from)}&rdquo;). The owner&apos;s sheet
+                    changed too.
+                  </p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button size="xs" variant="outline" disabled={busy} onClick={() => onOwner(ch, [d])}>
                     Use the owner&apos;s
@@ -314,13 +363,30 @@ function OnlyOurs({ items, busy, onOurs }: { items: OursOnly[]; busy: boolean; o
   );
 }
 
-function TodoRow({ children, onUndo, busy }: { children: React.ReactNode; onUndo: () => void; busy: boolean }) {
+function TodoRow({
+  children,
+  note,
+  action,
+  onAction,
+  busy,
+}: {
+  children: React.ReactNode;
+  note?: string;
+  action?: string;
+  onAction?: () => void;
+  busy: boolean;
+}) {
   return (
     <div className="flex items-start justify-between gap-2 p-3 text-sm">
-      <p className="min-w-0 flex-1">{children}</p>
-      <Button size="xs" variant="ghost" disabled={busy} onClick={onUndo}>
-        Undo
-      </Button>
+      <div className="min-w-0 flex-1">
+        <p>{children}</p>
+        {note && <p className="mt-0.5 text-xs text-neutral-500">{note}</p>}
+      </div>
+      {action && onAction && (
+        <Button size="xs" variant="ghost" disabled={busy} onClick={onAction}>
+          {action}
+        </Button>
+      )}
     </div>
   );
 }

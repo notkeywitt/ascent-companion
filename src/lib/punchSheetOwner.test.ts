@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  appChangeCount,
   applySheetOp,
   asSheetOp,
   asSheetState,
@@ -11,7 +12,7 @@ import {
   type PunchSheetState,
   type SheetRead,
 } from "./punchSheet";
-import { compareOwner, openCount, ownerTabProblem, ownerTodo, sameValue, titleScore } from "./punchSheetOwner";
+import { compareOwner, forgetCaughtUp, openCount, ownerTabProblem, ownerTodo, sameValue, titleScore } from "./punchSheetOwner";
 
 // Rows taken from the Berger bunkhouse lists (2026-12-13): ours, and the
 // owner's, which split item 9, renumbered the closed items and added new ones.
@@ -137,5 +138,84 @@ describe("a pull with a number on two rows", () => {
     const { state, summary } = mergePull(s0, r, "office", AT, newId);
     expect(summary).toEqual({ updated: 0, added: 0, conflicts: 0, gone: 0 });
     expect(state.items.map((i) => [i.row, i.gone])).toEqual([[5, undefined], [6, undefined]]);
+  });
+});
+
+describe("tracking changes made in the app", () => {
+  // Our list and the owner's in step, so every difference below is the app's.
+  const SAME = OURS.slice(0, 3);
+  function inStep(): PunchSheetState {
+    n = 0;
+    const r = sheet(SAME);
+    const { columns, setup } = guessLayout(r);
+    return importState(r, columns, setup, "office", AT, newId);
+  }
+  const setStatus = (s: PunchSheetState, id: string, value: string, by = "ty@example.com") =>
+    applySheetOp(s, { op: "set", id, col: 5, value }, by, AT, "Dec 13, 2026");
+
+  it("a change in the app goes straight to the owner's to-do, with who and the old value", () => {
+    const s = setStatus(inStep(), "item-1", "In progress");
+    expect(s.items[0].appEdits).toEqual({ "5": { from: "Open", to: "In progress", by: "ty@example.com", at: AT } });
+    expect(appChangeCount(s)).toBe(1);
+    const c = compareOwner(s, sheet(SAME));
+    expect(openCount(c)).toBe(0);
+    expect(ownerTodo(c).cells.map((d) => [d.header, d.ours, d.theirs, d.fromApp])).toEqual([["Status", "In progress", "Open", true]]);
+  });
+
+  it("Done also logs the date it filled in; changing it back forgets both", () => {
+    const s1 = setStatus(inStep(), "item-1", "Done");
+    expect(Object.keys(s1.items[0].appEdits!)).toEqual(["5", "8"]);
+    expect(appChangeCount(s1)).toBe(2);
+    const s2 = setStatus(s1, "item-1", "Open");
+    expect(s2.items[0].appEdits).toBeUndefined();
+    expect(appChangeCount(s2)).toBe(0);
+  });
+
+  it("two edits keep the first old value", () => {
+    const s = setStatus(setStatus(inStep(), "item-1", "Scheduled"), "item-1", "In progress", "jo@example.com");
+    expect(s.items[0].appEdits!["5"]).toMatchObject({ from: "Open", to: "In progress", by: "jo@example.com" });
+  });
+
+  it("when the owner's sheet catches up, the app forgets the change", () => {
+    const s = setStatus(inStep(), "item-1", "In progress");
+    const owner = SAME.map((r, i) => (i === 0 ? [...r.slice(0, 5), "In progress", ...r.slice(6)] : r));
+    const c = compareOwner(s, sheet(owner));
+    expect(c.caughtUp.cells).toEqual([{ itemId: "item-1", col: 5 }]);
+    const after = forgetCaughtUp(s, c);
+    expect(after.items[0].appEdits).toBeUndefined();
+    expect(appChangeCount(after)).toBe(0);
+    expect(forgetCaughtUp(after, compareOwner(after, sheet(owner)))).toBe(after);
+  });
+
+  it("when both sides changed, it is a choice, with a note that the app changed ours", () => {
+    const s = setStatus(inStep(), "item-1", "In progress");
+    const owner = SAME.map((r, i) => (i === 0 ? [...r.slice(0, 5), "Done", ...r.slice(6)] : r));
+    const d = compareOwner(s, sheet(owner)).changed[0].diffs[0];
+    expect(d).toMatchObject({ fromApp: false, app: { from: "Open", to: "In progress" } });
+  });
+
+  it("taking the owner's value, or our sheet's hand edit, forgets the app's change", () => {
+    const s = setStatus(inStep(), "item-1", "In progress");
+    const adopted = applySheetOp(s, { op: "adopt", id: "item-1", values: { "5": "Done" } }, "admin", AT, "");
+    expect(adopted.items[0].appEdits).toBeUndefined();
+    // The change reached our sheet, then someone typed over it there.
+    const sent = { ...s, items: s.items.map((i) => (i.id === "item-1" ? { ...i, base: [...i.cells] } : i)) };
+    const typed = SAME.map((r, i) => (i === 0 ? [...r.slice(0, 5), "Scheduled", ...r.slice(6)] : r));
+    const pulled = mergePull(sent, sheet(typed), "office", AT, newId).state;
+    expect(pulled.items[0].cells[5]).toBe("Scheduled");
+    expect(pulled.items[0].appEdits).toBeUndefined();
+  });
+
+  it("an item added in the app is listed to add; one taken from the owner's sheet is not", () => {
+    const s1 = applySheetOp(inStep(), { op: "add", id: "new-1", cells: ["", "Exterior", "Paint the shed"] }, "ty@example.com", AT, "");
+    expect(s1.items.at(-1)!.appAdded).toEqual({ by: "ty@example.com", at: AT });
+    const c = compareOwner(s1, sheet(SAME));
+    expect(ownerTodo(c).oursOnly.map((o) => o.title)).toEqual(["Paint the shed"]);
+    expect(openCount(c)).toBe(0);
+    // Edits to it are not logged one by one: the whole item is listed.
+    expect(applySheetOp(s1, { op: "set", id: "new-1", col: 5, value: "Open" }, "ty", AT, "").items.at(-1)!.appEdits).toBeUndefined();
+    const s2 = applySheetOp(inStep(), { op: "add", id: "new-2", cells: ["", "Exterior", "Paint the shed"], owner: true }, "admin", AT, "");
+    expect(s2.items.at(-1)!.appAdded).toBeUndefined();
+    expect(appChangeCount(s2)).toBe(0);
   });
 });

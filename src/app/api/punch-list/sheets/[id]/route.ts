@@ -5,6 +5,7 @@ import { getPaveConfig, hasGrant, writesEnabled } from "@/lib/config";
 import { createToDo, findMemberByEmail, getOrgUsers } from "@/lib/jobtread";
 import { requireOfficeLeadOrAdmin, requireOfficeOrAdmin, sessionRole } from "@/lib/officeOnly";
 import { ADMIN_OPS, applySheetOp, asSheetOp, sheetDate, taskText, type PunchSheetState } from "@/lib/punchSheet";
+import { compareOwner, forgetCaughtUp } from "@/lib/punchSheetOwner";
 import { deleteSheet, loadSheet, mutateSheet, pullSheet, pushSheet, readSheet } from "@/lib/punchSheetStore";
 
 /**
@@ -18,10 +19,11 @@ import { deleteSheet, loadSheet, mutateSheet, pullSheet, pushSheet, readSheet } 
  *   POST { action: "push" }   → sends every waiting change to the linked sheet
  *   POST { action: "pull" }   → brings the sheet's changes in ({ summary })
  *   POST { action: "rename", title?, jobId?, jobName? }   office/lead/admin
- *   POST { action: "owner" }  admin → { tabs, gid, tabTitle, read }: the tab that mirrors
+ *   POST { action: "owner" }  admin → { tabs, gid, tabTitle, read, meta, state, version }: the tab that mirrors
  *                               the owner's own sheet (picked with the "owner-tab" op), read
  *                               as is. The page compares it with the list
- *                               (src/lib/punchSheetOwner.ts). No tab picked yet: just { tabs }.
+ *                               (src/lib/punchSheetOwner.ts), after forgetting the app changes
+ *                               the owner's sheet now shows. No tab picked yet: just { tabs }.
  *                               The "adopt" and "owner-*" ops are admin only too.
  *   POST { action: "task", itemId, dueDate? }             office/lead/admin
  *                             → makes a JobTread to-do on the list's job, assigned to the
@@ -194,5 +196,11 @@ async function ownerTab(id: string) {
   if (!gid) return NextResponse.json({ tabs, gid: "" });
   // The sheet answers with its first tab when the picked one is gone.
   if (String(r.gid) !== gid) return NextResponse.json({ tabs, gid, missing: true });
-  return NextResponse.json({ tabs, gid, tabTitle: r.sheetTitle, read: { values: r.values, options: r.options } });
+  const read = { values: r.values, options: r.options };
+  // App changes the owner's sheet now shows leave the "copy to the owner" count.
+  const saved = await mutateSheet(id, await who(), (s) => {
+    const c = compareOwner(s, read, s.owner?.keep);
+    return c.problem ? s : forgetCaughtUp(s, c);
+  });
+  return NextResponse.json({ tabs, gid, tabTitle: r.sheetTitle, read, ...(saved ?? {}) });
 }
