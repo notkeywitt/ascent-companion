@@ -1,5 +1,11 @@
 [
  {
+  "sha": "1a767514",
+  "date": "2026-12-14T01:43:43Z",
+  "title": "phone polish: home, menu, jobs, tools, miles, time",
+  "plain": "On a phone the Home year chart sits under the date, the menu no longer repeats bar pages or greys out rows, Jobs puts the month beside All jobs, Tools folds an idle Waiting for Claude card and lines up its search, Miles starts with a small map, and Clock in, Log and Start trip use the app's button shape."
+ },
+ {
   "sha": "b209e630",
   "date": "2026-12-14T01:17:15Z",
   "title": "jobs page: tidier phone layout",
