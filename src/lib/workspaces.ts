@@ -225,6 +225,7 @@ export const OUTSIDE_WORKSPACES: Record<string, string> = {
   "amazon-import": "Tab on the Bills page and available in search",
   "bill-clone": "Tab on the Bills page and available in search",
   "bill-deletions": "Tab on the Bills page and available in search",
+  invoicing: "Retired hub (2026-12-14): /invoicing redirects to Invoicing (/invoicing-summary)",
   attention: "a section of the Office Dashboard (/office); /attention redirects",
   notices: "a section of the Office Dashboard (/office); /notices redirects",
   help: "Opens from in-page links or search (hidden from the main menu)",
