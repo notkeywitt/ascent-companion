@@ -10,6 +10,7 @@ import { useAccess } from "@/components/AccessProvider";
 import { AppearanceCard } from "@/components/AppearanceCard";
 import { Sheet } from "@/components/Sheet";
 import { DesktopAlertsCard } from "@/components/DesktopAlertsCard";
+import { ICONS, PinIcon } from "@/components/NavIcons";
 import { openFeatureRequest, useOpenRequests } from "@/components/FeatureRequestFab";
 import { useCopy, useCopyEdit } from "@/components/CopyProvider";
 import { CountBadge, ListCard, ListRow, SectionLabel, btn } from "@/components/ui";
@@ -100,6 +101,17 @@ const ThemesIcon = () => (
   </svg>
 );
 
+/** The rail's pages in its own groups (a `gap` starts a new one), less the
+ *  pages already on the bottom bar. An emptied group is dropped. */
+function railGroups(pages: BarItem[], barKeys: string[] = []): BarItem[][] {
+  const groups: BarItem[][] = [];
+  for (const t of pages) {
+    if (t.gap || groups.length === 0) groups.push([]);
+    if (!barKeys.includes(t.key)) groups[groups.length - 1].push(t);
+  }
+  return groups.filter((g) => g.length > 0);
+}
+
 export function AppMenu({
   qs = "",
   account = false,
@@ -107,6 +119,7 @@ export function AppMenu({
   themeOnly = false,
   top,
   railPages,
+  barKeys,
   open: openProp,
   onOpenChange,
 }: {
@@ -116,6 +129,9 @@ export function AppMenu({
   /** Admin and office phone drawer: the page list is the desktop rail's, in its
    *  order, one row per item, no sub pages (owner, 2026-12-01). */
   railPages?: BarItem[];
+  /** The keys of the pages on the bottom bar: the drawer's top row already
+   *  shows them, so the page list leaves them out (pinning still lists all). */
+  barKeys?: string[];
   /** Controlled by the phone bar's drawer: no trigger button is drawn. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -142,6 +158,21 @@ export function AppMenu({
   const requestRow =
     controlled && access.role === "admin" && access.can("requests") && pathname !== "/requests";
   const openRequests = useOpenRequests(requestRow);
+
+  // Admin-only deploy stamp: when the bundle in THIS tab was built, frozen in
+  // by next.config.mjs (same source as the /admin build footer). A tab opened
+  // before a deploy keeps its old stamp until it reloads — which is the point.
+  // Formatted after mount: the server renders UTC, the phone Pacific, and a
+  // differing string is a hydration error.
+  const [deployedAt, setDeployedAt] = useState("");
+  useEffect(() => {
+    const d = new Date(process.env.APP_BUILD_TIME || "");
+    if (!Number.isNaN(d.getTime())) {
+      setDeployedAt(
+        d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+      );
+    }
+  }, []);
 
   // A menu whose whole job is to navigate has to close when it does.
   useEffect(() => {
@@ -211,6 +242,11 @@ export function AppMenu({
       <p className="text-xs text-neutral-500">
         Signed in — access level: <span className="font-semibold">{access.role}</span>
       </p>
+      {access.role === "admin" && deployedAt && (
+        <p title={process.env.APP_BUILD_SHA?.slice(0, 7)} className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+          deployed {deployedAt}
+        </p>
+      )}
       <button
         type="button"
         onClick={() => signOut({ callbackUrl: "/login" })}
@@ -312,18 +348,24 @@ export function AppMenu({
             </ListCard>
           )}
           {!pinning && (!account || pages || railPages) && top}
-          {!pinning && railPages && (
-            <ListCard>
-              {railPages.map((t) => (
-                <ListRow
-                  key={t.key}
-                  href={t.href + qs}
-                  label={t.label}
-                  className={here === t.workspace || pathname === t.href ? "bg-accent/5" : ""}
-                />
-              ))}
-            </ListCard>
-          )}
+          {!pinning &&
+            railPages &&
+            railGroups(railPages, barKeys).map((group) => (
+              <ListCard key={group[0].key}>
+                {group.map((t) => {
+                  const Icon = ICONS[t.key] ?? PinIcon;
+                  return (
+                    <ListRow
+                      key={t.key}
+                      href={t.href + qs}
+                      icon={<Icon />}
+                      label={t.label}
+                      className={here === t.workspace || pathname === t.href ? "bg-accent/5" : ""}
+                    />
+                  );
+                })}
+              </ListCard>
+            ))}
           {!pinning && !account && !railPages && <ListCard>{row(TODAY)}</ListCard>}
 
           {!account &&
