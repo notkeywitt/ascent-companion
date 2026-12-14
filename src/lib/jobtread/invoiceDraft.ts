@@ -2,6 +2,7 @@
 // file: jobtread.ts re-exports the public names of every part.
 
 import { COMPANY_TZ, billingMonthEnd } from "@/lib/billing";
+import { DEPOSIT_CSI } from "@/lib/deposits";
 import { isSalesTaxLine } from "@/lib/salesTax";
 import type { JournalEventInput } from "@/lib/financialJournal";
 import { pageAll, pave, type PaveConfig } from "./core";
@@ -184,7 +185,9 @@ export function buildInvoiceDraft(src: InvoiceDraftSource): InvoiceDraftPlan {
       const p = r2(l.cost * markup);
       price += p;
       const name = `${b.vendor} Bill ${b.label}`;
-      const item = costItem(l.name, l, l.jobCostItemId, l.quantity, l.cost, p, l.isTaxable, l.description);
+      // A deposit is not a sale: a CD line is never taxed, whatever the bill says.
+      const taxable = l.isTaxable && l.code !== DEPOSIT_CSI;
+      const item = costItem(l.name, l, l.jobCostItemId, l.quantity, l.cost, p, taxable, l.description);
       groupFor(l.code, l.codeName, b.id, name, `${jobName} - ${b.vendor}`).lineItems.push(item);
       noteLine(`bill:${b.id}`, name, item);
     }
