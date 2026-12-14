@@ -14,7 +14,7 @@ import type { Note, NoteBill } from "@/lib/notes";
 import { WORKING_PHASES } from "@/components/JobPicker";
 import { Donut } from "@/components/Donut";
 import { HeaderTitle } from "@/components/HeaderTitle";
-import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton } from "@/components/ui";
+import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton, Tabs } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
 import { JobFolderButton } from "@/components/JobFolderButton";
 import dynamic from "next/dynamic";
@@ -452,6 +452,10 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
     // The Month tab belongs to "no job"; a picked job opens on its sheet.
     setTab((t) => (t === "month" ? (canTrackingSheet ? "sheet" : "schedule") : t));
   };
+  /** Phone only: the map full size, not the short strip it starts as. */
+  const [mapOpen, setMapOpen] = useState(false);
+  /** Phone only: the month card's three buttons, unfolded. */
+  const [monthActionsOpen, setMonthActionsOpen] = useState(false);
   const files = useJobFiles(selected && (tab === "plans" || tab === "photos") ? selected.id : null);
 
   // Switching tabs swaps a tall view for one still loading, so the page would
@@ -496,13 +500,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   // Checks and Invoice Status have no tab here (owner, 2026-11-21). Check All
   // Jobs and the invoicing pages still open them.
   const monthTabs: { value: "checks" | "status"; label: string }[] = [];
-  const tabs = (
-    <Segmented
-      label="Show"
-      className={wide ? "2xl:flex 2xl:w-full 2xl:[&>*]:flex-1" : ""}
-      value={shown}
-      onChange={switchTab}
-      options={
+  const tabOptions: { value: Tab; label: string }[] =
         selected
           ? [
               ...(canTrackingSheet
@@ -531,8 +529,28 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           : [
               ...(canTrackingSheet ? [{ value: "month" as const, label: "Month" }] : []),
               ...monthTabs,
-            ]
-      }
+            ];
+  // A phone gets the underline tab row (DESIGN.md: four or more views): it
+  // scrolls sideways and fades at the edge. From `pad` the switch stays.
+  const phoneTabs = (
+    <Tabs
+      label="Job sections"
+      className="!mb-0"
+      items={tabOptions.map((o) => ({
+        key: o.value,
+        label: o.label,
+        active: o.value === shown,
+        onClick: () => switchTab(o.value),
+      }))}
+    />
+  );
+  const tabs = (
+    <Segmented
+      label="Show"
+      className={wide ? "2xl:flex 2xl:w-full 2xl:[&>*]:flex-1" : ""}
+      value={shown}
+      onChange={switchTab}
+      options={tabOptions}
     />
   );
 
@@ -596,6 +614,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         subtitle={selected ? jobLabel(selected) : undefined}
         pinned
         slim={wide}
+        phoneCompact
       />
       <div className={`min-w-0 space-y-6 ${wide ? "2xl:grid 2xl:grid-cols-[19rem_minmax(0,1fr)] 2xl:items-start 2xl:gap-6 2xl:space-y-0" : ""}`}>
         {/* THE HEADER (owner, 2026-11-01): two cards — the jobs list, and the
@@ -764,7 +783,19 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                     Sheet sync settings left this card: the Checks tab and the
                     Month tab's Company tools hold them (owner, 2026-11-14). */}
                 <div className="flex shrink-0 flex-col items-center gap-2 border-t border-line-soft pt-3">
-                  <div className="flex flex-wrap items-start justify-center gap-2">
+                  {/* A phone folds the three buttons under one (DESIGN.md:
+                      no stack of full-width buttons over a list). Folded, not
+                      a drop-down menu: each button opens its own confirm,
+                      which a menu would close along with itself. */}
+                  <Button
+                    variant="secondary"
+                    onClick={() => setMonthActionsOpen((o) => !o)}
+                    aria-expanded={monthActionsOpen}
+                    className="min-h-11 pad:hidden"
+                  >
+                    Month actions <span aria-hidden className="text-[9px]">{monthActionsOpen ? "▲" : "▼"}</span>
+                  </Button>
+                  <div className={`flex-wrap items-start justify-center gap-2 ${monthActionsOpen ? "flex" : "hidden pad:flex"}`}>
                     <DraftInvoicingEmail ym={ym} />
                     <CreateAllInvoices ym={ym} />
                     <ApproveAllBills ym={ym} />
@@ -812,7 +843,24 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 </optgroup>
               ))}
             </Select>
-            <div className="min-h-64 flex-1 pt-2 landscape:min-h-0 landscape:pt-0 2xl:min-h-0 max-2xl:portrait:h-[min(16rem,35svh)] max-2xl:portrait:min-h-0 max-2xl:portrait:flex-none">{map}</div>
+            <div
+              className={`min-h-64 flex-1 pt-2 landscape:min-h-0 landscape:pt-0 2xl:min-h-0 max-2xl:portrait:h-[min(16rem,35svh)] max-2xl:portrait:min-h-0 max-2xl:portrait:flex-none ${
+                mapOpen ? "" : "max-pad:!h-[120px] max-pad:!min-h-0"
+              }`}
+            >
+              {map}
+            </div>
+            {/* A phone starts on a short strip of the map, so the job's figures
+                show without a scroll (DESIGN.md); this opens it full size. */}
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => setMapOpen((o) => !o)}
+              aria-expanded={mapOpen}
+              className="-mt-1 self-center pad:hidden"
+            >
+              {mapOpen ? "Smaller map ▲" : "Bigger map ▼"}
+            </Button>
           </div>
         </div>
 
@@ -824,9 +872,12 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
             they ran off a narrow screen (owner, 2026-11-03). Too wide still,
             the row scrolls sideways. With no job picked they are the month's. */}
         {selected && (
-          <div className="no-scrollbar overflow-x-auto">
-            <div className={wide ? "mx-auto w-max 2xl:w-full" : "mx-auto w-max"}>{tabs}</div>
-          </div>
+          <>
+            <div className="pad:hidden">{phoneTabs}</div>
+            <div className="no-scrollbar overflow-x-auto max-pad:hidden">
+              <div className={wide ? "mx-auto w-max 2xl:w-full" : "mx-auto w-max"}>{tabs}</div>
+            </div>
+          </>
         )}
 
         {/* UNDER THE HEADER */}

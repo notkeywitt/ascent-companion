@@ -1260,32 +1260,64 @@ export function TimeEntryList({
           ) : (
             f.groups.map((g) => (
               <div key={g.key || "all"}>
-                {grouped && (
-                  // The whole header is the toggle. Its figures are what a shut
-                  // group has to be judged on, so the count rides beside them.
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(g.key)}
-                    aria-expanded={isOpen(g.key)}
-                    disabled={f.on}
-                    className="flex w-full items-baseline justify-between gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 text-left text-xs font-semibold transition hover:bg-accent/5 disabled:cursor-default disabled:hover:bg-neutral-50 dark:bg-ink-raised/50 dark:hover:bg-white/5 dark:disabled:hover:bg-ink-raised/50 lg:py-1.5"
-                  >
-                    <span className="min-w-0 truncate">
-                      <span
-                        aria-hidden
-                        className={`mr-1.5 inline-block text-[9px] text-neutral-500 transition-transform dark:text-neutral-400 ${
-                          isOpen(g.key) ? "rotate-90" : ""
-                        } ${f.on ? "opacity-0" : ""}`}
+                {grouped &&
+                  (() => {
+                    // A phone reads the heading in two lines (DESIGN.md): the
+                    // name and its total, then hours, rate and what the code
+                    // has left. From `pad` it is the one line it always was.
+                    const rate = rateOf(g.cost, g.hours);
+                    const groupHead =
+                      f.groupBy === "code" && headroomFor && g.entries.length > 0
+                        ? headroomFor(codeOf(g.entries[0]))
+                        : null;
+                    return (
+                      // The whole header is the toggle. Its figures are what a shut
+                      // group has to be judged on, so the count rides beside them.
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(g.key)}
+                        aria-expanded={isOpen(g.key)}
+                        disabled={f.on}
+                        className="block w-full border-t border-line-soft bg-neutral-50 px-3 py-2 text-left text-xs font-semibold transition hover:bg-accent/5 disabled:cursor-default disabled:hover:bg-neutral-50 dark:bg-ink-raised/50 dark:hover:bg-white/5 dark:disabled:hover:bg-ink-raised/50 lg:py-1.5"
                       >
-                        ▶
-                      </span>
-                      {g.label}
-                    </span>
-                    <span className="shrink-0 tabular-nums text-neutral-500 dark:text-neutral-400">
-                      {g.entries.length} · {hrs(g.hours)} · {money(g.cost)}
-                    </span>
-                  </button>
-                )}
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="min-w-0 flex-1 truncate">
+                            <span
+                              aria-hidden
+                              className={`mr-1.5 inline-block text-[9px] text-neutral-500 transition-transform dark:text-neutral-400 ${
+                                isOpen(g.key) ? "rotate-90" : ""
+                              } ${f.on ? "opacity-0" : ""}`}
+                            >
+                              ▶
+                            </span>
+                            {g.label}
+                          </span>
+                          <span className="shrink-0 tabular-nums text-neutral-500 max-pad:hidden dark:text-neutral-400">
+                            {g.entries.length} · {hrs(g.hours)} · {money(g.cost)}
+                          </span>
+                          <span className="shrink-0 text-sm font-semibold tabular-nums pad:hidden">
+                            {money(g.cost)}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 flex items-baseline justify-between gap-2 pl-4 font-normal pad:hidden">
+                          <span className="min-w-0 truncate text-neutral-500 dark:text-neutral-400">
+                            {hrs(g.hours)}
+                            {rate ? ` · ${rate}` : ""} · {g.entries.length}{" "}
+                            {g.entries.length === 1 ? "entry" : "entries"}
+                          </span>
+                          {groupHead && (
+                            <span
+                              className={`shrink-0 font-medium tabular-nums ${
+                                groupHead.remaining < 0 ? "text-danger" : "text-neutral-500 dark:text-neutral-400"
+                              }`}
+                            >
+                              {money0(groupHead.remaining)} left
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })()}
                 {isOpen(g.key) && (
                   <ul className="border-t border-line-soft">
                     {g.entries.map((t) => {

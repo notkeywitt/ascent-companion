@@ -2481,8 +2481,10 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
                 Approve All
               </Button>
             )}
+            {/* A phone has the job card's own Add note in its Notes, just
+                above: one is enough there (DESIGN.md). */}
             {embed?.onAddNote && (
-              <Button size="xs" variant="outline" onClick={embed.onAddNote}>
+              <Button size="xs" variant="outline" onClick={embed.onAddNote} className="max-pad:hidden">
                 Add note
               </Button>
             )}

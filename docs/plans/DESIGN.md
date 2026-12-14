@@ -1,6 +1,6 @@
 # Ascent Mobile & Web Design System (`DESIGN.md`)
 
-Status: in progress — 2026-12-14 (Pass 1, the shell and shared controls, is queued)
+Status: in progress — 2026-12-14 (Pass 1, the shell and shared controls, is queued; Pass 2, the Jobs page on a phone, in progress)
 
 ## 1. Visual North Star
 - **Reference screen:** The `Home` screen (To-dos + Unpaid Bills) is the benchmark for spacing, typography, and information density.
@@ -70,4 +70,4 @@ All buttons are `Button` (or `btn()` for a link); never a hand-styled `<button>`
   - Maps on mobile must default to a compact preview height (`max-h-[140px]`) with a tap-to-expand toggle so primary actions and numbers stay above the fold.
   - Charts/sparklines must live in their own container—never bleed behind dates, headings, or status text.
 - **Internal / Admin Widgets:** Status cards like `WAITING FOR CLAUDE` must collapse to a single-line compact status strip when `0 waiting`.
-- **Menu Sheet:** Do not repeat the 5 pinned bottom-bar items inside the lower link list. Group remaining links under section headers (`Operations`, `Finance`, `Directory`, `Workspace`) with subtle 18px icons (`src/components/NavIcons.tsx`).
+- **Menu Sheet:** Do not repeat the 5 pinned bottom-bar items inside the lower link list. Group the remaining links in separate cards that follow the iPad side rail's own groups (no section headings), each row with its subtle line icon (`src/components/NavIcons.tsx`).
