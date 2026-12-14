@@ -22,6 +22,8 @@ import {
   btn,
 } from "@/components/ui";
 import { StickyActionBar } from "@/components/StickyActionBar";
+import { useAccess } from "@/components/AccessProvider";
+import { MonthCloseChip } from "@/components/MonthClose";
 import { Menu, MenuLabel, MenuLink } from "@/components/Menu";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import { money } from "@/lib/money";
@@ -127,6 +129,7 @@ const FILTERS: { key: Filter; label: string; test: (j: JobRow) => boolean }[] = 
 /** `embedYm`: the Jobs Hub draws this under its own header — no tab strip, and
  *  the address bar is the hub's to keep. */
 export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; focusJobId?: string } = {}) {
+  const access = useAccess();
   const [ym, setYm] = useState(embedYm ?? "");
   const email = usePackageEmail(ym);
   const [filter, setFilter] = useState<Filter>("all");
@@ -305,6 +308,7 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
               ))}
             </Select>
           </div>
+          {!embedYm && ym && access.can("tracking-sheet") && <MonthCloseChip homeYm={ym} />}
           {!loading && data && (
             <ChipScroller>
               {FILTERS.map((f) => (
