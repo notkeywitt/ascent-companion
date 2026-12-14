@@ -1,5 +1,11 @@
 [
  {
+  "sha": "b4e89f1e",
+  "date": "2026-12-14T04:02:53Z",
+  "title": "jobs phone: big month top right, no map, one-line empty notes",
+  "plain": "On a phone, the Jobs page now shows its month big in the top right (with a This month link back), drops the map, and folds empty notes into one line, so the job's totals and tabs show without scrolling."
+ },
+ {
   "sha": "ca85bc46",
   "date": "2026-12-14T03:57:25Z",
   "title": "home: phone schedule as a day-by-day agenda, arrange cards at the foot",
