@@ -1,19 +1,14 @@
 /**
- * DEPOSIT CHECKS — DEPOSITS_PLAN.md, Stage 5. A deposit is not work: it is
- * billed on a CD ("Contract Deposit") line and drawn down by a negative CD line
- * on each later invoice. Rules: src/lib/deposits.ts.
+ * DEPOSIT CHECKS. A deposit is not work: it is drawn down by a negative CD
+ * ("Contract Deposit") line on each later invoice. Rules: src/lib/deposits.ts.
  *
- *   deposit-overdrawn    the draws, the month's drafts included, pass the
- *                        deposit. A draft that would overdraw is caught before
- *                        it is sent.
+ *   deposit-overdrawn    the draws, drafts and Deposit lines not yet on the
+ *                        card's list included, pass the deposit. A draft that
+ *                        would overdraw is caught before it is sent.
  *   deposit-line-taxable a CD line marked taxable: the client is taxed on money
  *                        that is not a sale.
  *   deposit-line-uncoded a line named "Deposit" on another cost code: it counts
  *                        as work, and the deposit balance never sees it.
- *
- * Not built from the plan's list: `deposit-double-draw` and
- * `deposit-payment-unlinked` need payment applications, which the owner's
- * 2026-10-11 model no longer reads.
  */
 import { DEPOSIT_CSI } from "@/lib/deposits";
 import { defineInvoiceCheck, defineJobCheck } from "../checkTypes";
@@ -40,8 +35,9 @@ export const depositOverdrawnCheck = defineJobCheck<DepositOverdrawnConfig>({
   run({ job, global }) {
     const d = job.deposit;
     if (!d) return [];
-    const drawing = cents(d.drawn + d.onDraft);
-    if (d.left == null) {
+    const unlisted = cents(d.unlisted.reduce((s, l) => s - l.price, 0));
+    const drawing = cents(d.applied + unlisted);
+    if (d.amount == null) {
       if (drawing <= global.tolerance) return [];
       return [
         {
@@ -51,17 +47,15 @@ export const depositOverdrawnCheck = defineJobCheck<DepositOverdrawnConfig>({
           severity: "warning",
           title: `${money(drawing)} drawn from a deposit that is not recorded`,
           detail:
-            `This job's invoices draw ${money(drawing)} on Deposit (${DEPOSIT_CSI}) lines` +
-            `${d.onDraft ? `, ${money(d.onDraft)} of it on a draft` : ""}, but no deposit is recorded, ` +
-            `so nothing says how much is left. Enter the deposit and what was applied before JobTread ` +
-            `on the job's deposit card.`,
+            `This job draws ${money(drawing)} from its deposit on Deposit (${DEPOSIT_CSI}) lines, but no ` +
+            `deposit amount is entered, so nothing says how much is left. Enter it on the job's deposit card.`,
           amount: drawing,
           sourceLink: `/trackingsheet?jobId=${encodeURIComponent(job.jobId)}`,
           sourceLabel: "Open the deposit card",
         },
       ];
     }
-    const over = cents(d.onDraft - d.left);
+    const over = cents(drawing - d.amount);
     if (over <= global.tolerance) return [];
     return [
       {
@@ -71,10 +65,9 @@ export const depositOverdrawnCheck = defineJobCheck<DepositOverdrawnConfig>({
         severity: "error",
         title: `Deposit overdrawn by ${money(over)}`,
         detail:
-          `Deposit ${money(d.deposit)}, previously applied ${money(d.previouslyApplied)}, drawn on sent ` +
-          `invoices ${money(d.drawn)}, on drafts ${money(d.onDraft)}. That draws ${money(over)} more than ` +
-          `the deposit holds, so the client is credited money they never paid. Lower the draw on the ` +
-          `draft, or correct the deposit on the job's deposit card if it is wrong.`,
+          `Deposit ${money(d.amount)}, drawn ${money(drawing)}. That draws ${money(over)} more than the ` +
+          `deposit holds, so the client is credited money they never paid. Lower the draw on the draft, ` +
+          `or correct the deposit on the job's deposit card if it is wrong.`,
         amount: over,
         sourceLink: `/trackingsheet?jobId=${encodeURIComponent(job.jobId)}`,
         sourceLabel: "Open the deposit card",

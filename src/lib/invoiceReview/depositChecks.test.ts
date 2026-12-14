@@ -1,9 +1,8 @@
 /**
- * The deposit checks (DEPOSITS_PLAN.md, Stage 5), on Berger- and Studio-shaped
- * evidence.
+ * The deposit checks, on Berger- and Studio-shaped evidence.
  */
 import { describe, expect, it } from "vitest";
-import { buildDepositLedger, type DepositInvoice } from "@/lib/deposits";
+import { buildDeposit, type DepositInvoice } from "@/lib/deposits";
 import { depositLineTaxableCheck, depositLineUncodedCheck, depositOverdrawnCheck } from "./checks/deposits";
 import type { InvoiceEvidence, InvoiceLine, JobEvidence, MonthEvidence } from "./types";
 
@@ -31,15 +30,24 @@ const inv = (o: Partial<DepositInvoice> & { id: string }): DepositInvoice => ({
   number: null, name: "", status: "approved", issueDate: "2026-08-31", priceWithTax: 0, amountPaid: 0, jobId: "J", ...o,
 });
 
-// Berger: $128,842 deposit, $92,000 applied before JobTread, $20,000 drawn on #320.
-const ledger = (draft: number, entered = true) =>
-  buildDepositLedger({
-    entered: entered ? { amount: 128842, previouslyApplied: 92000 } : null,
-    lines: [
+// Berger: $128,842 deposit, $92,000 applied before JobTread, $20,000 drawn on #320,
+// and the October draft's draw — on the list, or only in JobTread (`listed` false).
+const ledger = (draft: number, entered = true, listed = true) =>
+  buildDeposit(
+    {
+      amount: entered ? 128842 : null,
+      paymentIds: [],
+      draws: [
+        { id: 1, amount: 92000, date: "", note: "Before JobTread", lineId: null },
+        { id: 2, amount: 20000, date: "2026-08-31", note: "", lineId: "l320" },
+        ...(listed ? [{ id: 3, amount: draft, date: "2026-10-31", note: "", lineId: "lD" }] : []),
+      ],
+    },
+    [
       { id: "l320", price: -20000, isTaxable: false, invoice: inv({ id: "i320", number: 320 }) },
       { id: "lD", price: -draft, isTaxable: false, invoice: inv({ id: "iD", number: 400, status: "draft", issueDate: "2026-10-31" }) },
     ],
-  });
+  );
 
 const overdrawn = (j: JobEvidence) => depositOverdrawnCheck.run({ config: {}, global, month, job: j });
 
@@ -53,9 +61,14 @@ describe("deposit-overdrawn", () => {
     expect(f).toMatchObject({ kind: "deposit-overdrawn", severity: "error", amount: 3158 });
   });
 
+  it("counts a draft's Deposit line that is not on the list yet", () => {
+    const [f] = overdrawn(job({ deposit: ledger(20000, true, false) }));
+    expect(f).toMatchObject({ kind: "deposit-overdrawn", amount: 3158 });
+  });
+
   it("a warning when draws exist and no deposit is recorded (Ferron)", () => {
     const [f] = overdrawn(job({ deposit: ledger(0, false) }));
-    expect(f).toMatchObject({ kind: "deposit-unrecorded", amount: 20000 });
+    expect(f).toMatchObject({ kind: "deposit-unrecorded", amount: 112000 });
   });
 
   it("says nothing when the ledger was not read", () => {

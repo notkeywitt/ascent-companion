@@ -26,16 +26,13 @@ export async function GET(req: Request) {
       // The deposit block is optional: a failed read drops the block, not the report.
       readDeposits(jobId).catch(() => null),
     ]);
-    const ledger = deposits?.ledger;
+    const dep = deposits?.deposit;
     return NextResponse.json({
       jobName: read.jobName,
       customer: read.customer,
       budgetBasis: read.budgetBasis,
       report: buildClientBudget(read.inputs),
-      deposit:
-        ledger?.hasDeposit && ledger.source
-          ? { deposit: ledger.deposit, applied: ledger.previouslyApplied + ledger.drawn, left: ledger.left }
-          : null,
+      deposit: dep && dep.amount != null ? { deposit: dep.amount, applied: dep.applied, left: dep.left } : null,
     });
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Unknown error";

@@ -120,7 +120,7 @@ export function fingerprintOf(source: string): string {
  * `fingerprintOf` over `applySchema`'s source text in this file. Update it to the
  * value `schemaFingerprint.test.ts` prints whenever you change `applySchema`.
  */
-export const SCHEMA_FINGERPRINT = "1n9l-1t6fy1c";
+export const SCHEMA_FINGERPRINT = "1nt6-qmg560";
 
 async function runEnsure(): Promise<void> {
   const fingerprint = SCHEMA_FINGERPRINT;
@@ -1438,6 +1438,8 @@ async function applySchema() {
   for (const alter of [
     "ALTER TABLE deposit_links ADD COLUMN deposit_amount REAL",
     "ALTER TABLE deposit_links ADD COLUMN previously_applied REAL NOT NULL DEFAULT 0",
+    "ALTER TABLE deposit_links ADD COLUMN deposit_payment_ids TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE deposit_links ADD COLUMN draws_imported INTEGER NOT NULL DEFAULT 0",
   ]) {
     try {
       await getClient().execute(alter);
@@ -1445,6 +1447,20 @@ async function applySchema() {
       /* column already exists */
     }
   }
+  // A job deposit's draws (see schema.ts depositDraws).
+  await getClient().execute(`
+    CREATE TABLE IF NOT EXISTS deposit_draws (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      job_id TEXT NOT NULL,
+      amount REAL NOT NULL,
+      date TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      line_id TEXT,
+      created_at TEXT NOT NULL DEFAULT '',
+      created_by TEXT NOT NULL DEFAULT ''
+    )
+  `);
+  await getClient().execute("CREATE INDEX IF NOT EXISTS deposit_draws_job ON deposit_draws (job_id)");
   // Every Claude call the app makes, priced when recorded (see lib/aiUsage.ts).
   await getClient().execute(`
     CREATE TABLE IF NOT EXISTS ai_usage (

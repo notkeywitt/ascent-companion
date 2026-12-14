@@ -1901,11 +1901,14 @@ export const jobNoteEdits = sqliteTable("job_note_edits", {
 });
 
 /**
- * JOB DEPOSITS — the deposit the office enters by hand, for a deposit taken
- * before JobTread (Berger). One row per job; see src/lib/depositLinks.ts.
+ * JOB DEPOSITS — one row per job: the deposit amount and the JobTread payments
+ * that paid it. Its draws are `deposit_draws`. See src/lib/depositLinks.ts.
  *
- *   deposit_amount      what the client paid up front.
- *   previously_applied  what was drawn from it before JobTread.
+ *   deposit_amount       what the client paid up front. Null: none entered.
+ *   deposit_payment_ids  JSON list of the JobTread payment ids that paid it.
+ *   draws_imported       1 once the job's deposit was moved from the 2026-10
+ *                        model (`importOldDeposit`).
+ *   previously_applied   read once, by that move; nothing else reads it.
  *
  * The table also holds five retired columns (payment_ids, opening_amount,
  * opening_as_of, draw_rule, draw_amount) from the first deposit model. Nothing
@@ -1914,6 +1917,8 @@ export const jobNoteEdits = sqliteTable("job_note_edits", {
 export const depositLinks = sqliteTable("deposit_links", {
   jobId: text("job_id").primaryKey(),
   depositAmount: real("deposit_amount"),
+  depositPaymentIds: text("deposit_payment_ids").notNull().default("[]"),
+  drawsImported: integer("draws_imported").notNull().default(0),
   previouslyApplied: real("previously_applied").notNull().default(0),
   note: text("note").notNull().default(""),
   updatedAt: text("updated_at").notNull().default(""),
@@ -1921,6 +1926,22 @@ export const depositLinks = sqliteTable("deposit_links", {
 });
 
 export type DepositLinksRow = typeof depositLinks.$inferSelect;
+
+/**
+ * A DRAW on a job's deposit: an amount taken off it, optionally attached to the
+ * Deposit (CD) line on the client invoice that took it. See
+ * src/lib/depositLinks.ts.
+ */
+export const depositDraws = sqliteTable("deposit_draws", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  jobId: text("job_id").notNull(),
+  amount: real("amount").notNull(),
+  date: text("date").notNull().default(""), // YYYY-MM-DD
+  note: text("note").notNull().default(""),
+  lineId: text("line_id"), // JobTread CD line
+  createdAt: text("created_at").notNull().default(""),
+  createdBy: text("created_by").notNull().default(""),
+});
 
 /**
  * MONTH ACTION STAMPS — the last time a month-closing action ran, for the
