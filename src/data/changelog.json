@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ca85bc46",
+  "date": "2026-12-14T03:57:25Z",
+  "title": "home: phone schedule as a day-by-day agenda, arrange cards at the foot",
+  "plain": "On a phone, Home's Schedule now lists each day top to bottom with full event names, and Arrange cards moved to the bottom of Home."
+ },
+ {
   "sha": "cd2ebb8d",
   "date": "2026-12-14T03:48:13Z",
   "title": "field and lead home redesign — today card, compact map, request sheet",
