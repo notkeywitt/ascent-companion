@@ -801,17 +801,16 @@ export function WeekCalendar({
                     }}
                   >
                     {!draft.open && (
-                      <button
-                        type="button"
-                        aria-label="Add time here"
-                        className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-2xl font-semibold leading-none text-accent-fg shadow"
+                      <IconButton
+                        label="Add time here"
+                        className="bg-accent text-2xl font-semibold leading-none !text-accent-fg shadow"
                         onClick={(ev) => {
                           ev.stopPropagation();
                           setDraft({ ...draft, open: true });
                         }}
                       >
                         +
-                      </button>
+                      </IconButton>
                     )}
                   </div>
                 )}
