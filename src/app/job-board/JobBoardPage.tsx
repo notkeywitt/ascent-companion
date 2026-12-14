@@ -164,7 +164,11 @@ export function JobCard({
           {c.name}
         </Link>
       ) : (
-        <span className="min-w-0 truncate text-sm font-semibold tracking-tight">{c.name}</span>
+        // On the Jobs page a phone's header already names the job, and so
+        // does the job picker under the map: the card drops its copy there.
+        <span className={`min-w-0 truncate text-sm font-semibold tracking-tight ${hub ? "max-pad:hidden" : ""}`}>
+          {c.name}
+        </span>
       )}
       {c.number && (
         <span className="shrink-0 text-[11px] tabular-nums text-neutral-500">#{c.number}</span>
