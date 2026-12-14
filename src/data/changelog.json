@@ -1,5 +1,71 @@
 [
  {
+  "sha": "07746f64",
+  "date": "2026-12-13T21:50:09-05:00",
+  "title": "labor right column: single tools bar, split and approve side by side, clearer row checkbox in dark",
+  "plain": "The Labor page's right column now has one tidy bar with the Budget switch and a Tools menu, Split entry and Approve time sit side by side, and the selected row's checkbox is easier to see in dark mode."
+ },
+ {
+  "sha": "92b67902",
+  "date": "2026-12-13T21:50:09-05:00",
+  "title": "roadmap: list and details side by side on wide screens",
+  "plain": "On a wide screen the Roadmap now shows the list on the left and the picked feature's details and your priority buttons on the right."
+ },
+ {
+  "sha": "02f4b056",
+  "date": "2026-12-13T21:49:59-05:00",
+  "title": "invoice status: wide two-column desktop grid and a Jump to menu on each job card",
+  "plain": "Invoice Status now uses the full screen width on desktop with jobs in two columns, and each job card has just Close month plus a Jump to menu instead of a row of buttons."
+ },
+ {
+  "sha": "5541a6c5",
+  "date": "2026-12-13T21:49:12-05:00",
+  "title": "office documents and vehicle document pickers use the app's file picker",
+  "plain": "The file pickers for company documents and vehicle documents now match the app's look in light and dark mode, and show the chosen file name."
+ },
+ {
+  "sha": "7890a9e6",
+  "date": "2026-12-13T21:47:40-05:00",
+  "title": "design doc: desktop pass 2 status",
+  "plain": "Updated the desktop layout notes."
+ },
+ {
+  "sha": "f1c88000",
+  "date": "2026-12-13T21:40:09-05:00",
+  "title": "home schedule: stack each day's calendar events full width on desktop",
+  "plain": "Calendar events on Home's week schedule now stack down each day in time order with readable titles, instead of squeezed side by side."
+ },
+ {
+  "sha": "3c4af82a",
+  "date": "2026-12-13T21:39:19-05:00",
+  "title": "move the request-a-change button from a floating circle to the top bar",
+  "plain": "Admin's Request a change button now sits in the top bar beside Add doc on desktop instead of floating over Save buttons and totals."
+ },
+ {
+  "sha": "ed0ae3fc",
+  "date": "2026-12-13T21:39:15-05:00",
+  "title": "jobs wide mode: all-jobs month card no longer clipped or covered",
+  "plain": "In the Wide Jobs layout, the All Jobs month card now shows its total and charts in full, with the month buttons below instead of on top."
+ },
+ {
+  "sha": "933eda49",
+  "date": "2026-12-13T21:39:06-05:00",
+  "title": "tools: two-column desktop split, compact waiting strip",
+  "plain": "On a computer, the Tools page now shows a fixed-width tool list beside a full-height map, and the Waiting for Claude card shrinks to one line when nothing is waiting."
+ },
+ {
+  "sha": "5e4632bb",
+  "date": "2026-12-13T21:38:28-05:00",
+  "title": "masthead: year line sits between the date and the billing month",
+  "plain": "On iPad and desktop, the year chart on Home and Jobs now sits between the date and the billing month instead of running behind the text."
+ },
+ {
+  "sha": "17c1bd9f",
+  "date": "2026-12-13T21:36:54-05:00",
+  "title": "design doc: desktop pass 1 rules",
+  "plain": "Wrote down the desktop layout rules for the app's look."
+ },
+ {
   "sha": "cbe1c34f",
   "date": "2026-12-14T01:52:02Z",
   "title": "design sweep: shared switches, skin-safe corners, phone search rows",
