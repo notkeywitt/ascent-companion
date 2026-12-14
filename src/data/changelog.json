@@ -1,5 +1,11 @@
 [
  {
+  "sha": "208922a5",
+  "date": "2026-12-14T04:19:36Z",
+  "title": "time: scroll to the new entry form",
+  "plain": "In Split View, tapping Add time now scrolls down to the new entry form instead of leaving it out of sight below the calendar."
+ },
+ {
   "sha": "75a14921",
   "date": "2026-12-14T04:14:31Z",
   "title": "time: add time on top of a folded block",
