@@ -191,9 +191,12 @@ export function HomeMasthead({
       {backdrop && (
         // On a phone the ribbon is a strip of its own under the line: drawn
         // behind it, its strokes and job names ran through the words (DESIGN.md).
-        // `contents` from `pad`: the box drops out and the ribbon fills the
-        // band behind the line, as before.
-        <div className="relative order-3 h-12 basis-full pad:contents">{backdrop}</div>
+        // From `pad` the band is three zones in a row: the date, this ribbon
+        // filling the middle (clipped, so no line or job name runs into the
+        // text), and the billing month on the right.
+        <div className="relative order-3 h-12 basis-full pad:order-2 pad:h-auto pad:min-w-0 pad:basis-auto pad:flex-1 pad:self-stretch pad:overflow-hidden pad:px-4">
+          {backdrop}
+        </div>
       )}
       {/* The office Home (the one with the ribbon behind it) shows the day on a
           phone too, smaller (owner, 2026-11-15). Every other Home keeps its
@@ -216,7 +219,7 @@ export function HomeMasthead({
       </div>
 
       {shows && (
-        <div className={`relative order-2 shrink-0 ${phoneCompact ? "max-pad:hidden" : ""}`}>
+        <div className={`relative order-2 shrink-0 pad:order-3 ${phoneCompact ? "max-pad:hidden" : ""}`}>
           {/* A quiet native select: it reads as the heading it replaced until
               you touch it, and on a tablet it opens the OS month wheel. */}
           {canSet ? (
