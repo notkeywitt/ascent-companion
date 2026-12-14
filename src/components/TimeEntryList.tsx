@@ -1333,7 +1333,7 @@ export function TimeEntryList({
                           id={`time-${t.id}`}
                           className={`border-b border-line-soft text-[12px] last:border-0 ${
                             moved ? "bg-amber-50/60 dark:bg-amber-950/20" : ""
-                          } ${editingId === t.id ? "bg-accent/10" : ""}`}
+                          } ${editingId === t.id ? "bg-accent/10 dark:[&_input:not(:checked)]:border-neutral-400" : ""}`}
                         >
                           <div className="flex items-start">
                             {/* THE CHECKBOX IS THE SELECTION, and the only thing

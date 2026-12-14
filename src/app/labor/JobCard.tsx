@@ -532,7 +532,7 @@ function EntryRow({
       }}
       className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:items-start ${cols} ${
         open
-          ? "bg-accent/10"
+          ? "bg-accent/10 dark:[&_input:not(:checked)]:border-neutral-400"
           : change
             ? "bg-warn/15"
             : "hover:bg-neutral-50 dark:hover:bg-white/5"
