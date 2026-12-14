@@ -1,5 +1,47 @@
 [
  {
+  "sha": "b3e38d55",
+  "date": "2026-12-14T04:25:29Z",
+  "title": "time: tap a spot, then + to add time",
+  "plain": "On a phone, tapping an empty spot in Split View now shows a dashed box with a + button; tapping + slides up the new entry form."
+ },
+ {
+  "sha": "b1e18fae",
+  "date": "2026-12-14T04:24:32Z",
+  "title": "time: tap a spot, then + to add time",
+  "plain": "On a phone, tapping an empty spot in Split View now shows a dashed box with a + button; tapping + slides up the new entry form."
+ },
+ {
+  "sha": "2b9402e9",
+  "date": "2026-12-14T04:10:37Z",
+  "title": "invoicing: retire the hub, invoice status is the landing page",
+  "plain": "Invoicing now opens straight to the monthly invoice list, with tabs across the top for Tracking Sheets, Checks and Client Budget; the month picker and Refresh sit on one row, and old Invoicing hub links still work."
+ },
+ {
+  "sha": "123d59bf",
+  "date": "2026-12-14T04:10:04Z",
+  "title": "invoicing: retire the hub, invoice status is the landing page",
+  "plain": "Invoicing now opens straight to the monthly invoice list, with tabs across the top for Tracking Sheets, Checks and Client Budget; the month picker and Refresh sit on one row, and old Invoicing hub links still work."
+ },
+ {
+  "sha": "19817559",
+  "date": "2026-12-14T04:06:27Z",
+  "title": "invoicing: close count moves to invoice status, rail opens it first",
+  "plain": "The month-close count now sits on Invoice Status instead of Home, and the Invoicing link in the menu and side rail opens Invoice Status first."
+ },
+ {
+  "sha": "59909f0b",
+  "date": "2026-12-14T04:05:25Z",
+  "title": "invoicing: close count moves to invoice status, rail opens it first",
+  "plain": "The month-close count now sits on Invoice Status instead of Home, and the Invoicing link in the menu and side rail opens Invoice Status first."
+ },
+ {
+  "sha": "a72b7e9e",
+  "date": "2026-12-14T03:52:34Z",
+  "title": "labor page: compact phone layout",
+  "plain": "On a phone the Labor page now shows the job name and totals on two clean lines, keeps the filters behind one Filters button, and shows each cost code's total beside its name with the rate and hours underneath."
+ },
+ {
   "sha": "f02a7056",
   "date": "2026-12-14T03:52:35Z",
   "title": "admin hub: searchable directory, back link instead of tab row, phone page map",
