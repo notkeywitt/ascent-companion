@@ -290,7 +290,8 @@ function copyLine(l: DraftInvoiceLine): Record<string, unknown> {
     quantity: l.quantity,
     unitCost: l.unitCost,
     unitPrice: l.unitPrice,
-    isTaxable: l.isTaxable,
+    // A deposit is not a sale: a CD line is never taxed, even if it was flagged.
+    isTaxable: l.isTaxable && l.code !== DEPOSIT_CSI,
   };
 }
 
