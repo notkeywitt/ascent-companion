@@ -186,7 +186,7 @@ export function AddEmployee({
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Save failed.";
       if (added) {
-        setErr(`${added.firstName} is on the roster, but the app user was not created (${msg}). Add it on /admin.`);
+        setErr(`${added.firstName} is on the roster, but the app user was not created (${msg}). Add it on Admin → Access & Roles.`);
         setDone(true);
       } else setErr(msg);
     } finally {
@@ -327,7 +327,7 @@ export function AddEmployee({
 
           <p className="mt-2 text-[12px] text-neutral-500">
             {!appUsers
-              ? "Only an admin can add app users. An admin grants sign-in on /admin."
+              ? "Only an admin can add app users. An admin grants sign-in on Admin → Access & Roles."
               : emailIsUser
                 ? `✓ Already an app user (${appUsers.get(norm(email))}).`
                 : access === "new"
