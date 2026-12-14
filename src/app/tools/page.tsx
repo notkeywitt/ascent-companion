@@ -1168,10 +1168,11 @@ export default function ToolsPage() {
         }
         onClose={closeEdit}
         backLabel="Back to the tools"
+        cols="lg:grid-cols-[400px_minmax(0,1fr)]"
         detailEmptyBare
         detailEmpty={
           !loading && !loadErr ? (
-        <aside className="sticky top-4 hidden h-[calc(100dvh-6rem)] flex-col lg:flex [&_figure]:min-h-0 [&_figure]:flex-1 [&_svg]:min-h-0 [&_svg]:flex-1">
+        <aside className="sticky-below-header hidden h-[calc(100dvh-var(--appheader-h)-var(--tabbar-h)-1.5rem)] flex-col lg:sticky lg:flex [&_figure]:min-h-0 [&_figure]:flex-1 [&_svg]:min-h-0 [&_svg]:flex-1">
           <LopezMap
             jobs={mapSites.sites}
             selectedId={jobFilter}
