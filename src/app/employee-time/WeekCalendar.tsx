@@ -92,6 +92,8 @@ interface Draft {
   day: string;
   start: string;
   job: { id: string; label: string } | null;
+  /** The form is showing. On a phone a tapped spot first shows a dashed box; its + opens the form. */
+  open: boolean;
 }
 
 const hhmm = (min: number) =>
@@ -240,13 +242,13 @@ export function WeekCalendar({
   const [sides, setSides] = useState<Record<string, Side>>({});
   const [sel, setSel] = useState<{ who: string; id: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  // A new entry's form opens under the calendar, out of sight on a phone: bring it into view.
+  // On a pad the new entry's form opens under the calendar: bring it into view.
   const draftBox = useRef<HTMLDivElement>(null);
   const [draftOpened, setDraftOpened] = useState(0);
   useEffect(() => {
-    if (!draftOpened) return;
+    if (!draftOpened || !isPad) return;
     requestAnimationFrame(() => draftBox.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }, [draftOpened]);
+  }, [draftOpened, isPad]);
   // Sent, not yet read back from JobTread (the create is detached), per person.
   const [pending, setPending] = useState<{ who: string; e: Entry }[]>([]);
   // Another person's pay-type rules and default cost codes, read when you add time for them.
@@ -452,7 +454,7 @@ export function WeekCalendar({
   };
 
   /** Open a new entry for `who` on `day`. The job starts as the one they were on just before. */
-  function startDraft(who: string, day: string, start: string) {
+  function startDraft(who: string, day: string, start: string, open = true) {
     const before = entriesOf(who)
       .filter((e) => e.date === day && e.jobId && (!start || e.startTime <= start))
       .sort((a, b) => a.startTime.localeCompare(b.startTime))
@@ -465,9 +467,83 @@ export function WeekCalendar({
       day,
       start,
       job: before ? { id: before.jobId, label: rowLabel(before) } : null,
+      open,
     });
     setDraftOpened((n) => n + 1);
   }
+
+  const draftForm = (draft: Draft) => (
+    <>
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-neutral-500">
+        <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(draft.who).dot}`} />
+        New entry for
+        <Select
+          aria-label="Employee"
+          value={draft.who}
+          onChange={(ev) => setDraftWho(ev.target.value)}
+          className="w-auto"
+        >
+          {people
+            .filter((u) => shown.includes(u.id) || shown.length < MAX_PEOPLE)
+            .map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+                {u.id === myId ? " (you)" : ""}
+              </option>
+            ))}
+        </Select>
+        on
+        <Select
+          aria-label="Day"
+          value={draft.day}
+          onChange={(ev) => setDraft({ ...draft, day: ev.target.value, start: "" })}
+          className="w-auto"
+        >
+          {cols.map((d) => (
+            <option key={d} value={d}>
+              {shortDay(d)}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="max-w-sm">
+        <JobPicker
+          value={draft.job?.id ?? ""}
+          onChange={() => {}}
+          onSelect={(j) =>
+            setDraft({
+              ...draft,
+              job: j
+                ? { id: j.id, label: rowLabel({ customer: j.customer ?? "", jobName: j.name }) }
+                : null,
+            })
+          }
+          jobs={jobs}
+          includeAll={false}
+          placeholder={draft.job?.label ?? "Pick a job…"}
+        />
+      </div>
+      {draft.job && draft.who !== myId && !subjectRules ? (
+        <Loading />
+      ) : draft.job ? (
+        <NewEntry
+          key={`${draft.who}-${draft.job.id}-${draft.day}-${draft.start}`}
+          jobId={draft.job.id}
+          label={draft.job.label}
+          day={draft.day}
+          open
+          ctx={ctx}
+          onCancel={() => setDraft(null)}
+        />
+      ) : (
+        <div className="flex justify-end">
+          <Button variant="secondary" size="sm" onClick={() => setDraft(null)}>
+            Cancel
+          </Button>
+        </div>
+      )}
+    </>
+  );
 
   /** Change whose entry it is. Someone not on the calendar yet is added, so the new entry shows. */
   function setDraftWho(who: string) {
@@ -705,13 +781,16 @@ export function WeekCalendar({
                     merged ? shown[0] : shown[lane],
                     d,
                     hhmm(Math.min(Math.max(min, 0), 24 * 60 - SNAP_MIN)),
+                    isPad,
                   );
                 }}
               >
                 {draft?.day === d && (
                   <div
-                    aria-hidden
-                    className="pointer-events-none absolute rounded-chip border-2 border-dashed border-accent"
+                    aria-hidden={draft.open}
+                    className={`absolute flex items-center justify-center rounded-chip border-2 border-dashed border-accent ${
+                      draft.open ? "pointer-events-none" : "z-10"
+                    }`}
                     style={{
                       top: ((toMin(ctx.startHint(d)) - range.from * 60) / 60) * HOUR_PX,
                       height: HOUR_PX,
@@ -720,7 +799,21 @@ export function WeekCalendar({
                         : `calc(${(Math.max(0, shown.indexOf(draft.who)) * 100) / shown.length}% + 1px)`,
                       width: merged ? "calc(100% - 2px)" : `calc(${100 / shown.length}% - 2px)`,
                     }}
-                  />
+                  >
+                    {!draft.open && (
+                      <button
+                        type="button"
+                        aria-label="Add time here"
+                        className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-2xl font-semibold leading-none text-accent-fg shadow"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          setDraft({ ...draft, open: true });
+                        }}
+                      >
+                        +
+                      </button>
+                    )}
+                  </div>
                 )}
                 {hours.map((h) => (
                   <div
@@ -892,84 +985,23 @@ export function WeekCalendar({
           )}
         </Card>
       )}
-      {draft && (
+      {draft && isPad && (
         <div ref={draftBox} className="scroll-mt-20">
-        <Card className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-neutral-500">
-            <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(draft.who).dot}`} />
-            New entry for
-            <Select
-              aria-label="Employee"
-              value={draft.who}
-              onChange={(ev) => setDraftWho(ev.target.value)}
-              className="w-auto"
-            >
-              {people
-                .filter((u) => shown.includes(u.id) || shown.length < MAX_PEOPLE)
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                    {u.id === myId ? " (you)" : ""}
-                  </option>
-                ))}
-            </Select>
-            on
-            <Select
-              aria-label="Day"
-              value={draft.day}
-              onChange={(ev) => setDraft({ ...draft, day: ev.target.value, start: "" })}
-              className="w-auto"
-            >
-              {cols.map((d) => (
-                <option key={d} value={d}>
-                  {shortDay(d)}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="max-w-sm">
-            <JobPicker
-              value={draft.job?.id ?? ""}
-              onChange={() => {}}
-              onSelect={(j) =>
-                setDraft({
-                  ...draft,
-                  job: j
-                    ? { id: j.id, label: rowLabel({ customer: j.customer ?? "", jobName: j.name }) }
-                    : null,
-                })
-              }
-              jobs={jobs}
-              includeAll={false}
-              placeholder={draft.job?.label ?? "Pick a job…"}
-            />
-          </div>
-          {draft.job && draft.who !== myId && !subjectRules ? (
-            <Loading />
-          ) : draft.job ? (
-            <NewEntry
-              key={`${draft.who}-${draft.job.id}-${draft.day}-${draft.start}`}
-              jobId={draft.job.id}
-              label={draft.job.label}
-              day={draft.day}
-              open
-              ctx={ctx}
-              onCancel={() => setDraft(null)}
-            />
-          ) : (
-            <div className="flex justify-end">
-              <Button variant="secondary" size="sm" onClick={() => setDraft(null)}>
-                Cancel
-              </Button>
-            </div>
-          )}
-        </Card>
+          <Card className="space-y-3">{draftForm(draft)}</Card>
         </div>
       )}
+      <Sheet
+        open={!isPad && !!draft?.open}
+        onClose={() => setDraft(null)}
+        title="New entry"
+        expandable={false}
+      >
+        {draft && <div className="space-y-3">{draftForm(draft)}</div>}
+      </Sheet>
       {!sel && !draft && !loading && (
         <p className="text-center text-xs text-neutral-500">
-          Tap an entry to see its note and details. Tap an empty spot in a lane to add time for that
-          person.
+          Tap an entry to see its note and details. Tap an empty spot in a lane, then its +, to add
+          time for that person.
         </p>
       )}
     </div>
