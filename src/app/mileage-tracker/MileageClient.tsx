@@ -351,9 +351,10 @@ function today(d: Date = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// Current month as YYYY-MM for the history month dropdown default.
+// The Record tab's one-tap purposes, under the Purpose box.
 const PURPOSE_CHIPS = ["Material pickup", "Site visit", "Shop", "Dump run"];
 
+// Current month as YYYY-MM for the history month dropdown default.
 function thisMonth(): string {
   return today().slice(0, 7);
 }
