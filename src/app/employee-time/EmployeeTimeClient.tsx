@@ -2803,7 +2803,7 @@ export function EmployeeTimeClient({
       )}
       {tab === "compare" && canCompare && !calendarBeta && (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div className="hidden justify-end pad:flex">
             <Button variant="secondary" size="xs" onClick={() => setCalendarBeta(true)}>
               Try Beta calendar mode
             </Button>
@@ -2816,6 +2816,7 @@ export function EmployeeTimeClient({
             orgTypes={orgTypes}
             payRules={initialPayRules}
             codeDefaults={initialCodeDefaults}
+            onBeta={() => setCalendarBeta(true)}
           />
         </div>
       )}
