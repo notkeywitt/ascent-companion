@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/ui";
-import { AdminTabs } from "@/app/admin/AdminTabs";
+import { AdminBackLink } from "@/app/admin/AdminBackLink";
 import { OwnerTodos } from "./OwnerTodos";
 
 export const metadata = { title: "Owner To-Dos" };
@@ -9,7 +9,7 @@ export const metadata = { title: "Owner To-Dos" };
 export default function OwnerTodosPage() {
   return (
     <main className="w-full max-w-2xl px-4 pb-24 pt-6 pad:px-7">
-      <AdminTabs />
+      <AdminBackLink />
       <PageHeader title="Owner To-Dos" />
       <OwnerTodos />
     </main>

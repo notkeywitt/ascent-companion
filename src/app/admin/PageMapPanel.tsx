@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { Banner, Card, FilterChip, Input, SectionLabel, Segmented } from "@/components/ui";
+import { Banner, Card, FilterChip, Input, SectionLabel, Segmented, Select } from "@/components/ui";
 import { PageFlow } from "./PageFlow";
 import { PageTemplatesPanel } from "./PageTemplatesPanel";
 import { ROLES, type Role } from "@/lib/views";
@@ -50,6 +50,12 @@ export function PageMapPanel() {
   const [lens, setLens] = useState<"" | "noway">("");
   const [sel, setSel] = useState<string | null>(null);
   const [mode, setMode] = useState<"flow" | "cards" | "templates">("flow");
+
+  // A phone opens on Cards (owner, 2026-12-14): the flow chart needs a wide
+  // screen, and its zoom and legend only show with it.
+  useEffect(() => {
+    if (!window.matchMedia("(min-width: 744px)").matches) setMode("cards");
+  }, []);
 
   useEffect(() => {
     fetch("/api/team/menu")
@@ -120,7 +126,54 @@ export function PageMapPanel() {
 
   return (
     <div>
-      <Banner tone="info">
+      {/* Phone: one quiet line, then find + two drop-downs, so the pages start
+          above the fold. iPad and up keep the full note and the chips. */}
+      <p className="text-xs text-neutral-500 pad:hidden dark:text-neutral-400">
+        {rows.length} pages as {ROLE_NAME[seen]} sees the app. Tap a page to see how to get there.
+      </p>
+      <Input
+        type="search"
+        placeholder="Find a page"
+        aria-label="Find a page"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        className="mt-2 w-full pad:hidden"
+      />
+      <div className="mt-2 grid grid-cols-2 gap-2 pad:hidden">
+        <Select
+          aria-label="Section"
+          value={lens === "noway" ? "__noway" : wsOn ?? ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            setLens(v === "__noway" ? "noway" : "");
+            setWsOn(v === "" || v === "__noway" ? null : v);
+          }}
+          className="min-w-0"
+        >
+          <option value="">Section: All</option>
+          {groupList.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.title}
+            </option>
+          ))}
+          <option value="__noway">Not linked ({flagged})</option>
+        </Select>
+        <Select
+          aria-label="Role"
+          value={role ?? ""}
+          onChange={(e) => setRole(e.target.value ? (e.target.value as Role) : null)}
+          className="min-w-0"
+        >
+          <option value="">Role: All</option>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>
+              {ROLE_NAME[r]} can view
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <Banner tone="info" className="hidden pad:block">
         {rows.length} pages, grouped as {ROLE_NAME[seen]} sees the app{" "}
         {device === "phone"
           ? "on a phone: each bottom-bar button and ☰ menu row"
@@ -129,7 +182,7 @@ export function PageMapPanel() {
         get there and what it links to. Links between pages were scanned during the last update.
       </Banner>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-4 hidden flex-wrap items-center gap-2 pad:flex">
         <FilterChip on={wsOn === null && !lens} onClick={() => { setWsOn(null); setLens(""); }}>
           All
         </FilterChip>
@@ -140,7 +193,7 @@ export function PageMapPanel() {
           </FilterChip>
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2 hidden flex-wrap items-center gap-2 pad:flex">
         {ROLES.map((r) => (
           <FilterChip key={r} on={role === r} onClick={() => setRole(role === r ? null : r)} title={`Pages a ${ROLE_NAME[r]} can open`}>
             {ROLE_NAME[r]} can view

@@ -166,9 +166,10 @@ export const WORKSPACES: Workspace[] = [
     title: "Admin",
     desc: "Access, the app's wording and look, the audit trails, and the data art.",
     tabs: [
-      // The Admin hub (owner, 2026-11-27): every page here draws the Admin tab
-      // row (src/app/admin/AdminTabs.tsx); the menu lists only MENU_ROWS.
-      tab("admin", "/admin", "Access", "Who can sign in, and what each role can open"),
+      // The Admin hub (owner, 2026-11-27): /admin is its directory of every
+      // admin tool (2026-12-14; Access moved to /admin/access), and each page
+      // draws "‹ Admin" back to it. The menu lists only MENU_ROWS.
+      tab("admin", "/admin", "Admin Hub", "Every admin tool in one list: access, AI, audit trails, look"),
       // Its own menu row so the phone menu can link it (owner, 2026-11-21, kept 2026-11-27).
       tab("skins", "/admin/skins", "Skins", "Set a person's skin on all their devices"),
       // Its own menu row so the owner reaches it from the phone (2026-12-13).
@@ -279,9 +280,10 @@ export const MENU_SINGLE_WORKSPACES = new Set(["close", "clients"]);
 
 /** Hubs whose own tab row reaches their other pages: the ☰ menu and the phone
  *  drawer list only these rows (views) of the workspace. Search and the rail
- *  still know every page. Admin is one hub (owner, 2026-11-27); Skins keeps its
- *  row at the owner's ask, and AI Scripts keeps its rail entry (OWN_ENTRY_UNDER).
- *  Each hub's tab row: HUBS in src/components/HubTabs.tsx. */
+ *  still know every page. Admin is one hub (owner, 2026-11-27): its directory
+ *  (/admin) lists the rest; Skins keeps its row at the owner's ask, and AI
+ *  Scripts keeps its rail entry (OWN_ENTRY_UNDER). Each other hub's tab row:
+ *  HUBS in src/components/HubTabs.tsx. */
 export const MENU_ROWS: Record<string, string[]> = {
   admin: ["admin", "skins", "owner-todos"],
   // People hub (2026-11-28): New Hires and Pay Rates are on its tab row

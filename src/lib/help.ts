@@ -987,10 +987,10 @@ export const HELP: HelpSection[] = [
         id: "access",
         q: "How do I let a new person sign in?",
         view: "admin",
-        href: "/admin",
+        href: "/admin/access",
         keywords: ["admin", "access", "allowlist", "add user", "remove user", "role"],
         steps: [
-          "Open **Access** in the **Admin** group of the menu.",
+          "Open **Admin Hub** in the menu, then **Access & Roles**.",
           "Type the person's Ascent email address.",
           "Tap **Add**.",
           "Set their role.",

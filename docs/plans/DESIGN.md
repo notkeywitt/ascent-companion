@@ -1,6 +1,6 @@
 # Ascent Mobile & Web Design System (`DESIGN.md`)
 
-Status: in progress — 2026-12-13 (Passes 1–4 landed; Desktop Passes 1–2 queued)
+Status: in progress — 2026-12-14 (Passes 1–4 landed; Desktop Passes 1–2 queued; Admin hub directory queued)
 
 ## 1. Visual North Star
 - **Reference screen:** The `Home` screen (To-dos + Unpaid Bills) is the benchmark for spacing, typography, and information density.
@@ -81,4 +81,6 @@ Desktop is `pad:` and up. Every change here is `pad:`/`lg:`/`2xl:`-prefixed; pho
 - **Masthead is three zones:** date left, year sparkline `flex-1` in the middle (its labels clipped to that zone), month picker and close status right.
 - **Week-ahead timed events stack.** One full-width chronological list per day: compact time + title wrapping to 2 lines. No time-slot sub-columns.
 - **Split pages are real splits.** Tools: header and tabs span the full width; list column on the left, sticky map filling the right column. The `WAITING FOR CLAUDE` strip collapses to one line at `0 waiting` on desktop too.
+- **Hub directories, not long tab rows (Admin, 2026-12-14):** A hub with more than about five pages gets a front page that lists them: a `Find …` `Input` that filters live and hides empty groups, then `SectionHeading` + `ListCard` groups of `ListRow`s (icon from `NavIcons`, one-line description), two columns from `lg:`. Each row shows only to someone who holds its view. Its pages draw a quiet `‹ <Hub>` back link above the title instead of the hub's tab row, so a page never stacks two underline tab bars. People and Find keep their `HubTabs` row (four to six pages).
+- **Wide tools on a phone (Page Map, 2026-12-14):** Below `pad`, a page whose main view needs a wide screen (a flow chart) opens on its list view; zoom and legend controls show only with the wide view. A filter wall of chips becomes a 2-column row of `Select`s under the find box, and a long intro note becomes one quiet caption line.
 - **Desktop Pass 2 (2026-12-13, queued):** Labor, Invoice Status, Roadmap and Office Dashboard. Utility buttons go behind one `Tools ▾` menu; side-by-side secondary + primary actions; wide pages use the screen (no stranding on the left); card footers keep one primary action and put navigation behind `Jump to ▾`; file pickers use the shared themed picker, never the browser's raw one.

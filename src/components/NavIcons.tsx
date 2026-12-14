@@ -108,6 +108,13 @@ export const ShieldIcon = () => (
     <path d="M12 3 4 6v6c0 4.5 3.4 8.1 8 9 4.6-.9 8-4.5 8-9V6z" />
   </IconBase>
 );
+/** A painter's palette — Look & Text (the Admin directory). */
+export const PaletteIcon = () => (
+  <IconBase>
+    <path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3c2.6 0 4.7-2.1 4.7-4.7C22 5.9 17.5 3 12 3z" />
+    <path d="M7.5 11h.01M10 7h.01M14.5 7h.01M17 10.5h.01" />
+  </IconBase>
+);
 /** A pinned page, which has no icon of its own. */
 /** KLOI — play triangle, or pause bars while it plays. */
 export const RadioIcon = ({ playing }: { playing: boolean }) => (
