@@ -1,5 +1,17 @@
 [
  {
+  "sha": "a4869ecd",
+  "date": "2026-12-14T01:09:49Z",
+  "title": "docs: add the design plan with real token names",
+  "plain": "Adds the mobile design plan for the app's coming look-and-feel passes."
+ },
+ {
+  "sha": "4af234a7",
+  "date": "2026-12-14T01:09:04Z",
+  "title": "docs: add the design plan with real token names",
+  "plain": "Adds the mobile design plan for the app's coming look-and-feel passes."
+ },
+ {
   "sha": "77260308",
   "date": "2026-12-14T01:05:05Z",
   "title": "mobile shell: clearer view switches, tidier menu, stamp moved",
