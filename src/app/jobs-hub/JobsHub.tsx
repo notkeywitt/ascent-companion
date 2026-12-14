@@ -452,8 +452,6 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
     // The Month tab belongs to "no job"; a picked job opens on its sheet.
     setTab((t) => (t === "month" ? (canTrackingSheet ? "sheet" : "schedule") : t));
   };
-  /** Phone only: the map full size, not the short strip it starts as. */
-  const [mapOpen, setMapOpen] = useState(false);
   /** Phone only: the month card's three buttons, unfolded. */
   const [monthActionsOpen, setMonthActionsOpen] = useState(false);
   const files = useJobFiles(selected && (tab === "plans" || tab === "photos") ? selected.id : null);
@@ -572,8 +570,10 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   const allTimeOn = !!selectedId && onBoard && ringScope === "job";
   // One row — the rings' scope switch, then the month.
   // The month only picks money (rings, the sheet's month): none without it.
+  // Not on a phone: the masthead's big month picks the page's month there, and
+  // the rings the scope switch flips are not on a phone's card.
   const monthControls = seesMoney ? (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 max-pad:hidden">
       {selected && onBoard && <div ref={setScopeSlot} />}
       {!allTimeOn && monthSelect}
     </div>
@@ -615,6 +615,12 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         pinned
         slim={wide}
         phoneCompact
+        // Only this page's month: Home's picker sets the billing month.
+        viewMonth={
+          seesMoney && ym
+            ? { ym, currentYm: defaultYm, onChange: (next) => setPickedYm(next === defaultYm ? null : next) }
+            : undefined
+        }
       />
       <div className={`min-w-0 space-y-6 ${wide ? "2xl:grid 2xl:grid-cols-[19rem_minmax(0,1fr)] 2xl:items-start 2xl:gap-6 2xl:space-y-0" : ""}`}>
         {/* THE HEADER (owner, 2026-11-01): two cards — the jobs list, and the
@@ -736,6 +742,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                         jobs={noteJobs}
                         hideHeading
                         hideAdd={wide}
+                        phoneCompactEmpty
                         onOpenBill={openBill}
                         onNotes={onJobNotes}
                         request={noteRequest}
@@ -817,8 +824,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               first, short enough to fit the screen, with the jobs dropdown
               under it (owner, 2026-11-06). */}
           <div className={`order-first flex min-h-0 flex-col gap-3 landscape:order-none 2xl:order-none ${wide ? "2xl:h-56 2xl:shrink-0" : ""} max-2xl:landscape:col-start-2 max-2xl:landscape:row-start-1`}>
-            {/* The job picker, and on a phone with no job open the month
-                beside it, so the month does not sit on a line of its own. */}
+            {/* The job picker. */}
             <div className="order-last flex items-center gap-3 landscape:hidden 2xl:hidden">
             <Select
               aria-label="Job"
@@ -846,26 +852,12 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 </optgroup>
               ))}
             </Select>
-            {!selected && monthControls && <div className="shrink-0 pad:hidden">{monthControls}</div>}
             </div>
-            <div
-              className={`min-h-64 flex-1 pt-2 landscape:min-h-0 landscape:pt-0 2xl:min-h-0 max-2xl:portrait:h-[min(16rem,35svh)] max-2xl:portrait:min-h-0 max-2xl:portrait:flex-none ${
-                mapOpen ? "" : "max-pad:!h-[120px] max-pad:!min-h-0"
-              }`}
-            >
+            {/* No map on a phone: the job picker and the job's figures sit right
+                under the masthead (DESIGN.md §8). */}
+            <div className="min-h-64 flex-1 pt-2 landscape:min-h-0 landscape:pt-0 2xl:min-h-0 max-2xl:portrait:h-[min(16rem,35svh)] max-2xl:portrait:min-h-0 max-2xl:portrait:flex-none max-pad:hidden">
               {map}
             </div>
-            {/* A phone starts on a short strip of the map, so the job's figures
-                show without a scroll (DESIGN.md); this opens it full size. */}
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => setMapOpen((o) => !o)}
-              aria-expanded={mapOpen}
-              className="-mt-1 self-center pad:hidden"
-            >
-              {mapOpen ? "Smaller map ▲" : "Bigger map ▼"}
-            </Button>
           </div>
         </div>
 
