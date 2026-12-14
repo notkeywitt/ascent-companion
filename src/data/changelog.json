@@ -1,5 +1,11 @@
 [
  {
+  "sha": "f02a7056",
+  "date": "2026-12-14T03:52:35Z",
+  "title": "admin hub: searchable directory, back link instead of tab row, phone page map",
+  "plain": "Admin now opens on one list of every admin tool with a find box, each admin page has a simple ‹ Admin link back, and the Page Map is easier to use on a phone."
+ },
+ {
   "sha": "208922a5",
   "date": "2026-12-14T04:19:36Z",
   "title": "time: scroll to the new entry form",
