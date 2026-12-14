@@ -240,6 +240,13 @@ export function WeekCalendar({
   const [sides, setSides] = useState<Record<string, Side>>({});
   const [sel, setSel] = useState<{ who: string; id: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // A new entry's form opens under the calendar, out of sight on a phone: bring it into view.
+  const draftBox = useRef<HTMLDivElement>(null);
+  const [draftOpened, setDraftOpened] = useState(0);
+  useEffect(() => {
+    if (!draftOpened) return;
+    requestAnimationFrame(() => draftBox.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [draftOpened]);
   // Sent, not yet read back from JobTread (the create is detached), per person.
   const [pending, setPending] = useState<{ who: string; e: Entry }[]>([]);
   // Another person's pay-type rules and default cost codes, read when you add time for them.
@@ -459,6 +466,7 @@ export function WeekCalendar({
       start,
       job: before ? { id: before.jobId, label: rowLabel(before) } : null,
     });
+    setDraftOpened((n) => n + 1);
   }
 
   /** Change whose entry it is. Someone not on the calendar yet is added, so the new entry shows. */
@@ -885,6 +893,7 @@ export function WeekCalendar({
         </Card>
       )}
       {draft && (
+        <div ref={draftBox} className="scroll-mt-20">
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-neutral-500">
             <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(draft.who).dot}`} />
@@ -955,6 +964,7 @@ export function WeekCalendar({
             </div>
           )}
         </Card>
+        </div>
       )}
       {!sel && !draft && !loading && (
         <p className="text-center text-xs text-neutral-500">
