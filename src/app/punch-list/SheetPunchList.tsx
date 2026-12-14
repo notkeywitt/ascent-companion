@@ -25,6 +25,7 @@ import {
   btn,
 } from "@/components/ui";
 import {
+  appChangeCount,
   applySheetOp,
   isDone,
   isPending,
@@ -261,6 +262,8 @@ export function SheetPunchList({ id }: { id: string }) {
   const { state, meta } = data;
   const { setup, columns } = state;
   const counts = sheetCounts(state);
+  // Changes made in the app that the owner's own sheet may not have yet.
+  const appChanges = canCompare ? appChangeCount(state) : 0;
   const statusCol = setup.statusCol >= 0 ? columns[setup.statusCol] : null;
   const detailCols = columns.filter(
     (c) =>
@@ -321,6 +324,7 @@ export function SheetPunchList({ id }: { id: string }) {
             {canCompare && (
               <Button variant="outline" size="sm" onClick={() => setComparing(true)}>
                 Compare with owner&apos;s sheet
+                {appChanges > 0 && ` (${appChanges} to copy)`}
               </Button>
             )}
             <a href={meta.sheetUrl} target="_blank" rel="noreferrer" className={btn("ghost", "sm")}>
@@ -406,7 +410,9 @@ export function SheetPunchList({ id }: { id: string }) {
         />
       )}
 
-      {comparing && <OwnerCompare id={id} state={state} onOp={send} onClose={() => setComparing(false)} />}
+      {comparing && (
+        <OwnerCompare id={id} state={state} onOp={send} onLoaded={(d) => take({ meta, state: d.state, version: d.version })} onClose={() => setComparing(false)} />
+      )}
 
       {settings && (
         <SettingsDialog

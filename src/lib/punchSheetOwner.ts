@@ -16,7 +16,7 @@
  * and splits items. Pure. Unit-tested in punchSheetOwner.test.ts.
  */
 
-import { detectHeaderRow, type OwnerKeep, type PunchSheetState, type SheetRead } from "@/lib/punchSheet";
+import { detectHeaderRow, dropAppEdits, type AppEdit, type OwnerKeep, type PunchSheetState, type SheetRead } from "@/lib/punchSheet";
 
 export interface OwnerDiff {
   col: number;
@@ -25,6 +25,10 @@ export interface OwnerDiff {
   theirs: string;
   keepKey: string;
   kept: boolean;
+  /** Changed in the app (ours is still the app's value). */
+  app?: AppEdit;
+  /** Changed in the app while the owner's sheet still has the old value: copy it over, nothing to choose. */
+  fromApp: boolean;
 }
 
 export interface OwnerChanged {
@@ -51,6 +55,8 @@ export interface OursOnly {
   key: string;
   keepKey: string;
   kept: boolean;
+  /** Added in the app: copy it over, nothing to choose. */
+  added?: { by: string; at: string };
 }
 
 export interface OwnerCompare {
@@ -60,6 +66,8 @@ export interface OwnerCompare {
   same: number;
   /** "" when the owner's tab reads fine, else why it cannot be compared. */
   problem: string;
+  /** App changes the owner's sheet now shows, so the app can forget them. */
+  caughtUp: { cells: { itemId: string; col: number }[]; added: string[] };
 }
 
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -140,7 +148,14 @@ const kept = (keep: OwnerKeep, key: string, theirs: string, ours: string) => {
 
 /** The owner's tab against the app's list. */
 export function compareOwner(state: PunchSheetState, read: SheetRead, keep: OwnerKeep = {}): OwnerCompare {
-  const empty: OwnerCompare = { changed: [], ownerOnly: [], oursOnly: [], same: 0, problem: "" };
+  const empty: OwnerCompare = {
+    changed: [],
+    ownerOnly: [],
+    oursOnly: [],
+    same: 0,
+    problem: "",
+    caughtUp: { cells: [], added: [] },
+  };
   const problem = ownerTabProblem(read);
   if (problem) return { ...empty, problem };
   if (state.setup.titleCol < 0) return { ...empty, problem: "Pick this list's item column first (Settings)." };
@@ -193,7 +208,7 @@ export function compareOwner(state: PunchSheetState, read: SheetRead, keep: Owne
     taken.add(p.at);
   }
 
-  const out: OwnerCompare = { ...empty };
+  const out: OwnerCompare = { ...empty, caughtUp: { cells: [], added: [] } };
   for (const item of ours) {
     const at = pairs.get(item.id);
     if (at === undefined) {
@@ -204,18 +219,34 @@ export function compareOwner(state: PunchSheetState, read: SheetRead, keep: Owne
         key: keyOf(state, item.cells),
         keepKey,
         kept: kept(keep, keepKey, "", titleOf(state, item.cells)),
+        ...(item.appAdded ? { added: item.appAdded } : {}),
       });
       continue;
     }
+    if (item.appAdded) out.caughtUp.added.push(item.id);
     const o = owner[at];
     const diffs: OwnerDiff[] = [];
     for (const col of state.columns) {
       if (col.kind === "hidden" || map[col.index] < 0) continue;
       const mine = s(item.cells[col.index]);
       const theirs = s(o.cells[col.index]);
-      if (sameValue(mine, theirs)) continue;
+      const edit = item.appEdits?.[String(col.index)];
+      if (sameValue(mine, theirs)) {
+        if (edit) out.caughtUp.cells.push({ itemId: item.id, col: col.index });
+        continue;
+      }
       const keepKey = cellKeepKey(item.id, col.index);
-      diffs.push({ col: col.index, header: col.header, ours: mine, theirs, keepKey, kept: kept(keep, keepKey, theirs, mine) });
+      const app = edit && edit.to === mine ? edit : undefined;
+      diffs.push({
+        col: col.index,
+        header: col.header,
+        ours: mine,
+        theirs,
+        keepKey,
+        kept: kept(keep, keepKey, theirs, mine),
+        ...(app ? { app } : {}),
+        fromApp: Boolean(app && sameValue(app.from, theirs)),
+      });
     }
     if (!diffs.length) {
       out.same++;
@@ -239,20 +270,46 @@ export function compareOwner(state: PunchSheetState, read: SheetRead, keep: Owne
   return out;
 }
 
-/** What to type into the owner's sheet: every difference the admin said ours is right on. */
+const toCopy = (d: OwnerDiff) => d.kept || d.fromApp;
+const oursToCopy = (o: OursOnly) => o.kept || Boolean(o.added);
+
+/**
+ * What to type into the owner's sheet: every change made in the app that the
+ * owner's sheet does not show yet, and every difference the admin said ours
+ * is right on.
+ */
 export function ownerTodo(c: OwnerCompare) {
   return {
-    cells: c.changed.flatMap((ch) => ch.diffs.filter((d) => d.kept).map((d) => ({ ...d, item: ch }))),
+    cells: c.changed.flatMap((ch) => ch.diffs.filter(toCopy).map((d) => ({ ...d, item: ch }))),
     ownerOnly: c.ownerOnly.filter((o) => o.kept),
-    oursOnly: c.oursOnly.filter((o) => o.kept),
+    oursOnly: c.oursOnly.filter(oursToCopy),
   };
 }
 
 /** Differences still waiting for a choice. */
 export function openCount(c: OwnerCompare): number {
   return (
-    c.changed.reduce((n, ch) => n + ch.diffs.filter((d) => !d.kept).length, 0) +
+    c.changed.reduce((n, ch) => n + ch.diffs.filter((d) => !toCopy(d)).length, 0) +
     c.ownerOnly.filter((o) => !o.kept).length +
-    c.oursOnly.filter((o) => !o.kept).length
+    c.oursOnly.filter((o) => !oursToCopy(o)).length
   );
+}
+
+/** Forget the app changes the owner's sheet now shows. Returns the same state when there are none. */
+export function forgetCaughtUp(state: PunchSheetState, c: OwnerCompare): PunchSheetState {
+  const { cells, added } = c.caughtUp;
+  if (!cells.length && !added.length) return state;
+  return {
+    ...state,
+    items: state.items.map((i) => {
+      const cols = cells.filter((x) => x.itemId === i.id).map((x) => x.col);
+      let next = cols.length ? dropAppEdits(i, cols) : i;
+      if (added.includes(i.id) && next.appAdded) {
+        const { appAdded: _drop, ...rest } = next;
+        void _drop;
+        next = rest;
+      }
+      return next;
+    }),
+  };
 }
