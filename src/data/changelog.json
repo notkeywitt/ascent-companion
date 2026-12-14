@@ -1,5 +1,17 @@
 [
  {
+  "sha": "cbe1c34f",
+  "date": "2026-12-14T01:52:02Z",
+  "title": "design sweep: shared switches, skin-safe corners, phone search rows",
+  "plain": "The Light and Dark choice and the theme editor's switches use the app's standard switch, job tags keep square corners in Shop Manual, and the Employees and Logs search boxes get their own line on a phone."
+ },
+ {
+  "sha": "66c0a521",
+  "date": "2026-12-14T01:49:34Z",
+  "title": "claude.md: add the ui and mobile design rules",
+  "plain": "Adds the design rules Claude must follow when it changes any screen."
+ },
+ {
   "sha": "1a767514",
   "date": "2026-12-14T01:43:43Z",
   "title": "phone polish: home, menu, jobs, tools, miles, time",
