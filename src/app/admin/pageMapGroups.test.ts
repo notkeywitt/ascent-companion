@@ -38,6 +38,6 @@ describe("the phone view", () => {
   it("adds the ☰ menu's rows after the bar, each page once", () => {
     const routes = entriesFor("office", NO_MENU_CHANGE, "phone").map((e) => e.route);
     expect(new Set(routes).size).toBe(routes.length);
-    expect(routes).toContain("/invoicing");
+    expect(routes).toContain("/invoicing-summary");
   });
 });
