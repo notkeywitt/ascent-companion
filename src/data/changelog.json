@@ -1,5 +1,23 @@
 [
  {
+  "sha": "4c02723d",
+  "date": "2026-12-14T03:30:59Z",
+  "title": "split view on a phone: one day, your time on top, one-tap copy from another person",
+  "plain": "On a phone, Split View now shows one day at a time with your own time on top and the chosen person's entries below, each with a one-tap + Copy (or tap the entry to copy and edit) and an On yours mark when it is already on your card."
+ },
+ {
+  "sha": "281d5c35",
+  "date": "2026-12-14T03:26:56Z",
+  "title": "deposits: never mark a deposit line taxable",
+  "plain": "Deposit lines on invoices and job budgets are now always non-taxable, even when an invoice draft is built or rebuilt from a line that was flagged taxable."
+ },
+ {
+  "sha": "2e33e0e2",
+  "date": "2026-12-14T03:26:36Z",
+  "title": "time calendar beta: phone day and 3-day view, folded overlaps, compact toolbar",
+  "plain": "On a phone the Beta time calendar now opens on one full-width day with a tap-or-swipe day strip and a Day / 3-Day switch, crowded overlaps fold into one tappable block that lists the entries, and each person's hours sit right in their name pill."
+ },
+ {
   "sha": "0c65f8d4",
   "date": "2026-12-14T03:13:16Z",
   "title": "punch list: track app changes for the owner's sheet",
