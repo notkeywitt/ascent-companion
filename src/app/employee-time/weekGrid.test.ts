@@ -11,6 +11,7 @@ import {
   parseHours,
   placeBlocks,
   splitForBreak,
+  stackNarrow,
   stackStart,
 } from "./weekGrid";
 
@@ -132,6 +133,20 @@ describe("calendar layout", () => {
     expect([by.a.col, by.a.cols]).toEqual([0, 2]);
     expect([by.b.col, by.b.cols]).toEqual([1, 2]);
     expect([by.c.col, by.c.cols]).toEqual([0, 1]);
+  });
+
+  it("folds an overlap too narrow to read into one stack, and keeps one that fits", () => {
+    const blocks = placeBlocks([
+      e({ id: "a", startTime: "08:00", endTime: "10:00", minutes: 120 }),
+      e({ id: "b", startTime: "09:00", endTime: "11:00", minutes: 120 }),
+      e({ id: "c", startTime: "09:30", endTime: "10:30", minutes: 60 }),
+      e({ id: "d", startTime: "12:00", endTime: "13:00", minutes: 60 }),
+    ]);
+    const narrow = stackNarrow(blocks, 100);
+    expect(narrow.map((p) => p.kind)).toEqual(["stack", "block"]);
+    const s = narrow[0];
+    expect(s.kind === "stack" && [s.items.length, s.start, s.end, s.minutes]).toEqual([3, 480, 660, 300]);
+    expect(stackNarrow(blocks, 300).every((p) => p.kind === "block")).toBe(true);
   });
 
   it("widens the hour range to fit early and late entries", () => {
