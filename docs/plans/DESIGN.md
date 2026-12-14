@@ -1,6 +1,6 @@
 # Ascent Mobile & Web Design System (`DESIGN.md`)
 
-Status: in progress — 2026-12-14 (Pass 1, the shell and shared controls, is queued; Pass 2, the Jobs page on a phone, in progress)
+Status: in progress — 2026-12-14 (Passes 1 and 2 landed; Pass 3, Home, the menu, Tools, Miles and Time on a phone, queued)
 
 ## 1. Visual North Star
 - **Reference screen:** The `Home` screen (To-dos + Unpaid Bills) is the benchmark for spacing, typography, and information density.

@@ -102,12 +102,18 @@ const ThemesIcon = () => (
 );
 
 /** The rail's pages in its own groups (a `gap` starts a new one), less the
- *  pages already on the bottom bar. An emptied group is dropped. */
-function railGroups(pages: BarItem[], barKeys: string[] = []): BarItem[][] {
+ *  pages already on the bottom bar: the same key, or any of the same pages (a
+ *  bar slot and a rail row can name one page under two keys). An emptied
+ *  group is dropped. */
+function railGroups(pages: BarItem[], bar: BarItem[] = []): BarItem[][] {
+  const path = (href: string) => href.split("?")[0];
+  const onBar = new Set(bar.flatMap((b) => [b.href, ...b.covers].map(path)));
+  const barKeys = new Set(bar.map((b) => b.key));
+  const covered = (t: BarItem) => barKeys.has(t.key) || [t.href, ...t.covers].some((h) => onBar.has(path(h)));
   const groups: BarItem[][] = [];
   for (const t of pages) {
     if (t.gap || groups.length === 0) groups.push([]);
-    if (!barKeys.includes(t.key)) groups[groups.length - 1].push(t);
+    if (!covered(t)) groups[groups.length - 1].push(t);
   }
   return groups.filter((g) => g.length > 0);
 }
@@ -119,7 +125,7 @@ export function AppMenu({
   themeOnly = false,
   top,
   railPages,
-  barKeys,
+  barItems,
   open: openProp,
   onOpenChange,
 }: {
@@ -129,9 +135,9 @@ export function AppMenu({
   /** Admin and office phone drawer: the page list is the desktop rail's, in its
    *  order, one row per item, no sub pages (owner, 2026-12-01). */
   railPages?: BarItem[];
-  /** The keys of the pages on the bottom bar: the drawer's top row already
-   *  shows them, so the page list leaves them out (pinning still lists all). */
-  barKeys?: string[];
+  /** The bottom bar's slots: the drawer's top row already shows them, so the
+   *  page list leaves them out (pinning still lists all). */
+  barItems?: BarItem[];
   /** Controlled by the phone bar's drawer: no trigger button is drawn. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -350,7 +356,7 @@ export function AppMenu({
           {!pinning && (!account || pages || railPages) && top}
           {!pinning &&
             railPages &&
-            railGroups(railPages, barKeys).map((group) => (
+            railGroups(railPages, barItems).map((group) => (
               <ListCard key={group[0].key}>
                 {group.map((t) => {
                   const Icon = ICONS[t.key] ?? PinIcon;
@@ -360,7 +366,10 @@ export function AppMenu({
                       href={t.href + qs}
                       icon={<Icon />}
                       label={t.label}
-                      className={here === t.workspace || pathname === t.href ? "bg-accent/5" : ""}
+                      // Only the row for this page. `here` is undefined off
+                      // every workspace (Home), and so is a single page's
+                      // `workspace`: compared bare, every one of them lit.
+                      className={(t.workspace && here === t.workspace) || pathname === t.href ? "bg-accent/5" : ""}
                     />
                   );
                 })}

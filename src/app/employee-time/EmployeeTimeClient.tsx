@@ -2748,7 +2748,9 @@ export function EmployeeTimeClient({
                     : clockIn
               }
               disabled={busy || resolving || checkingClock}
-              className={`${running ? "min-w-0 flex-1 px-4 sm:max-w-[260px]" : "min-w-[220px] px-10"} rounded-pill py-4 text-lg font-bold shadow-lg transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+              // The screen's one primary action, in the app's button shape
+              // (DESIGN.md): square-cornered where the skin is, not an oval.
+              className={`min-w-0 flex-1 px-4 ${running ? "sm:max-w-[260px]" : ""} h-12 rounded-control text-lg font-bold shadow-lg transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
                 onBreakSince
                   ? "bg-amber-400 text-black hover:bg-amber-500"
                   : running
@@ -2776,9 +2778,11 @@ export function EmployeeTimeClient({
                 setEndTime(nowLocal());
                 openSheet("manual");
               }}
-              className={`${running ? "shrink-0" : "absolute right-0"} flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white text-2xl font-bold text-accent shadow-lg transition active:scale-95 dark:bg-ink-raised dark:text-accent-soft`}
+              // A bordered button beside Clock in, the same height and corners,
+              // with a word: a round "+" read as a second Add button.
+              className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-control border border-line-strong bg-white px-4 text-sm font-semibold text-accent shadow-lg transition active:scale-[0.98] dark:bg-ink-raised dark:text-accent-soft"
             >
-              +
+              <span aria-hidden className="text-lg leading-none">+</span> Log
             </button>
           </Dock>
         </>

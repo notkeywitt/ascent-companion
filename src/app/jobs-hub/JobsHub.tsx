@@ -806,7 +806,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
             )}
             {/* A picked job's card carries these in its head row (owner, 2026-11-06). */}
             {!selected && seesMoney && (
-              <div className="order-first flex items-center justify-end gap-4 pad:absolute pad:right-4 pad:top-3 pad:z-10">
+              <div className="order-first flex items-center justify-end gap-4 max-pad:portrait:hidden pad:absolute pad:right-4 pad:top-3 pad:z-10">
                 {monthControls}
               </div>
             )}
@@ -817,6 +817,9 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               first, short enough to fit the screen, with the jobs dropdown
               under it (owner, 2026-11-06). */}
           <div className={`order-first flex min-h-0 flex-col gap-3 landscape:order-none 2xl:order-none ${wide ? "2xl:h-56 2xl:shrink-0" : ""} max-2xl:landscape:col-start-2 max-2xl:landscape:row-start-1`}>
+            {/* The job picker, and on a phone with no job open the month
+                beside it, so the month does not sit on a line of its own. */}
+            <div className="order-last flex items-center gap-3 landscape:hidden 2xl:hidden">
             <Select
               aria-label="Job"
               value={selectedId ?? ""}
@@ -826,7 +829,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 const id = e.target.value || selectedId;
                 if (id) pick(id);
               }}
-              className="order-last landscape:hidden 2xl:hidden"
+              className="min-w-0 flex-1"
             >
               <option value="">{jobs ? "All jobs" : "Loading jobs…"}</option>
               {byPhase.map(([phase, list]) => (
@@ -843,6 +846,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 </optgroup>
               ))}
             </Select>
+            {!selected && monthControls && <div className="shrink-0 pad:hidden">{monthControls}</div>}
+            </div>
             <div
               className={`min-h-64 flex-1 pt-2 landscape:min-h-0 landscape:pt-0 2xl:min-h-0 max-2xl:portrait:h-[min(16rem,35svh)] max-2xl:portrait:min-h-0 max-2xl:portrait:flex-none ${
                 mapOpen ? "" : "max-pad:!h-[120px] max-pad:!min-h-0"

@@ -75,10 +75,9 @@ export function HomeMasthead({
   pinned?: boolean;
   /** The ribbon band at three quarters of its height (the Jobs page's wide layout). */
   slim?: boolean;
-  /** Phone only (the Jobs page, DESIGN.md Pass 2): the date alone on its line,
-   *  the ribbon in its own strip under it instead of behind the words, and no
-   *  subtitle or billing month (the header and the job card carry those).
-   *  From `pad` up nothing changes. */
+  /** Phone only (the Jobs page, DESIGN.md Pass 2): no subtitle or billing
+   *  month (the header and the job card carry those). From `pad` up nothing
+   *  changes. */
   phoneCompact?: boolean;
 } = {}) {
   const access = useAccess();
@@ -181,7 +180,7 @@ export function HomeMasthead({
     // only: on a phone the band is `relative`, and a `top` there shifted it down
     // over the map by the app header's height.
     <header
-      className={`relative mb-3 items-baseline justify-between gap-6 ${phoneCompact ? "max-pad:flex-wrap max-pad:gap-y-1" : ""} border-b border-line pb-2 pad:mb-6 pad:pb-4 ${
+      className={`relative mb-3 items-baseline justify-between gap-6 ${backdrop ? "max-pad:flex-wrap max-pad:gap-y-1" : ""} border-b border-line pb-2 pad:mb-6 pad:pb-4 ${
         shows ? "flex" : "hidden pad:flex"
       } ${backdrop ? (slim ? "min-h-[42px] pad:min-h-[60px]" : "min-h-14 pad:min-h-20") : ""} ${
         // No fill, like the app header (owner, 2026-11-21): the page shows through.
@@ -189,12 +188,12 @@ export function HomeMasthead({
       }`}
       data-pinned={pinned || undefined}
     >
-      {phoneCompact && backdrop ? (
+      {backdrop && (
+        // On a phone the ribbon is a strip of its own under the line: drawn
+        // behind it, its strokes and job names ran through the words (DESIGN.md).
         // `contents` from `pad`: the box drops out and the ribbon fills the
-        // band behind the line, as before. On a phone it is a strip of its own.
+        // band behind the line, as before.
         <div className="relative order-3 h-12 basis-full pad:contents">{backdrop}</div>
-      ) : (
-        backdrop
       )}
       {/* The office Home (the one with the ribbon behind it) shows the day on a
           phone too, smaller (owner, 2026-11-15). Every other Home keeps its
