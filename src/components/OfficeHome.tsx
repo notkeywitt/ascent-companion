@@ -176,14 +176,6 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
 
       <HomeActions />
 
-      {desktop === false && (
-        <div className="flex justify-end">
-          <Button variant="secondary" size="xs" onClick={() => setArranging((a) => !a)}>
-            {arranging ? "Done" : "Arrange cards"}
-          </Button>
-        </div>
-      )}
-
       {desktop === false &&
         phoneShown.map((id, i) => (
           <div key={id} className={arranging ? "rounded-card ring-2 ring-accent/40" : ""}>
@@ -212,6 +204,21 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
             )}
           </div>
         ))}
+
+      {/* Quiet, at the foot of the feed, so the first card sits right under the buttons. */}
+      {desktop === false && (
+        <div
+          className={`flex justify-center ${arranging ? "sticky bottom-[var(--actionbar-bottom)] z-10" : ""}`}
+        >
+          <Button
+            variant={arranging ? "primary" : "ghost"}
+            size="xs"
+            onClick={() => setArranging((a) => !a)}
+          >
+            {arranging ? "Done arranging" : "Arrange cards"}
+          </Button>
+        </div>
+      )}
 
       {desktop && (
         <div className="grid grid-cols-2 gap-4">
