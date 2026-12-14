@@ -1,5 +1,17 @@
 [
  {
+  "sha": "77260308",
+  "date": "2026-12-14T01:05:05Z",
+  "title": "mobile shell: clearer view switches, tidier menu, stamp moved",
+  "plain": "The view switches stand out in dark mode, long tab rows fade at the edge, the phone menu shows icons without repeating the bottom bar, and the admin deploy time moved into the menu."
+ },
+ {
+  "sha": "f8621546",
+  "date": "2026-12-14T01:04:28Z",
+  "title": "mobile shell: clearer view switches, tidier menu, stamp moved",
+  "plain": "The view switches stand out in dark mode, long tab rows fade at the edge, the phone menu shows icons without repeating the bottom bar, and the admin deploy time moved into the menu."
+ },
+ {
   "sha": "33bb8cf1",
   "date": "2026-12-13T17:51:18Z",
   "title": "punch list: owner's copy tab may start with blank rows",
