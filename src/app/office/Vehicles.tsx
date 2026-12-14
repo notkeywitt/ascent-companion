@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Banner, Button, btn, Card, Input, ListCard, ListRow, MetaLine, Textarea } from "@/components/ui";
+import { FileDrop } from "@/components/FileDrop";
 import {
   EMPTY_VEHICLE,
   VEHICLE_FIELDS,
@@ -301,11 +302,10 @@ function VehicleCard({
           maxLength={120}
           onChange={(e) => setDocName(e.target.value)}
         />
-        <input
+        <FileDrop
           key={inputKey}
-          type="file"
+          label="Choose a document"
           accept={FILE_ACCEPT}
-          className="block w-full text-sm"
           onChange={(e) => setDocFile(e.target.files?.[0] ?? null)}
         />
         <Button
