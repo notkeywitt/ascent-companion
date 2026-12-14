@@ -5,10 +5,12 @@ import { useSearchParams } from "next/navigation";
 import { Dialog } from "@/components/Dialog";
 import { JobPicker, jobLabel, type JobRef } from "@/components/JobPicker";
 import { Menu, MenuItem } from "@/components/Menu";
+import { Sheet } from "@/components/Sheet";
 import {
   Banner,
   Button,
   Card,
+  CountBadge,
   EmptyState,
   Input,
   Loading,
@@ -116,6 +118,8 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const [jobId, setJobId] = useState(params.get("jobId") ?? "");
   const [pickedJob, setPickedJob] = useState<JobRef | null>(null);
   const [showBudget, setShowBudget] = useState(false);
+  /** A phone's Filters sheet (the filters, period length and Budget live there below `pad`). */
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const { from, to } = periodOf(kind, anchor);
 
@@ -771,6 +775,55 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       ]}
     />
   );
+  const toolsMenu = (
+    <Menu
+      trigger={
+        <Button size="xs" variant="secondary">
+          Tools ▾
+        </Button>
+      }
+    >
+      <MenuItem onClick={() => void checkRates()} disabled={!entries || checking}>
+        {checking
+          ? "Working…"
+          : changes && changes.size
+            ? `Accept all ${assignable.length}${addCount ? `, add ${addCount} pay ${addCount === 1 ? "type" : "types"}` : ""}`
+            : "Check pay rates"}
+      </MenuItem>
+      <MenuItem onClick={() => setImporting(true)}>Import labor</MenuItem>
+      <MenuItem onClick={() => void downloadMap()} disabled={mapCsv}>
+        {mapCsv ? "Reading budgets…" : "Download rates map"}
+      </MenuItem>
+      <MenuItem onClick={() => setEmailing(true)}>Email time entries</MenuItem>
+    </Menu>
+  );
+  const periodSwitch = (fill = false) => (
+    <Segmented
+      label="Review period"
+      fill={fill}
+      className={fill ? "" : "lg:ml-auto"}
+      value={kind === "day" && anchor === todayOrg() ? "today" : kind}
+      onChange={(k) => {
+        if (k === "today") {
+          setKind("day");
+          setAnchor(todayOrg());
+        } else setKind(k);
+      }}
+      options={[
+        { value: "today" as const, label: "Today" },
+        ...PERIOD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] })),
+      ]}
+    />
+  );
+  // How many of the Filters sheet's choices are off their default: the count on a phone's Filters button.
+  const filtersOn =
+    (filters.employees.size > 0 ? 1 : 0) +
+    (filters.code ? 1 : 0) +
+    (filters.reviewed ? 1 : 0) +
+    (filters.day ? 1 : 0) +
+    (filters.groupBy !== "job" ? 1 : 0) +
+    (showBudget ? 1 : 0);
+
   if (calendar && view === "calendar") {
     return (
       <main className="w-full px-4 pad:px-7 pb-24 pt-6">
@@ -811,8 +864,9 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       <div className="min-w-0">
       {/* ---- the toolbar: WHAT (job) and WHEN (period) on one line, then the filters ---- */}
       <Card pad={false} className="mb-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 lg:flex-nowrap">
-          <div className="w-full min-w-0 sm:w-64 lg:shrink-0">
+        {/* A phone: job, Filters and Tools on one line; the period and List / Calendar on the next. */}
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 pad:gap-x-3 pad:gap-y-3 pad:px-4 pad:py-3 lg:flex-nowrap">
+          <div className="min-w-0 flex-1 pad:w-64 pad:flex-initial lg:shrink-0">
             <JobPicker
               value={jobId}
               onChange={setJobId}
@@ -822,6 +876,22 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
               showPhaseFilter
             />
           </div>
+          <Button
+            size="xs"
+            variant="secondary"
+            className="shrink-0 pad:hidden"
+            onClick={() => setFiltersOpen(true)}
+            aria-label={filtersOn ? `Filters, ${filtersOn} on` : "Filters"}
+          >
+            Filters
+            {filtersOn > 0 && (
+              <span aria-hidden className="ml-1.5">
+                <CountBadge n={filtersOn} />
+              </span>
+            )}
+          </Button>
+          <div className="shrink-0 pad:hidden">{toolsMenu}</div>
+          <div aria-hidden className="basis-full pad:hidden" />
           <div className="flex shrink-0 items-center gap-0.5">
             <Button variant="ghost" size="xs" aria-label="Previous period" onClick={() => setAnchor(stepAnchor(kind, anchor, -1))}>
               ‹
@@ -845,27 +915,30 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
               ›
             </Button>
           </div>
-          <Segmented
-            label="Review period"
-            className="lg:ml-auto"
-            value={kind === "day" && anchor === todayOrg() ? "today" : kind}
-            onChange={(k) => {
-              if (k === "today") {
-                setKind("day");
-                setAnchor(todayOrg());
-              } else setKind(k);
-            }}
-            options={[
-              { value: "today" as const, label: "Today" },
-              ...PERIOD_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] })),
-            ]}
-          />
-          {viewToggle}
+          <div className="hidden pad:contents">{periodSwitch()}</div>
+          {viewToggle && <div className="ml-auto pad:ml-0">{viewToggle}</div>}
         </div>
         {entries && (
-          <TimeFilterRow filters={filters} groupWithJob className="border-t border-line-soft px-4 py-2.5" />
+          <TimeFilterRow filters={filters} groupWithJob className="hidden border-t border-line-soft px-4 py-2.5 pad:block" />
         )}
       </Card>
+
+      <Sheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filters"
+        footer={
+          <Button className="w-full" onClick={() => setFiltersOpen(false)}>
+            Done
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          {entries && <TimeFilterRow filters={filters} groupWithJob />}
+          {periodSwitch(true)}
+          <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+        </div>
+      </Sheet>
 
       {error && (
         <Banner tone="error" className="mb-3">
@@ -957,9 +1030,12 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
 
       {/* ---- the right column: a small utility menu over the entry's details ---- */}
       <aside className="sticky-below-header order-first space-y-3 xl:sticky xl:order-none">
-        <Card className="!py-2">
+        {/* A phone keeps Budget and Tools up top (the Filters sheet, the toolbar), so this card shows only for Cancel or Close period. */}
+        <Card className={`!py-2 ${changes || kind === "half" ? "" : "hidden pad:block"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+            <span className="hidden pad:inline-flex">
+              <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+            </span>
             <div className="flex flex-wrap items-center gap-2">
               {changes && (
                 <Button
@@ -985,26 +1061,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                   {closing || "Close period"}
                 </Button>
               )}
-              <Menu
-                trigger={
-                  <Button size="xs" variant="secondary">
-                    Tools ▾
-                  </Button>
-                }
-              >
-                <MenuItem onClick={() => void checkRates()} disabled={!entries || checking}>
-                  {checking
-                    ? "Working…"
-                    : changes && changes.size
-                      ? `Accept all ${assignable.length}${addCount ? `, add ${addCount} pay ${addCount === 1 ? "type" : "types"}` : ""}`
-                      : "Check pay rates"}
-                </MenuItem>
-                <MenuItem onClick={() => setImporting(true)}>Import labor</MenuItem>
-                <MenuItem onClick={() => void downloadMap()} disabled={mapCsv}>
-                  {mapCsv ? "Reading budgets…" : "Download rates map"}
-                </MenuItem>
-                <MenuItem onClick={() => setEmailing(true)}>Email time entries</MenuItem>
-              </Menu>
+<div className="hidden pad:block">{toolsMenu}</div>
             </div>
           </div>
         </Card>
