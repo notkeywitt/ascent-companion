@@ -22,6 +22,9 @@ import {
   btn,
 } from "@/components/ui";
 import { StickyActionBar } from "@/components/StickyActionBar";
+import { useAccess } from "@/components/AccessProvider";
+import { MonthCloseChip } from "@/components/MonthClose";
+import { InvoicingTabs } from "@/components/InvoicingTabs";
 import { Menu, MenuLabel, MenuLink } from "@/components/Menu";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import { money } from "@/lib/money";
@@ -127,6 +130,7 @@ const FILTERS: { key: Filter; label: string; test: (j: JobRow) => boolean }[] = 
 /** `embedYm`: the Jobs Hub draws this under its own header — no tab strip, and
  *  the address bar is the hub's to keep. */
 export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; focusJobId?: string } = {}) {
+  const access = useAccess();
   const [ym, setYm] = useState(embedYm ?? "");
   const email = usePackageEmail(ym);
   const [filter, setFilter] = useState<Filter>("all");
@@ -275,35 +279,36 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
     <QueuePageTemplate
       bare={!!embedYm}
       wide
-      back={{ href: "/invoicing", label: "Invoicing" }}
-      title="Invoice Status"
-      action={
-        <button type="button" className={btn("ghost", "md")} disabled={loading} onClick={() => void load(ym, true)}>
-          Refresh figures
-        </button>
-      }
+      title="Invoicing"
+      tabs={<InvoicingTabs ym={ym} />}
       toolbar={
         <>
-          {/* Wrapped rather than sized: `inputCls` carries `w-full`, and Tailwind
+          {/* One row: the month on the left, Refresh on the right. The Select is
+              wrapped rather than sized: `inputCls` carries `w-full`, and Tailwind
               resolves two width utilities by stylesheet order, so a `w-44` on the
               Select itself would silently lose to it. */}
-          <div className="w-44 max-w-[50vw]">
-            <Select
-              aria-label="Billing month"
-              value={ym}
-              onChange={(e) => onPickMonth(e.target.value)}
-              disabled={loading}
-            >
-              {/* The pinned period can be older than the picker's 18 months. */}
-              {ym && !months.some((m) => m.value === ym) && (
-                <option value={ym}>{monthLabel(ym)}</option>
-              )}
-              {months.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-44 max-w-[50vw]">
+              <Select
+                aria-label="Billing month"
+                value={ym}
+                onChange={(e) => onPickMonth(e.target.value)}
+                disabled={loading}
+              >
+                {/* The pinned period can be older than the picker's 18 months. */}
+                {ym && !months.some((m) => m.value === ym) && (
+                  <option value={ym}>{monthLabel(ym)}</option>
+                )}
+                {months.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <button type="button" className={btn("ghost", "sm")} disabled={loading} onClick={() => void load(ym, true)}>
+              Refresh figures
+            </button>
           </div>
           {!loading && data && (
             <ChipScroller>
@@ -315,6 +320,7 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
               ))}
             </ChipScroller>
           )}
+          {!embedYm && ym && access.can("tracking-sheet") && <MonthCloseChip homeYm={ym} />}
         </>
       }
       loading={loading}

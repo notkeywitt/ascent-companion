@@ -107,3 +107,10 @@ Phone only (`< pad`). Desktop, the desktop map and Home are untouched.
 - **One month picker per screen.** The card's `This Month ⇅` switch and its month dropdown, and the month dropdown above All jobs, are gone on a phone.
 - **No map on Jobs.** The job picker and the job's dollar summary sit right under the masthead. The map stays from `pad` up.
 - **Empty notes are one row:** `NOTES`, a `Nov | All` `Segmented`, and `+ Add note` (`secondary`, `xs`). No tall empty box, no floating button. With notes, the list and the floating `Add note` return.
+
+---
+
+## 9. Invoicing Landing (2026-12-14)
+- **No Invoicing hub.** Invoicing is the page that was Invoice Status (`/invoicing-summary`); the menu row and the rail open it, and `/invoicing` redirects to it with `?ym` kept. Its title is `Invoicing`, with no back link.
+- **One shared `Tabs` strip** (`InvoicingTabs`) sits above the title on Invoicing, Tracking Sheets, Checks and Client Budget: Invoicing first. A role that can reach only one of them sees no strip.
+- **Top controls are one row:** the month `Select` on the left, `Refresh figures` (`btn("ghost","sm")`) on the right, directly above the filter `ChipScroller`. The month close count sits below the chips.

@@ -275,12 +275,8 @@ export function HomeMasthead({
               )}
             </div>
           )}
-          {/* Where the tracking sheets' month close stands (src/components/MonthClose.tsx). */}
-          {ym && access.can("tracking-sheet") && (
-            <div className="mt-1 flex justify-end">
-              <MonthCloseChip homeYm={ym} onSheetsYm={setSheetsYm} />
-            </div>
-          )}
+          {/* The close count now lives on Invoice Status; this only reads the sheets' month for the warning below. */}
+          {ym && access.can("tracking-sheet") && <MonthCloseChip silent homeYm={ym} onSheetsYm={setSheetsYm} />}
           {closedMonthWarning(ym, sheetsYm) && (
             <p className="mt-1 max-w-xs text-[12px] text-warn">{closedMonthWarning(ym, sheetsYm)}</p>
           )}

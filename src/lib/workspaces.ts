@@ -45,10 +45,9 @@ export const WORKSPACES: Workspace[] = [
     id: "close",
     title: "Invoicing",
     desc: "Code the month, check it, bill it — in close order.",
-    // The hub leads: the rail and the menu row open the first tab (owner, 2026-11-29; Invoice Status led before).
+    // Invoicing is the old Invoice Status page; the hub is retired (owner, 2026-12-14) and /invoicing redirects here.
     tabs: [
-      tab("invoicing", "/invoicing", "Invoicing Hub", "Code the month, check it, bill it — in close order"),
-      tab("invoicing-summary", "/invoicing-summary", "Invoice Status", "Every job billed this month — paid or open, emailed or opened, and the invoicing email"),
+      tab("invoicing-summary", "/invoicing-summary", "Invoicing", "Every job billed this month — paid or open, emailed or opened, and the invoicing email"),
       tab("recode", "/trackingsheet", "Tracking Sheets", "Code a month's bills against live budget headroom"),
       // Checks holds Bill Corrections and Taxable Flags as sections since
       // 2026-10-18 (CONSOLIDATION_PLAN.md stage 2); their routes redirect.
@@ -227,6 +226,7 @@ export const OUTSIDE_WORKSPACES: Record<string, string> = {
   "amazon-import": "Tab on the Bills page and available in search",
   "bill-clone": "Tab on the Bills page and available in search",
   "bill-deletions": "Tab on the Bills page and available in search",
+  invoicing: "Retired hub (2026-12-14): /invoicing redirects to Invoicing (/invoicing-summary)",
   attention: "a section of the Office Dashboard (/office); /attention redirects",
   notices: "a section of the Office Dashboard (/office); /notices redirects",
   help: "Opens from in-page links or search (hidden from the main menu)",
