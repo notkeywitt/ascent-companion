@@ -23,10 +23,14 @@ export type LineCodeMismatchConfig = Record<string, never>;
 /** "07 21 00S" and "07 21 00" are the same code family. */
 const family = (code: string) => code.trim().toUpperCase().replace(/[A-Z]$/, "");
 
-/** Every CSI-shaped code written in a piece of text: "06 10 20", "07 21 00S". */
+/**
+ * Every CSI-shaped code written in a piece of text: "06 10 20", "07 21 00S".
+ * A number joined to a date or range ("10/5/26", "11 17-18 37") is not a code:
+ * November 2026 read "Dropped 10/5/26 01 51 10" as code 26 01 51.
+ */
 export function codesInText(text: string): string[] {
   const out = new Set<string>();
-  const re = /(?<![\d.])(\d{2}) (\d{2}) (\d{2})[A-Z]?(?![\d.])/g;
+  const re = /(?<![\d./-])(\d{2}) (\d{2}) (\d{2})[A-Z]?(?![\d./-])/g;
   for (const m of String(text ?? "").matchAll(re)) out.add(`${m[1]} ${m[2]} ${m[3]}`);
   return [...out];
 }
@@ -43,7 +47,11 @@ export const lineCodeMismatchCheck = defineInvoiceCheck<LineCodeMismatchConfig>(
     for (const l of inv.lines) {
       if (!l.code || isDepositLine(l)) continue;
       const billed = family(l.code);
-      for (const said of codesInText(`${l.name} ${l.description}`)) {
+      // Name and description apart: joined, the end of one and the start of
+      // the other made a code neither says ("PIPE NIPPLE … X 18" + "06 20 13"
+      // read as 18 06 20, November 2026).
+      const written = new Set([...codesInText(l.name), ...codesInText(l.description)]);
+      for (const said of written) {
         if (said === billed) continue;
         const k = `${said}>${billed}`;
         const g = groups.get(k) ?? { said, billed: l.code, names: [], price: 0 };
