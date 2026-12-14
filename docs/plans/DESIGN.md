@@ -66,6 +66,8 @@ All buttons are `Button` (or `btn()` for a link); never a hand-styled `<button>`
 - **2-Line Financial & Tracking Rows:** Never cram cost codes, rates, hours, totals, and remaining budgets onto a single truncating line.
   - Line 1: Full item/cost-code title (left) + primary dollar amount (right, `tabular-nums`).
   - Line 2: Rate & hours metadata (left, `text-neutral-500 dark:text-neutral-400`) + status/remaining budget badge (right, `tabular-nums`).
+- **Mobile filter walls collapse to two rows + a Filters sheet (Labor, 2026-12-14):** Row 1 is the main picker (`flex-1 min-w-0`) + a `Filters` button (a `CountBadge` with how many choices are off their default) + `Tools ▾`. Row 2 is the date stepper (left) + the view `Segmented` (right). Secondary drop-downs, period length and toggles like `Budget` move into a `Sheet` opened by `Filters`. From `pad:` up the full filter bar stays as it was.
+- **Group headers on a phone are 2 lines:** Line 1 = chevron + checkbox + name (`min-w-0 flex-1 truncate`) + the group's one action (`+ Add time`, `shrink-0`). Line 2 = totals (`text-xs font-semibold tabular-nums`, left) + the group's link (`text-xs` quiet, right). Cost-code headers follow the 2-line financial row above: code name + dollar total, then `rate · hours` under the name. Labor's job card (`src/app/labor/JobCard.tsx`) is the worked example.
 - **Maps & Charts:**
   - Maps on mobile must default to a compact preview height (`max-h-[140px]`) with a tap-to-expand toggle so primary actions and numbers stay above the fold. Jobs is the exception: no map on a phone at all (§8).
   - Charts/sparklines must live in their own container—never bleed behind dates, headings, or status text.
