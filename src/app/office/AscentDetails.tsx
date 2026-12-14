@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Banner, Button, Card, Input, ListCard, ListRow, SectionHeading } from "@/components/ui";
+import { FileDrop } from "@/components/FileDrop";
 import {
   DETAIL_FIELDS,
   downloadName,
@@ -45,6 +46,7 @@ export function AscentDetails({
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const [docName, setDocName] = useState("");
+  const [docKey, setDocKey] = useState(0);
 
   const startEdit = () => {
     const d: Record<string, string> = {};
@@ -95,6 +97,7 @@ export function AscentDetails({
       }
       if (fileRef.current) fileRef.current.value = "";
       setDocName("");
+      setDocKey((k) => k + 1);
       router.refresh();
     } catch {
       setError("Could not reach the server.");
@@ -213,11 +216,12 @@ export function AscentDetails({
               onChange={(e) => setDocName(e.target.value)}
             />
           </label>
-          <input
+          <FileDrop
+            // Remounts after an upload, so the zone forgets the old file name.
+            key={docKey}
             ref={fileRef}
-            type="file"
+            label="Choose a file"
             accept="application/pdf,image/jpeg,image/png,image/heic,image/webp"
-            className="block w-full text-sm"
           />
           <p className="text-[12px] text-neutral-500 dark:text-neutral-400">
             PDF or photo, 4 MB at most.
