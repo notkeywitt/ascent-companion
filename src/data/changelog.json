@@ -1,5 +1,11 @@
 [
  {
+  "sha": "75a14921",
+  "date": "2026-12-14T04:14:31Z",
+  "title": "time: add time on top of a folded block",
+  "plain": "In Split View you can now add a time entry where other entries are stacked: tap the block and choose Add time here."
+ },
+ {
   "sha": "b4e89f1e",
   "date": "2026-12-14T04:02:53Z",
   "title": "jobs phone: big month top right, no map, one-line empty notes",
