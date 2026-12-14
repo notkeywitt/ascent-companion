@@ -1061,12 +1061,12 @@ export async function loadMonthEvidence(
         );
       }
     });
-    // The deposit ledger, only for a job whose month draws or bills a deposit.
+    // The deposit, only for a job whose month draws or bills a deposit.
     // A dynamic import keeps the companion database out of this module's load.
     if (shell.invoices.some((inv) => inv.lines.some(isDepositLine))) {
       try {
         const { readDeposits } = await import("@/lib/depositRead");
-        shell.deposit = (await readDeposits(row.jobId)).ledger;
+        shell.deposit = (await readDeposits(row.jobId)).deposit;
       } catch (e) {
         fail(
           `${row.jobName || row.jobId}: could not read the deposit (deposit check skipped) — ` +

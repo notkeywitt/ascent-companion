@@ -15,7 +15,7 @@
 
 /** How serious a finding is. `error` = the invoice is probably wrong as it
  *  stands; `warning` = worth a human look; `info` = context, never a problem. */
-import type { DepositLedger } from "@/lib/deposits";
+import type { Deposit } from "@/lib/deposits";
 import type { SheetIssueKind } from "./sheetCompare";
 import type { SheetEvidence } from "./sheetEvidence";
 
@@ -644,11 +644,11 @@ export interface JobEvidence {
    */
   priorBills?: BillRef[];
   /**
-   * The job's deposit ledger (src/lib/deposits.ts), read only when one of the
+   * The job's deposit (src/lib/deposits.ts), read only when one of the
    * month's invoices carries a CD line. Undefined means not read: the deposit
    * checks say nothing.
    */
-  deposit?: DepositLedger;
+  deposit?: Deposit;
 }
 
 /** A whole month of client invoices, as reviewed. */

@@ -515,7 +515,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
   const [ringScope, setRingScope] = useState<"month" | "job">("month");
   const allTime = !!embed && ringScope === "job";
   // The Jobs page's headline also says how much of the customer's deposit is
-  // left (owner, 2026-11-02) — the Deposit card's own ledger (/api/deposits).
+  // left (owner, 2026-11-02) — the Deposit card's own read (/api/deposits).
   const [depositLeft, setDepositLeft] = useState<{ left: number; deposit: number } | null>(null);
   // …and, under Job to date, what the client has been invoiced, with tax — so
   // cost to date and billed to date sit together (owner, 2026-11-02).
@@ -526,9 +526,9 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     fetch(`/api/deposits?jobId=${encodeURIComponent(jobId)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        const l = j?.ledger;
+        const d = j?.deposit;
         if (alive && typeof j?.invoicedTotal === "number") setInvoiced(j.invoicedTotal);
-        if (alive && l?.hasDeposit && typeof l.left === "number") setDepositLeft({ left: l.left, deposit: l.deposit });
+        if (alive && typeof d?.left === "number") setDepositLeft({ left: d.left, deposit: d.amount });
       })
       .catch(() => {});
     return () => {

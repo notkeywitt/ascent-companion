@@ -5,77 +5,40 @@ import {
   Banner,
   Button,
   Card,
-  Chip,
+  Checkbox,
   Input,
   ListCard,
   ListRow,
   MetaLine,
   SectionHeading,
+  Select,
   StatementBlock,
-  tableCls,
 } from "@/components/ui";
 import type { Recon } from "@/components/InvoiceReconcile";
-import { monthLabel } from "@/lib/billingMonths";
-import { AllDeposits } from "./AllDeposits";
-import {
-  depositByMonth,
-  parseDollars,
-  suggestDraw,
-  type DepositEntry,
-  type DepositLedger,
-  type DrawInvoice,
-  type EnteredDeposit,
-} from "@/lib/deposits";
-import type { ClientPaymentRow } from "@/lib/jobtread";
+import { parseDollars, type Draw } from "@/lib/deposits";
+import type { DepositsPayload } from "@/lib/depositRead";
 import { money } from "@/lib/money";
 
 /**
- * The job's DEPOSIT and its client payments, beside the month's invoice panel.
+ * The job's DEPOSIT, beside the month's invoice panel: one deposit amount and a
+ * list of draws (owner, 2026-12-13). Rules: `src/lib/deposits.ts`.
  *
- *   Deposit left = Deposit − Previously applied − Draws
- *
- * The deposit is read from JobTread when the job has a paid deposit invoice
- * (Gormley Studio), or entered by hand for one taken before JobTread (Berger).
- * Draws are the negative Deposit lines on the job's client invoices. Rules:
- * `src/lib/deposits.ts`. ONE control writes to JobTread: "Draw from the
- * deposit" sets the month's DRAFT invoice's one Deposit line, through
- * `/api/deposits/apply`, after a confirm — and only when the app's JobTread
- * writes are on.
+ * Two cards. The display card shows what is left, applies the deposit to the
+ * month's draft invoice (the ONE JobTread write, `/api/deposits/apply`, after a
+ * confirm and only when the app's JobTread writes are on) and lists the draws.
+ * The edit card sets the deposit, the payments that paid it, and the draws.
  */
 
-interface DepositsPayload {
-  jobId: string;
-  jobName: string;
-  ledger: DepositLedger;
-  entered: EnteredDeposit | null;
-  clientPayments: ClientPaymentRow[];
-  note: string;
-  updatedAt: string;
-  updatedBy: string;
-}
+const dateLabel = (iso: string | null | undefined) =>
+  iso
+    ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "";
 
-const day = (iso: string | null | undefined) => (iso ? String(iso).slice(0, 10) : "");
-
-function entryLabel(e: DepositEntry): string {
-  const inv = e.invoiceNumber != null ? `#${e.invoiceNumber}` : "an invoice";
-  switch (e.kind) {
-    case "deposit":
-      return `Deposit invoice ${inv}`;
-    case "drawn":
-      return `Drawn on ${inv}`;
-    case "draft":
-      return `Drawn on draft ${inv}`;
-  }
-}
-
-function FlagLine({ chip, tone, children }: { chip: string; tone: "warning" | "danger"; children: React.ReactNode }) {
-  return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-neutral-600 dark:text-neutral-300">
-      <Chip tone={tone}>{chip}</Chip>
-      <span>{children}</span>
-    </p>
-  );
-}
+const drawLabel = (d: Draw) => (d.invoiceNumber != null ? `Invoice #${d.invoiceNumber}` : d.note || "Draw");
 
 export function DepositCard({
   jobId,
@@ -84,25 +47,22 @@ export function DepositCard({
 }: {
   jobId: string;
   recon: Recon | null;
-  /** The app's JobTread writes are on: show the draw controls. */
+  /** The app's JobTread writes are on: the apply button works. */
   writes?: boolean;
 }) {
   const [data, setData] = useState<DepositsPayload | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [showPayments, setShowPayments] = useState(false);
-  /** The all-jobs deposit list, open below the card. */
-  const [showAll, setShowAll] = useState(false);
-  /** The hand-entered deposit form, open. */
-  const [form, setForm] = useState<{ amount: string; applied: string; note: string } | null>(null);
-  /** Typed draw amounts, per draft invoice id. Unset = the suggested amount. */
-  const [drawInput, setDrawInput] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState(false);
+  /** The typed amount to apply; null = the draft's current draw. */
+  const [applyInput, setApplyInput] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     setData(null);
     setError("");
-    setForm(null);
+    setEditing(false);
+    setApplyInput(null);
     (async () => {
       try {
         const res = await fetch(`/api/deposits?jobId=${encodeURIComponent(jobId)}`);
@@ -119,437 +79,340 @@ export function DepositCard({
     };
   }, [jobId]);
 
-  const post = useCallback(
-    async (body: Record<string, unknown>) => {
-      setBusy(true);
-      setError("");
-      try {
-        const res = await fetch("/api/deposits", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jobId, ...body }),
-        });
-        const j = await res.json();
-        if (!res.ok) throw new Error(j.error ?? "Failed");
-        setData(j);
-        setForm(null);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [jobId],
-  );
-
-  /** Draw `amount` from the deposit onto a draft invoice — a JobTread write. */
-  const applyDraw = async (inv: DrawInvoice, amount: number, current: number) => {
-    const num = inv.number ?? "?";
-    const what =
-      amount === 0
-        ? `Remove the ${money(current)} Deposit line from draft #${num} in JobTread?`
-        : `${current ? "Change" : "Add"} the Deposit line on draft #${num} to −${money(amount)} in JobTread?`;
-    if (!window.confirm(what)) return;
+  const send = useCallback(async (url: string, body: Record<string, unknown>) => {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/deposits/apply", {
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ invoiceId: inv.id, amount }),
+        body: JSON.stringify(body),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Failed");
       setData(j);
-      setDrawInput((d) => {
-        const next = { ...d };
-        delete next[inv.id];
-        return next;
-      });
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
+      return false;
     } finally {
       setBusy(false);
     }
-  };
+  }, []);
+  const post = (body: Record<string, unknown>) => send("/api/deposits", { jobId, ...body });
 
   if (error && !data) {
     return (
       <Banner tone="warning" className="mt-3 text-xs">
-        Couldn&apos;t read the deposit from JobTread: {error}
+        Couldn&apos;t read the deposit: {error}
       </Banner>
     );
   }
   if (!data) return null;
 
-  const { ledger, clientPayments, entered } = data;
+  const dep = data.deposit;
+  const draft = (recon?.invoices ?? []).find((i) => i.status === "draft");
+  const current = draft ? dep.draws.find((d) => d.invoiceId === draft.id && d.state === "ok") : undefined;
+  const applyValue = applyInput ?? (current ? String(current.amount) : "");
+  const applyAmount = parseDollars(applyValue);
 
-  const thisMonth = new Set((recon?.invoices ?? []).map((i) => i.id));
-  const paidTotal = clientPayments.reduce((s, p) => s + p.amount, 0);
-  const openForm = () =>
-    setForm({
-      amount: entered ? String(entered.amount) : "",
-      applied: entered ? String(entered.previouslyApplied) : "",
-      note: data.note,
-    });
-  /** The payments that paid a deposit invoice: the deposit's link to JobTread. */
-  const paidBy = (invoiceId: string) => clientPayments.filter((p) => p.invoiceId === invoiceId);
+  const apply = async () => {
+    if (!draft) return;
+    const what =
+      applyAmount === 0
+        ? `Remove the deposit from draft #${draft.number} in JobTread?`
+        : `Apply ${money(applyAmount)} of the deposit to draft #${draft.number} in JobTread?`;
+    if (!window.confirm(what)) return;
+    if (await send("/api/deposits/apply", { invoiceId: draft.id, amount: applyAmount })) setApplyInput(null);
+  };
 
-  const enterForm = form && (
-    <form
-      className="mt-3 grid gap-2 rounded-control border border-line-soft p-2.5 pad:grid-cols-[1fr_1fr_2fr_auto]"
-      onSubmit={(ev) => {
-        ev.preventDefault();
-        post({
-          action: "set-deposit",
-          amount: parseDollars(form.amount),
-          previouslyApplied: parseDollars(form.applied),
-          note: form.note,
-        });
-      }}
-    >
-      <Input
-        inputMode="decimal"
-        placeholder="Deposit ($)"
-        aria-label="Deposit the client paid"
-        value={form.amount}
-        onChange={(e) => setForm({ ...form, amount: e.target.value })}
-      />
-      <Input
-        inputMode="decimal"
-        placeholder="Previously applied ($)"
-        aria-label="Deposit applied to invoices before JobTread"
-        value={form.applied}
-        onChange={(e) => setForm({ ...form, applied: e.target.value })}
-      />
-      <Input
-        placeholder="Note, e.g. from the tracking sheet"
-        aria-label="Note"
-        value={form.note}
-        onChange={(e) => setForm({ ...form, note: e.target.value })}
-      />
-      <div className="flex gap-1.5">
-        <Button size="sm" type="submit" disabled={busy || !(parseDollars(form.amount) > 0)}>
-          Save
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setForm(null)}>
-          Cancel
-        </Button>
-      </div>
-      <p className="text-xs text-neutral-500 dark:text-neutral-400 pad:col-span-4">
-        Previously applied is what was drawn outside JobTread. Draws on JobTread invoices are counted below — do not
-        include them.
-      </p>
-    </form>
-  );
+  const draws = [...dep.draws].reverse();
 
-  const allJobsLink = (
-    <button key="a" type="button" className="underline" onClick={() => setShowAll((v) => !v)}>
-      {showAll ? "Hide all jobs' deposits" : "All jobs' deposits"}
-    </button>
-  );
-  const allJobs = showAll && (
-    <div className="mt-3">
-      <AllDeposits currentJobId={jobId} />
-    </div>
-  );
+  return (
+    <>
+      <Card className="mt-3">
+        <SectionHeading
+          trailing={
+            <Button size="xs" variant="ghost" onClick={() => setEditing((v) => !v)}>
+              {editing ? "Close" : dep.amount == null ? "New deposit" : "Edit"}
+            </Button>
+          }
+        >
+          Deposit
+        </SectionHeading>
+        <StatementBlock
+          rule={false}
+          className="mt-2"
+          label="Deposit remaining"
+          value={dep.left == null ? "—" : money(dep.left)}
+        />
 
-  if (!ledger.hasDeposit && clientPayments.length === 0) {
-    return (
-      <div className="mt-3">
-        {form ? (
-          <Card>{enterForm}</Card>
-        ) : (
-          <MetaLine
-            items={[
-              <button key="e" type="button" className="underline" onClick={openForm}>
-                Enter a deposit
-              </button>,
-              allJobsLink,
-            ]}
+        <form
+          className="mt-3 flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            apply();
+          }}
+        >
+          <Input
+            inputMode="decimal"
+            className="w-36"
+            placeholder="$0.00"
+            aria-label="Apply deposit to current invoice"
+            value={applyValue}
+            disabled={!draft}
+            onChange={(e) => setApplyInput(e.target.value)}
           />
-        )}
-        {allJobs}
-      </div>
-    );
-  }
+          <Button
+            size="sm"
+            type="submit"
+            disabled={
+              busy ||
+              !draft ||
+              !writes ||
+              dep.amount == null ||
+              applyValue.trim() === "" ||
+              !Number.isFinite(applyAmount) ||
+              applyAmount < 0 ||
+              applyAmount === (current?.amount ?? 0)
+            }
+          >
+            {draft ? `${current ? "Update" : "Apply to"} #${draft.number}` : "Apply to current invoice"}
+          </Button>
+          {(!draft || !writes) && (
+            <MetaLine items={[!draft ? "No draft invoice this month" : "JobTread changes are off here"]} />
+          )}
+        </form>
 
-  const months = depositByMonth(ledger);
-  const anyAdded = months.some((m) => m.added);
-  const anyDraft = months.some((m) => m.onDraft);
+        {draws.length > 0 && (
+          <ListCard className="mt-3">
+            {draws.map((d) => {
+              const counted = d.state === "ok";
+              return (
+                <ListRow
+                  key={d.id}
+                  label={<span className={counted ? "" : "text-neutral-400"}>{drawLabel(d)}</span>}
+                  desc={
+                    <MetaLine
+                      items={[
+                        dateLabel(d.date),
+                        d.invoiceNumber != null ? d.note || null : null,
+                        d.state === "voided" ? "Invoice voided" : null,
+                        d.state === "removed" ? "Line removed in JobTread" : null,
+                      ]}
+                    />
+                  }
+                  trailing={
+                    <span className={`tabular-nums text-sm ${counted ? "" : "text-neutral-400 line-through"}`}>
+                      −{money(d.amount)}
+                    </span>
+                  }
+                />
+              );
+            })}
+          </ListCard>
+        )}
+
+        {error && !editing && (
+          <Banner tone="error" className="mt-3 text-xs">
+            {error}
+          </Banner>
+        )}
+      </Card>
+
+      {editing && <DepositEditor data={data} busy={busy} error={error} post={post} />}
+    </>
+  );
+}
+
+function DepositEditor({
+  data,
+  busy,
+  error,
+  post,
+}: {
+  data: DepositsPayload;
+  busy: boolean;
+  error: string;
+  post: (body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const dep = data.deposit;
+  const [amount, setAmount] = useState(dep.amount == null ? "" : String(dep.amount));
+  const [paid, setPaid] = useState<string[]>(dep.paymentIds);
+  const [draw, setDraw] = useState({ amount: "", date: "", note: "" });
+
+  const savedAmount = dep.amount == null ? "" : String(dep.amount);
+  const dirty =
+    amount.trim() !== savedAmount || paid.length !== dep.paymentIds.length || paid.some((id) => !dep.paymentIds.includes(id));
+  const lineLabel = (l: (typeof dep.unlisted)[number]) =>
+    `#${l.invoice.number ?? "?"} · ${money(-l.price)}${l.invoice.status === "draft" ? " · draft" : ""}`;
 
   return (
     <Card className="mt-3">
-      {ledger.hasDeposit || form ? (
-        <>
-          <SectionHeading>Deposit</SectionHeading>
-          <StatementBlock
-            rule={false}
-            className="mt-2"
-            label="Deposit left"
-            value={ledger.left == null ? "—" : money(ledger.left)}
-            sub={
-              <MetaLine
-                items={[
-                  ledger.source ? `deposit ${money(ledger.deposit)}` : "no deposit recorded",
-                  ledger.previouslyApplied ? `previously applied ${money(ledger.previouslyApplied)}` : null,
-                  `drawn ${money(ledger.drawn)}`,
-                  ledger.onDraft ? `${money(ledger.onDraft)} on a draft` : null,
-                ]}
-              />
-            }
-          />
+      <SectionHeading>{dep.amount == null ? "New deposit" : "Edit deposit"}</SectionHeading>
 
-          <div className="mt-3 space-y-1.5">
-            {ledger.source == null && ledger.drawn > 0 && (
-              <FlagLine chip="No deposit" tone="warning">
-                {money(ledger.drawn)} drawn, but no deposit is recorded. Enter the deposit and what was applied before
-                JobTread.
-              </FlagLine>
-            )}
-            {ledger.flags.map((f, i) =>
-              f.kind === "overdrawn" ? (
-                <FlagLine key={i} chip="Overdrawn" tone="danger">
-                  Drawn {money(f.by)} more than the deposit.
-                </FlagLine>
-              ) : (
-                <FlagLine key={i} chip="Taxable" tone="warning">
-                  The deposit line on {f.invoiceNumber != null ? `#${f.invoiceNumber}` : "an invoice"} is marked
-                  taxable. Deposit lines are not taxed.
-                </FlagLine>
-              ),
-            )}
-          </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Input
+          inputMode="decimal"
+          className="w-44"
+          placeholder="Deposit amount"
+          aria-label="Deposit amount"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+        <Button
+          size="sm"
+          disabled={busy || !dirty || (amount.trim() !== "" && !(parseDollars(amount) > 0))}
+          onClick={() => post({ action: "save-deposit", amount: amount.trim() === "" ? null : parseDollars(amount), paymentIds: paid })}
+        >
+          Save
+        </Button>
+      </div>
 
-          {enterForm}
-
-          {writes &&
-            (recon?.invoices ?? [])
-              .filter((i) => i.status === "draft")
-              .map((i) => {
-                // What this draft already draws: a CD line counted as "draft".
-                const current = ledger.entries
-                  .filter((e) => e.kind === "draft" && e.invoiceId === i.id)
-                  .reduce((s, e) => s + e.amount, 0);
-                if (ledger.left == null && !current) return null;
-                const inv: DrawInvoice = {
-                  id: i.id,
-                  number: Number(i.number) || null,
-                  status: i.status,
-                  priceWithTax: i.total,
-                  inQbo: false, // a draft never is; the server checks again
-                  depositLines: current ? [{ id: "current", price: -current }] : [],
-                };
-                const value = drawInput[i.id] ?? String(suggestDraw(ledger, inv));
-                const amount = parseDollars(value);
-                return (
-                  <div key={i.id} className="mt-3 rounded-control border border-line-soft p-2.5">
-                    <MetaLine
-                      items={[
-                        `Draft #${i.number}`,
-                        `total ${money(i.total)}`,
-                        current ? `draws ${money(current)} now` : "no deposit drawn yet",
-                      ]}
-                    />
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Input
-                        inputMode="decimal"
-                        className="w-36"
-                        aria-label={`Deposit to draw on draft #${i.number}`}
-                        value={value}
-                        onChange={(e) => setDrawInput((d) => ({ ...d, [i.id]: e.target.value }))}
-                      />
-                      <Button
-                        size="sm"
-                        disabled={busy || value.trim() === "" || !Number.isFinite(amount) || amount < 0 || amount === current}
-                        onClick={() => applyDraw(inv, amount, current)}
-                      >
-                        {current ? "Change the draw" : "Draw from the deposit"}
-                      </Button>
-                      {current > 0 && (
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => applyDraw(inv, 0, current)}>
-                          Remove
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-
-          {(ledger.entries.length > 0 || ledger.previouslyApplied > 0) && (
-            <ListCard className="mt-3">
-              {ledger.source === "entered" && (
-                <ListRow
-                  label="Deposit, entered by hand"
-                  desc={
-                    <MetaLine
-                      items={[data.updatedBy || null, day(data.updatedAt), data.note || null]}
-                    />
-                  }
-                  trailing={<span className="tabular-nums text-sm">+{money(ledger.deposit)}</span>}
-                />
-              )}
-              {ledger.previouslyApplied > 0 && (
-                <ListRow
-                  label="Previously applied"
-                  desc={<MetaLine items={["before JobTread"]} />}
-                  trailing={<span className="tabular-nums text-sm">−{money(ledger.previouslyApplied)}</span>}
-                />
-              )}
-              {ledger.entries.map((e) => {
-                // A deposit invoice counts only when the deposit comes from JobTread.
-                const muted = e.kind === "deposit" && ledger.source !== "jobtread";
-                const payments = e.kind === "deposit" ? paidBy(e.invoiceId) : [];
-                return (
-                  <ListRow
-                    key={e.key}
-                    label={<span className={muted ? "text-neutral-400" : ""}>{entryLabel(e)}</span>}
-                    desc={
-                      <MetaLine
-                        items={[
-                          day(e.date),
-                          e.invoiceName || null,
-                          payments.length
-                            ? `paid by ${payments.length === 1 ? "1 payment" : `${payments.length} payments`}, ${day(payments.at(-1)?.paidAt)}`
-                            : null,
-                          e.unpaid ? `${money(e.unpaid)} not paid yet` : null,
-                          muted ? "not counted: the deposit is entered by hand" : null,
-                          thisMonth.has(e.invoiceId) ? "this month" : null,
-                        ]}
-                      />
-                    }
-                    trailing={
-                      <span className={`tabular-nums text-sm ${muted ? "text-neutral-400" : ""}`}>
-                        {e.kind === "deposit" ? "+" : "−"}
-                        {money(e.amount)}
-                      </span>
-                    }
-                  />
-                );
-              })}
-            </ListCard>
-          )}
-
-          {months.length > 0 && (
-            <div className="mt-4">
-              <SectionHeading>By billing month</SectionHeading>
-              <div className="mt-2 overflow-x-auto">
-                <table className={tableCls.root}>
-                  <thead>
-                    <tr>
-                      <th className={tableCls.th}>Month</th>
-                      {anyAdded && <th className={tableCls.thNum}>Deposit in</th>}
-                      <th className={tableCls.thNum}>Applied</th>
-                      {anyDraft && <th className={tableCls.thNum}>On a draft</th>}
-                      <th className={tableCls.thNum}>Left after</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ledger.source === "entered" && (
-                      <tr className={tableCls.tr}>
-                        <td className={tableCls.td}>Before JobTread</td>
-                        {anyAdded && <td className={tableCls.tdNum} />}
-                        <td className={tableCls.tdNum}>{money(ledger.previouslyApplied)}</td>
-                        {anyDraft && <td className={tableCls.tdNum} />}
-                        <td className={tableCls.tdNum}>{money(ledger.deposit - ledger.previouslyApplied)}</td>
-                      </tr>
-                    )}
-                    {months.map((m) => (
-                      <tr key={m.ym} className={tableCls.tr}>
-                        <td className={tableCls.td}>
-                          {m.ym ? monthLabel(m.ym) : "No date"}
-                          {ledger.entries.some((e) => thisMonth.has(e.invoiceId) && (e.date?.slice(0, 7) ?? "") === m.ym) && (
-                            <span className="ml-1.5 text-xs text-neutral-500 dark:text-neutral-400">this month</span>
-                          )}
-                        </td>
-                        {anyAdded && <td className={tableCls.tdNum}>{m.added ? money(m.added) : ""}</td>}
-                        <td className={tableCls.tdNum}>{m.drawn ? money(m.drawn) : ""}</td>
-                        {anyDraft && <td className={tableCls.tdNum}>{m.onDraft ? money(m.onDraft) : ""}</td>}
-                        <td className={`${tableCls.tdNum} font-semibold`}>{m.left == null ? "—" : money(m.left)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {!form && ledger.source !== "jobtread" && (
-            <MetaLine
-              className="mt-2"
-              items={
-                entered
-                  ? [
-                      <button key="c" type="button" className="underline" onClick={openForm}>
-                        Change the deposit
-                      </button>,
-                      <button
-                        key="x"
-                        type="button"
-                        className="underline"
-                        disabled={busy}
-                        onClick={() => window.confirm("Clear the deposit entered by hand?") && post({ action: "clear-deposit" })}
-                      >
-                        Clear
-                      </button>,
-                    ]
-                  : [
-                      <button key="e" type="button" className="underline" onClick={openForm}>
-                        Enter a deposit
-                      </button>,
-                    ]
-              }
-            />
-          )}
-        </>
-      ) : (
-        !form && (
-          <MetaLine
-            items={[
-              <button key="e" type="button" className="underline" onClick={openForm}>
-                Enter a deposit
-              </button>,
-            ]}
-          />
-        )
-      )}
-
-      {clientPayments.length > 0 && (
+      {data.payments.length > 0 && (
         <div className="mt-4">
-          <SectionHeading
-            onToggle={() => setShowPayments((v) => !v)}
-            open={showPayments}
-            trailing={<MetaLine items={[`${money(paidTotal)} applied to this job's invoices`]} />}
-          >
-            Client payments ({clientPayments.length})
-          </SectionHeading>
-          {showPayments && (
-            <ListCard className="mt-2">
-              {clientPayments.map((p) => (
-                <ListRow
-                  key={p.applicationId}
-                  label={`${money(p.amount)} to #${p.invoiceNumber ?? "?"}`}
-                  desc={
-                    <MetaLine
-                      items={[
-                        day(p.paidAt),
-                        p.source === "qbo" ? "QuickBooks" : p.source || "JobTread",
-                        p.description,
-                        p.paymentAmount > p.amount + 0.005 ? `part of ${money(p.paymentAmount)}` : null,
-                        !p.linkedToQbo && p.inQbo ? "not linked in QuickBooks" : null,
-                      ]}
-                    />
-                  }
-                  trailing={<span className="text-xs text-neutral-500 dark:text-neutral-400">{p.invoiceName}</span>}
-                />
-              ))}
-            </ListCard>
-          )}
+          <SectionHeading>Which payment was the deposit?</SectionHeading>
+          <div className="mt-2 space-y-1">
+            {data.payments.map((p) => (
+              <Checkbox
+                key={p.id}
+                checked={paid.includes(p.id)}
+                onChange={(e) => setPaid((ids) => (e.target.checked ? [...ids, p.id] : ids.filter((x) => x !== p.id)))}
+                label={
+                  <MetaLine
+                    className="!text-sm"
+                    items={[
+                      money(p.amount),
+                      dateLabel(p.paidAt),
+                      p.source,
+                      p.invoiceNumbers.length ? p.invoiceNumbers.map((n) => `#${n}`).join(", ") : null,
+                    ]}
+                  />
+                }
+              />
+            ))}
+          </div>
         </div>
       )}
 
-      <MetaLine className="mt-3" items={[allJobsLink]} />
-      {allJobs}
+      <div className="mt-4">
+        <SectionHeading>Draws</SectionHeading>
+        {dep.draws.length > 0 && (
+          <ListCard className="mt-2">
+            {dep.draws.map((d) => (
+              <ListRow
+                key={d.id}
+                wrap
+                label={`${drawLabel(d)} · −${money(d.amount)}`}
+                desc={
+                  d.lineId ? (
+                    <MetaLine items={[dateLabel(d.date), "Attached to the invoice line"]} />
+                  ) : dep.unlisted.length ? (
+                    <Select
+                      className="mt-1 w-56"
+                      aria-label="Attach to an invoice line"
+                      value=""
+                      disabled={busy}
+                      onChange={(e) => e.target.value && post({ action: "attach-draw", id: d.id, lineId: e.target.value })}
+                    >
+                      <option value="">Attach to an invoice line…</option>
+                      {dep.unlisted.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {lineLabel(l)}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <MetaLine items={[dateLabel(d.date)]} />
+                  )
+                }
+                trailing={
+                  <span className="flex gap-1">
+                    {d.lineId && (
+                      <Button size="xs" variant="ghost" disabled={busy} onClick={() => post({ action: "attach-draw", id: d.id, lineId: null })}>
+                        Detach
+                      </Button>
+                    )}
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        window.confirm(`Remove the ${money(d.amount)} draw from the list? JobTread is not changed.`) &&
+                        post({ action: "remove-draw", id: d.id })
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </span>
+                }
+              />
+            ))}
+          </ListCard>
+        )}
+
+        <form
+          className="mt-2 flex flex-wrap items-center gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await post({ action: "add-draw", ...draw, amount: parseDollars(draw.amount) })) {
+              setDraw({ amount: "", date: "", note: "" });
+            }
+          }}
+        >
+          <Input
+            inputMode="decimal"
+            className="w-32"
+            placeholder="Amount"
+            aria-label="Draw amount"
+            value={draw.amount}
+            onChange={(e) => setDraw({ ...draw, amount: e.target.value })}
+          />
+          <Input
+            type="date"
+            className="w-40"
+            aria-label="Draw date"
+            value={draw.date}
+            onChange={(e) => setDraw({ ...draw, date: e.target.value })}
+          />
+          <Input
+            className="min-w-0 flex-1"
+            placeholder="Note"
+            aria-label="Draw note"
+            value={draw.note}
+            onChange={(e) => setDraw({ ...draw, note: e.target.value })}
+          />
+          <Button size="sm" type="submit" disabled={busy || !(parseDollars(draw.amount) > 0)}>
+            Add draw
+          </Button>
+        </form>
+      </div>
+
+      {dep.unlisted.length > 0 && (
+        <div className="mt-4">
+          <SectionHeading>Deposit lines in JobTread, not on the list</SectionHeading>
+          <ListCard className="mt-2">
+            {dep.unlisted.map((l) => (
+              <ListRow
+                key={l.id}
+                label={lineLabel(l)}
+                desc={<MetaLine items={[dateLabel(l.invoice.issueDate)]} />}
+                trailing={
+                  <Button
+                    size="xs"
+                    disabled={busy}
+                    onClick={() =>
+                      post({ action: "add-draw", amount: -l.price, date: l.invoice.issueDate ?? "", note: "", lineId: l.id })
+                    }
+                  >
+                    Add
+                  </Button>
+                }
+              />
+            ))}
+          </ListCard>
+        </div>
+      )}
 
       {error && (
         <Banner tone="error" className="mt-3 text-xs">
