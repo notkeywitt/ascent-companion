@@ -263,3 +263,48 @@ export function hourRange(spans: { start: number; end: number }[]): { from: numb
   }
   return { from, to };
 }
+
+/** The narrowest a side-by-side block may draw before its text stops reading. */
+export const MIN_BLOCK_PX = 64;
+
+export type DayPiece<E extends GridEntry> =
+  | { kind: "block"; b: CalBlock<E> }
+  | { kind: "stack"; key: string; items: E[]; start: number; end: number; minutes: number };
+
+/**
+ * `placeBlocks` output, with every overlapping run that would draw narrower
+ * than `minPx` in a column `widthPx` wide folded into one summary "stack".
+ * A run of one entry, or one that fits, stays as its own blocks.
+ */
+export function stackNarrow<E extends GridEntry>(
+  blocks: CalBlock<E>[],
+  widthPx: number,
+  minPx = MIN_BLOCK_PX,
+): DayPiece<E>[] {
+  const out: DayPiece<E>[] = [];
+  let run: CalBlock<E>[] = [];
+  let runEnd = -1;
+  const flush = () => {
+    if (!run.length) return;
+    const cols = run[0].cols;
+    if (cols > 1 && widthPx / cols < minPx) {
+      out.push({
+        kind: "stack",
+        key: run[0].e.id,
+        items: run.map((b) => b.e),
+        start: Math.min(...run.map((b) => b.start)),
+        end: Math.max(...run.map((b) => b.end)),
+        minutes: run.reduce((s, b) => s + b.e.minutes, 0),
+      });
+    } else out.push(...run.map((b) => ({ kind: "block" as const, b })));
+    run = [];
+    runEnd = -1;
+  };
+  for (const b of blocks) {
+    if (b.start >= runEnd) flush();
+    run.push(b);
+    runEnd = Math.max(runEnd, b.end);
+  }
+  flush();
+  return out;
+}

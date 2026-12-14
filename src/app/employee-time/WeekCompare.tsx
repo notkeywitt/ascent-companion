@@ -7,8 +7,11 @@ import {
   Banner,
   Button,
   Card,
+  Chip,
   IconButton,
+  ListCard,
   Loading,
+  SectionHeading,
   QuietInput,
   Select,
   Textarea,
@@ -16,6 +19,8 @@ import {
   tableCls,
 } from "@/components/ui";
 import { addDays, shortDay, weekStart } from "@/lib/timeEntryDates";
+import { Sheet } from "@/components/Sheet";
+import { toast } from "@/components/Toast";
 import { orgDay } from "@/lib/orgTime";
 import {
   buildGrid,
@@ -100,6 +105,7 @@ export function WeekCompare({
   orgTypes,
   payRules,
   codeDefaults,
+  onBeta,
 }: {
   users: User[];
   appUserIds: string[];
@@ -110,6 +116,8 @@ export function WeekCompare({
   payRules: PayTypeRule[];
   /** Your own default cost code per job (/labor-rates). */
   codeDefaults: CostCodeDefault[];
+  /** The phone's small "Beta calendar" link (pad and up keep the page's own button). */
+  onBeta?: () => void;
 }) {
   // Everyone who signs into the app, you first.
   const people = useMemo(() => {
@@ -217,7 +225,25 @@ export function WeekCompare({
   };
 
   return (
-    <div className="space-y-3">
+    <>
+    <PhoneSplit
+      days={days}
+      week={week}
+      setWeek={setWeek}
+      people={people}
+      myId={myId}
+      otherId={otherId}
+      setOtherId={setOtherId}
+      leftIsMe={leftIsMe}
+      backToMe={() => setLeftId(myId)}
+      mine={{ ...mine, entries: myEntries }}
+      theirs={theirs}
+      jobs={jobs}
+      ctx={ctx}
+      onSaved={() => loadMine(true)}
+      onBeta={onBeta}
+    />
+    <div className="hidden space-y-3 pad:block">
       <div className="flex flex-wrap items-center gap-2">
         <IconButton label="Previous week" onClick={() => setWeek((w) => addDays(w, -7))}>
           ‹
@@ -313,6 +339,378 @@ export function WeekCompare({
         )}
         </div>
       </div>
+    </div>
+    </>
+  );
+}
+
+const weekdayShort = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" });
+const dayName = (d: string) => `${weekdayShort(d)} ${Number(d.slice(8))}`;
+const sameNote = (a: string, b: string) => !!a.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Already on your card: the same job and the same start, or the same note. */
+const onYours = (e: Entry, mine: Entry[]) =>
+  mine.some((m) => m.date === e.date && ((m.jobId === e.jobId && m.startTime === e.startTime) || sameNote(m.notes, e.notes)));
+
+/**
+ * SPLIT VIEW ON A PHONE (below `pad`). The two side-by-side weeks do not fit a
+ * phone, and the job there is narrower: read one person's day and copy the
+ * shared time (a meeting, a site walk) onto your own card. One day at a time:
+ * your entries on top, theirs below, each with a one-tap Copy. Copy is the
+ * same Log-a-range write as the new-entry form (`logRange`), for you only.
+ */
+function PhoneSplit({
+  days,
+  week,
+  setWeek,
+  people,
+  myId,
+  otherId,
+  setOtherId,
+  leftIsMe,
+  backToMe,
+  mine,
+  theirs,
+  jobs,
+  ctx,
+  onSaved,
+  onBeta,
+}: {
+  days: string[];
+  week: string;
+  setWeek: (f: (w: string) => string) => void;
+  people: User[];
+  myId: string;
+  otherId: string;
+  setOtherId: (id: string) => void;
+  leftIsMe: boolean;
+  backToMe: () => void;
+  mine: Side;
+  theirs: Side;
+  jobs: JobRef[];
+  ctx: NewEntryCtx;
+  onSaved: () => void;
+  onBeta?: () => void;
+}) {
+  const today = orgToday();
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [week]);
+  const theirDays = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of theirs.entries) m.set(e.date, (m.get(e.date) ?? 0) + e.minutes);
+    return m;
+  }, [theirs.entries]);
+  const day =
+    picked && days.includes(picked)
+      ? picked
+      : days.includes(today)
+        ? today
+        : (days.find((d) => theirDays.get(d)) ?? days[0]);
+
+  const [openMine, setOpenMine] = useState(true);
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [edit, setEdit] = useState<Entry | null>(null);
+  // The new-entry sheet: from "+ Add" (no job yet) or a tapped row of theirs (copy and edit).
+  const [draft, setDraft] = useState<{ from?: Entry; job: { id: string; label: string } | null } | null>(null);
+
+  const byStart = (a: Entry, b: Entry) => a.startTime.localeCompare(b.startTime);
+  const myDay = mine.entries.filter((e) => e.date === day).sort(byStart);
+  const theirDay = theirs.entries.filter((e) => e.date === day && e.minutes > 0).sort(byStart);
+  const sum = (l: Entry[]) => fmtClock(l.reduce((s, e) => s + e.minutes, 0)) || "0:00";
+  const otherName = theirs.name || people.find((u) => u.id === otherId)?.name || "Employee";
+  const myPay = (jobId: string, costCode: string) =>
+    ctx.payFor(jobId, costCode) || (ctx.payTypes.includes(ctx.payHint) ? ctx.payHint : (ctx.payTypes[0] ?? ""));
+
+  async function copy(e: Entry) {
+    // Missing a cost code, a note or a stop: the form, so it can be filled in.
+    if (!e.costItemId || !e.notes.trim() || e.open || !e.minutes) {
+      setDraft({ from: e, job: { id: e.jobId, label: rowLabel(e) } });
+      return;
+    }
+    setBusy((b) => ({ ...b, [e.id]: true }));
+    try {
+      const r = await logRange(ctx, {
+        clientKey: `te-${crypto.randomUUID()}`,
+        jobId: e.jobId,
+        label: rowLabel(e),
+        costItemId: e.costItemId,
+        costCode: e.costCode,
+        payType: myPay(e.jobId, e.costCode),
+        day: e.date,
+        start: e.startTime,
+        minutes: e.minutes,
+        note: e.notes,
+      });
+      if (r.error) toast(r.error, { tone: "error" });
+      else if (r.previewed) toast("Writes are off on this deployment — nothing was sent to JobTread.", { tone: "error" });
+      else toast(`Copied ${fmtClock(e.minutes)} to your time`, { description: rowLabel(e) });
+    } catch {
+      toast("Couldn't reach the server — try Copy again.", { tone: "error" });
+    } finally {
+      setBusy((b) => ({ ...b, [e.id]: false }));
+    }
+  }
+
+  const sheetCtx: NewEntryCtx = {
+    ...ctx,
+    onCreated: (e) => {
+      ctx.onCreated(e);
+      setDraft(null);
+      toast(`Added ${fmtClock(e.minutes)} to your time`, { description: rowLabel(e) });
+    },
+  };
+
+  return (
+    <div className="space-y-3 pad:hidden">
+      <div className="flex items-center gap-1">
+        <IconButton label="Previous week" onClick={() => setWeek((w) => addDays(w, -7))}>
+          ‹
+        </IconButton>
+        <span className="text-center text-sm font-bold tabular-nums">
+          {shortDay(days[0])} – {shortDay(days[6])}
+        </span>
+        <IconButton label="Next week" onClick={() => setWeek((w) => addDays(w, 7))}>
+          ›
+        </IconButton>
+        {!days.includes(today) && (
+          <Button variant="secondary" size="xs" onClick={() => setWeek(() => weekStart(today))}>
+            This week
+          </Button>
+        )}
+        {onBeta && (
+          <Button variant="ghost" size="xs" className="ml-auto" onClick={onBeta}>
+            Beta calendar
+          </Button>
+        )}
+      </div>
+
+      <label className="flex items-center gap-2 text-sm font-semibold text-neutral-500 dark:text-neutral-400">
+        Copy from
+        <Select
+          aria-label="Copy from"
+          value={otherId}
+          onChange={(ev) => setOtherId(ev.target.value)}
+          className="min-h-11 min-w-0 flex-1"
+        >
+          <option value="">Pick an employee…</option>
+          {people
+            .filter((u) => u.id !== myId)
+            .map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+        </Select>
+      </label>
+
+      <div className="grid grid-cols-7 gap-1">
+        {days.map((d) => {
+          const on = d === day;
+          const min = theirDays.get(d) ?? 0;
+          return (
+            <Button
+              key={d}
+              variant={on ? "primary" : "ghost"}
+              size="xs"
+              aria-pressed={on}
+              onClick={() => setPicked(d)}
+              className={`min-h-14 flex-col !gap-0 !px-0 text-[11px] leading-tight ${
+                on ? "" : d === today ? "!text-accent" : "font-normal"
+              }`}
+            >
+              {weekdayShort(d)}
+              <span className="text-sm tabular-nums">{Number(d.slice(8))}</span>
+              <span className={`text-[10px] tabular-nums ${on ? "" : "text-accent"}`}>
+                {min ? fmtClock(min) : "\u00a0"}
+              </span>
+            </Button>
+          );
+        })}
+      </div>
+
+      {!leftIsMe ? (
+        <Card className="flex items-center gap-2 text-sm">
+          <span className="flex-1 text-neutral-500 dark:text-neutral-400">Showing someone else on the left.</span>
+          <Button variant="secondary" size="sm" onClick={backToMe}>
+            Show your time
+          </Button>
+        </Card>
+      ) : (
+        <Card className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={openMine}
+              onClick={() => setOpenMine((o) => !o)}
+              className="min-w-0 flex-1 !justify-start !px-0 !text-neutral-900 dark:!text-neutral-100"
+            >
+              <span aria-hidden className={`text-[9px] transition-transform ${openMine ? "rotate-90" : ""}`}>
+                ▶
+              </span>
+              Your time · {dayName(day)}
+            </Button>
+            <span className="text-sm font-semibold tabular-nums">{sum(myDay)}</span>
+            <Button size="xs" onClick={() => setDraft({ job: null })}>
+              + Add
+            </Button>
+          </div>
+          {mine.err && <Banner tone="error">{mine.err}</Banner>}
+          {openMine &&
+            (mine.loading ? (
+              <Loading />
+            ) : myDay.length === 0 ? (
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">Nothing on your card this day yet.</p>
+            ) : (
+              <div className="divide-y divide-line-soft">
+                {myDay.map((e) => (
+                  <div
+                    key={e.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => !e.pending && !e.open && setEdit(e)}
+                    onKeyDown={(ev) => ev.key === "Enter" && !e.pending && !e.open && setEdit(e)}
+                    className="cursor-pointer py-1.5"
+                  >
+                    <div className="flex items-baseline gap-2 text-sm">
+                      <span className="min-w-0 flex-1 truncate font-semibold">{rowLabel(e)}</span>
+                      <span className="shrink-0 font-semibold tabular-nums">{fmtClock(e.minutes) || "open"}</span>
+                    </div>
+                    <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">
+                      {e.startTime}–{e.endTime || "now"}
+                      {e.pending ? " · saving to JobTread…" : e.notes ? ` · ${e.notes}` : ""}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ))}
+        </Card>
+      )}
+
+      {otherId ? (
+        <section className="space-y-2">
+          <SectionHeading>
+            {otherName} · {dayName(day)} · {sum(theirDay)}
+          </SectionHeading>
+          {theirs.err && <Banner tone="error">{theirs.err}</Banner>}
+          {theirs.loading ? (
+            <Loading />
+          ) : theirDay.length === 0 ? (
+            <Card className="text-center text-sm text-neutral-500 dark:text-neutral-400">
+              No time logged this day.
+            </Card>
+          ) : (
+            <ListCard className="divide-y divide-line-soft">
+              {theirDay.map((e) => {
+                const has = leftIsMe && onYours(e, mine.entries);
+                return (
+                  <div key={e.id} className="flex items-start gap-3 px-4 py-3">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Copy and edit ${rowLabel(e)}`}
+                      onClick={() => leftIsMe && setDraft({ from: e, job: { id: e.jobId, label: rowLabel(e) } })}
+                      onKeyDown={(ev) =>
+                        ev.key === "Enter" && leftIsMe && setDraft({ from: e, job: { id: e.jobId, label: rowLabel(e) } })
+                      }
+                      className="min-w-0 flex-1 cursor-pointer"
+                    >
+                      <div className="flex items-baseline gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{rowLabel(e)}</span>
+                        <span className="shrink-0 text-sm font-semibold tabular-nums">
+                          {fmtClock(e.minutes) || "open"}
+                        </span>
+                      </div>
+                      <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">
+                        {e.startTime}
+                        {e.endTime ? `–${e.endTime}` : " – still clocked in"}
+                        {e.costCode ? ` · ${e.costCode}` : ""}
+                      </p>
+                      {e.notes && <p className="mt-0.5 line-clamp-2 text-sm">{e.notes}</p>}
+                    </div>
+                    {leftIsMe && (
+                      <div className="flex shrink-0 items-center self-center">
+                        {has ? (
+                          <Chip tone="success">✓ On yours</Chip>
+                        ) : (
+                          <Button size="xs" disabled={busy[e.id]} onClick={() => copy(e)}>
+                            {busy[e.id] ? "Copying…" : "+ Copy"}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </ListCard>
+          )}
+        </section>
+      ) : (
+        <Card className="text-center text-sm text-neutral-500 dark:text-neutral-400">
+          Pick an employee to copy time from.
+        </Card>
+      )}
+
+      <Sheet
+        open={!!draft}
+        onClose={() => setDraft(null)}
+        title={draft?.from ? `Copy to your time · ${dayName(day)}` : `Add time · ${dayName(day)}`}
+      >
+        {draft && (
+          <div className="space-y-3">
+            {draft.from ? (
+              <p className="text-sm font-semibold">{draft.job?.label}</p>
+            ) : (
+              <JobPicker
+                value={draft.job?.id ?? ""}
+                onChange={() => {}}
+                onSelect={(j) =>
+                  setDraft({
+                    job: j ? { id: j.id, label: rowLabel({ customer: j.customer ?? "", jobName: j.name }) } : null,
+                  })
+                }
+                jobs={jobs}
+                includeAll={false}
+                placeholder={draft.job?.label ?? "Pick a job…"}
+              />
+            )}
+            {draft.job && (
+              <NewEntry
+                key={`${draft.job.id}-${draft.from?.id ?? ""}-${day}`}
+                jobId={draft.job.id}
+                label={draft.job.label}
+                day={draft.from?.date ?? day}
+                open
+                ctx={sheetCtx}
+                onCancel={() => setDraft(null)}
+                prefill={
+                  draft.from && {
+                    start: draft.from.startTime,
+                    hours: fmtClock(draft.from.minutes),
+                    note: draft.from.notes,
+                    costItemId: draft.from.costItemId,
+                  }
+                }
+              />
+            )}
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit ? `${rowLabel(edit)} · ${dayName(edit.date)}` : undefined}>
+        {edit && (
+          <EntryEditor
+            key={edit.id}
+            e={edit}
+            label={rowLabel(edit)}
+            onSaved={() => {
+              setEdit(null);
+              onSaved();
+              toast("Saved");
+            }}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }
@@ -592,6 +990,69 @@ export interface NewEntryCtx {
   onCreated: (e: Entry) => void;
 }
 
+/**
+ * The Log-a-range write for one new entry of `ctx.myId`: POST /api/employee-time,
+ * then hand the entry to `ctx.onCreated` to show at once (pending). Both the
+ * new-entry form and the phone's one-tap Copy save through here.
+ */
+export async function logRange(
+  ctx: NewEntryCtx,
+  x: {
+    clientKey: string;
+    jobId: string;
+    label: string;
+    costItemId: string;
+    costCode: string;
+    payType: string;
+    day: string;
+    start: string;
+    minutes: number;
+    note: string;
+  },
+): Promise<{ error?: string; previewed?: boolean }> {
+  const endTime = endAfter(x.day, x.start, x.minutes);
+  const res = await fetch("/api/employee-time", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      clientKey: x.clientKey,
+      userId: ctx.myId,
+      employee: ctx.myName,
+      jobId: x.jobId,
+      jobLabel: x.label,
+      costItemId: x.costItemId,
+      costCode: x.costCode,
+      payType: x.payType,
+      startTime: `${x.day}T${x.start}`,
+      endTime,
+      note: x.note.trim(),
+      photos: [],
+    }),
+  });
+  const j = await res.json();
+  if (!res.ok || j.ok === false) return { error: j.error || "Could not save." };
+  if (j.previewed) return { previewed: true };
+  const [customer, jobName] = x.label.includes(" › ") ? x.label.split(" › ") : ["", x.label];
+  ctx.onCreated({
+    id: x.clientKey,
+    date: x.day,
+    startTime: x.start,
+    endTime: endTime.slice(11),
+    minutes: x.minutes,
+    jobId: x.jobId,
+    jobName,
+    customer,
+    open: false,
+    costItemId: x.costItemId,
+    costCode: x.costCode,
+    payType: x.payType,
+    notes: x.note.trim(),
+    approved: false,
+    pending: true,
+  });
+  return {};
+}
+
 // One cost-code read per job per visit, shared by every cell on that row.
 const costCache = new Map<string, Promise<CostItem[]>>();
 export function loadCosts(jobId: string): Promise<CostItem[]> {
@@ -615,22 +1076,25 @@ export function NewEntry({
   open: startOpen,
   ctx,
   onCancel,
+  prefill,
 }: {
   jobId: string;
   label: string;
   day: string;
   open: boolean;
   ctx: NewEntryCtx;
+  /** Start the form from another entry (the phone's "copy and edit"). */
+  prefill?: { start: string; hours: string; note: string; costItemId: string };
   /** Cancel hands control back to the host instead of folding to "+ Add time". */
   onCancel?: () => void;
 }) {
   const [open, setOpen] = useState(startOpen);
   const [costs, setCosts] = useState<CostItem[] | null>(null);
-  const [costItemId, setCostItemId] = useState("");
+  const [costItemId, setCostItemId] = useState(prefill?.costItemId ?? "");
   const [payType, setPayType] = useState(ctx.payTypes.includes(ctx.payHint) ? ctx.payHint : (ctx.payTypes[0] ?? ""));
-  const [start, setStart] = useState(() => ctx.startHint(day));
-  const [hours, setHours] = useState("");
-  const [note, setNote] = useState("");
+  const [start, setStart] = useState(() => prefill?.start || ctx.startHint(day));
+  const [hours, setHours] = useState(prefill?.hours ?? "");
+  const [note, setNote] = useState(prefill?.note ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   // One key per logical entry, so a retry after a dropped answer is one row.
@@ -683,47 +1147,21 @@ export function NewEntry({
     setBusy(true);
     setMsg("");
     keyRef.current ||= `te-${crypto.randomUUID()}`;
-    const endTime = endAfter(day, start, min);
     try {
-      const res = await fetch("/api/employee-time", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientKey: keyRef.current,
-          userId: ctx.myId,
-          employee: ctx.myName,
-          jobId,
-          jobLabel: label,
-          costItemId,
-          costCode: cost.number,
-          payType,
-          startTime: `${day}T${start}`,
-          endTime,
-          note: note.trim(),
-          photos: [],
-        }),
-      });
-      const j = await res.json();
-      if (!res.ok || j.ok === false) return setMsg(j.error || "Could not save.");
-      if (j.previewed) return setMsg("Writes are off on this deployment — logged, but not sent to JobTread.");
-      const [customer, jobName] = label.includes(" › ") ? label.split(" › ") : ["", label];
-      ctx.onCreated({
-        id: keyRef.current,
-        date: day,
-        startTime: start,
-        endTime: endTime.slice(11),
-        minutes: min,
+      const r = await logRange(ctx, {
+        clientKey: keyRef.current,
         jobId,
-        jobName,
-        customer,
-        open: false,
+        label,
         costItemId,
         costCode: cost.number,
         payType,
-        notes: note.trim(),
-        approved: false,
-        pending: true,
+        day,
+        start,
+        minutes: min,
+        note,
       });
+      if (r.error) return setMsg(r.error);
+      if (r.previewed) return setMsg("Writes are off on this deployment — logged, but not sent to JobTread.");
       keyRef.current = "";
       setHours("");
       setNote("");
