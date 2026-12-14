@@ -1,5 +1,11 @@
 [
  {
+  "sha": "b209e630",
+  "date": "2026-12-14T01:17:15Z",
+  "title": "jobs page: tidier phone layout",
+  "plain": "On a phone the Jobs page names the job and month once, the year chart sits under the date instead of behind it, the map starts small with a Bigger map button, the job's sections scroll as a tab row, the month's three buttons fold under Month actions, and labor cost-code headings read in two lines."
+ },
+ {
   "sha": "a4869ecd",
   "date": "2026-12-14T01:09:49Z",
   "title": "docs: add the design plan with real token names",
