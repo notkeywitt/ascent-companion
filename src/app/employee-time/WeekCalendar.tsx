@@ -107,6 +107,9 @@ interface Stack {
   day: string;
   items: Tagged[];
   minutes: number;
+  /** Whose lane the fold sits in, and where it ends: a new entry starts there. */
+  who: string;
+  end: string;
 }
 
 // Matches the `pad` screen in tailwind.config.ts. False until mounted, so the
@@ -367,6 +370,15 @@ export function WeekCalendar({
               }
             />
           ))}
+        <ListRow
+          onClick={() => {
+            setStack(null);
+            startDraft(st.who, st.day, st.end);
+          }}
+          icon={<span aria-hidden className={`h-2.5 w-2.5 rounded-full ${hueOf(st.who).dot}`} />}
+          label="Add time here"
+          desc={`For ${st.who === myId ? "you" : nameOf(st.who)}, starting after these`}
+        />
       </ListCard>
     </div>
   );
@@ -726,7 +738,14 @@ export function WeekCalendar({
                     let st: Stack | null = null;
                     if (pc.kind === "stack") {
                       key = `${d}|${lane}|${pc.key}`;
-                      const s: Stack = { key, day: d, items: pc.items, minutes: pc.minutes };
+                      const s: Stack = {
+                        key,
+                        day: d,
+                        items: pc.items,
+                        minutes: pc.minutes,
+                        who: merged ? shown[0] : shown[lane],
+                        end: hhmm(Math.min(pc.end, 24 * 60 - SNAP_MIN)),
+                      };
                       st = s;
                       on = stack?.key === key;
                       title = stackTitle(s);
