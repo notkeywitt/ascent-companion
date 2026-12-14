@@ -67,7 +67,7 @@ All buttons are `Button` (or `btn()` for a link); never a hand-styled `<button>`
   - Line 1: Full item/cost-code title (left) + primary dollar amount (right, `tabular-nums`).
   - Line 2: Rate & hours metadata (left, `text-neutral-500 dark:text-neutral-400`) + status/remaining budget badge (right, `tabular-nums`).
 - **Maps & Charts:**
-  - Maps on mobile must default to a compact preview height (`max-h-[140px]`) with a tap-to-expand toggle so primary actions and numbers stay above the fold.
+  - Maps on mobile must default to a compact preview height (`max-h-[140px]`) with a tap-to-expand toggle so primary actions and numbers stay above the fold. Jobs is the exception: no map on a phone at all (§8).
   - Charts/sparklines must live in their own container—never bleed behind dates, headings, or status text.
 - **Internal / Admin Widgets:** Status cards like `WAITING FOR CLAUDE` must collapse to a single-line compact status strip when `0 waiting`.
 - **Menu Sheet:** Do not repeat the 5 pinned bottom-bar items inside the lower link list. Group the remaining links in separate cards that follow the iPad side rail's own groups (no section headings), each row with its subtle line icon (`src/components/NavIcons.tsx`).
@@ -93,3 +93,13 @@ Phone rules (`< pad`) unless a line says otherwise. Desktop Split View and admin
 - **Confirm a save where it happened.** A quiet one-line summary (`text-xs`, quiet text, `tabular-nums`) under the action it confirms, e.g. this week's miles and the last trip under `Start trip`. Not a banner, not a toast that disappears.
 - **A calendar on a phone shows one day.** Time grids open on one full-width day under a 7-day strip (tap or swipe to move), with a `Day | 3-Day` `Segmented` for more. Blocks never draw narrower than 64px: an overlap that would folds into one "N entries · h:mm" block that opens a list (`Sheet` on a phone, `Popover` from `pad` up). Titles truncate or `line-clamp-2`, never one letter per line.
 - **Copy, don't retype.** Comparing two people's time on a phone is one day at a time: your entries on top, theirs below, each of theirs with a `+ Copy` (`btn("primary","xs")`) that becomes a `✓ On yours` success `Chip`, and the row itself opening the add form pre-filled.
+
+---
+
+## 8. Jobs Phone Pass (2026-12-14)
+Phone only (`< pad`). Desktop, the desktop map and Home are untouched.
+- **The masthead is one line:** `Sunday the 13th` left, the big month picker right. No year sparkline under it on a phone.
+- **On Jobs that month is the page's own.** The top-right picker moves only the month the Jobs page shows (its bills, notes, totals); it never changes the company billing month. Home's picker still sets the billing month. When the page is on another month, a `This month` link sits under the picker and jumps back.
+- **One month picker per screen.** The card's `This Month ⇅` switch and its month dropdown, and the month dropdown above All jobs, are gone on a phone.
+- **No map on Jobs.** The job picker and the job's dollar summary sit right under the masthead. The map stays from `pad` up.
+- **Empty notes are one row:** `NOTES`, a `Nov | All` `Segmented`, and `+ Add note` (`secondary`, `xs`). No tall empty box, no floating button. With notes, the list and the floating `Add note` return.
