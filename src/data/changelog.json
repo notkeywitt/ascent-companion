@@ -1,5 +1,11 @@
 [
  {
+  "sha": "783b0237",
+  "date": "2026-12-14T12:50:33Z",
+  "title": "invoice review: calmer send-day warning, fewer false code and repeat-bill flags",
+  "plain": "The Home warning before invoices go out now counts only what must be fixed, and the invoice review no longer mistakes dates and sizes in a line for cost codes or calls last month's billed rentals unbilled."
+ },
+ {
   "sha": "b3e38d55",
   "date": "2026-12-14T04:25:29Z",
   "title": "time: tap a spot, then + to add time",
