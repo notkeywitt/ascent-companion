@@ -122,8 +122,18 @@ export const duplicateWideCheck = defineJobCheck<DuplicateWideConfig>({
         const [older, newer] = a.issueDate <= b.issueDate ? [b, a] : [a, b];
         const kind = sameNumber ? "bill-duplicate-number" : "bill-duplicate-amount";
         const what = a.cost < 0 ? "credit" : "bill";
+        // invoiceIds hold only THIS month's invoices, so an earlier bill that
+        // went out on last month's invoice must be read from `invoiced`. Without
+        // it, A1 Septic's October rentals read "not invoiced yet" in November
+        // 2026 when October's invoice had billed them.
         const onInvoice = (x: BillRef) =>
-          x.sentInvoiceIds.length ? "on a sent invoice" : x.invoiceIds.length ? "on a draft invoice" : "not invoiced yet";
+          x.sentInvoiceIds.length
+            ? "on a sent invoice"
+            : x.invoiceIds.length
+              ? "on a draft invoice"
+              : x.invoiced
+                ? "on an earlier invoice"
+                : "not invoiced yet";
         const both =
           `${older.label} (${older.issueDate}, ${money(older.cost)}, ${older.status}, ${onInvoice(older)}) and ` +
           `${newer.label} (${newer.issueDate}, ${money(newer.cost)}, ${newer.status}, ${onInvoice(newer)})`;

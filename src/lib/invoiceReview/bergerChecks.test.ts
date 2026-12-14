@@ -204,6 +204,16 @@ describe("duplicateWideCheck", () => {
     expect(run(job({ bills: [a, credit], draftBills: [b] }))).toHaveLength(0);
   });
 
+  it("says an earlier bill billed on last month's invoice is invoiced, not 'not invoiced yet'", () => {
+    // A1 Septic, November 2026: the October rental went out on October's invoice.
+    const oct = bill({ id: "a", vendor: "A1 Septic", label: "INV-e6b623c7", cost: 250, issueDate: "2026-10-31", taxAmount: 0, externalId: "INV-e6b623c7", invoiceIds: [], sentInvoiceIds: [], invoiced: true });
+    const nov = bill({ id: "b", vendor: "A1 Septic", label: "6318", cost: 250, issueDate: "2026-11-30", taxAmount: 0, externalId: "6318" });
+    const out = run(job({ bills: [nov], priorBills: [oct] }));
+    expect(out).toHaveLength(1);
+    expect(out[0].detail).toContain("on an earlier invoice");
+    expect(out[0].detail).not.toContain("not invoiced yet");
+  });
+
   it("leaves Starr Sanitation's $300 a month alone — two numbers are two invoices", () => {
     const may = bill({ id: "a", vendor: "Starr Sanitation", cost: 300, issueDate: "2026-07-31", externalId: "J654466", taxAmount: 0 });
     const jun = bill({ id: "b", vendor: "Starr Sanitation", cost: 300, issueDate: "2026-08-31", externalId: "J661020", taxAmount: 0 });
@@ -363,6 +373,19 @@ describe("lineCodeMismatchCheck", () => {
     expect(codesInText("07 21 00S - Insulation Material")).toEqual(["07 21 00"]);
     expect(codesInText("Dump 2026-07-20 — Berger (ref 1784579802)")).toEqual([]);
     expect(codesInText("D | 206 819 2830")).toEqual([]);
+    // Dates and ranges are not codes (November 2026).
+    expect(codesInText("Portable Rental 503 Channel - Dropped 10/5/26 01 51 10")).toEqual(["01 51 10"]);
+    expect(codesInText("Labor - 11 10-12 87 / 11 17-18 37")).toEqual([]);
+  });
+
+  it("does not join the end of a line's name to the code its description starts with", () => {
+    const out = run(
+      invoice([
+        line({ name: "PIPE NIPPLE GALV 1/2in X 18", description: "06 20 13 - Exterior Finish Carpentry", code: "06 20 13" }),
+        line({ id: "l2", name: "CLEANER HND WIPE FST ORNG 72", description: "07 10 00", code: "07 10 00" }),
+      ]),
+    );
+    expect(out).toEqual([]);
   });
 
   it("groups the stale-code lines on #002-379 and ignores lines that agree", () => {
