@@ -90,7 +90,8 @@ export default function LogsPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search action, details, ExpID…"
-          className={inputCls + " min-w-0 !w-auto flex-1"}
+          // A phone: the search alone on the first line (its hint was cut off).
+          className={inputCls + " min-w-0 !w-auto flex-1 max-pad:basis-full"}
         />
         <input
           type="text"

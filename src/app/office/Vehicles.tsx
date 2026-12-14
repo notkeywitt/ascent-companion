@@ -229,7 +229,7 @@ function VehicleCard({
         {v.hasPhoto ? (
           <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- a private DB blob, not a static asset */}
-            <img src={photoUrl} alt={x.name} className="h-20 w-28 rounded object-cover" />
+            <img src={photoUrl} alt={x.name} className="h-20 w-28 rounded-chip object-cover" />
           </a>
         ) : null}
         <div className="min-w-0 flex-1">

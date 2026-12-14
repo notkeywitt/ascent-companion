@@ -56,6 +56,14 @@ construction office team, not developers.
 - Prefer short, concrete phrases.
 - Examples: "Link inside the page", not "NAV to another page". "Collapse", not "Fold".
 
+## UI & Mobile Design System
+- Before creating or modifying any UI component or page, read `docs/plans/DESIGN.md`.
+- Always use shared primitives from `src/components/ui.tsx`, `src/components/Sheet.tsx`, `src/components/Menu.tsx`, and `src/components/Dialog.tsx` (`Button`/`btn`, `IconButton`, `Tabs`, `Segmented`, `FilterChip`, `ChipScroller`, `Card`, `ListCard`, `ListRow`, `SectionHeading`). Do not hand-roll one-off tab bars, segmented switches, modals, or pill walls.
+- **4-Skin & Theme Safety (`guidelines`, `website`, `shopmanual`, `vice`, Light + Dark):**
+  - Never hardcode hex colors or raw Tailwind `gray`/`slate`/`zinc` surfaces or borders. Use semantic tokens (`bg-page`, `bg-ink`, `bg-ink-raised`, `bg-ink-overlay`, `border-line`, `border-line-soft`, `border-line-strong`, `bg-accent`, `text-accent`, `text-accent-fg`, `text-warn`, `text-danger`, `text-ok`) and the app's warm `neutral` scale for quiet text only.
+  - Never hardcode `rounded-lg`, `rounded-xl`, `rounded-2xl`, or `rounded-full` on cards, buttons, inputs, or pills (true circles like avatars/dots/spinners excepted). Always use skin-aware radius tokens (`rounded-chip`, `rounded-inner`, `rounded-control`, `rounded-card`, `rounded-sheet`, `rounded-pill`) so `Shop Manual` keeps its square corners.
+- **Mobile discipline (`< pad` / `< 744px`):** Subtract before adding. Never duplicate titles, month pickers, or primary action buttons in the same viewport, and never cram 4+ data points onto a single truncating row.
+
 ## Shipping
 
 **`main` is production.** Only the lander (a GitHub Action that merges the

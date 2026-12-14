@@ -958,14 +958,14 @@ function ThreadTags({ threadId }: { threadId: string }) {
     <ul className="flex flex-wrap gap-1.5">
       {tags.map((t) => (
         <li key={t}>
-          <span className="inline-flex items-center gap-1 rounded-full border border-line py-0.5 pl-2.5 pr-1 text-[12px]">
+          <span className="inline-flex items-center gap-1 rounded-pill border border-line py-0.5 pl-2.5 pr-1 text-[12px]">
             {t}
             <button
               type="button"
               aria-label={`Remove ${t}`}
               disabled={busy !== ""}
               onClick={() => remove(t)}
-              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 hover:bg-line-soft disabled:opacity-50"
+              className="flex h-7 w-7 items-center justify-center rounded-pill text-neutral-500 hover:bg-line-soft disabled:opacity-50"
             >
               {busy === t ? "…" : "✕"}
             </button>
