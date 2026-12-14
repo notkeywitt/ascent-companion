@@ -1,6 +1,6 @@
 # Ascent Mobile & Web Design System (`DESIGN.md`)
 
-Status: in progress — 2026-12-14 (Passes 1–3 landed; Pass 4, the app-wide sweep, queued)
+Status: in progress — 2026-12-13 (Passes 1–4 landed; Desktop Pass 1 queued)
 
 ## 1. Visual North Star
 - **Reference screen:** The `Home` screen (To-dos + Unpaid Bills) is the benchmark for spacing, typography, and information density.
@@ -71,3 +71,13 @@ All buttons are `Button` (or `btn()` for a link); never a hand-styled `<button>`
   - Charts/sparklines must live in their own container—never bleed behind dates, headings, or status text.
 - **Internal / Admin Widgets:** Status cards like `WAITING FOR CLAUDE` must collapse to a single-line compact status strip when `0 waiting`.
 - **Menu Sheet:** Do not repeat the 5 pinned bottom-bar items inside the lower link list. Group the remaining links in separate cards that follow the iPad side rail's own groups (no section headings), each row with its subtle line icon (`src/components/NavIcons.tsx`).
+
+---
+
+## 6. Desktop Rules (Desktop Pass 1 — 2026-12-13, queued)
+Desktop is `pad:` and up. Every change here is `pad:`/`lg:`/`2xl:`-prefixed; phone layouts stay as Passes 1–4 left them.
+- **No floating buttons over content.** The feature-request button lives in the top bar next to `+ Add doc` (admin only, not on `/requests`). Phones keep it in the Menu sheet.
+- **Summary cards never clip.** Month totals and donuts size to their content; bulk month actions sit below the metrics, never on top of them.
+- **Masthead is three zones:** date left, year sparkline `flex-1` in the middle (its labels clipped to that zone), month picker and close status right.
+- **Week-ahead timed events stack.** One full-width chronological list per day: compact time + title wrapping to 2 lines. No time-slot sub-columns.
+- **Split pages are real splits.** Tools: header and tabs span the full width; list column on the left, sticky map filling the right column. The `WAITING FOR CLAUDE` strip collapses to one line at `0 waiting` on desktop too.
