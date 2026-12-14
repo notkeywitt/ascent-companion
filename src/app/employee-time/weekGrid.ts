@@ -308,3 +308,18 @@ export function stackNarrow<E extends GridEntry>(
   flush();
   return out;
 }
+
+/** "13:15" → "1:15 PM"; "" stays "". */
+export function clock12(hhmm: string): string {
+  if (!/^\d{2}:\d{2}$/.test(hhmm)) return hhmm;
+  const h = Number(hhmm.slice(0, 2));
+  return `${h % 12 || 12}:${hhmm.slice(3)} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** "08:48"–"09:48" → "8:48–9:48 AM"; across noon "11:15 AM–1:15 PM"; no stop "8:48 AM–now". */
+export function range12(start: string, end: string): string {
+  const a = clock12(start);
+  if (!end) return `${a}–now`;
+  const b = clock12(end);
+  return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
+}

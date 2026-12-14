@@ -42,6 +42,7 @@ import {
   hourRange,
   MIN_BLOCK_PX,
   placeBlocks,
+  range12,
   rowLabel,
   stackNarrow,
   toMin,
@@ -358,7 +359,7 @@ export function WeekCalendar({
               onClick={() => pickFromStack(e)}
               icon={<span aria-hidden className={`h-2.5 w-2.5 rounded-full ${hueOf(e.who).dot}`} />}
               label={rowLabel(e)}
-              desc={`${nameOf(e.who)} · ${e.startTime}–${e.endTime || "now"}`}
+              desc={`${nameOf(e.who)} · ${range12(e.startTime, e.endTime)}`}
               trailing={
                 <span className="text-sm font-semibold tabular-nums">
                   {fmtClock(e.minutes) || "open"}
@@ -631,6 +632,23 @@ export function WeekCalendar({
                 ))}
               </>
             )}
+            {/* A phone on one day with a lane per person: name each lane, so an empty one reads as nobody's time. */}
+            {!isPad && mode === "day" && !merged && shown.length > 1 && (
+              <>
+                <div className="sticky left-0 top-0 z-30 border-b border-line-soft bg-white dark:bg-ink-raised" />
+                <div className="sticky top-0 z-20 flex border-b border-l border-line-soft bg-white dark:bg-ink-raised">
+                  {shown.map((id) => (
+                    <span
+                      key={id}
+                      className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1 py-1.5 text-xs font-semibold text-neutral-500 dark:text-neutral-400"
+                    >
+                      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${hueOf(id).dot}`} />
+                      <span className="truncate">{id === myId ? "You" : nameOf(id).split(" ")[0]}</span>
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
 
             {/* Hour gutter. */}
             <div className="sticky left-0 z-10 bg-white dark:bg-ink-raised" style={{ height }}>
@@ -749,15 +767,26 @@ export function WeekCalendar({
                       };
                       const wasOn = on;
                       onTap = () => setSel(wasOn ? null : { who, id: b.e.id });
-                      body = (
-                        <>
-                          <span className="block truncate font-semibold tabular-nums">
-                            {fmtClock(b.e.minutes) || "open"}
-                            {(b.e.open || b.e.pending) && " •"}
+                      const mark = (b.e.open || b.e.pending) && " •";
+                      // A half hour or less has room for one line: hours and job together.
+                      body =
+                        b.end - b.start <= 30 ? (
+                          <span className="block truncate py-0.5 leading-tight">
+                            <span className="font-semibold tabular-nums">
+                              {fmtClock(b.e.minutes) || "open"}
+                              {mark}
+                            </span>{" "}
+                            · {label}
                           </span>
-                          <span className="line-clamp-2">{label}</span>
-                        </>
-                      );
+                        ) : (
+                          <>
+                            <span className="block truncate font-semibold tabular-nums">
+                              {fmtClock(b.e.minutes) || "open"}
+                              {mark}
+                            </span>
+                            <span className="line-clamp-2">{label}</span>
+                          </>
+                        );
                     }
                     const el = (
                       <button
