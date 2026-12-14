@@ -1,5 +1,11 @@
 [
  {
+  "sha": "0c65f8d4",
+  "date": "2026-12-14T03:13:16Z",
+  "title": "punch list: track app changes for the owner's sheet",
+  "plain": "Changes made to a customer punch list in the app now go straight onto a Copy to the owner's sheet list, with who made each one and when, and the Compare button shows how many are waiting."
+ },
+ {
   "sha": "07746f64",
   "date": "2026-12-13T21:50:09-05:00",
   "title": "labor right column: single tools bar, split and approve side by side, clearer row checkbox in dark",
