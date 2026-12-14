@@ -415,7 +415,9 @@ export default function EmployeesPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search name, position, email, phone…"
-          className={inputCls + " min-w-[12rem] flex-1"}
+          // A phone: the search alone on the first line, so its hint is not
+          // cut off; the status filter and buttons wrap under it.
+          className={inputCls + " min-w-[12rem] flex-1 max-pad:basis-full"}
         />
         <Select
           value={statusFilter}

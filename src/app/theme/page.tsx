@@ -13,6 +13,7 @@ import {
   PageHeader,
   SectionHeading,
   SectionLabel,
+  Segmented,
   btn,
 } from "@/components/ui";
 import { AscentLogo } from "@/components/AscentLogo";
@@ -214,43 +215,28 @@ export default function ThemeEditorPage() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div>
             <SectionLabel>Palette</SectionLabel>
-            <div className="mt-1.5 flex gap-1.5">
-              {PALETTES.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => switchPalette(p)}
-                  aria-pressed={palette === p}
-                  className={`min-h-11 rounded-pill border px-4 text-[13px] font-semibold transition ${
-                    palette === p
-                      ? "border-accent bg-accent text-accent-fg"
-                      : "border-line text-neutral-500 hover:border-accent dark:text-neutral-400"
-                  }`}
-                >
-                  {PALETTE_LABEL[p]}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Palette"
+              size="md"
+              className="mt-1.5"
+              value={palette}
+              onChange={switchPalette}
+              options={PALETTES.map((p) => ({ value: p, label: PALETTE_LABEL[p] }))}
+            />
           </div>
           <div>
             <SectionLabel>Theme</SectionLabel>
-            <div className="mt-1.5 flex gap-1.5">
-              {(["light", "dark"] as ThemeName[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => switchTheme(t)}
-                  aria-pressed={theme === t}
-                  className={`min-h-11 rounded-pill border px-4 text-[13px] font-semibold capitalize transition ${
-                    theme === t
-                      ? "border-accent bg-accent text-accent-fg"
-                      : "border-line text-neutral-500 hover:border-accent dark:text-neutral-400"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Theme"
+              size="md"
+              className="mt-1.5"
+              value={theme}
+              onChange={switchTheme}
+              options={[
+                { value: "light" as ThemeName, label: "Light" },
+                { value: "dark" as ThemeName, label: "Dark" },
+              ]}
+            />
           </div>
           <div className="ml-auto flex items-end gap-2">
             {changedCount > 0 && <Chip tone="accent">{changedCount} changed</Chip>}

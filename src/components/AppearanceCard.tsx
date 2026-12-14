@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Card, MetaLine, SectionHeading, SectionLabel } from "@/components/ui";
+import { Card, MetaLine, SectionHeading, SectionLabel, Segmented } from "@/components/ui";
 import { useAccess } from "@/components/AccessProvider";
 
 import {
@@ -167,26 +167,16 @@ export function AppearanceCard() {
                 )}
               </p>
             </div>
-            <div className="flex shrink-0 gap-1.5">
-              {[
-                { on: false, label: "Light" },
-                { on: true, label: "Dark" },
-              ].map((o) => (
-                <button
-                  key={o.label}
-                  type="button"
-                  onClick={() => pickTheme(o.on)}
-                  aria-pressed={dark === o.on}
-                  className={`min-h-11 rounded-pill border px-4 text-[13px] font-semibold transition ${
-                    dark === o.on
-                      ? "border-accent bg-accent text-accent-fg"
-                      : "border-line text-neutral-500 hover:border-accent dark:text-neutral-400"
-                  }`}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Theme"
+              size="md"
+              value={dark ? "dark" : "light"}
+              onChange={(v) => pickTheme(v === "dark")}
+              options={[
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+            />
           </div>
         </Card>
       )}
