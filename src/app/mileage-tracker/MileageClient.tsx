@@ -382,6 +382,8 @@ export function MileageClient({
   // state, so a trip under way keeps tracking while another tab is open.
   const [tab, setTab] = useState<MileageTab>("record");
   const [mapFull, setMapFull] = useState(false);
+  /** Phone only: the map at its full strip height, not the short one it starts at. */
+  const [mapOpen, setMapOpen] = useState(false);
   // The dot tapped on the full screen map (its info card).
   const [picked, setPicked] = useState<MapPick | null>(null);
   // "saving": End was tapped and the save sits in the outbox until confirmed.
@@ -1481,7 +1483,9 @@ export function MileageClient({
       <div className="lg:grid lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
 
       {/* The island, first: saved places in grey, start and end ringed, you in blue. */}
-      <div className={`relative -mx-4 mb-1 h-[26vh] min-h-[160px] pad:mx-0 pad:mb-4 pad:h-[34vh] lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:mb-0 lg:h-[calc(100dvh-8rem)] [&_svg]:min-h-0 [&_svg]:flex-1`}>
+      {/* A phone starts on a short strip, so Record, the form and Start trip
+          fit above the fold (DESIGN.md); Bigger map opens it up. */}
+      <div className={`relative -mx-4 mb-1 ${mapOpen ? "h-[26vh] min-h-[160px]" : "h-[120px]"} pad:min-h-[160px] pad:mx-0 pad:mb-4 pad:h-[34vh] lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:mb-0 lg:h-[calc(100dvh-8rem)] [&_svg]:min-h-0 [&_svg]:flex-1`}>
           <LopezMap
             jobs={savedPlaces}
             marks={marks}
@@ -1500,6 +1504,11 @@ export function MileageClient({
             aria-label="Open the map full screen"
             className="absolute inset-0 cursor-zoom-in rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           />
+      </div>
+      <div className="mb-2 flex justify-center pad:hidden">
+        <Button variant="ghost" size="xs" onClick={() => setMapOpen((o) => !o)} aria-expanded={mapOpen}>
+          {mapOpen ? "Smaller map ▲" : "Bigger map ▼"}
+        </Button>
       </div>
 
       {mapFull && (
@@ -1656,7 +1665,7 @@ export function MileageClient({
             type="button"
             onClick={startTrip}
             disabled={busy || !driver}
-            className="sticky bottom-[calc(var(--tabbar-h)+0.75rem)] z-10 w-full rounded-sheet bg-accent px-4 py-4 text-base font-bold text-accent-fg shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+            className="sticky bottom-[calc(var(--tabbar-h)+0.75rem)] z-10 h-12 w-full rounded-control bg-accent px-4 text-base font-bold text-accent-fg shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? "Getting your location…" : "Start trip"}
           </button>
