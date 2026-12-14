@@ -10,7 +10,7 @@ export const TEMPLATES = [
   { id: "queue", label: "Queue", example: "/invoicing-summary", component: "QueuePageTemplate" },
   { id: "summary", label: "Summary", example: "", component: "SummaryPageTemplate" },
   { id: "form", label: "Form", example: "", component: "FormPageTemplate" },
-  { id: "hub", label: "Hub", example: "/invoicing", component: "HubTemplate" },
+  { id: "hub", label: "Hub", example: "/office", component: "HubTemplate" },
 ] as const;
 
 export type TemplateId = (typeof TEMPLATES)[number]["id"];

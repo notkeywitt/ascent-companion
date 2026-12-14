@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { JobParamPicker } from "@/components/JobPicker";
+import { InvoicingTabs } from "@/components/InvoicingTabs";
 import { Banner, Button, EmptyState, Input, Loading, PageHeader, tableCls } from "@/components/ui";
 import type { ClientBudgetReport as Report, ClientBudgetRow } from "@/lib/clientBudget";
 import { money } from "@/lib/money";
@@ -81,6 +82,7 @@ export function ClientBudgetReport({ defaultYm }: { defaultYm: string }) {
       <style>{`@media print { @page { size: landscape; margin: 0.4in; } }`}</style>
 
       <div className="no-print">
+        <InvoicingTabs />
         <PageHeader
           title="Client Budget Report"
           actions={

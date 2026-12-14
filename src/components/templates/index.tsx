@@ -340,10 +340,13 @@ export function QueuePageTemplate({
   empty,
   bare,
   wide,
+  tabs,
   children,
   ...header
 }: HeaderProps & {
   back?: { href: string; label: string };
+  /** Sibling-page tabs, above the title. */
+  tabs?: ReactNode;
   /** Widen to `max-w-7xl` from `xl` so a card grid and the docked bar use the screen. */
   wide?: boolean;
   /** Filters and search, above the list. */
@@ -357,6 +360,7 @@ export function QueuePageTemplate({
 }) {
   return (
     <Shell width={wide ? "readWide" : "read"} bare={bare}>
+      {!bare && tabs}
       <Header {...header} back={bare ? undefined : back} />
       {toolbar && <div className="space-y-3">{toolbar}</div>}
       <States loading={loading} error={error} empty={empty}>

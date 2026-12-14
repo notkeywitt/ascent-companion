@@ -45,10 +45,9 @@ export const WORKSPACES: Workspace[] = [
     id: "close",
     title: "Invoicing",
     desc: "Code the month, check it, bill it — in close order.",
-    // Invoice Status leads: the rail and the menu row open the first tab (owner, 2026-12-14; the hub led from 2026-11-29).
+    // Invoicing is the old Invoice Status page; the hub is retired (owner, 2026-12-14) and /invoicing redirects here.
     tabs: [
-      tab("invoicing-summary", "/invoicing-summary", "Invoice Status", "Every job billed this month — paid or open, emailed or opened, and the invoicing email"),
-      tab("invoicing", "/invoicing", "Invoicing Hub", "Code the month, check it, bill it — in close order"),
+      tab("invoicing-summary", "/invoicing-summary", "Invoicing", "Every job billed this month — paid or open, emailed or opened, and the invoicing email"),
       tab("recode", "/trackingsheet", "Tracking Sheets", "Code a month's bills against live budget headroom"),
       // Checks holds Bill Corrections and Taxable Flags as sections since
       // 2026-10-18 (CONSOLIDATION_PLAN.md stage 2); their routes redirect.

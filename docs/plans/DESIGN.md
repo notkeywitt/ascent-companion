@@ -93,3 +93,10 @@ Phone rules (`< pad`) unless a line says otherwise. Desktop Split View and admin
 - **Confirm a save where it happened.** A quiet one-line summary (`text-xs`, quiet text, `tabular-nums`) under the action it confirms, e.g. this week's miles and the last trip under `Start trip`. Not a banner, not a toast that disappears.
 - **A calendar on a phone shows one day.** Time grids open on one full-width day under a 7-day strip (tap or swipe to move), with a `Day | 3-Day` `Segmented` for more. Blocks never draw narrower than 64px: an overlap that would folds into one "N entries · h:mm" block that opens a list (`Sheet` on a phone, `Popover` from `pad` up). Titles truncate or `line-clamp-2`, never one letter per line.
 - **Copy, don't retype.** Comparing two people's time on a phone is one day at a time: your entries on top, theirs below, each of theirs with a `+ Copy` (`btn("primary","xs")`) that becomes a `✓ On yours` success `Chip`, and the row itself opening the add form pre-filled.
+
+---
+
+## 8. Invoicing Landing (2026-12-14)
+- **No Invoicing hub.** Invoicing is the page that was Invoice Status (`/invoicing-summary`); the menu row and the rail open it, and `/invoicing` redirects to it with `?ym` kept. Its title is `Invoicing`, with no back link.
+- **One shared `Tabs` strip** (`InvoicingTabs`) sits above the title on Invoicing, Tracking Sheets, Checks and Client Budget: Invoicing first. A role that can reach only one of them sees no strip.
+- **Top controls are one row:** the month `Select` on the left, `Refresh figures` (`btn("ghost","sm")`) on the right, directly above the filter `ChipScroller`. The month close count sits below the chips.
