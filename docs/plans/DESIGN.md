@@ -1,5 +1,7 @@
 # Ascent Mobile & Web Design System (`DESIGN.md`)
 
+Status: in progress — 2026-12-14 (Pass 1, the shell and shared controls, is queued)
+
 ## 1. Visual North Star
 - **Reference screen:** The `Home` screen (To-dos + Unpaid Bills) is the benchmark for spacing, typography, and information density.
 - **Core rule — Subtract before adding:** Never stack a new header, filter row, or button onto a screen if an existing control already serves that purpose.
