@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { ListCard, ListRow, SectionHeading, btn } from "@/components/ui";
+import { btn } from "@/components/ui";
 import { useAccess } from "@/components/AccessProvider";
 import { HomeJobBoard } from "@/components/HomeJobBoard";
 import { FieldHome } from "@/components/FieldHome";
@@ -26,9 +26,13 @@ import type { HomeLayout } from "@/lib/homeWidgets";
  * stuck-vendor pop-up still finds you on any page), and the Jobs page's
  * map and list stay on /jobs-hub.
  *
- * FIELD gets FieldHome (map, Clock and Trip buttons, radio, LopezRocks,
- * notices, request box), and opens the app on it. LEAD keeps the Home below,
- * unchanged.
+ * FIELD and LEAD both get FieldHome (owner, 2026-12-14): the Today card, the
+ * Clock and Trip buttons, notifications, the map strip with the radio and
+ * LopezRocks, and the request row. A lead's own parts ride in it — the masthead
+ * on top, then reminders, Needs you and the job board under the map; each
+ * self-gates on its own view, so nothing a lead could open before is lost.
+ * Field opens the app on this Home; a lead opens on Time and reaches it by
+ * tapping Home.
  */
 
 function Home({ month, layout }: { month: MastheadMonth; layout: HomeLayout }) {
@@ -45,37 +49,26 @@ function Home({ month, layout }: { month: MastheadMonth; layout: HomeLayout }) {
     );
   }
   if (access.role === "field") return <FieldHome />;
-  return <CrewHome month={month} />;
+  return <FieldHome top={<HomeMasthead month={month} />} extras={<LeadExtras />} />;
 }
 
-/** FIELD and LEAD. */
-function CrewHome({ month }: { month: MastheadMonth }) {
+/** LEAD (and a session with no role): what the lead Home carried besides the field parts. */
+function LeadExtras() {
   const access = useAccess();
 
   return (
-    <main className="w-full max-w-2xl px-4 pb-10 pt-3 pad:max-w-none pad:pt-5 pad:px-7">
-      {/* No page title here ON A PHONE, on purpose: the logo in the header
-          already says where you are, and an <h1>Home</h1> plus its description
-          cost the top fifth of a phone screen to repeat it. From `pad` up the
-          screen is a foot tall and the same band costs nothing, so the masthead
-          below draws the heading — and stands the billing month on it, which is
-          the fact this office checks before it opens anything. */}
-      <HomeMasthead month={month} />
-
+    <>
       {/* Reminders with a date, then what needs this person — one row per kind
           of work, each with its count. */}
-      <RemindersCard />
+      <RemindersCard className="" />
       <TodayQueue />
 
-      {/* Budget + calendar position for the work in flight — a card per active
-          job for office/admin, one wide panel for a lead's own job. Self-hiding,
-          and a field phone never fetches it (see HomeJobBoard). */}
+      {/* Budget + calendar position for a lead's own job, as one wide panel.
+          Self-hiding (see HomeJobBoard). */}
       <HomeJobBoard />
 
-      {/* The pipeline, as the same kanban row of cards — ordered by last
-          contact so a lead going quiet is the first thing on it. Collapsible
-          and remembered per device; self-gating on the `leads` view, so office
-          and admin get it and a field or lead phone never fetches it. */}
+      {/* The pipeline — self-gating on the `leads` view, so a lead phone
+          without it never fetches it. */}
       <HomeLeadBoard />
 
       {/* No views at all — don't leave a blank page. This happens when the
@@ -93,25 +86,7 @@ function CrewHome({ month }: { month: MastheadMonth }) {
           </Link>
         </div>
       )}
-
-      {/* LopezRocks — the island's community board, re-drawn for a phone
-          (src/app/lopezrocks). For EVERY role, at the owner's request
-          (2026-09-27): the view is in FIELD_VIEWS, which every role inherits.
-          Still gated on its own id, so a per-user denial in /admin hides it. */}
-      {access.can("lopezrocks") && (
-        <section className="mt-8">
-          <SectionHeading className="mb-2">Community</SectionHeading>
-          <ListCard>
-            <ListRow
-              href="/lopezrocks"
-              label="LopezRocks"
-              desc="Lopez Island's community board, easy to read on a phone"
-            />
-          </ListCard>
-        </section>
-      )}
-
-    </main>
+    </>
   );
 }
 
