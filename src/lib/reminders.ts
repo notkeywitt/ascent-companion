@@ -93,6 +93,7 @@ const SOURCES: Source[] = [
     // The model: unchanged timing (from the day before LSWDD's last open day).
     id: "lswdd-pay",
     view: "lswdd",
+    adminOnly: true,
     load: async ({ today }) => {
       if (!hasGrant()) return null;
       const s = await getLswddStatementBills(getPaveConfig());
@@ -186,19 +187,25 @@ const SOURCES: Source[] = [
     load: async ({ now, email }) => {
       const w = reviewWindow(now, REVIEW_SETTINGS.schedule, CUTOFF);
       if (!w || companyDateParts(now).day < CUTOFF) return null;
-      const n = (await list({ source: "invoice-review", scope: w.ym, reader: email })).length;
-      if (n === 0) return null;
+      const rows = await list({ source: "invoice-review", scope: w.ym, reader: email });
+      if (rows.length === 0) return null;
+      // Lead with what must be fixed. Most rows are "worth a look", and
+      // counting them alongside the few real errors made November read as 59
+      // problems when 4 needed fixing.
+      const fix = rows.filter((r) => r.severity === "error").length;
+      const look = rows.length - fix;
       const sendDay = REVIEW_SETTINGS.schedule.sendDay;
+      const when = w.daysToSend === 0 ? "Invoices go out today" : `Invoices go out on the ${ordinal(sendDay)}`;
+      const lookNote = look ? `${plural(look, "other item")} ${look === 1 ? "is" : "are"} worth a look.` : "";
       return {
         key: `send-day:${w.ym}`,
-        title:
-          w.daysToSend === 0
-            ? `Invoices go out today: ${plural(n, "problem")} left`
-            : `Invoices go out on the ${ordinal(sendDay)}: ${plural(n, "problem")} left`,
-        body: `The ${monthLabel(w.ym)} invoice review still has ${plural(n, "open problem")}. Fix or clear them before the invoices are sent.`,
+        title: fix ? `${when}: ${fix} to fix` : `${when}: ${look} worth a look`,
+        body: fix
+          ? `The ${monthLabel(w.ym)} invoice review has ${fix} to fix before the invoices are sent. ${lookNote}`.trim()
+          : `Nothing in the ${monthLabel(w.ym)} invoice review has to be fixed. ${lookNote}`,
         href: `/invoice-review?ym=${w.ym}`,
         action: "Open the review",
-        tone: w.daysToSend === 0 ? "error" : "warning",
+        tone: fix && w.daysToSend === 0 ? "error" : "warning",
         popFrom: w.sendDate,
       };
     },

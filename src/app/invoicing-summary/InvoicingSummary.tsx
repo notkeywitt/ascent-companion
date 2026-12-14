@@ -7,6 +7,7 @@ import { hubHref } from "@/lib/hubUrl";
 import { setUrlParam, urlYm } from "@/lib/urlParam";
 import {
   Banner,
+  Button,
   Card,
   Chip,
   ChipScroller,
@@ -21,6 +22,10 @@ import {
   btn,
 } from "@/components/ui";
 import { StickyActionBar } from "@/components/StickyActionBar";
+import { useAccess } from "@/components/AccessProvider";
+import { MonthCloseChip } from "@/components/MonthClose";
+import { InvoicingTabs } from "@/components/InvoicingTabs";
+import { Menu, MenuLabel, MenuLink } from "@/components/Menu";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import { money } from "@/lib/money";
 import {
@@ -40,6 +45,8 @@ import {
 import { checkedAtLabel, clearedCount, openFindings, tally } from "@/app/trackingsheet/preSendMemory";
 import { FixSheet } from "./FixSheet";
 import { CloseMonth, type ClosedMark } from "@/app/trackingsheet/CloseMonth";
+import { InvoiceUpdateButton } from "@/app/trackingsheet/InvoiceUpdateButton";
+import { InvoiceConnectButton } from "@/app/trackingsheet/InvoiceConnectButton";
 import type { Finding } from "@/lib/invoiceReview/types";
 import { useJobChecks, type JobRun } from "@/app/trackingsheet/usePreSendCheck";
 
@@ -123,6 +130,7 @@ const FILTERS: { key: Filter; label: string; test: (j: JobRow) => boolean }[] = 
 /** `embedYm`: the Jobs Hub draws this under its own header — no tab strip, and
  *  the address bar is the hub's to keep. */
 export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; focusJobId?: string } = {}) {
+  const access = useAccess();
   const [ym, setYm] = useState(embedYm ?? "");
   const email = usePackageEmail(ym);
   const [filter, setFilter] = useState<Filter>("all");
@@ -270,35 +278,37 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
   return (
     <QueuePageTemplate
       bare={!!embedYm}
-      back={{ href: "/invoicing", label: "Invoicing" }}
-      title="Invoice Status"
-      action={
-        <button type="button" className={btn("ghost", "md")} disabled={loading} onClick={() => void load(ym, true)}>
-          Refresh figures
-        </button>
-      }
+      wide
+      title="Invoicing"
+      tabs={<InvoicingTabs ym={ym} />}
       toolbar={
         <>
-          {/* Wrapped rather than sized: `inputCls` carries `w-full`, and Tailwind
+          {/* One row: the month on the left, Refresh on the right. The Select is
+              wrapped rather than sized: `inputCls` carries `w-full`, and Tailwind
               resolves two width utilities by stylesheet order, so a `w-44` on the
               Select itself would silently lose to it. */}
-          <div className="w-44 max-w-[50vw]">
-            <Select
-              aria-label="Billing month"
-              value={ym}
-              onChange={(e) => onPickMonth(e.target.value)}
-              disabled={loading}
-            >
-              {/* The pinned period can be older than the picker's 18 months. */}
-              {ym && !months.some((m) => m.value === ym) && (
-                <option value={ym}>{monthLabel(ym)}</option>
-              )}
-              {months.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-44 max-w-[50vw]">
+              <Select
+                aria-label="Billing month"
+                value={ym}
+                onChange={(e) => onPickMonth(e.target.value)}
+                disabled={loading}
+              >
+                {/* The pinned period can be older than the picker's 18 months. */}
+                {ym && !months.some((m) => m.value === ym) && (
+                  <option value={ym}>{monthLabel(ym)}</option>
+                )}
+                {months.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <button type="button" className={btn("ghost", "sm")} disabled={loading} onClick={() => void load(ym, true)}>
+              Refresh figures
+            </button>
           </div>
           {!loading && data && (
             <ChipScroller>
@@ -310,6 +320,7 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
               ))}
             </ChipScroller>
           )}
+          {!embedYm && ym && access.can("tracking-sheet") && <MonthCloseChip homeYm={ym} />}
         </>
       }
       loading={loading}
@@ -351,41 +362,44 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
             }
           />
 
-          {customers.map((cust) => (
-            <section key={cust.name} className="space-y-2">
-              <SectionHeading
-                trailing={
-                  <span className="text-xs tabular-nums text-neutral-500">
-                    {money(cust.jobs.filter((j) => j.include).reduce((s, j) => s + j.total, 0))}
-                  </span>
-                }
-              >
-                {cust.name}
-              </SectionHeading>
-              <Card pad={false} className="divide-y divide-line-soft overflow-hidden">
-                {cust.jobs.map((j) => (
-                  <JobItem
-                    key={j.jtJobId}
-                    job={j}
-                    run={jc.runs[j.jtJobId]}
-                    onCheck={() => void jc.check(j.jtJobId)}
-                    onClear={(key) => jc.clear(j.jtJobId, key)}
-                    onUnclear={() => jc.unclear(j.jtJobId)}
-                    focus={focusJobId === j.jtJobId}
-                    ym={embedYm ? "" : ym}
-                    monthYm={data.periodKey}
-                    closed={closedJobs[j.jtJobId] ?? null}
-                    onClosed={(next) => setClosedJobs((m) => ({ ...m, [j.jtJobId]: next }))}
-                    saving={savingField.startsWith(j.jtJobId)}
-                    onPatch={(patch) => patchJob(j.jtJobId, patch)}
-                    onSave={(field, patch) =>
-                      void save(`${j.jtJobId}:${field}`, { jobId: j.jtJobId, ...patch })
-                    }
-                  />
-                ))}
-              </Card>
-            </section>
-          ))}
+          <div className="space-y-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0">
+            {customers.map((cust) => (
+              <section key={cust.name} className="space-y-2">
+                <SectionHeading
+                  trailing={
+                    <span className="text-xs tabular-nums text-neutral-500">
+                      {money(cust.jobs.filter((j) => j.include).reduce((s, j) => s + j.total, 0))}
+                    </span>
+                  }
+                >
+                  {cust.name}
+                </SectionHeading>
+                <Card pad={false} className="divide-y divide-line-soft overflow-hidden">
+                  {cust.jobs.map((j) => (
+                    <JobItem
+                      key={j.jtJobId}
+                      job={j}
+                      run={jc.runs[j.jtJobId]}
+                      onCheck={() => void jc.check(j.jtJobId)}
+                      onClear={(key) => jc.clear(j.jtJobId, key)}
+                      onUnclear={() => jc.unclear(j.jtJobId)}
+                      focus={focusJobId === j.jtJobId}
+                      ym={embedYm ? "" : ym}
+                      monthYm={data.periodKey}
+                      closed={closedJobs[j.jtJobId] ?? null}
+                      onClosed={(next) => setClosedJobs((m) => ({ ...m, [j.jtJobId]: next }))}
+                      onInvoiceUpdated={() => void load(data.periodKey, true)}
+                      saving={savingField.startsWith(j.jtJobId)}
+                      onPatch={(patch) => patchJob(j.jtJobId, patch)}
+                      onSave={(field, patch) =>
+                        void save(`${j.jtJobId}:${field}`, { jobId: j.jtJobId, ...patch })
+                      }
+                    />
+                  ))}
+                </Card>
+              </section>
+            ))}
+          </div>
 
           <MetaLine
             items={[
@@ -432,30 +446,6 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
         </div>
       )}
     </QueuePageTemplate>
-  );
-}
-
-/** A link drawn as a small button. `external` opens a new tab (JobTread, Drive, Sheets). */
-function LinkButton({
-  href,
-  external,
-  title,
-  children,
-}: {
-  href: string;
-  external?: boolean;
-  title?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <a
-      href={href}
-      title={title}
-      className={btn("secondary", "xs")}
-      {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
-    >
-      {children}
-    </a>
   );
 }
 
@@ -806,6 +796,7 @@ function JobItem({
   monthYm,
   closed,
   onClosed,
+  onInvoiceUpdated,
   saving,
   onPatch,
   onSave,
@@ -822,6 +813,8 @@ function JobItem({
   monthYm: string;
   closed: ClosedMark;
   onClosed: (next: ClosedMark) => void;
+  /** A draft invoice was just rebuilt: re-read the month. */
+  onInvoiceUpdated: () => void;
   saving: boolean;
   onPatch: (patch: Partial<JobRow>) => void;
   onSave: (field: string, patch: Record<string, unknown>) => void;
@@ -835,6 +828,16 @@ function JobItem({
   // Every invoice gets its own card. An old payload with no list keeps the
   // single status line under the job name.
   const cards = job.invoiced ? job.invoices ?? [] : [];
+  // The month's draft client invoice, rebuilt in place from here as on the
+  // Tracking Sheet board (owner, 2026-12-13: phones had no way to update one).
+  const draft = cards.find((iv) => !iv.warranty && iv.status?.payment === "draft");
+  // The job check still finds labor and bills to invoice while the month has a
+  // sent invoice: it may be a clone with none of the links (owner, 2026-12-13).
+  const f = run?.mem?.result.figures;
+  const connectTo =
+    f && f.toBeInvoiced > AGREE
+      ? cards.filter((iv) => iv.id && !iv.warranty && iv.status && iv.status.payment !== "draft" && iv.status.payment !== "void")
+      : [];
 
   return (
     <div ref={row} className={`px-4 py-3 ${job.include ? "" : "opacity-60"} ${focus ? "bg-accent/10" : ""}`}>
@@ -876,48 +879,93 @@ function JobItem({
       <SideBySide job={job} run={run} />
       <CheckMarks run={run} onCheck={onCheck} onClear={onClear} onUnclear={onUnclear} ym={ym} />
 
-      {/* Every link is a small button. The total above is the client INVOICE on
-          an invoiced job, so it is bigger than labor plus bills by the markup
-          and the tax; the side-by-side prints cost against cost for that reason. */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {job.invoiced && !cards.length && (
-          <LinkButton href={job.links.jtInvoice} external>
-            Invoice{job.invoiceNumber ? ` #${job.invoiceNumber}` : ""} ↗
-          </LinkButton>
+      {/* One quiet row: Jump to (every link out of the card), Edit for the email,
+          and Close month as the one primary action. The total above is the client
+          INVOICE on an invoiced job, so it is bigger than labor plus bills by the
+          markup and the tax; the side-by-side prints cost against cost for that
+          reason. */}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {draft && (
+          <InvoiceUpdateButton
+            jobId={job.jtJobId}
+            ym={monthYm}
+            month={monthLabel(monthYm)}
+            number={draft.number || null}
+            small
+            onUpdated={onInvoiceUpdated}
+          />
         )}
-        <LinkButton href={job.links.jtLabor} external>
-          Labor {money(job.labor)}
-          {job.laborHours ? ` · ${job.laborHours} hrs` : ""} ↗
-        </LinkButton>
-        <LinkButton href={job.links.jtDocuments} external>
-          Bills {money(job.bills)}
-          {job.billCount ? ` · ${plural(job.billCount, "bill")}` : ""} ↗
-        </LinkButton>
-        <LinkButton href={job.links.appTracking}>Tracking Sheets</LinkButton>
-        {ym && <LinkButton href={hubHref(job.jtJobId, ym, { tab: "status" })}>Open in Jobs Hub</LinkButton>}
-        {job.trackingSheetUrl && (
-          <LinkButton href={job.trackingSheetUrl} external>
-            Sheet ↗
-          </LinkButton>
-        )}
-        {job.billingFolderUrl ? (
-          <LinkButton href={job.billingFolderUrl} external>
-            Backup ({job.billingFolderFiles}) ↗
-          </LinkButton>
-        ) : (
-          <span className="text-xs text-neutral-500">No billing folder</span>
-        )}
-        <LinkButton href={job.links.appLabor}>Labor Review</LinkButton>
-        <CloseMonth
-          jobId={job.jtJobId}
-          ym={monthYm}
-          month={monthLabel(monthYm)}
-          jobTitle={job.jobLabel}
-          closed={closed}
-          onChange={onClosed}
-        />
+        {connectTo.map((iv) => (
+          <InvoiceConnectButton
+            key={`connect-${iv.id}`}
+            jobId={job.jtJobId}
+            ym={monthYm}
+            invoiceId={iv.id}
+            number={iv.number || null}
+            small
+            onDone={() => {
+              onInvoiceUpdated();
+              onCheck();
+            }}
+          />
+        ))}
+        <Menu
+          align="start"
+          trigger={
+            <Button variant="secondary" size="xs">
+              Jump to ▾
+            </Button>
+          }
+        >
+          {job.invoiced && !cards.length && (
+            <MenuLink href={job.links.jtInvoice} external>
+              Invoice{job.invoiceNumber ? ` #${job.invoiceNumber}` : ""} ↗
+            </MenuLink>
+          )}
+          <MenuLink href={job.links.jtLabor} external>
+            Labor {money(job.labor)}
+            {job.laborHours ? ` · ${job.laborHours} hrs` : ""} ↗
+          </MenuLink>
+          <MenuLink href={job.links.jtDocuments} external>
+            Bills {money(job.bills)}
+            {job.billCount ? ` · ${plural(job.billCount, "bill")}` : ""} ↗
+          </MenuLink>
+          <MenuLink href={job.links.appTracking}>Tracking Sheets</MenuLink>
+          {ym && <MenuLink href={hubHref(job.jtJobId, ym, { tab: "status" })}>Open in Jobs Hub</MenuLink>}
+          {job.trackingSheetUrl && (
+            <MenuLink href={job.trackingSheetUrl} external>
+              Sheet ↗
+            </MenuLink>
+          )}
+          {job.billingFolderUrl ? (
+            <MenuLink href={job.billingFolderUrl} external>
+              Backup ({job.billingFolderFiles}) ↗
+            </MenuLink>
+          ) : (
+            <MenuLabel>No billing folder</MenuLabel>
+          )}
+          <MenuLink href={job.links.appLabor}>Labor Review</MenuLink>
+        </Menu>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="text-[12px] text-neutral-500 underline dark:text-neutral-400"
+        >
+          {open ? "Done" : "Edit for the email"}
+        </button>
         {job.include ? null : <Chip tone="neutral">Left out</Chip>}
         {saving ? <span className="text-xs text-neutral-500">saving…</span> : null}
+        <div className="ml-auto flex items-center gap-2">
+          <CloseMonth
+            jobId={job.jtJobId}
+            ym={monthYm}
+            month={monthLabel(monthYm)}
+            jobTitle={job.jobLabel}
+            closed={closed}
+            onChange={onClosed}
+          />
+        </div>
       </div>
 
       {job.note && !open && (
@@ -925,15 +973,6 @@ function JobItem({
           {job.note}
         </p>
       )}
-
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="mt-1.5 text-[12px] text-neutral-500 underline dark:text-neutral-400"
-      >
-        {open ? "Done" : "Edit for the email"}
-      </button>
 
       {open && (
         <div className="mt-3 space-y-2.5 border-t border-line-soft pt-3">

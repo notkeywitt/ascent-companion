@@ -388,6 +388,7 @@ export function ListCard({ className = "", ...props }: React.HTMLAttributes<HTML
 export function ListRow({
   href,
   onClick,
+  icon,
   label,
   desc,
   badge,
@@ -401,6 +402,8 @@ export function ListRow({
 }: {
   href?: string;
   onClick?: () => void;
+  /** A small mark to the left of the label (the phone menu's page icons). */
+  icon?: React.ReactNode;
   label: React.ReactNode;
   desc?: React.ReactNode;
   badge?: React.ReactNode;
@@ -419,6 +422,11 @@ export function ListRow({
   const showChevron = chevron ?? interactive;
   const inner = (
     <>
+      {icon && (
+        <span aria-hidden className="flex shrink-0 text-neutral-500 dark:text-neutral-400">
+          {icon}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className={`block ${wrap ? "break-words" : "truncate"} text-sm font-semibold tracking-tight`}>
           {label}
@@ -1046,7 +1054,13 @@ export function Tabs({
         : "border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
     }`;
   return (
-    <nav aria-label={label} className={`mb-5 overflow-x-auto ${className}`}>
+    // Phone: the right edge fades out, so a row too long for the screen shows
+    // more tabs past the edge instead of a label cut off mid-letter. A mask,
+    // not an overlay, so it suits any ground (a card, a skin's texture).
+    <nav
+      aria-label={label}
+      className={`no-scrollbar mb-5 overflow-x-auto [mask-image:linear-gradient(to_left,transparent,black_1.5rem)] pad:[mask-image:none] ${className}`}
+    >
       <div className="flex w-max min-w-full gap-1 border-b border-line">
         {items.map((t) =>
           t.href ? (
@@ -1097,7 +1111,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={`${fill ? "flex w-full" : "inline-flex"} shrink-0 gap-0.5 rounded-control bg-neutral-100 p-0.5 dark:bg-white/[0.07] ${className}`}
+      className={`${fill ? "flex w-full" : "inline-flex"} shrink-0 gap-0.5 rounded-control border border-line bg-neutral-100 p-1 dark:bg-ink-raised ${className}`}
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -1110,7 +1124,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={`ui-seg inline-flex items-center justify-center whitespace-nowrap rounded-inner transition ${seg} ${fill ? "flex-1" : ""} ${
               on
-                ? "bg-white font-semibold text-neutral-900 shadow-sm dark:bg-ink-raised dark:text-neutral-100"
+                ? "bg-white font-semibold text-neutral-900 shadow-sm ring-1 ring-black/5 dark:bg-ink-overlay dark:text-neutral-100 dark:ring-white/10"
                 : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
             }`}
           >

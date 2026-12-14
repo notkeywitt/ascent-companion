@@ -223,6 +223,13 @@ describe("buildInvoiceDraft", () => {
     expect(plan.billIds).toEqual(["B1", "B2"]);
   });
 
+  it("never marks a Deposit (CD) line taxable, even when the bill line was", () => {
+    const s = source();
+    s.billLines[0] = { ...s.billLines[0], code: "CD", codeName: "Contract Deposit", isTaxable: true };
+    const move = allLines(buildInvoiceDraft(s).input.lineItems).find((l) => l.name === "Move-in");
+    expect(move).toMatchObject({ isTaxable: false });
+  });
+
   it("refuses a draft that would not match the preview", () => {
     const s = source();
     s.uninvoiced = { ...s.uninvoiced, total: 950 };

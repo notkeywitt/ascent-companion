@@ -176,14 +176,6 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
 
       <HomeActions />
 
-      {desktop === false && (
-        <div className="flex justify-end">
-          <Button variant="secondary" size="xs" onClick={() => setArranging((a) => !a)}>
-            {arranging ? "Done" : "Arrange cards"}
-          </Button>
-        </div>
-      )}
-
       {desktop === false &&
         phoneShown.map((id, i) => (
           <div key={id} className={arranging ? "rounded-card ring-2 ring-accent/40" : ""}>
@@ -212,6 +204,21 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
             )}
           </div>
         ))}
+
+      {/* Quiet, at the foot of the feed, so the first card sits right under the buttons. */}
+      {desktop === false && (
+        <div
+          className={`flex justify-center ${arranging ? "sticky bottom-[var(--actionbar-bottom)] z-10" : ""}`}
+        >
+          <Button
+            variant={arranging ? "primary" : "ghost"}
+            size="xs"
+            onClick={() => setArranging((a) => !a)}
+          >
+            {arranging ? "Done arranging" : "Arrange cards"}
+          </Button>
+        </div>
+      )}
 
       {desktop && (
         <div className="grid grid-cols-2 gap-4">
@@ -958,14 +965,14 @@ function ThreadTags({ threadId }: { threadId: string }) {
     <ul className="flex flex-wrap gap-1.5">
       {tags.map((t) => (
         <li key={t}>
-          <span className="inline-flex items-center gap-1 rounded-full border border-line py-0.5 pl-2.5 pr-1 text-[12px]">
+          <span className="inline-flex items-center gap-1 rounded-pill border border-line py-0.5 pl-2.5 pr-1 text-[12px]">
             {t}
             <button
               type="button"
               aria-label={`Remove ${t}`}
               disabled={busy !== ""}
               onClick={() => remove(t)}
-              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 hover:bg-line-soft disabled:opacity-50"
+              className="flex h-7 w-7 items-center justify-center rounded-pill text-neutral-500 hover:bg-line-soft disabled:opacity-50"
             >
               {busy === t ? "…" : "✕"}
             </button>

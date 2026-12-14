@@ -1,5 +1,341 @@
 [
  {
+  "sha": "783b0237",
+  "date": "2026-12-14T12:50:33Z",
+  "title": "invoice review: calmer send-day warning, fewer false code and repeat-bill flags",
+  "plain": "The Home warning before invoices go out now counts only what must be fixed, and the invoice review no longer mistakes dates and sizes in a line for cost codes or calls last month's billed rentals unbilled."
+ },
+ {
+  "sha": "b3e38d55",
+  "date": "2026-12-14T04:25:29Z",
+  "title": "time: tap a spot, then + to add time",
+  "plain": "On a phone, tapping an empty spot in Split View now shows a dashed box with a + button; tapping + slides up the new entry form."
+ },
+ {
+  "sha": "b1e18fae",
+  "date": "2026-12-14T04:24:32Z",
+  "title": "time: tap a spot, then + to add time",
+  "plain": "On a phone, tapping an empty spot in Split View now shows a dashed box with a + button; tapping + slides up the new entry form."
+ },
+ {
+  "sha": "2b9402e9",
+  "date": "2026-12-14T04:10:37Z",
+  "title": "invoicing: retire the hub, invoice status is the landing page",
+  "plain": "Invoicing now opens straight to the monthly invoice list, with tabs across the top for Tracking Sheets, Checks and Client Budget; the month picker and Refresh sit on one row, and old Invoicing hub links still work."
+ },
+ {
+  "sha": "123d59bf",
+  "date": "2026-12-14T04:10:04Z",
+  "title": "invoicing: retire the hub, invoice status is the landing page",
+  "plain": "Invoicing now opens straight to the monthly invoice list, with tabs across the top for Tracking Sheets, Checks and Client Budget; the month picker and Refresh sit on one row, and old Invoicing hub links still work."
+ },
+ {
+  "sha": "19817559",
+  "date": "2026-12-14T04:06:27Z",
+  "title": "invoicing: close count moves to invoice status, rail opens it first",
+  "plain": "The month-close count now sits on Invoice Status instead of Home, and the Invoicing link in the menu and side rail opens Invoice Status first."
+ },
+ {
+  "sha": "59909f0b",
+  "date": "2026-12-14T04:05:25Z",
+  "title": "invoicing: close count moves to invoice status, rail opens it first",
+  "plain": "The month-close count now sits on Invoice Status instead of Home, and the Invoicing link in the menu and side rail opens Invoice Status first."
+ },
+ {
+  "sha": "a72b7e9e",
+  "date": "2026-12-14T03:52:34Z",
+  "title": "labor page: compact phone layout",
+  "plain": "On a phone the Labor page now shows the job name and totals on two clean lines, keeps the filters behind one Filters button, and shows each cost code's total beside its name with the rate and hours underneath."
+ },
+ {
+  "sha": "f02a7056",
+  "date": "2026-12-14T03:52:35Z",
+  "title": "admin hub: searchable directory, back link instead of tab row, phone page map",
+  "plain": "Admin now opens on one list of every admin tool with a find box, each admin page has a simple ‹ Admin link back, and the Page Map is easier to use on a phone."
+ },
+ {
+  "sha": "208922a5",
+  "date": "2026-12-14T04:19:36Z",
+  "title": "time: scroll to the new entry form",
+  "plain": "In Split View, tapping Add time now scrolls down to the new entry form instead of leaving it out of sight below the calendar."
+ },
+ {
+  "sha": "75a14921",
+  "date": "2026-12-14T04:14:31Z",
+  "title": "time: add time on top of a folded block",
+  "plain": "In Split View you can now add a time entry where other entries are stacked: tap the block and choose Add time here."
+ },
+ {
+  "sha": "b4e89f1e",
+  "date": "2026-12-14T04:02:53Z",
+  "title": "jobs phone: big month top right, no map, one-line empty notes",
+  "plain": "On a phone, the Jobs page now shows its month big in the top right (with a This month link back), drops the map, and folds empty notes into one line, so the job's totals and tabs show without scrolling."
+ },
+ {
+  "sha": "ca85bc46",
+  "date": "2026-12-14T03:57:25Z",
+  "title": "home: phone schedule as a day-by-day agenda, arrange cards at the foot",
+  "plain": "On a phone, Home's Schedule now lists each day top to bottom with full event names, and Arrange cards moved to the bottom of Home."
+ },
+ {
+  "sha": "cd2ebb8d",
+  "date": "2026-12-14T03:48:13Z",
+  "title": "field and lead home redesign — today card, compact map, request sheet",
+  "plain": "Crew and lead Home now opens with a Today card showing whether you are clocked in, the job, and today's and this week's hours, with Clock and Trip buttons right under it, a smaller map, and the request box tucked behind one row."
+ },
+ {
+  "sha": "8e9b94c7",
+  "date": "2026-12-14T03:45:51Z",
+  "title": "time calendar beta: one-line short blocks, 12-hour times in the overlap list, lane names in day view",
+  "plain": "The Beta time calendar shows short entries on one line, lists overlapping entries in 12-hour time, and names each person's lane in the phone's day view."
+ },
+ {
+  "sha": "7f40d80d",
+  "date": "2026-12-14T03:41:37Z",
+  "title": "miles: keep the month comment beside its function",
+  "plain": "No visible change."
+ },
+ {
+  "sha": "4f8d8b0b",
+  "date": "2026-12-14T03:41:16Z",
+  "title": "time clock status dot and recent-job chips",
+  "plain": "The Time Clock now shows a colored status dot next to Clocked in/out and offers your three most recent jobs as one-tap choices."
+ },
+ {
+  "sha": "a646777f",
+  "date": "2026-12-14T03:41:12Z",
+  "title": "miles purpose chips and this-week line",
+  "plain": "On the Miles page you can tap Material pickup, Site visit, Shop or Dump run to fill in the purpose, and a line under Start trip shows this week's miles and your last trip."
+ },
+ {
+  "sha": "421fe006",
+  "date": "2026-12-14T03:39:56Z",
+  "title": "design rules for the time and field pass",
+  "plain": "The design guide now records the field Home, quick-pick chips and phone calendar rules."
+ },
+ {
+  "sha": "4c02723d",
+  "date": "2026-12-14T03:30:59Z",
+  "title": "split view on a phone: one day, your time on top, one-tap copy from another person",
+  "plain": "On a phone, Split View now shows one day at a time with your own time on top and the chosen person's entries below, each with a one-tap + Copy (or tap the entry to copy and edit) and an On yours mark when it is already on your card."
+ },
+ {
+  "sha": "281d5c35",
+  "date": "2026-12-14T03:26:56Z",
+  "title": "deposits: never mark a deposit line taxable",
+  "plain": "Deposit lines on invoices and job budgets are now always non-taxable, even when an invoice draft is built or rebuilt from a line that was flagged taxable."
+ },
+ {
+  "sha": "2e33e0e2",
+  "date": "2026-12-14T03:26:36Z",
+  "title": "time calendar beta: phone day and 3-day view, folded overlaps, compact toolbar",
+  "plain": "On a phone the Beta time calendar now opens on one full-width day with a tap-or-swipe day strip and a Day / 3-Day switch, crowded overlaps fold into one tappable block that lists the entries, and each person's hours sit right in their name pill."
+ },
+ {
+  "sha": "0c65f8d4",
+  "date": "2026-12-14T03:13:16Z",
+  "title": "punch list: track app changes for the owner's sheet",
+  "plain": "Changes made to a customer punch list in the app now go straight onto a Copy to the owner's sheet list, with who made each one and when, and the Compare button shows how many are waiting."
+ },
+ {
+  "sha": "07746f64",
+  "date": "2026-12-13T21:50:09-05:00",
+  "title": "labor right column: single tools bar, split and approve side by side, clearer row checkbox in dark",
+  "plain": "The Labor page's right column now has one tidy bar with the Budget switch and a Tools menu, Split entry and Approve time sit side by side, and the selected row's checkbox is easier to see in dark mode."
+ },
+ {
+  "sha": "92b67902",
+  "date": "2026-12-13T21:50:09-05:00",
+  "title": "roadmap: list and details side by side on wide screens",
+  "plain": "On a wide screen the Roadmap now shows the list on the left and the picked feature's details and your priority buttons on the right."
+ },
+ {
+  "sha": "02f4b056",
+  "date": "2026-12-13T21:49:59-05:00",
+  "title": "invoice status: wide two-column desktop grid and a Jump to menu on each job card",
+  "plain": "Invoice Status now uses the full screen width on desktop with jobs in two columns, and each job card has just Close month plus a Jump to menu instead of a row of buttons."
+ },
+ {
+  "sha": "5541a6c5",
+  "date": "2026-12-13T21:49:12-05:00",
+  "title": "office documents and vehicle document pickers use the app's file picker",
+  "plain": "The file pickers for company documents and vehicle documents now match the app's look in light and dark mode, and show the chosen file name."
+ },
+ {
+  "sha": "7890a9e6",
+  "date": "2026-12-13T21:47:40-05:00",
+  "title": "design doc: desktop pass 2 status",
+  "plain": "Updated the desktop layout notes."
+ },
+ {
+  "sha": "f1c88000",
+  "date": "2026-12-13T21:40:09-05:00",
+  "title": "home schedule: stack each day's calendar events full width on desktop",
+  "plain": "Calendar events on Home's week schedule now stack down each day in time order with readable titles, instead of squeezed side by side."
+ },
+ {
+  "sha": "3c4af82a",
+  "date": "2026-12-13T21:39:19-05:00",
+  "title": "move the request-a-change button from a floating circle to the top bar",
+  "plain": "Admin's Request a change button now sits in the top bar beside Add doc on desktop instead of floating over Save buttons and totals."
+ },
+ {
+  "sha": "ed0ae3fc",
+  "date": "2026-12-13T21:39:15-05:00",
+  "title": "jobs wide mode: all-jobs month card no longer clipped or covered",
+  "plain": "In the Wide Jobs layout, the All Jobs month card now shows its total and charts in full, with the month buttons below instead of on top."
+ },
+ {
+  "sha": "933eda49",
+  "date": "2026-12-13T21:39:06-05:00",
+  "title": "tools: two-column desktop split, compact waiting strip",
+  "plain": "On a computer, the Tools page now shows a fixed-width tool list beside a full-height map, and the Waiting for Claude card shrinks to one line when nothing is waiting."
+ },
+ {
+  "sha": "5e4632bb",
+  "date": "2026-12-13T21:38:28-05:00",
+  "title": "masthead: year line sits between the date and the billing month",
+  "plain": "On iPad and desktop, the year chart on Home and Jobs now sits between the date and the billing month instead of running behind the text."
+ },
+ {
+  "sha": "17c1bd9f",
+  "date": "2026-12-13T21:36:54-05:00",
+  "title": "design doc: desktop pass 1 rules",
+  "plain": "Wrote down the desktop layout rules for the app's look."
+ },
+ {
+  "sha": "cbe1c34f",
+  "date": "2026-12-14T01:52:02Z",
+  "title": "design sweep: shared switches, skin-safe corners, phone search rows",
+  "plain": "The Light and Dark choice and the theme editor's switches use the app's standard switch, job tags keep square corners in Shop Manual, and the Employees and Logs search boxes get their own line on a phone."
+ },
+ {
+  "sha": "66c0a521",
+  "date": "2026-12-14T01:49:34Z",
+  "title": "claude.md: add the ui and mobile design rules",
+  "plain": "Adds the design rules Claude must follow when it changes any screen."
+ },
+ {
+  "sha": "1a767514",
+  "date": "2026-12-14T01:43:43Z",
+  "title": "phone polish: home, menu, jobs, tools, miles, time",
+  "plain": "On a phone the Home year chart sits under the date, the menu no longer repeats bar pages or greys out rows, Jobs puts the month beside All jobs, Tools folds an idle Waiting for Claude card and lines up its search, Miles starts with a small map, and Clock in, Log and Start trip use the app's button shape."
+ },
+ {
+  "sha": "b209e630",
+  "date": "2026-12-14T01:17:15Z",
+  "title": "jobs page: tidier phone layout",
+  "plain": "On a phone the Jobs page names the job and month once, the year chart sits under the date instead of behind it, the map starts small with a Bigger map button, the job's sections scroll as a tab row, the month's three buttons fold under Month actions, and labor cost-code headings read in two lines."
+ },
+ {
+  "sha": "a4869ecd",
+  "date": "2026-12-14T01:09:49Z",
+  "title": "docs: add the design plan with real token names",
+  "plain": "Adds the mobile design plan for the app's coming look-and-feel passes."
+ },
+ {
+  "sha": "4af234a7",
+  "date": "2026-12-14T01:09:04Z",
+  "title": "docs: add the design plan with real token names",
+  "plain": "Adds the mobile design plan for the app's coming look-and-feel passes."
+ },
+ {
+  "sha": "77260308",
+  "date": "2026-12-14T01:05:05Z",
+  "title": "mobile shell: clearer view switches, tidier menu, stamp moved",
+  "plain": "The view switches stand out in dark mode, long tab rows fade at the edge, the phone menu shows icons without repeating the bottom bar, and the admin deploy time moved into the menu."
+ },
+ {
+  "sha": "f8621546",
+  "date": "2026-12-14T01:04:28Z",
+  "title": "mobile shell: clearer view switches, tidier menu, stamp moved",
+  "plain": "The view switches stand out in dark mode, long tab rows fade at the edge, the phone menu shows icons without repeating the bottom bar, and the admin deploy time moved into the menu."
+ },
+ {
+  "sha": "33bb8cf1",
+  "date": "2026-12-13T17:51:18Z",
+  "title": "punch list: owner's copy tab may start with blank rows",
+  "plain": "The owner's sheet comparison still explains how to connect the owner's copy tab when that tab starts with blank rows."
+ },
+ {
+  "sha": "14d2c2cf",
+  "date": "2026-12-13T17:26:26Z",
+  "title": "tracking sheet: all-jobs tools card, slim labor row",
+  "plain": "The all-jobs view's Show, Paid and Group choices now sit in the same Tools card as a single job's, the Labor row is the same height as the Bills row, and the Tools card sits right on top of Labor."
+ },
+ {
+  "sha": "e637d104",
+  "date": "2026-12-13T17:24:33Z",
+  "title": "punch list: compare with the owner's sheet",
+  "plain": "On a customer punch list, an admin can now compare our list with the owner's own sheet, take the owner's changes into ours, or mark ours as right and get a list of what to update in the owner's sheet."
+ },
+ {
+  "sha": "258b61b2",
+  "date": "2026-12-13T12:15:32-05:00",
+  "title": "invoices: connect bills and labor to a cloned invoice",
+  "plain": "A cloned invoice can now be connected to the month's bills and labor from the Jobs page or Invoice Status, so the app stops reading the month as not invoiced; the invoice itself is not changed."
+ },
+ {
+  "sha": "40a78088",
+  "date": "2026-12-13T16:43:56Z",
+  "title": "tracking sheet: one tools card for labor and bills",
+  "plain": "The tracking sheet now has one Tools card above the labor and bills lists, with one filter and one group button that work on both lists whether they are open or closed; on phones it takes the budget's spot."
+ },
+ {
+  "sha": "e9a7aad7",
+  "date": "2026-12-13T16:39:40Z",
+  "title": "feature request button moves into phone menu",
+  "plain": "On a phone, the round New feature request button no longer covers Save buttons; it is now the first row in the bottom menu."
+ },
+ {
+  "sha": "74aadcad",
+  "date": "2026-12-13T11:25:42-05:00",
+  "title": "invoice status: update draft invoice; jobs page: tools card on phones",
+  "plain": "Invoice Status cards now have an Update draft invoice button, and on a phone the Jobs page shows the Tools card (filter, group, approve, invoice, add note) under the job's details."
+ },
+ {
+  "sha": "dc2f2262",
+  "date": "2026-12-13T09:22:39-05:00",
+  "title": "lswdd pay reminder admin only",
+  "plain": "The LSWDD past-due and pay-by reminder now shows only for admin, not office staff."
+ },
+ {
+  "sha": "91820e68",
+  "date": "2026-12-13T13:34:37Z",
+  "title": "add owner to-dos page and /owner-todos sync",
+  "plain": "New Admin page, Owner To-Dos: your own checklist of office cleanup steps, each tick saved as a to-do on the Office job in JobTread, with a Copy for Claude button."
+ },
+ {
+  "sha": "a218e5c2",
+  "date": "2026-12-13T12:20:15Z",
+  "title": "docs: office cleanup lead alerts and labels",
+  "plain": "Updated the office cleanup plan with the new lead alerts, the mail labeling and the owner's next steps."
+ },
+ {
+  "sha": "7eb084ed",
+  "date": "2026-12-13T12:04:09Z",
+  "title": "post each new web lead to a chosen chat space and check for leads twice a day",
+  "plain": "New website leads now come in twice a day on their own, and AscentBot posts each new one in the Chat space the office picks, with a link to the lead."
+ },
+ {
+  "sha": "58152748",
+  "date": "2026-12-13T06:56:22-05:00",
+  "title": "update draft invoice: keep collapsed groups",
+  "plain": "Updating a draft invoice now keeps the groups you had collapsed in JobTread collapsed, instead of opening everything."
+ },
+ {
+  "sha": "fde9cd2b",
+  "date": "2026-12-13T06:55:13-05:00",
+  "title": "update draft invoice: keep collapsed groups",
+  "plain": "Updating a draft invoice now keeps the groups you had collapsed in JobTread collapsed, instead of opening everything."
+ },
+ {
+  "sha": "7cfc3def",
+  "date": "2026-12-13T06:54:19-05:00",
+  "title": "update draft invoice: keep collapsed groups",
+  "plain": "Updating a draft invoice now keeps the groups you had collapsed in JobTread collapsed, instead of opening everything."
+ },
+ {
   "sha": "d3f2aa27",
   "date": "2026-12-13T11:32:38Z",
   "title": "docs: office cleanup app items done",

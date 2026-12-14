@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { AscentLogo } from "@/components/AscentLogo";
@@ -12,6 +12,7 @@ import { locate } from "@/lib/workspaces";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAccess } from "@/components/AccessProvider";
 import { btn } from "@/components/ui";
+import { RequestTrigger } from "@/components/FeatureRequestFab";
 
 /**
  * Sticky top chrome, on one line: the ☰ menu (every page, src/lib/workspaces.ts;
@@ -39,21 +40,6 @@ export function AppHeader() {
   const access = useAccess();
   const c = useCopy();
   const jobId = search.get("jobId") ?? "";
-
-  // Admin-only deploy stamp: when the bundle in THIS tab was built, frozen in
-  // by next.config.mjs (same source as the /admin build footer). A tab opened
-  // before a deploy keeps its old stamp until it reloads — which is the point.
-  // Formatted after mount: the server renders UTC, the phone Pacific, and a
-  // differing string is a hydration error.
-  const [deployedAt, setDeployedAt] = useState("");
-  useEffect(() => {
-    const d = new Date(process.env.APP_BUILD_TIME || "");
-    if (!Number.isNaN(d.getTime())) {
-      setDeployedAt(
-        d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
-      );
-    }
-  }, []);
 
   /* THIS BAR'S HEIGHT IS NOT A CONSTANT — the row's controls are view-gated, and
      the browser's own font settings move it. Anything that has to start below it
@@ -102,7 +88,7 @@ export function AppHeader() {
       ref={measure}
       className="sticky top-0 z-20 pt-[env(safe-area-inset-top,0px)] border-b border-black/10 backdrop-blur dark:border-white/10 print:hidden"
     >
-      <div className="relative flex items-center gap-1.5 px-2 py-2 sm:gap-2 pad:gap-3 pad:px-6">
+      <div className="relative flex items-center gap-1.5 px-3 py-2 sm:gap-2 pad:gap-3 pad:px-6">
         {/* No back button: back is a swipe right from the screen's left
             edge (SwipeBack, installed app). A browser tab has its own. */}
         {/* `inline-flex` on the BUTTON, not just the logo: a <button> lays its
@@ -142,15 +128,9 @@ export function AppHeader() {
             <LinkPendingOverlay spinnerClassName="h-4 w-4" />
           </Link>
         )}
+        {/* Admin only, from `pad` up (a phone has it in the menu). */}
+        <RequestTrigger />
       </div>
-      {access.role === "admin" && deployedAt && (
-        <p
-          title={process.env.APP_BUILD_SHA?.slice(0, 7)}
-          className="-mt-1.5 px-3 pb-1 text-right text-[10px] leading-none text-neutral-500 dark:text-neutral-400"
-        >
-          deployed {deployedAt}
-        </p>
-      )}
     </div>
   );
 }

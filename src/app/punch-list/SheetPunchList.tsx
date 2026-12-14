@@ -25,6 +25,7 @@ import {
   btn,
 } from "@/components/ui";
 import {
+  appChangeCount,
   applySheetOp,
   isDone,
   isPending,
@@ -37,6 +38,7 @@ import {
   type SheetSetup,
 } from "@/lib/punchSheet";
 
+import { OwnerCompare } from "./OwnerCompare";
 import { SheetItemEditor, type CrewMember } from "./SheetItemEditor";
 import { SheetLayoutEditor } from "./SheetLayoutEditor";
 
@@ -51,6 +53,8 @@ import { SheetLayoutEditor } from "./SheetLayoutEditor";
  *   • "Get sheet changes" brings in edits made in the sheet by hand. The app
  *     checks the sheet on its own when the last check is 10 minutes old.
  *   • The list refreshes every 15 seconds, so the crew sees each other's taps.
+ *   • Admin: "Compare with owner's sheet" (OwnerCompare.tsx) settles the list
+ *     against the customer's own sheet, read from a mirror tab in our copy.
  */
 
 type Meta = { id: string; title: string; jobId: string; jobName: string; sheetUrl: string; sheetTitle: string };
@@ -81,6 +85,8 @@ export function SheetPunchList({ id }: { id: string }) {
   // status. Leads also make JobTread to-dos. Field and leads just work the list.
   const canManage = access.role === "admin" || access.role === "office";
   const canTask = canManage || access.role === "lead";
+  // Only an admin settles our list against the owner's own sheet.
+  const canCompare = access.role === "admin";
   const [data, setData] = useState<Loaded | null>(null);
   const [me, setMe] = useState("");
   const [error, setError] = useState("");
@@ -90,6 +96,7 @@ export function SheetPunchList({ id }: { id: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<SheetItem | null>(null);
   const [settings, setSettings] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [pulling, setPulling] = useState(false);
   const [pushing, setPushing] = useState(false);
   const busy = useRef(0);
@@ -255,6 +262,8 @@ export function SheetPunchList({ id }: { id: string }) {
   const { state, meta } = data;
   const { setup, columns } = state;
   const counts = sheetCounts(state);
+  // Changes made in the app that the owner's own sheet may not have yet.
+  const appChanges = canCompare ? appChangeCount(state) : 0;
   const statusCol = setup.statusCol >= 0 ? columns[setup.statusCol] : null;
   const detailCols = columns.filter(
     (c) =>
@@ -310,6 +319,12 @@ export function SheetPunchList({ id }: { id: string }) {
             {counts.pending > 0 && (
               <Button variant="outline" size="sm" disabled={pushing} onClick={() => push()}>
                 Send to sheet now
+              </Button>
+            )}
+            {canCompare && (
+              <Button variant="outline" size="sm" onClick={() => setComparing(true)}>
+                Compare with owner&apos;s sheet
+                {appChanges > 0 && ` (${appChanges} to copy)`}
               </Button>
             )}
             <a href={meta.sheetUrl} target="_blank" rel="noreferrer" className={btn("ghost", "sm")}>
@@ -393,6 +408,10 @@ export function SheetPunchList({ id }: { id: string }) {
             setDraft(null);
           }}
         />
+      )}
+
+      {comparing && (
+        <OwnerCompare id={id} state={state} onOp={send} onLoaded={(d) => take({ meta, state: d.state, version: d.version })} onClose={() => setComparing(false)} />
       )}
 
       {settings && (

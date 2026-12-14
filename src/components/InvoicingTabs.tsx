@@ -5,14 +5,16 @@ import { useAccess } from "@/components/AccessProvider";
 import { Tabs } from "@/components/ui";
 
 /**
- * The Invoicing hub's sibling pages — Tracking Sheets · Checks · Status
- * (CONSOLIDATION_PLAN.md stage 2), drawn with the one `Tabs` style above the
- * page title. The month (?ym) rides along; pass `ym` so a page opened on its
+ * The Invoicing workspace's pages — Invoicing · Tracking Sheets · Checks ·
+ * Client Budget, drawn with the one `Tabs` style above the page title. There
+ * is no hub page: Invoicing (the old Invoice Status) is the landing page. The month (?ym) rides along; pass `ym` so a page opened on its
  * default month still hands that month on.
  */
 const TABS = [
+  { view: "invoicing-summary", href: "/invoicing-summary", label: "Invoicing" },
+  { view: "recode", href: "/trackingsheet", label: "Tracking Sheets" },
   { view: "invoice-review", href: "/invoice-review", label: "Checks" },
-  { view: "invoicing-summary", href: "/invoicing-summary", label: "Status" },
+  { view: "client-budget", href: "/client-budget", label: "Client Budget" },
 ];
 
 export function InvoicingTabs({ className = "", ym: shown = "" }: { className?: string; ym?: string }) {

@@ -20,16 +20,8 @@ interface HubTab {
 }
 
 export const HUBS = {
-  admin: [
-    { view: "admin", href: "/admin", label: "Access" },
-    { view: "skins", href: "/admin/skins", label: "Skins" },
-    { view: "ascentbot", href: "/ascentbot", label: "AscentBot" },
-    { view: "page-copy", href: "/admin/copy", label: "Look & Text", also: ["/theme"] },
-    { view: "logs", href: "/logs", label: "Audit", also: ["/journal", "/ai-cost", "/admin/activity"] },
-    { view: "ai-scripts", href: "/ai-scripts", label: "AI Scripts" },
-    { view: "historical-cost", href: "/historical-cost", label: "Historical Cost" },
-    { view: "art", href: "/art", label: "Art" },
-  ],
+  // Admin has no tab row since 2026-12-14: its pages draw "‹ Admin" back to
+  // the Admin directory (src/app/admin/page.tsx) instead.
   // People (2026-11-28). Time Off (/time-off) stays out: it is each person's
   // own request page; the office approves leave in Payroll's Time off section.
   people: [

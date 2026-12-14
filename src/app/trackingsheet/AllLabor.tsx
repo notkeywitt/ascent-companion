@@ -156,7 +156,9 @@ export function AllLabor({
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             disabled={list.length === 0}
-            className="min-w-0 flex-1 justify-start truncate !px-0 text-left text-sm font-semibold"
+            // The negative margin keeps the phone's 44px tap height without
+            // making this row taller than the Bills row under it.
+            className="-my-3 min-w-0 flex-1 justify-start truncate !px-0 text-left text-sm font-semibold lg:-my-2"
           >
             <span
               aria-hidden

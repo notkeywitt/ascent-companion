@@ -45,10 +45,9 @@ export const WORKSPACES: Workspace[] = [
     id: "close",
     title: "Invoicing",
     desc: "Code the month, check it, bill it — in close order.",
-    // The hub leads: the rail and the menu row open the first tab (owner, 2026-11-29; Invoice Status led before).
+    // Invoicing is the old Invoice Status page; the hub is retired (owner, 2026-12-14) and /invoicing redirects here.
     tabs: [
-      tab("invoicing", "/invoicing", "Invoicing Hub", "Code the month, check it, bill it — in close order"),
-      tab("invoicing-summary", "/invoicing-summary", "Invoice Status", "Every job billed this month — paid or open, emailed or opened, and the invoicing email"),
+      tab("invoicing-summary", "/invoicing-summary", "Invoicing", "Every job billed this month — paid or open, emailed or opened, and the invoicing email"),
       tab("recode", "/trackingsheet", "Tracking Sheets", "Code a month's bills against live budget headroom"),
       // Checks holds Bill Corrections and Taxable Flags as sections since
       // 2026-10-18 (CONSOLIDATION_PLAN.md stage 2); their routes redirect.
@@ -166,11 +165,14 @@ export const WORKSPACES: Workspace[] = [
     title: "Admin",
     desc: "Access, the app's wording and look, the audit trails, and the data art.",
     tabs: [
-      // The Admin hub (owner, 2026-11-27): every page here draws the Admin tab
-      // row (src/app/admin/AdminTabs.tsx); the menu lists only MENU_ROWS.
-      tab("admin", "/admin", "Access", "Who can sign in, and what each role can open"),
+      // The Admin hub (owner, 2026-11-27): /admin is its directory of every
+      // admin tool (2026-12-14; Access moved to /admin/access), and each page
+      // draws "‹ Admin" back to it. The menu lists only MENU_ROWS.
+      tab("admin", "/admin", "Admin Hub", "Every admin tool in one list: access, AI, audit trails, look"),
       // Its own menu row so the phone menu can link it (owner, 2026-11-21, kept 2026-11-27).
       tab("skins", "/admin/skins", "Skins", "Set a person's skin on all their devices"),
+      // Its own menu row so the owner reaches it from the phone (2026-12-13).
+      tab("owner-todos", "/admin/owner-todos", "Owner To-Dos", "Your own to-do list: tick each step as you finish it"),
       tab("ascentbot", "/ascentbot", "AscentBot", "Who can ask the Chat bot, and what each role's answers may include"),
       // Pairs joined by a PageTabs row (stage 6): Look & Text opens Page Text
       // (Theme beside it), Audit opens System Logs (Financial Journal beside it).
@@ -224,6 +226,7 @@ export const OUTSIDE_WORKSPACES: Record<string, string> = {
   "amazon-import": "Tab on the Bills page and available in search",
   "bill-clone": "Tab on the Bills page and available in search",
   "bill-deletions": "Tab on the Bills page and available in search",
+  invoicing: "Retired hub (2026-12-14): /invoicing redirects to Invoicing (/invoicing-summary)",
   attention: "a section of the Office Dashboard (/office); /attention redirects",
   notices: "a section of the Office Dashboard (/office); /notices redirects",
   help: "Opens from in-page links or search (hidden from the main menu)",
@@ -277,11 +280,12 @@ export const MENU_SINGLE_WORKSPACES = new Set(["close", "clients"]);
 
 /** Hubs whose own tab row reaches their other pages: the ☰ menu and the phone
  *  drawer list only these rows (views) of the workspace. Search and the rail
- *  still know every page. Admin is one hub (owner, 2026-11-27); Skins keeps its
- *  row at the owner's ask, and AI Scripts keeps its rail entry (OWN_ENTRY_UNDER).
- *  Each hub's tab row: HUBS in src/components/HubTabs.tsx. */
+ *  still know every page. Admin is one hub (owner, 2026-11-27): its directory
+ *  (/admin) lists the rest; Skins keeps its row at the owner's ask, and AI
+ *  Scripts keeps its rail entry (OWN_ENTRY_UNDER). Each other hub's tab row:
+ *  HUBS in src/components/HubTabs.tsx. */
 export const MENU_ROWS: Record<string, string[]> = {
-  admin: ["admin", "skins"],
+  admin: ["admin", "skins", "owner-todos"],
   // People hub (2026-11-28): New Hires and Pay Rates are on its tab row
   // (src/components/HubTabs.tsx). Safety Meeting keeps its row: the foreman's page.
   // Incident Report has its own row so the crew can reach it (2026-12-13).

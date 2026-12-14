@@ -66,8 +66,11 @@ async function readChip(): Promise<ChipState> {
 export function MonthCloseChip({
   homeYm,
   onSheetsYm,
+  silent,
 }: {
   homeYm: string;
+  /** Reads the sheets' month for the caller and shows nothing. */
+  silent?: boolean;
   /** Tells Home the sheets' month, for its closed-month warning. */
   onSheetsYm?: (ym: string) => void;
 }) {
@@ -87,6 +90,7 @@ export function MonthCloseChip({
   }, [onSheetsYm]);
   useEffect(load, [load]);
 
+  if (silent) return null;
   if (err) return <span className="text-[12px] text-danger">Tracking sheets: {err}</span>;
   if (!state) return null;
 

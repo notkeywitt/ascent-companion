@@ -1129,17 +1129,20 @@ export default function ToolsPage() {
           </>
         }
         toolbar={
-          <div className="flex flex-wrap items-center gap-2">
+          // A phone: the search on a line of its own, full width, so its hint
+          // is not cut off; the two filters side by side under it. From `pad`
+          // the one wrapping row it always was.
+          <div className="grid grid-cols-2 gap-2 pad:flex pad:flex-wrap pad:items-center">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search name, id, type, serial, location…"
-          className={inputCls + " min-w-[12rem] flex-1 xl:py-1.5"}
+          className={inputCls + " col-span-2 min-w-0 pad:min-w-[12rem] pad:flex-1 xl:py-1.5"}
         />
         <Select
           value={conditionFilter}
           onChange={(e) => setConditionFilter(e.target.value)}
-          className="!w-auto max-w-[14rem] xl:py-1.5"
+          className="min-w-0 pad:!w-auto pad:max-w-[14rem] xl:py-1.5"
         >
           <option value="All">All conditions</option>
           {conditions.map((c) => (
@@ -1151,7 +1154,7 @@ export default function ToolsPage() {
         <Select
           value={jobFilter}
           onChange={(e) => setJobFilter(e.target.value)}
-          className="!w-auto max-w-[14rem] xl:py-1.5"
+          className="min-w-0 pad:!w-auto pad:max-w-[14rem] xl:py-1.5"
         >
           <option value="All">All job sites</option>
           {jobOptions.hasUnassigned && <option value="__none__">Unassigned</option>}
@@ -1165,10 +1168,11 @@ export default function ToolsPage() {
         }
         onClose={closeEdit}
         backLabel="Back to the tools"
+        cols="lg:grid-cols-[400px_minmax(0,1fr)]"
         detailEmptyBare
         detailEmpty={
           !loading && !loadErr ? (
-        <aside className="sticky top-4 hidden h-[calc(100dvh-6rem)] flex-col lg:flex [&_figure]:min-h-0 [&_figure]:flex-1 [&_svg]:min-h-0 [&_svg]:flex-1">
+        <aside className="sticky-below-header hidden h-[calc(100dvh-var(--appheader-h)-var(--tabbar-h)-1.5rem)] flex-col lg:sticky lg:flex [&_figure]:min-h-0 [&_figure]:flex-1 [&_svg]:min-h-0 [&_svg]:flex-1">
           <LopezMap
             jobs={mapSites.sites}
             selectedId={jobFilter}

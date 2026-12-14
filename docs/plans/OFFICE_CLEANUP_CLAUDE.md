@@ -214,7 +214,11 @@ The full technical check (what must change before a shared-drive move) was done
     Claude's tools can't create Gmail filters.
   - With your yes, archive the old promotions already sitting there.
 
-- [ ] **C17. Label the personal mail**
+- [x] **C17. Label the personal mail** — done 2026-12-13: Capital One Venture
+  X (24 threads) labeled Personal. State Farm mail turned out to be business
+  (group life, company vehicles), so it was left alone. doxo is the San Juan
+  Sanitation bill, now under Bills/Utilities. The loan mail sits under
+  Personal/Loans.
   - Put a "Personal" label on the personal and third-party mail already in
     office@ (home and auto insurance, loan and card statements), so it's out
     of the way until it's redirected (O15).

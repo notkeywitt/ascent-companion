@@ -48,7 +48,9 @@ import {
   Button,
   Card,
   Chip,
+  ChipScroller,
   EmptyState,
+  FilterChip,
   IconButton,
   Input,
   Label,
@@ -1258,6 +1260,43 @@ export function EmployeeTimeClient({
     };
     // A clock-in or clock-out changes the entry id, so the total reloads then.
   }, [tab, actingParam, activeEntryId]);
+  // Recent jobs for the one-tap chips: the last two weeks of this person's
+  // entries, read from the same history route the hours total uses.
+  const [recentJobIds, setRecentJobIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (tab !== "clock") return;
+    const p = (n: number) => String(n).padStart(2, "0");
+    const ymd = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    const end = new Date();
+    const start = new Date();
+    start.setDate(start.getDate() - 14);
+    let stale = false;
+    fetch(`/api/employee-time/history?start=${ymd(start)}&end=${ymd(end)}${actingParam ? `&${actingParam}` : ""}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (stale || j.ok === false) return;
+        const list: HistoryEntry[] = Array.isArray(j.entries) ? j.entries : [];
+        const sorted = [...list].sort((x, y) =>
+          `${y.date} ${y.startTime}`.localeCompare(`${x.date} ${x.startTime}`),
+        );
+        const ids: string[] = [];
+        for (const e of sorted) if (e.jobId && !ids.includes(e.jobId)) ids.push(e.jobId);
+        setRecentJobIds(ids);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [tab, actingParam, activeEntryId]);
+  // Only jobs the clock offers, newest first, at most three.
+  const recentJobs = useMemo(
+    () =>
+      recentJobIds
+        .map((id) => jobs.find((j) => j.id === id))
+        .filter((j): j is JobRef => !!j)
+        .slice(0, 3),
+    [recentJobIds, jobs],
+  );
   const todayRunningMin =
     activeClock && nowMs ? Math.max(0, Math.floor((nowMs - new Date(activeClock.startedAt).getTime()) / 60000)) : 0;
   const todayTotalMin = todayClosedMin + todayRunningMin;
@@ -2526,7 +2565,13 @@ export function EmployeeTimeClient({
 
           {/* The state, big — the one thing a crew member checks at a glance. */}
           <div className="pb-4 pt-2 text-center">
-            <h2 className="text-2xl font-bold">
+            <h2 className="flex items-center justify-center gap-2 text-2xl font-bold">
+              <span
+                className={`inline-block h-3 w-3 rounded-full ${
+                  !running ? "bg-neutral-400" : onBreakSince ? "bg-amber-400" : "bg-ok"
+                }`}
+                aria-hidden
+              />
               {running ? (onBreakSince ? "On break" : "Clocked in") : "Clocked out"}
             </h2>
             {running && (
@@ -2635,6 +2680,19 @@ export function EmployeeTimeClient({
                   onClick={() => openSheet("job")}
                   onClear={jobId ? () => setJobId("") : undefined}
                 />
+                {/* Recent jobs: one tap to pick, same as the full list. Kept
+                    visible after a pick so switching is still one tap. */}
+                {recentJobs.length > 0 && (
+                  <div className="border-b border-line-soft px-3 py-2">
+                    <ChipScroller bleed="0.75rem">
+                      {recentJobs.map((j) => (
+                        <FilterChip key={j.id} on={j.id === jobId} onClick={() => setJobId(j.id)}>
+                          {jobRefLabel(j)}
+                        </FilterChip>
+                      ))}
+                    </ChipScroller>
+                  </div>
+                )}
 
                 <FieldRow
                   label="Item"
@@ -2748,7 +2806,9 @@ export function EmployeeTimeClient({
                     : clockIn
               }
               disabled={busy || resolving || checkingClock}
-              className={`${running ? "min-w-0 flex-1 px-4 sm:max-w-[260px]" : "min-w-[220px] px-10"} rounded-pill py-4 text-lg font-bold shadow-lg transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+              // The screen's one primary action, in the app's button shape
+              // (DESIGN.md): square-cornered where the skin is, not an oval.
+              className={`min-w-0 flex-1 px-4 ${running ? "sm:max-w-[260px]" : ""} h-12 rounded-control text-lg font-bold shadow-lg transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
                 onBreakSince
                   ? "bg-amber-400 text-black hover:bg-amber-500"
                   : running
@@ -2776,9 +2836,11 @@ export function EmployeeTimeClient({
                 setEndTime(nowLocal());
                 openSheet("manual");
               }}
-              className={`${running ? "shrink-0" : "absolute right-0"} flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white text-2xl font-bold text-accent shadow-lg transition active:scale-95 dark:bg-ink-raised dark:text-accent-soft`}
+              // A bordered button beside Clock in, the same height and corners,
+              // with a word: a round "+" read as a second Add button.
+              className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-control border border-line-strong bg-white px-4 text-sm font-semibold text-accent shadow-lg transition active:scale-[0.98] dark:bg-ink-raised dark:text-accent-soft"
             >
-              +
+              <span aria-hidden className="text-lg leading-none">+</span> Log
             </button>
           </Dock>
         </>
@@ -2799,7 +2861,7 @@ export function EmployeeTimeClient({
       )}
       {tab === "compare" && canCompare && !calendarBeta && (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div className="hidden justify-end pad:flex">
             <Button variant="secondary" size="xs" onClick={() => setCalendarBeta(true)}>
               Try Beta calendar mode
             </Button>
@@ -2812,6 +2874,7 @@ export function EmployeeTimeClient({
             orgTypes={orgTypes}
             payRules={initialPayRules}
             codeDefaults={initialCodeDefaults}
+            onBeta={() => setCalendarBeta(true)}
           />
         </div>
       )}

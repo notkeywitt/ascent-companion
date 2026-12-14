@@ -38,6 +38,7 @@
 import { createHash } from "node:crypto";
 import { pageAll, pave, type PaveConfig } from "@/lib/jobtread";
 import type { Journal } from "@/lib/financialJournal";
+import { DEPOSIT_CSI } from "@/lib/deposits";
 
 /** One item as appscript `_biBudgetItems` returns it. */
 export interface SheetItem {
@@ -513,7 +514,8 @@ export async function applyBudgetImport(
           quantity: s.quantity === "" ? null : s.quantity,
           unitCost: s.unitCost,
           unitPrice: unitPriceFor(s.unitCost, markupPct),
-          isTaxable: true,
+          // A deposit is not a sale: a CD budget line is never taxed.
+          isTaxable: s.codeNumber.trim().toUpperCase() !== DEPOSIT_CSI,
         };
         const out = await pave(cfg, { createCostItem: { $: item, createdCostItem: { id: {} } } });
         const id = out?.createCostItem?.createdCostItem?.id;

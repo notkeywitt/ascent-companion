@@ -667,6 +667,12 @@ export const VIEWS: ViewDef[] = [
   // its own longer prefix (notices, skins, copy) is admin-only in middleware,
   // not only in its handler. A new /api/admin route is admin-only by default.
   { id: "admin", label: "Access", group: "System", paths: ["/admin", "/api/admin"] },
+  // Owner To-Dos (2026-12-13): the steps only the owner can do
+  // (src/lib/ownerTodos.ts), ticked as "Owner: " to-dos on the Office job.
+  // ADMIN-ONLY (ADMIN_MENU below). Its ticks and adds write through
+  // /api/office/todos, which stays on the "office" view: listing it here would
+  // take it from the Office dashboard, because a longer path wins.
+  { id: "owner-todos", label: "Owner To-Dos", group: "System", paths: ["/admin/owner-todos", "/api/admin/owner-todos"] },
   // AscentBot — who may ask the Google Chat bot and which areas (financials,
   // staff records, the office mailbox) each role's answers may draw on.
   // ADMIN-ONLY (ADMIN_MENU below): it hands out money and staff details. The
@@ -818,6 +824,8 @@ const ADMIN_MENU: string[] = [
   "deposit-tracker",
   // Home's Inbox widget: the office mailbox and Keillor's forwarded mail.
   "office-inbox",
+  // The owner's own to-do list.
+  "owner-todos",
 ];
 // Office gets Financials, Office (was HR), and Utilities ("everything else") — i.e. every
 // view except the admin consoles, including the header Sync button.

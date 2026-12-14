@@ -14,7 +14,7 @@ import type { Note, NoteBill } from "@/lib/notes";
 import { WORKING_PHASES } from "@/components/JobPicker";
 import { Donut } from "@/components/Donut";
 import { HeaderTitle } from "@/components/HeaderTitle";
-import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton } from "@/components/ui";
+import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton, Tabs } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
 import { JobFolderButton } from "@/components/JobFolderButton";
 import dynamic from "next/dynamic";
@@ -452,6 +452,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
     // The Month tab belongs to "no job"; a picked job opens on its sheet.
     setTab((t) => (t === "month" ? (canTrackingSheet ? "sheet" : "schedule") : t));
   };
+  /** Phone only: the month card's three buttons, unfolded. */
+  const [monthActionsOpen, setMonthActionsOpen] = useState(false);
   const files = useJobFiles(selected && (tab === "plans" || tab === "photos") ? selected.id : null);
 
   // Switching tabs swaps a tall view for one still loading, so the page would
@@ -496,13 +498,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   // Checks and Invoice Status have no tab here (owner, 2026-11-21). Check All
   // Jobs and the invoicing pages still open them.
   const monthTabs: { value: "checks" | "status"; label: string }[] = [];
-  const tabs = (
-    <Segmented
-      label="Show"
-      className={wide ? "2xl:flex 2xl:w-full 2xl:[&>*]:flex-1" : ""}
-      value={shown}
-      onChange={switchTab}
-      options={
+  const tabOptions: { value: Tab; label: string }[] =
         selected
           ? [
               ...(canTrackingSheet
@@ -531,8 +527,28 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           : [
               ...(canTrackingSheet ? [{ value: "month" as const, label: "Month" }] : []),
               ...monthTabs,
-            ]
-      }
+            ];
+  // A phone gets the underline tab row (DESIGN.md: four or more views): it
+  // scrolls sideways and fades at the edge. From `pad` the switch stays.
+  const phoneTabs = (
+    <Tabs
+      label="Job sections"
+      className="!mb-0"
+      items={tabOptions.map((o) => ({
+        key: o.value,
+        label: o.label,
+        active: o.value === shown,
+        onClick: () => switchTab(o.value),
+      }))}
+    />
+  );
+  const tabs = (
+    <Segmented
+      label="Show"
+      className={wide ? "2xl:flex 2xl:w-full 2xl:[&>*]:flex-1" : ""}
+      value={shown}
+      onChange={switchTab}
+      options={tabOptions}
     />
   );
 
@@ -554,8 +570,10 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   const allTimeOn = !!selectedId && onBoard && ringScope === "job";
   // One row — the rings' scope switch, then the month.
   // The month only picks money (rings, the sheet's month): none without it.
+  // Not on a phone: the masthead's big month picks the page's month there, and
+  // the rings the scope switch flips are not on a phone's card.
   const monthControls = seesMoney ? (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 max-pad:hidden">
       {selected && onBoard && <div ref={setScopeSlot} />}
       {!allTimeOn && monthSelect}
     </div>
@@ -596,6 +614,13 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         subtitle={selected ? jobLabel(selected) : undefined}
         pinned
         slim={wide}
+        phoneCompact
+        // Only this page's month: Home's picker sets the billing month.
+        viewMonth={
+          seesMoney && ym
+            ? { ym, currentYm: defaultYm, onChange: (next) => setPickedYm(next === defaultYm ? null : next) }
+            : undefined
+        }
       />
       <div className={`min-w-0 space-y-6 ${wide ? "2xl:grid 2xl:grid-cols-[19rem_minmax(0,1fr)] 2xl:items-start 2xl:gap-6 2xl:space-y-0" : ""}`}>
         {/* THE HEADER (owner, 2026-11-01): two cards — the jobs list, and the
@@ -717,6 +742,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                         jobs={noteJobs}
                         hideHeading
                         hideAdd={wide}
+                        phoneCompactEmpty
                         onOpenBill={openBill}
                         onNotes={onJobNotes}
                         request={noteRequest}
@@ -740,7 +766,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                   {ringItems ? (
                     // The rings, then the month's notes in the space beside
                     // them (owner, 2026-11-06). The notes scroll on their own.
-                    <div className="flex min-h-full flex-col gap-4 pad:h-full pad:flex-row pad:gap-6">
+                    <div className={`flex min-h-full flex-col gap-4 pad:h-full pad:flex-row pad:gap-6 ${wide ? "2xl:h-auto 2xl:flex-col 2xl:gap-4" : ""}`}>
                       <MonthRings
                         items={ringItems}
                         onSelect={(id) => id !== WARRANTY_SLICE_KEY && pick(id)}
@@ -751,7 +777,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                         ym={ym}
                         jobs={noteJobs}
                         onOpenBill={openBill}
-                        className="min-h-72 pad:h-full pad:min-h-0 pad:min-w-[320px] pad:flex-1"
+                        className={`min-h-72 pad:h-full pad:min-h-0 pad:min-w-[320px] pad:flex-1 ${wide ? "2xl:h-auto 2xl:min-h-72 2xl:min-w-0" : ""}`}
                       />
                     </div>
                   ) : (
@@ -764,7 +790,19 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                     Sheet sync settings left this card: the Checks tab and the
                     Month tab's Company tools hold them (owner, 2026-11-14). */}
                 <div className="flex shrink-0 flex-col items-center gap-2 border-t border-line-soft pt-3">
-                  <div className="flex flex-wrap items-start justify-center gap-2">
+                  {/* A phone folds the three buttons under one (DESIGN.md:
+                      no stack of full-width buttons over a list). Folded, not
+                      a drop-down menu: each button opens its own confirm,
+                      which a menu would close along with itself. */}
+                  <Button
+                    variant="secondary"
+                    onClick={() => setMonthActionsOpen((o) => !o)}
+                    aria-expanded={monthActionsOpen}
+                    className="min-h-11 pad:hidden"
+                  >
+                    Month actions <span aria-hidden className="text-[9px]">{monthActionsOpen ? "▲" : "▼"}</span>
+                  </Button>
+                  <div className={`flex-wrap items-start justify-center gap-2 ${monthActionsOpen ? "flex" : "hidden pad:flex"}`}>
                     <DraftInvoicingEmail ym={ym} />
                     <CreateAllInvoices ym={ym} />
                     <ApproveAllBills ym={ym} />
@@ -775,7 +813,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
             )}
             {/* A picked job's card carries these in its head row (owner, 2026-11-06). */}
             {!selected && seesMoney && (
-              <div className="order-first flex items-center justify-end gap-4 pad:absolute pad:right-4 pad:top-3 pad:z-10">
+              <div className={`order-first flex items-center justify-end gap-4 max-pad:portrait:hidden pad:absolute pad:right-4 pad:top-3 pad:z-10 ${wide ? "2xl:static" : ""}`}>
                 {monthControls}
               </div>
             )}
@@ -786,6 +824,8 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               first, short enough to fit the screen, with the jobs dropdown
               under it (owner, 2026-11-06). */}
           <div className={`order-first flex min-h-0 flex-col gap-3 landscape:order-none 2xl:order-none ${wide ? "2xl:h-56 2xl:shrink-0" : ""} max-2xl:landscape:col-start-2 max-2xl:landscape:row-start-1`}>
+            {/* The job picker. */}
+            <div className="order-last flex items-center gap-3 landscape:hidden 2xl:hidden">
             <Select
               aria-label="Job"
               value={selectedId ?? ""}
@@ -795,7 +835,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 const id = e.target.value || selectedId;
                 if (id) pick(id);
               }}
-              className="order-last landscape:hidden 2xl:hidden"
+              className="min-w-0 flex-1"
             >
               <option value="">{jobs ? "All jobs" : "Loading jobs…"}</option>
               {byPhase.map(([phase, list]) => (
@@ -812,7 +852,12 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                 </optgroup>
               ))}
             </Select>
-            <div className="min-h-64 flex-1 pt-2 landscape:min-h-0 landscape:pt-0 2xl:min-h-0 max-2xl:portrait:h-[min(16rem,35svh)] max-2xl:portrait:min-h-0 max-2xl:portrait:flex-none">{map}</div>
+            </div>
+            {/* No map on a phone: the job picker and the job's figures sit right
+                under the masthead (DESIGN.md §8). */}
+            <div className="min-h-64 flex-1 pt-2 landscape:min-h-0 landscape:pt-0 2xl:min-h-0 max-2xl:portrait:h-[min(16rem,35svh)] max-2xl:portrait:min-h-0 max-2xl:portrait:flex-none max-pad:hidden">
+              {map}
+            </div>
           </div>
         </div>
 
@@ -824,9 +869,12 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
             they ran off a narrow screen (owner, 2026-11-03). Too wide still,
             the row scrolls sideways. With no job picked they are the month's. */}
         {selected && (
-          <div className="no-scrollbar overflow-x-auto">
-            <div className={wide ? "mx-auto w-max 2xl:w-full" : "mx-auto w-max"}>{tabs}</div>
-          </div>
+          <>
+            <div className="pad:hidden">{phoneTabs}</div>
+            <div className="no-scrollbar overflow-x-auto max-pad:hidden">
+              <div className={wide ? "mx-auto w-max 2xl:w-full" : "mx-auto w-max"}>{tabs}</div>
+            </div>
+          </>
         )}
 
         {/* UNDER THE HEADER */}

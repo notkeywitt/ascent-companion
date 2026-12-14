@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import dynamic from "next/dynamic";
 
-import { Dialog } from "@/components/ui";
+import { ChipScroller, Dialog, FilterChip } from "@/components/ui";
+import { weekStart } from "@/lib/timeEntryDates";
 import { JobPicker } from "@/components/JobPicker";
 import type { MapJob } from "@/lib/lopezMap";
 import type { MapMark, MapPick, MapTrip } from "@/components/LopezMap";
@@ -350,6 +351,9 @@ function today(d: Date = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+// The Record tab's one-tap purposes, under the Purpose box.
+const PURPOSE_CHIPS = ["Material pickup", "Site visit", "Shop", "Dump run"];
+
 // Current month as YYYY-MM for the history month dropdown default.
 function thisMonth(): string {
   return today().slice(0, 7);
@@ -382,6 +386,8 @@ export function MileageClient({
   // state, so a trip under way keeps tracking while another tab is open.
   const [tab, setTab] = useState<MileageTab>("record");
   const [mapFull, setMapFull] = useState(false);
+  /** Phone only: the map at its full strip height, not the short one it starts at. */
+  const [mapOpen, setMapOpen] = useState(false);
   // The dot tapped on the full screen map (its info card).
   const [picked, setPicked] = useState<MapPick | null>(null);
   // "saving": End was tapped and the save sits in the outbox until confirmed.
@@ -1415,7 +1421,7 @@ export function MileageClient({
 
   useEffect(() => {
     // From lg the logged miles sit under the form, so load them on any tab.
-    if (tab === "history" || window.matchMedia("(min-width: 1024px)").matches) loadHistory();
+    if (tab === "history" || tab === "record" || window.matchMedia("(min-width: 1024px)").matches) loadHistory();
   }, [tab, loadHistory]);
 
   // The last two years of months for the dropdown, plus the one on screen if
@@ -1431,6 +1437,25 @@ export function MileageClient({
     const sum = trips.reduce((s, t) => s + (Number(t["Miles"]) || 0), 0);
     return Math.round(sum * 10) / 10;
   }, [trips]);
+
+  // One quiet line under Start trip: this week's miles and the latest trip,
+  // from the list already loaded. An admin's list holds every driver, so only
+  // this driver's trips count. Null (nothing shown) until trips have loaded.
+  const weekLine = useMemo(() => {
+    const mine = trips.filter((t) => !isAdmin || !driver || (t["Driver"] ?? "") === driver);
+    if (mine.length === 0) return null;
+    const from = weekStart(today());
+    const inWeek = mine.filter((t) => (t["Date"] ?? "") >= from);
+    let last: Record<string, string> | null = null;
+    for (const t of mine) if (!last || (t["Date"] ?? "") > (last["Date"] ?? "")) last = t;
+    const miles = Math.round(inWeek.reduce((s, t) => s + (Number(t["Miles"]) || 0), 0) * 10) / 10;
+    const day = last?.["Date"] ? new Date(`${last["Date"]}T12:00:00`) : null;
+    const dayName = day && !Number.isNaN(day.getTime()) ? day.toLocaleDateString([], { weekday: "short" }) : "";
+    const lastBits = last
+      ? [dayName, last["Purpose"]?.trim(), `${Math.round((Number(last["Miles"]) || 0) * 10) / 10} mi`].filter(Boolean).join(", ")
+      : "";
+    return `This week: ${miles} mi \u00b7 ${inWeek.length} trip${inWeek.length === 1 ? "" : "s"} \u00b7 last: ${lastBits}`;
+  }, [trips, isAdmin, driver]);
 
   // Admin: render the whole selected month (all drivers) to a PDF in Drive.
   async function createPdf() {
@@ -1481,7 +1506,9 @@ export function MileageClient({
       <div className="lg:grid lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
 
       {/* The island, first: saved places in grey, start and end ringed, you in blue. */}
-      <div className={`relative -mx-4 mb-1 h-[26vh] min-h-[160px] pad:mx-0 pad:mb-4 pad:h-[34vh] lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:mb-0 lg:h-[calc(100dvh-8rem)] [&_svg]:min-h-0 [&_svg]:flex-1`}>
+      {/* A phone starts on a short strip, so Record, the form and Start trip
+          fit above the fold (DESIGN.md); Bigger map opens it up. */}
+      <div className={`relative -mx-4 mb-1 ${mapOpen ? "h-[26vh] min-h-[160px]" : "h-[120px]"} pad:min-h-[160px] pad:mx-0 pad:mb-4 pad:h-[34vh] lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:mb-0 lg:h-[calc(100dvh-8rem)] [&_svg]:min-h-0 [&_svg]:flex-1`}>
           <LopezMap
             jobs={savedPlaces}
             marks={marks}
@@ -1500,6 +1527,11 @@ export function MileageClient({
             aria-label="Open the map full screen"
             className="absolute inset-0 cursor-zoom-in rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           />
+      </div>
+      <div className="mb-2 flex justify-center pad:hidden">
+        <Button variant="ghost" size="xs" onClick={() => setMapOpen((o) => !o)} aria-expanded={mapOpen}>
+          {mapOpen ? "Smaller map ▲" : "Bigger map ▼"}
+        </Button>
       </div>
 
       {mapFull && (
@@ -1649,6 +1681,13 @@ export function MileageClient({
                 onChange={(e) => setPurpose(e.target.value)}
                 placeholder="e.g. material pickup, client meeting"
               />
+              <ChipScroller className="mt-2">
+                {PURPOSE_CHIPS.map((c) => (
+                  <FilterChip key={c} on={purpose === c} onClick={() => setPurpose(purpose === c ? "" : c)}>
+                    {c}
+                  </FilterChip>
+                ))}
+              </ChipScroller>
             </div>
           </Card>
 
@@ -1656,10 +1695,11 @@ export function MileageClient({
             type="button"
             onClick={startTrip}
             disabled={busy || !driver}
-            className="sticky bottom-[calc(var(--tabbar-h)+0.75rem)] z-10 w-full rounded-sheet bg-accent px-4 py-4 text-base font-bold text-accent-fg shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+            className="sticky bottom-[calc(var(--tabbar-h)+0.75rem)] z-10 h-12 w-full rounded-control bg-accent px-4 text-base font-bold text-accent-fg shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? "Getting your location…" : "Start trip"}
           </button>
+          {weekLine && <p className="truncate text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{weekLine}</p>}
         </div>
       )}
 

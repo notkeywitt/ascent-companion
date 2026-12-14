@@ -10,7 +10,9 @@ import {
   originalEnd,
   parseHours,
   placeBlocks,
+  range12,
   splitForBreak,
+  stackNarrow,
   stackStart,
 } from "./weekGrid";
 
@@ -134,6 +136,20 @@ describe("calendar layout", () => {
     expect([by.c.col, by.c.cols]).toEqual([0, 1]);
   });
 
+  it("folds an overlap too narrow to read into one stack, and keeps one that fits", () => {
+    const blocks = placeBlocks([
+      e({ id: "a", startTime: "08:00", endTime: "10:00", minutes: 120 }),
+      e({ id: "b", startTime: "09:00", endTime: "11:00", minutes: 120 }),
+      e({ id: "c", startTime: "09:30", endTime: "10:30", minutes: 60 }),
+      e({ id: "d", startTime: "12:00", endTime: "13:00", minutes: 60 }),
+    ]);
+    const narrow = stackNarrow(blocks, 100);
+    expect(narrow.map((p) => p.kind)).toEqual(["stack", "block"]);
+    const s = narrow[0];
+    expect(s.kind === "stack" && [s.items.length, s.start, s.end, s.minutes]).toEqual([3, 480, 660, 300]);
+    expect(stackNarrow(blocks, 300).every((p) => p.kind === "block")).toBe(true);
+  });
+
   it("widens the hour range to fit early and late entries", () => {
     expect(hourRange([])).toEqual({ from: 6, to: 18 });
     expect(hourRange([{ start: 330, end: 1170 }])).toEqual({ from: 5, to: 20 });
@@ -150,5 +166,14 @@ describe("splitForBreak", () => {
     expect(splitForBreak("2026-09-28T07:00", "2026-09-28T15:30", "07:00", 30)).toBeNull();
     expect(splitForBreak("2026-09-28T07:00", "2026-09-28T15:30", "12:00", 0)).toBeNull();
     expect(splitForBreak("2026-09-28T22:00", "2026-09-29T04:00", "01:00", 30)?.breakEnd).toBe("2026-09-29T01:30");
+  });
+});
+
+describe("range12", () => {
+  it("writes a range in 12-hour time, the meridiem once when it does not change", () => {
+    expect(range12("08:48", "09:48")).toBe("8:48–9:48 AM");
+    expect(range12("11:15", "13:15")).toBe("11:15 AM–1:15 PM");
+    expect(range12("12:00", "12:30")).toBe("12:00–12:30 PM");
+    expect(range12("00:30", "")).toBe("12:30 AM–now");
   });
 });

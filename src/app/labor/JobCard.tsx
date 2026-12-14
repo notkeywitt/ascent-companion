@@ -147,6 +147,7 @@ export function JobCard({
   onFlag,
   headroomFor,
   drift,
+  slim = false,
 }: {
   jobId: string;
   name: string;
@@ -189,6 +190,9 @@ export function JobCard({
   headroomFor?: (code: string) => { remaining: number } | null;
   /** Entries that no longer match their draft client invoice (src/lib/invoiceDrift.ts), by id. */
   drift?: Record<string, RowMark>;
+  /** A header the height of the Tracking sheet's Bills row (owner, 2026-12-13):
+   *  a smaller name, and the buttons keep their tap size without adding height. */
+  slim?: boolean;
 }) {
   const options = useMemo(
     () => (leaves ? laborOptions(leaves, list.map((e) => e.costItemId)) : []),
@@ -214,7 +218,13 @@ export function JobCard({
 
   return (
     <Card pad={false} className="overflow-hidden">
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 ${cardOpen ? "border-b border-line" : ""}`}>
+      <div
+        // Slim: one line that never wraps (the name shortens instead), so the
+        // buttons' negative margin cannot overlap a second line.
+        className={`flex items-center px-3 py-3 ${
+          slim ? "gap-x-2 lg:py-2 [&>*]:-my-3 lg:[&>*]:-my-2" : "flex-wrap gap-x-3 gap-y-1"
+        } ${cardOpen ? "border-b border-line" : ""}`}
+      >
         <Fold open={cardOpen} label={name} onClick={foldCard} />
         {list.length > 0 && (
           <Checkbox
@@ -224,21 +234,47 @@ export function JobCard({
           />
         )}
         <span className="flex min-w-0 flex-1 items-baseline gap-3">
-          <h2 className="min-w-0 truncate text-base font-semibold">{name}</h2>
+          <h2 className={`min-w-0 truncate font-semibold ${slim ? "text-sm" : "text-base"}`}>{name}</h2>
           {head && (
-            <Link href={head.href} className="shrink-0 text-xs font-semibold text-neutral-500 transition hover:text-accent">
+            <Link
+              href={head.href}
+              className={`shrink-0 text-xs font-semibold text-neutral-500 transition hover:text-accent ${slim ? "hidden sm:inline" : "hidden pad:inline"}`}
+            >
               {head.label}
             </Link>
           )}
         </span>
         {tools}
-        <span className="text-sm font-semibold tabular-nums">
+        <span className={`text-sm font-semibold tabular-nums ${slim ? "shrink-0" : "hidden pad:inline"}`}>
           {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
         </span>
         {jobId && (
-          <Button size="xs" variant="secondary" onClick={onAdd} disabled={adding}>
+          <Button
+            size="xs"
+            variant={slim ? "ghost" : "secondary"}
+            onClick={onAdd}
+            disabled={adding}
+            className={slim ? "!px-1 !text-accent" : "shrink-0"}
+          >
             + Add time
           </Button>
+        )}
+        {/* A phone's second line: the totals, then the Tracking sheet link, so
+            neither crowds the job's name off the first. */}
+        {!slim && (
+          <div className="flex basis-full items-baseline justify-between gap-3 pad:hidden">
+            <span className="text-xs font-semibold tabular-nums">
+              {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
+            </span>
+            {head && (
+              <Link
+                href={head.href}
+                className="shrink-0 text-xs text-neutral-500 transition hover:text-accent dark:text-neutral-400"
+              >
+                {head.label}
+              </Link>
+            )}
+          </div>
         )}
       </div>
 
@@ -334,7 +370,8 @@ export function JobCard({
             return (
             <div key={key} className="pl-3 md:pl-4">
               {/* Wide screens: the code's hours and total line up under the Hours and Total headings. */}
-              <div className={`flex items-center gap-2 px-3 pb-1 pt-3 text-sm md:grid ${cols}`}>
+              {/* A phone: two lines, the code and its total, then its rate and hours under the name. */}
+              <div className={`flex flex-wrap items-center gap-x-2 px-3 pb-1 pt-3 text-sm md:grid md:flex-nowrap ${cols}`}>
                 <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
                   <Fold
                     open={!shut.has(`c|${employee}|${key}`)}
@@ -345,8 +382,9 @@ export function JobCard({
                     {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
                   </span>
                 </span>
-                <span className="text-xs font-semibold tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
-                  {rate.label} · {hoursLabel(sum(codeRows, "hours"))} · {money(sum(codeRows, "cost"))}
+                <span className="shrink-0 font-semibold tabular-nums md:hidden">{money(sum(codeRows, "cost"))}</span>
+                <span className="-mt-1 basis-full truncate pl-7 text-xs tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
+                  {rate.label} · {hoursLabel(sum(codeRows, "hours"))}
                   {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
                 </span>
                 <span className={`hidden md:block ${SUM_CLS}`}>{rate.label}</span>
@@ -513,7 +551,7 @@ function EntryRow({
       }}
       className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:items-start ${cols} ${
         open
-          ? "bg-accent/10"
+          ? "bg-accent/10 dark:[&_input:not(:checked)]:border-neutral-400"
           : change
             ? "bg-warn/15"
             : "hover:bg-neutral-50 dark:hover:bg-white/5"

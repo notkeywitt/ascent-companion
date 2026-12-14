@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Banner, Button, btn, Card, Input, ListCard, ListRow, MetaLine, Textarea } from "@/components/ui";
+import { FileDrop } from "@/components/FileDrop";
 import {
   EMPTY_VEHICLE,
   VEHICLE_FIELDS,
@@ -229,7 +230,7 @@ function VehicleCard({
         {v.hasPhoto ? (
           <a href={photoUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- a private DB blob, not a static asset */}
-            <img src={photoUrl} alt={x.name} className="h-20 w-28 rounded object-cover" />
+            <img src={photoUrl} alt={x.name} className="h-20 w-28 rounded-chip object-cover" />
           </a>
         ) : null}
         <div className="min-w-0 flex-1">
@@ -301,11 +302,10 @@ function VehicleCard({
           maxLength={120}
           onChange={(e) => setDocName(e.target.value)}
         />
-        <input
+        <FileDrop
           key={inputKey}
-          type="file"
+          label="Choose a document"
           accept={FILE_ACCEPT}
-          className="block w-full text-sm"
           onChange={(e) => setDocFile(e.target.files?.[0] ?? null)}
         />
         <Button

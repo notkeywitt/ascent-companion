@@ -39,7 +39,8 @@ export function InvoiceUpdateButton({
   month: string;
   /** The draft's JobTread number, when the board knows it. */
   number: number | string | null;
-  writes: boolean;
+  /** Omit to take the server's answer from the preview (Invoice Status). */
+  writes?: boolean;
   /** A small button, for the bills' toolbar or a card's header (Labor). */
   small?: boolean;
   onUpdated: () => void;
@@ -51,6 +52,8 @@ export function InvoiceUpdateButton({
   const [keep, setKeep] = useState<string[]>([]);
   const [done, setDone] = useState<DraftUpdateResult | null>(null);
   const [previewOnly, setPreviewOnly] = useState(false);
+  const [serverWrites, setServerWrites] = useState<boolean | null>(null);
+  const writesOff = (writes ?? serverWrites) === false;
 
   const call = async (body: Record<string, unknown>) => {
     const res = await fetch("/api/invoice-draft/update", {
@@ -71,6 +74,7 @@ export function InvoiceUpdateButton({
       const j = await call({});
       setPreview(j.preview);
       setKeep(j.preview.kept);
+      setServerWrites(j.writes !== false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read the draft.");
     } finally {
@@ -279,7 +283,7 @@ export function InvoiceUpdateButton({
           )}
 
           {error && <p className="mt-2 text-sm text-danger">{error}</p>}
-          {!writes && !done && (
+          {writesOff && !done && (
             <p className="mt-2 text-[11px] text-warn">Writes are disabled on this deployment — this will preview only.</p>
           )}
         </Dialog>

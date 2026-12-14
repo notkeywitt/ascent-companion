@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { Dialog } from "@/components/Dialog";
 import { toast } from "@/components/Toast";
-import { Banner, Button, Checkbox, Input, Label, MetaLine, Textarea } from "@/components/ui";
+import { Banner, Button, Checkbox, Input, Label, ListRow, MetaLine, Textarea } from "@/components/ui";
 import { orgDay, orgParts } from "@/lib/orgTime";
 import {
   patchItem,
@@ -17,9 +17,9 @@ import {
 
 /**
  * HOME'S THIS WEEK CARD (owner, 2026-11-15: option F of the week-card
- * workshop). Time runs left to right from now: today, then the next days, one
- * segment each, 6 AM to 6 PM, nights folded away. A phone shows three days and
- * lists the rest of the week under them; from `pad` up it shows all seven.
+ * workshop). From `pad` up, time runs left to right from now: today, then the
+ * next days, one segment each, 6 AM to 6 PM, nights folded away. A phone shows
+ * three days as a top-to-bottom agenda and lists the rest of the week under them.
  *
  *   Next      — the next timed thing (a calendar event or a timed task), big.
  *   Calendar  — the shared office calendars' events, placed by clock time.
@@ -76,6 +76,15 @@ const until = (mins: number) => {
   return `in ${h ? `${h} h ` : ""}${m} m`;
 };
 
+// A job bar's look (dark text on a job colour, in both themes) and a to-do's diamond.
+const BAR = "rounded-inner text-left text-[12px] font-medium text-[#14130F] hover:brightness-110";
+const diamond = (bg: string) => (
+  <span
+    className="block size-3 shrink-0 rotate-45 rounded-[2px] ring-2 ring-white dark:ring-ink"
+    style={{ background: bg }}
+  />
+);
+
 /** An event's clock span in minutes; null for an all-day event. */
 function eventSpan(e: CalEvent): [number, number] | null {
   if (e.allDay) return null;
@@ -83,17 +92,6 @@ function eventSpan(e: CalEvent): [number, number] | null {
   if (s === null) return null;
   const end = toMin(orgParts(e.end).time);
   return [s, end !== null && end > s ? end : s + 30];
-}
-
-/** Lanes: each item takes the first lane free at its start. */
-function lanes<T>(items: T[], start: (t: T) => number, end: (t: T) => number): number[] {
-  const ends: number[] = [];
-  return items.map((it) => {
-    let l = ends.findIndex((x) => x <= start(it));
-    if (l < 0) l = ends.length;
-    ends[l] = end(it);
-    return l;
-  });
 }
 
 function useWide() {
@@ -197,14 +195,7 @@ export function WeekAhead() {
     .filter((t) => t.d >= 0)
     .map((t) => ({ ...t, s: t.span ? t.span[0] : OPEN, f: t.span ? t.span[1] : CLOSE }))
     .sort((a, b) => a.d - b.d || a.s - b.s);
-  // A block is drawn at least 3rem wide, about 300 minutes of a day segment
-  // at either width, so lanes are spaced as if each lasts that long.
-  const evLane = lanes(
-    timed,
-    (t) => t.d * 1440 + t.s,
-    (t) => t.d * 1440 + Math.max(t.f, t.s + 300),
-  );
-  const evRows = timed.length ? Math.max(...evLane) + 1 : 0;
+  const evRows = timed.length;
 
   // Jobs: each task once, from its first day in view to its last; to-dos by day.
   const bands = data.jobs
@@ -294,6 +285,42 @@ export function WeekAhead() {
     </p>
   );
 
+  // One task's bar in its job's colour: placed on the desktop timeline, full
+  // width on a phone.
+  const jobBar = (r: Run, className: string, style?: React.CSSProperties) => (
+    <button
+      key={r.item.id}
+      type="button"
+      title={r.item.name}
+      onClick={() => setPick({ kind: "item", row: { job: r.job, item: r.item, day: r.first } })}
+      className={`${BAR} ${className}`}
+      style={{ ...style, background: hue(r.job) }}
+    >
+      {r.item.name}
+    </button>
+  );
+
+  // One calendar event in its day's column: time, then a title that wraps to two lines.
+  const eventButton = (t: (typeof timed)[number], k: number) => {
+    const past = todayIn && t.d === 0 && t.f <= now;
+    return (
+      <button
+        key={k}
+        type="button"
+        title={`${t.e.title} · ${t.e.when}`}
+        onClick={() => setPick({ kind: "event", e: t.e })}
+        className={`w-full rounded-inner border border-line bg-neutral-100 px-1.5 py-1 text-left text-[11px] font-medium leading-tight hover:border-accent dark:bg-ink-overlay ${
+          past ? "opacity-40" : ""
+        }`}
+      >
+        <span className="block text-[10px] font-normal tabular-nums text-neutral-500">
+          {t.span ? clock(t.s) : "All day"}
+        </span>
+        <span className="line-clamp-2 break-words">{t.e.title}</span>
+      </button>
+    );
+  };
+
   const timeline = (
     <div className="relative min-w-0">
       {/* Day heads and hour ticks. */}
@@ -332,32 +359,22 @@ export function WeekAhead() {
           </div>
         ))}
 
+        {/* Each day's calendar events stack in clock order at the full
+            column width, all-day ones first. */}
         {evRows > 0 && (
-          <div className="relative mb-2" style={{ height: evRows * 40 }}>
-            {timed.map((t, k) => {
-              const past = todayIn && t.d === 0 && t.f <= now;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  title={`${t.e.title} · ${t.e.when}`}
-                  onClick={() => setPick({ kind: "event", e: t.e })}
-                  className={`absolute h-9 overflow-hidden rounded-inner border border-line bg-neutral-100 px-1.5 dark:bg-ink-overlay text-left text-[11px] font-medium leading-tight hover:border-accent ${
-                    past ? "opacity-40" : ""
-                  }`}
-                  style={{
-                    top: evLane[k] * 40,
-                    left: `${x(t.d, t.s)}%`,
-                    width: `max(3rem,${x(t.d, t.f) - x(t.d, t.s)}%)`,
-                  }}
-                >
-                  <span className="block truncate">{t.e.title}</span>
-                  <span className="block truncate text-[9px] font-normal text-neutral-500">
-                    {t.span ? clock(t.s) : "All day"}
-                  </span>
-                </button>
-              );
-            })}
+          <div
+            className="relative mb-2 grid items-start"
+            style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, columnGap: `${GAP}%` }}
+          >
+            {shown.map((d, i) => (
+              <div key={d} className="flex min-w-0 flex-col gap-1">
+                {timed
+                  .map((t, k) => ({ t, k }))
+                  .filter(({ t }) => t.d === i)
+                  .sort((a, b) => (a.t.span ? 1 : 0) - (b.t.span ? 1 : 0))
+                  .map(({ t, k }) => eventButton(t, k))}
+              </div>
+            ))}
           </div>
         )}
 
@@ -381,21 +398,10 @@ export function WeekAhead() {
               const left = x(r.first, s);
               return (
                 <div key={r.item.id} className="relative mb-1 h-8">
-                  <button
-                    type="button"
-                    title={r.item.name}
-                    onClick={() =>
-                      setPick({ kind: "item", row: { job: r.job, item: r.item, day: r.first } })
-                    }
-                    className="absolute inset-y-0 overflow-hidden rounded-inner px-2 text-left text-[12px] font-medium text-[#14130F] hover:brightness-110"
-                    style={{
-                      left: `${left}%`,
-                      width: `${Math.max(2, x(r.last, f) - left)}%`,
-                      background: hue(b.job),
-                    }}
-                  >
-                    <span className="block truncate">{r.item.name}</span>
-                  </button>
+                  {jobBar(r, "absolute inset-y-0 truncate px-2 leading-8", {
+                    left: `${left}%`,
+                    width: `${Math.max(2, x(r.last, f) - left)}%`,
+                  })}
                 </div>
               );
             })}
@@ -413,10 +419,7 @@ export function WeekAhead() {
                     className="absolute top-0 flex size-8 -translate-x-full items-center justify-center"
                     style={{ left: `calc(${x(t.d, CLOSE)}% - ${k * 1.25}rem)` }}
                   >
-                    <span
-                      className="block size-3 rotate-45 rounded-[2px] ring-2 ring-white dark:ring-ink"
-                      style={{ background: hue(b.job) }}
-                    />
+                    {diamond(hue(b.job))}
                   </button>
                 ))}
               </div>
@@ -449,6 +452,90 @@ export function WeekAhead() {
     </div>
   );
 
+  // Phone: one day under another, each event a full-width row (time, then a
+  // title that wraps to two lines), each job's work as full-width bars.
+  const agenda = (
+    <div className="flex flex-col gap-4">
+      {shown.map((d, i) => {
+        const evs = timed
+          .map((t, k) => ({ t, k }))
+          .filter(({ t }) => t.d === i)
+          .sort((a, b) => (a.t.span ? 1 : 0) - (b.t.span ? 1 : 0) || a.t.s - b.t.s);
+        const work = bands
+          .map((b) => ({
+            b,
+            runs: b.runs.filter((r) => r.first <= i && i <= r.last),
+            todos: b.todos.filter((t) => t.d === i),
+          }))
+          .filter((w) => w.runs.length || w.todos.length);
+        return (
+          <section key={d} className="min-w-0">
+            <h3
+              className={`border-b border-line-soft pb-1 text-[12px] font-semibold ${
+                todayIn && i === 0 ? "text-accent" : ""
+              }`}
+            >
+              {todayIn && i === 0 ? `Today · ${dayName(d, true)}` : dayName(d, true)}
+            </h3>
+            {!evs.length && !work.length && (
+              <p className="pt-1.5 text-[12px] text-neutral-500">Nothing scheduled.</p>
+            )}
+            {evs.length > 0 && (
+              <ul className="divide-y divide-line-soft">
+                {evs.map(({ t, k }) => (
+                  <li key={k}>
+                    <ListRow
+                      onClick={() => setPick({ kind: "event", e: t.e })}
+                      chevron={false}
+                      wrap
+                      icon={
+                        <span className="w-16 text-[12px] font-normal tabular-nums">
+                          {t.span ? clock(t.s) : "All day"}
+                        </span>
+                      }
+                      label={<span className="line-clamp-2 text-[13px] font-medium leading-snug">{t.e.title}</span>}
+                      className={`!min-h-11 !items-start !border-b-0 !px-1 !py-2 ${
+                        todayIn && t.d === 0 && t.f <= now ? "opacity-40" : ""
+                      }`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {work.map(({ b, runs, todos }) => (
+              <div key={b.job.id} className="mt-2">
+                <div className="truncate pb-0.5 text-[10px] font-medium uppercase tracking-wide text-neutral-500">
+                  {b.job.name}
+                </div>
+                <div className="flex flex-col gap-1">
+                  {runs.map((r) => jobBar(r, "line-clamp-2 min-h-8 w-full break-words px-2 py-1.5 leading-snug"))}
+                  {todos.map((t) => (
+                    <ListRow
+                      key={t.item.id}
+                      onClick={() =>
+                        setPick({ kind: "item", row: { job: b.job, item: t.item, day: t.d } })
+                      }
+                      chevron={false}
+                      wrap
+                      icon={diamond(hue(b.job))}
+                      label={
+                        <span className="line-clamp-2 text-[13px] font-normal">
+                          <span className="sr-only">To-do: </span>
+                          {t.item.name}
+                        </span>
+                      }
+                      className="!min-h-9 !border-b-0 !px-1.5 !py-1"
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+        );
+      })}
+    </div>
+  );
+
   return (
     <>
       {wide ? (
@@ -459,7 +546,7 @@ export function WeekAhead() {
       ) : (
         <div className="flex flex-col gap-4">
           {nextCard}
-          {timeline}
+          {agenda}
           {later.length > 0 && (
             <ul className="divide-y divide-line-soft border-t border-line-soft">
               {later.map((l) => (

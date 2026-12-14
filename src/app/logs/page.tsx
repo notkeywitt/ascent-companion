@@ -4,7 +4,7 @@ import { PageTabs, AUDIT_TABS } from "@/components/PageTabs";
 import { useCallback, useEffect, useState } from "react";
 
 import { Banner, Button, EmptyState, Loading, PageHeader, inputCls } from "@/components/ui";
-import { AdminTabs } from "@/app/admin/AdminTabs";
+import { AdminBackLink } from "@/app/admin/AdminBackLink";
 
 interface LogItem {
   timestamp: string;
@@ -65,7 +65,7 @@ export default function LogsPage() {
 
   return (
     <main className="w-full max-w-4xl px-4 pad:px-7 pb-24 pt-6 lg:max-w-[1600px]">
-      <AdminTabs />
+      <AdminBackLink />
       <PageTabs tabs={AUDIT_TABS} />
       <PageHeader
         title="System Logs"
@@ -90,7 +90,8 @@ export default function LogsPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search action, details, ExpID…"
-          className={inputCls + " min-w-0 !w-auto flex-1"}
+          // A phone: the search alone on the first line (its hint was cut off).
+          className={inputCls + " min-w-0 !w-auto flex-1 max-pad:basis-full"}
         />
         <input
           type="text"

@@ -64,6 +64,8 @@ export function HomeMasthead({
   subtitle,
   pinned = false,
   slim = false,
+  phoneCompact = false,
+  viewMonth,
 }: {
   month?: MastheadMonth;
   backdrop?: React.ReactNode;
@@ -74,6 +76,20 @@ export function HomeMasthead({
   pinned?: boolean;
   /** The ribbon band at three quarters of its height (the Jobs page's wide layout). */
   slim?: boolean;
+  /** Phone only (the Jobs page, DESIGN.md Pass 2): no subtitle or billing
+   *  month (the header and the job card carry those). From `pad` up nothing
+   *  changes. */
+  phoneCompact?: boolean;
+  /** Phone only (the Jobs page): the right side shows the month THIS PAGE is
+   *  looking at, in the billing month's big style, instead of the company
+   *  billing month. Picking one never touches the billing month. From `pad`
+   *  up the billing month shows as before. */
+  viewMonth?: {
+    ym: string;
+    /** The billing month: "This month" shows under the picker when `ym` is another. */
+    currentYm: string;
+    onChange: (ym: string) => void;
+  };
 } = {}) {
   const access = useAccess();
   const [today, setToday] = useState<Date | null>(null);
@@ -125,6 +141,8 @@ export function HomeMasthead({
   /** Past the 10th with the month still behind the calendar — time to switch. */
   const stale = !!today && !!ym && billingMonthStale(today, ym);
   const months = billingMonths(15);
+  /** The Jobs page's own list (its old in-card picker's). */
+  const viewMonths = billingMonths();
   const canSet = access.role === "admin" || access.role === "office";
 
   // A reload, not a state update: the to-be-invoiced figures on this page and
@@ -175,15 +193,27 @@ export function HomeMasthead({
     // only: on a phone the band is `relative`, and a `top` there shifted it down
     // over the map by the app header's height.
     <header
-      className={`relative mb-3 items-baseline justify-between gap-6 border-b border-line pb-2 pad:mb-6 pad:pb-4 ${
+      className={`relative mb-3 items-baseline justify-between gap-6 ${backdrop ? "max-pad:flex-wrap max-pad:gap-y-1" : ""} border-b border-line pb-2 pad:mb-6 pad:pb-4 ${
         shows ? "flex" : "hidden pad:flex"
       } ${backdrop ? (slim ? "min-h-[42px] pad:min-h-[60px]" : "min-h-14 pad:min-h-20") : ""} ${
+        // A phone's Jobs band is one line: the date, and the month on the right.
+        phoneCompact ? "max-pad:min-h-0 max-pad:flex-nowrap max-pad:items-start" : ""
+      } ${
         // No fill, like the app header (owner, 2026-11-21): the page shows through.
         pinned ? "z-10 backdrop-blur pad:sticky pad:top-[var(--appheader-h)] pad:-mx-7 pad:px-7" : ""
       }`}
       data-pinned={pinned || undefined}
     >
-      {backdrop}
+      {backdrop && (
+        // On a phone the ribbon is a strip of its own under the line: drawn
+        // behind it, its strokes and job names ran through the words (DESIGN.md).
+        // From `pad` the band is three zones in a row: the date, this ribbon
+        // filling the middle (clipped, so no line or job name runs into the
+        // text), and the billing month on the right.
+        <div className={`relative order-3 h-12 basis-full pad:order-2 pad:h-auto pad:min-w-0 pad:basis-auto pad:flex-1 pad:self-stretch pad:overflow-hidden pad:px-4 ${phoneCompact ? "max-pad:hidden" : ""}`}>
+          {backdrop}
+        </div>
+      )}
       {/* The office Home (the one with the ribbon behind it) shows the day on a
           phone too, smaller (owner, 2026-11-15). Every other Home keeps its
           no-title phone layout. */}
@@ -196,14 +226,16 @@ export function HomeMasthead({
           </h1>
         </div>
         {subtitle && (
-          <p className="truncate text-[15px] font-semibold leading-tight text-accent pad:text-[17px]">
+          <p
+            className={`truncate text-[15px] font-semibold leading-tight text-accent pad:text-[17px] ${phoneCompact ? "max-pad:hidden" : ""}`}
+          >
             {subtitle}
           </p>
         )}
       </div>
 
       {shows && (
-        <div className="relative order-2 shrink-0">
+        <div className={`relative order-2 shrink-0 pad:order-3 ${phoneCompact ? "max-pad:hidden" : ""}`}>
           {/* A quiet native select: it reads as the heading it replaced until
               you touch it, and on a tablet it opens the OS month wheel. */}
           {canSet ? (
@@ -243,12 +275,8 @@ export function HomeMasthead({
               )}
             </div>
           )}
-          {/* Where the tracking sheets' month close stands (src/components/MonthClose.tsx). */}
-          {ym && access.can("tracking-sheet") && (
-            <div className="mt-1 flex justify-end">
-              <MonthCloseChip homeYm={ym} onSheetsYm={setSheetsYm} />
-            </div>
-          )}
+          {/* The close count now lives on Invoice Status; this only reads the sheets' month for the warning below. */}
+          {ym && access.can("tracking-sheet") && <MonthCloseChip silent homeYm={ym} onSheetsYm={setSheetsYm} />}
           {closedMonthWarning(ym, sheetsYm) && (
             <p className="mt-1 max-w-xs text-[12px] text-warn">{closedMonthWarning(ym, sheetsYm)}</p>
           )}
@@ -268,6 +296,34 @@ export function HomeMasthead({
                 </div>
               }
             />
+          )}
+        </div>
+      )}
+
+      {/* The Jobs page on a phone: the month the page is looking at, as big as
+          the billing month it stands in for. Only the page moves; the company
+          billing month stays where Home set it. */}
+      {viewMonth && (
+        <div className="relative order-2 shrink-0 pad:hidden">
+          <div className="flex min-h-[26px] items-center justify-end">
+            <MonthPicker
+              value={viewMonth.ym}
+              options={viewMonths}
+              onChange={viewMonth.onChange}
+              ariaLabel="Month to show on this page"
+            />
+          </div>
+          {viewMonth.currentYm && viewMonth.ym !== viewMonth.currentYm && (
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                size="xs"
+                className="-mr-2 text-accent"
+                onClick={() => viewMonth.onChange(viewMonth.currentYm)}
+              >
+                This month
+              </Button>
+            </div>
           )}
         </div>
       )}

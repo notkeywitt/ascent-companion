@@ -286,8 +286,9 @@ export const FEATURES: RoadmapFeature[] = [
     id: "leads-timer",
     title: "Leads import on a timer",
     cls: "growth",
-    what: "New leads come in on a timer, not when someone opens the Leads page. Needs a signed-in-free path for the timer: owner's ok.",
+    what: "New leads come in twice a day on the scheduled run, not only when someone opens the Leads page, and AscentBot posts each new one to the office Chat space.",
     size: "S",
+    built: "2026-12-13",
   },
   {
     id: "sunset-lead-view",

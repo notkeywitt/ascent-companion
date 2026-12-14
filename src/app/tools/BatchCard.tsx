@@ -76,6 +76,9 @@ export function BatchCard({ reloadKey, names }: { reloadKey: number; names: Reco
     });
   }, [load]);
 
+  // The idle card opened up from its one-line strip.
+  const [expanded, setExpanded] = useState(false);
+
   if (!s) return null;
   const waiting = (s.counts.ready ?? 0) + (s.counts.capturing ?? 0);
   const analyzing = s.counts.analyzing ?? 0;
@@ -143,9 +146,24 @@ export function BatchCard({ reloadKey, names }: { reloadKey: number; names: Reco
   }
 
   const last = s.events[0];
+  // Nothing waiting, nothing to fix: every screen shows one line (DESIGN.md), with
+  // the rest a tap away. Anything waiting opens it again on its own.
+  const idle = !waiting && !analyzing && !problems && !onPhone;
   return (
     <Card className="mb-4">
-      <SectionHeading>Waiting for Claude</SectionHeading>
+      {idle && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-sm">
+            <span className="font-semibold">Waiting for Claude</span>
+            <span className="text-neutral-500 dark:text-neutral-400"> · none waiting</span>
+          </span>
+          <Button size="xs" variant="ghost" onClick={() => setExpanded((o) => !o)} aria-expanded={expanded}>
+            {expanded ? "Hide" : "Show"}
+          </Button>
+        </div>
+      )}
+      <div className={idle ? (expanded ? "mt-2" : "hidden") : ""}>
+      <SectionHeading className={idle ? "hidden" : ""}>Waiting for Claude</SectionHeading>
       <MetaLine
         items={[
           onPhone ? `${onPhone} still uploading from this phone` : "",
@@ -259,6 +277,7 @@ export function BatchCard({ reloadKey, names }: { reloadKey: number; names: Reco
           </div>
         </details>
       )}
+      </div>
     </Card>
   );
 }

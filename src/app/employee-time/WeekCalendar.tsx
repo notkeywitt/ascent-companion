@@ -1,18 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   Banner,
   Button,
   Card,
+  Chip,
   ChipScroller,
   FilterChip,
   IconButton,
+  ListCard,
+  ListRow,
   Loading,
-  MetaLine,
+  Segmented,
   Select,
 } from "@/components/ui";
+import { Sheet } from "@/components/Sheet";
+import { Popover } from "@/components/Menu";
 import { addDays, shortDay, weekStart } from "@/lib/timeEntryDates";
 import { orgDay } from "@/lib/orgTime";
 import { JobPicker, type JobRef } from "@/components/JobPicker";
@@ -31,7 +36,17 @@ import {
   type NewEntryCtx,
   type User,
 } from "./WeekCompare";
-import { entrySpan, fmtClock, hourRange, placeBlocks, rowLabel, toMin } from "./weekGrid";
+import {
+  entrySpan,
+  fmtClock,
+  hourRange,
+  MIN_BLOCK_PX,
+  placeBlocks,
+  range12,
+  rowLabel,
+  stackNarrow,
+  toMin,
+} from "./weekGrid";
 
 /**
  * SPLIT VIEW — CALENDAR MODE (beta). The same weeks Split View reads, drawn on
@@ -77,12 +92,45 @@ interface Draft {
   day: string;
   start: string;
   job: { id: string; label: string } | null;
+  /** The form is showing. On a phone a tapped spot first shows a dashed box; its + opens the form. */
+  open: boolean;
 }
 
 const hhmm = (min: number) =>
   `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 const orgToday = () => orgDay(new Date().toISOString());
+/** An entry with whose it is, for laying several people's time into one column. */
+type Tagged = Entry & { who: string };
+
+/** Overlapping entries folded into one block, opened as a list. */
+interface Stack {
+  key: string;
+  day: string;
+  items: Tagged[];
+  minutes: number;
+  /** Whose lane the fold sits in, and where it ends: a new entry starts there. */
+  who: string;
+  end: string;
+}
+
+// Matches the `pad` screen in tailwind.config.ts. False until mounted, so the
+// server's render and the first client render agree.
+function useIsPad() {
+  const [pad, setPad] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 744px)");
+    const on = () => setPad(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return pad;
+}
+
+const weekdayShort = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" });
+
 const hourLabel = (h: number) =>
   h === 0 || h === 24 ? "12 AM" : h === 12 ? "12 PM" : h < 12 ? `${h} AM` : `${h - 12} PM`;
 
@@ -145,6 +193,44 @@ export function WeekCalendar({
         : days,
     [days, weekdaysOnly],
   );
+  // A phone shows one day (or three) of the week at a time; `pad` and up, the whole week.
+  const isPad = useIsPad();
+  const [mode, setMode] = useState<"day" | "3day">("day");
+  // Today's place in this week's columns (Saturday and Sunday fall on Friday when not drawn).
+  const todayIndex = () => {
+    const t = orgToday();
+    const i = Math.round((Date.parse(`${t}T00:00:00Z`) - Date.parse(`${weekStart(t)}T00:00:00Z`)) / 864e5);
+    return Math.min(Math.max(0, i), cols.length - 1);
+  };
+  const [focus, setFocus] = useState(todayIndex);
+  const fi = Math.min(focus, cols.length - 1);
+  const start3 = Math.max(0, Math.min(fi, cols.length - 3));
+  const shownCols = isPad ? cols : mode === "day" ? [cols[fi]] : cols.slice(start3, start3 + 3);
+  /** Move the phone's day (or 3 days) by `n`, rolling into the next or last week. */
+  function step(n: number) {
+    const next = (mode === "day" ? fi : start3) + n;
+    if (next < 0) {
+      setWeek((w) => addDays(w, -7));
+      setFocus(cols.length - 1);
+    } else if (next >= cols.length) {
+      setWeek((w) => addDays(w, 7));
+      setFocus(0);
+    } else setFocus(next);
+  }
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  // How wide one day column draws, so overlaps that would be too thin to read fold up.
+  const [colW, setColW] = useState<number | null>(null);
+  const ro = useRef<ResizeObserver | null>(null);
+  const measureCol = useCallback((el: HTMLDivElement | null) => {
+    ro.current?.disconnect();
+    if (!el) return;
+    ro.current = new ResizeObserver(([en]) => setColW(en.contentRect.width));
+    ro.current.observe(el);
+  }, []);
+  const [stack, setStack] = useState<Stack | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrolled = useRef(false);
+
   // You, then the default comparison — the same start Split View makes.
   const [others, setOthers] = useState<string[]>(() => {
     const ty = people.find((u) => u.id !== myId && DEFAULT_OTHER.test(u.name));
@@ -156,6 +242,13 @@ export function WeekCalendar({
   const [sides, setSides] = useState<Record<string, Side>>({});
   const [sel, setSel] = useState<{ who: string; id: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // On a pad the new entry's form opens under the calendar: bring it into view.
+  const draftBox = useRef<HTMLDivElement>(null);
+  const [draftOpened, setDraftOpened] = useState(0);
+  useEffect(() => {
+    if (!draftOpened || !isPad) return;
+    requestAnimationFrame(() => draftBox.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [draftOpened, isPad]);
   // Sent, not yet read back from JobTread (the create is detached), per person.
   const [pending, setPending] = useState<{ who: string; e: Entry }[]>([]);
   // Another person's pay-type rules and default cost codes, read when you add time for them.
@@ -226,6 +319,81 @@ export function WeekCalendar({
   const errors = perPerson.filter((p) => p.side?.err);
   const today = orgToday();
 
+  // Open the calendar 30 minutes before the first entry in view (else at 7 AM), once per load.
+  const firstStart = Math.min(
+    ...perPerson.flatMap((p) =>
+      p.entries.filter((e) => shownCols.includes(e.date)).map((e) => entrySpan(e).start),
+    ),
+  );
+  const scrollTarget = Math.max(
+    0,
+    (((Number.isFinite(firstStart) ? firstStart - 30 : 7 * 60) - range.from * 60) / 60) * HOUR_PX,
+  );
+  useEffect(() => {
+    if (loading) {
+      scrolled.current = false;
+      return;
+    }
+    if (scrolled.current || !scrollRef.current) return;
+    scrolled.current = true;
+    scrollRef.current.scrollTop = scrollTarget;
+  }, [loading, scrollTarget]);
+
+  // Each day column's blocks: one lane per person while a lane stays readable,
+  // else everyone's time shares the column. Overlaps too thin to read fold up.
+  const colPx = colW ?? Infinity;
+  const lanePx = colPx / shown.length;
+  const merged = shown.length > 1 && lanePx < MIN_BLOCK_PX;
+  const lanesFor = (d: string) => {
+    const tag = (p: (typeof perPerson)[number]): Tagged[] =>
+      p.entries.filter((e) => e.date === d).map((e) => ({ ...e, who: p.id }));
+    if (merged)
+      return [{ lane: 0, lanes: 1, pieces: stackNarrow(placeBlocks(perPerson.flatMap(tag)), colPx) }];
+    return perPerson.map((p, lane) => ({
+      lane,
+      lanes: shown.length,
+      pieces: stackNarrow(placeBlocks(tag(p)), lanePx),
+    }));
+  };
+  const pickFromStack = (e: Tagged) => {
+    setStack(null);
+    setDraft(null);
+    setSel({ who: e.who, id: e.id });
+  };
+  const stackList = (st: Stack) => (
+    <div onClick={(ev) => ev.stopPropagation()}>
+      <ListCard>
+        {[...st.items]
+          .sort((a, b) => a.startTime.localeCompare(b.startTime))
+          .map((e) => (
+            <ListRow
+              key={`${e.who}-${e.id}`}
+              onClick={() => pickFromStack(e)}
+              icon={<span aria-hidden className={`h-2.5 w-2.5 rounded-full ${hueOf(e.who).dot}`} />}
+              label={rowLabel(e)}
+              desc={`${nameOf(e.who)} · ${range12(e.startTime, e.endTime)}`}
+              trailing={
+                <span className="text-sm font-semibold tabular-nums">
+                  {fmtClock(e.minutes) || "open"}
+                </span>
+              }
+            />
+          ))}
+        <ListRow
+          onClick={() => {
+            setStack(null);
+            startDraft(st.who, st.day, st.end);
+          }}
+          icon={<span aria-hidden className={`h-2.5 w-2.5 rounded-full ${hueOf(st.who).dot}`} />}
+          label="Add time here"
+          desc={`For ${st.who === myId ? "you" : nameOf(st.who)}, starting after these`}
+        />
+      </ListCard>
+    </div>
+  );
+  const stackTitle = (st: Stack) =>
+    `${shortDay(st.day)} · ${st.items.length} entries · ${fmtClock(st.minutes) || "0:00"}`;
+
   const picked = sel
     ? perPerson.find((p) => p.id === sel.who)?.entries.find((e) => e.id === sel.id)
     : undefined;
@@ -286,19 +454,96 @@ export function WeekCalendar({
   };
 
   /** Open a new entry for `who` on `day`. The job starts as the one they were on just before. */
-  function startDraft(who: string, day: string, start: string) {
+  function startDraft(who: string, day: string, start: string, open = true) {
     const before = entriesOf(who)
       .filter((e) => e.date === day && e.jobId && (!start || e.startTime <= start))
       .sort((a, b) => a.startTime.localeCompare(b.startTime))
       .pop();
     setSel(null);
+    const at = cols.indexOf(day);
+    if (at >= 0 && !shownCols.includes(day)) setFocus(at);
     setDraft({
       who,
       day,
       start,
       job: before ? { id: before.jobId, label: rowLabel(before) } : null,
+      open,
     });
+    setDraftOpened((n) => n + 1);
   }
+
+  const draftForm = (draft: Draft) => (
+    <>
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-neutral-500">
+        <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(draft.who).dot}`} />
+        New entry for
+        <Select
+          aria-label="Employee"
+          value={draft.who}
+          onChange={(ev) => setDraftWho(ev.target.value)}
+          className="w-auto"
+        >
+          {people
+            .filter((u) => shown.includes(u.id) || shown.length < MAX_PEOPLE)
+            .map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+                {u.id === myId ? " (you)" : ""}
+              </option>
+            ))}
+        </Select>
+        on
+        <Select
+          aria-label="Day"
+          value={draft.day}
+          onChange={(ev) => setDraft({ ...draft, day: ev.target.value, start: "" })}
+          className="w-auto"
+        >
+          {cols.map((d) => (
+            <option key={d} value={d}>
+              {shortDay(d)}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="max-w-sm">
+        <JobPicker
+          value={draft.job?.id ?? ""}
+          onChange={() => {}}
+          onSelect={(j) =>
+            setDraft({
+              ...draft,
+              job: j
+                ? { id: j.id, label: rowLabel({ customer: j.customer ?? "", jobName: j.name }) }
+                : null,
+            })
+          }
+          jobs={jobs}
+          includeAll={false}
+          placeholder={draft.job?.label ?? "Pick a job…"}
+        />
+      </div>
+      {draft.job && draft.who !== myId && !subjectRules ? (
+        <Loading />
+      ) : draft.job ? (
+        <NewEntry
+          key={`${draft.who}-${draft.job.id}-${draft.day}-${draft.start}`}
+          jobId={draft.job.id}
+          label={draft.job.label}
+          day={draft.day}
+          open
+          ctx={ctx}
+          onCancel={() => setDraft(null)}
+        />
+      ) : (
+        <div className="flex justify-end">
+          <Button variant="secondary" size="sm" onClick={() => setDraft(null)}>
+            Cancel
+          </Button>
+        </div>
+      )}
+    </>
+  );
 
   /** Change whose entry it is. Someone not on the calendar yet is added, so the new entry shows. */
   function setDraftWho(who: string) {
@@ -323,32 +568,57 @@ export function WeekCalendar({
     <div className={renderPanel ? "xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-4" : ""}>
     <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <IconButton label="Previous week" onClick={() => setWeek((w) => addDays(w, -7))}>
-          ‹
-        </IconButton>
-        <span className="min-w-40 text-center text-sm font-bold tabular-nums">
-          {shortDay(cols[0])} – {shortDay(cols[cols.length - 1])}, {days[6].slice(0, 4)}
-        </span>
-        <IconButton label="Next week" onClick={() => setWeek((w) => addDays(w, 7))}>
-          ›
-        </IconButton>
-        <Button variant="secondary" size="sm" onClick={() => setWeek(weekStart(orgToday()))}>
-          This week
-        </Button>
-        <Button
-          size="sm"
-          onClick={() => startDraft(myId, days.includes(orgToday()) ? orgToday() : days[0], "")}
-        >
-          + Add time
-        </Button>
-        {onExit && <span className="ml-auto flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-            Beta
-          </span>
-          <Button variant="secondary" size="xs" onClick={onExit}>
-            Back to Split View
+        {/* Phone: one compact toolbar on top. pad and up: on the right of the week. */}
+        <div className="flex w-full items-center gap-2 pad:order-last pad:ml-auto pad:w-auto">
+          <Button
+            size="sm"
+            onClick={() => startDraft(myId, days.includes(orgToday()) ? orgToday() : days[0], "")}
+          >
+            + Add time
           </Button>
-        </span>}
+          {onExit && (
+            <>
+              <Chip>Beta</Chip>
+              <Button variant="secondary" size="sm" className="ml-auto" onClick={onExit}>
+                Back to Split View
+              </Button>
+            </>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <IconButton label="Previous week" onClick={() => setWeek((w) => addDays(w, -7))}>
+            ‹
+          </IconButton>
+          <span className="text-center text-sm font-bold tabular-nums pad:min-w-40">
+            {shortDay(cols[0])} – {shortDay(cols[cols.length - 1])}
+            <span className="hidden pad:inline">, {days[6].slice(0, 4)}</span>
+          </span>
+          <IconButton label="Next week" onClick={() => setWeek((w) => addDays(w, 7))}>
+            ›
+          </IconButton>
+        </div>
+        {(isPad || !days.includes(orgToday())) && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setWeek(weekStart(orgToday()));
+              setFocus(todayIndex());
+            }}
+          >
+            This week
+          </Button>
+        )}
+        <Segmented
+          label="Days shown"
+          className="ml-auto pad:hidden"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "day", label: "Day" },
+            { value: "3day", label: "3-Day" },
+          ]}
+        />
       </div>
 
       <ChipScroller>
@@ -356,6 +626,7 @@ export function WeekCalendar({
           const me = u.id === myId;
           const on = shown.includes(u.id);
           const full = !on && shown.length >= MAX_PEOPLE;
+          const total = perPerson.find((p) => p.id === u.id)?.total ?? 0;
           return (
             <FilterChip
               key={u.id}
@@ -364,20 +635,40 @@ export function WeekCalendar({
               title={full ? `Up to ${MAX_PEOPLE} people at once` : undefined}
             >
               {on && <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${hueOf(u.id).dot}`} />}
-              {me ? `${u.name} (you)` : u.name}
+              {me ? "You" : u.name}
+              {on && <span className="tabular-nums">· {fmtClock(total) || "0:00"}</span>}
             </FilterChip>
           );
         })}
       </ChipScroller>
 
-      <MetaLine
-        items={perPerson.map((p) => (
-          <span key={p.id} className="inline-flex items-center gap-1.5">
-            <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(p.id).dot}`} />
-            {nameOf(p.id)} {fmtClock(p.total) || "0:00"}
-          </span>
-        ))}
-      />
+      {/* Phone: the week's days, one tap to switch. */}
+      {!isPad && (
+        <div
+          className="grid gap-1"
+          style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}
+        >
+          {cols.map((d, i) => {
+            const on = shownCols.includes(d);
+            const main = i === fi;
+            return (
+              <Button
+                key={d}
+                variant={main ? "primary" : "ghost"}
+                size="xs"
+                aria-pressed={on}
+                onClick={() => setFocus(i)}
+                className={`min-h-11 flex-col !gap-0 !px-0 text-[11px] leading-tight ${
+                  main ? "" : on ? "bg-accent/15 !text-accent" : d === today ? "!text-accent" : "font-normal"
+                }`}
+              >
+                {weekdayShort(d)}
+                <span className="text-sm tabular-nums">{Number(d.slice(8))}</span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
 
       {errors.map((p) => (
         <Banner key={p.id} tone="error">
@@ -385,7 +676,26 @@ export function WeekCalendar({
         </Banner>
       ))}
 
-      <Card pad={false} className="overflow-x-auto">
+      <Card pad={false} className="overflow-hidden">
+        <div
+          ref={scrollRef}
+          className="max-h-[70dvh] overflow-auto pad:max-h-none"
+          onTouchStart={(ev) => {
+            const t = ev.touches[0];
+            swipe.current = isPad ? null : { x: t.clientX, y: t.clientY };
+          }}
+          onTouchEnd={(ev) => {
+            const from = swipe.current;
+            swipe.current = null;
+            if (!from) return;
+            const t = ev.changedTouches[0];
+            const dx = t.clientX - from.x;
+            const dy = t.clientY - from.y;
+            // A sideways swipe moves the phone's day; an up-and-down one scrolls the hours.
+            if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy))
+              step((dx < 0 ? 1 : -1) * (mode === "day" ? 1 : 3));
+          }}
+        >
         {loading ? (
           <div className="p-4">
             <Loading />
@@ -394,27 +704,47 @@ export function WeekCalendar({
           <div
             className="grid"
             style={{
-              gridTemplateColumns: `3.25rem repeat(${cols.length}, minmax(${Math.max(6, shown.length * 3)}rem, 1fr))`,
+              gridTemplateColumns: isPad
+                ? `3.25rem repeat(${shownCols.length}, minmax(${Math.max(6, shown.length * 3)}rem, 1fr))`
+                : `3.25rem repeat(${shownCols.length}, minmax(0, 1fr))`,
             }}
           >
-            {/* Day headings. */}
-            <div className="sticky left-0 z-10 border-b border-line-soft bg-white dark:bg-ink-raised" />
-            {cols.map((d) => (
-              <div
-                key={d}
-                className={`border-b border-l border-line-soft px-2 py-1.5 text-center text-xs font-semibold ${
-                  d === today ? "text-accent" : "text-neutral-500"
-                }`}
-              >
-                {new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", {
-                  timeZone: "UTC",
-                  weekday: "short",
-                })}
-                <span className="block font-normal tabular-nums">
-                  {d.slice(5).replace("-", "/")}
-                </span>
-              </div>
-            ))}
+            {/* Day headings. A phone on one day has the day strip above instead. */}
+            {(isPad || mode !== "day") && (
+              <>
+                <div className="sticky left-0 top-0 z-30 border-b border-line-soft bg-white dark:bg-ink-raised" />
+                {shownCols.map((d) => (
+                  <div
+                    key={d}
+                    className={`sticky top-0 z-20 border-b border-l border-line-soft bg-white px-2 py-1.5 text-center text-xs font-semibold dark:bg-ink-raised ${
+                      d === today ? "text-accent" : "text-neutral-500"
+                    }`}
+                  >
+                    {weekdayShort(d)}
+                    <span className="block font-normal tabular-nums">
+                      {d.slice(5).replace("-", "/")}
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+            {/* A phone on one day with a lane per person: name each lane, so an empty one reads as nobody's time. */}
+            {!isPad && mode === "day" && !merged && shown.length > 1 && (
+              <>
+                <div className="sticky left-0 top-0 z-30 border-b border-line-soft bg-white dark:bg-ink-raised" />
+                <div className="sticky top-0 z-20 flex border-b border-l border-line-soft bg-white dark:bg-ink-raised">
+                  {shown.map((id) => (
+                    <span
+                      key={id}
+                      className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1 py-1.5 text-xs font-semibold text-neutral-500 dark:text-neutral-400"
+                    >
+                      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${hueOf(id).dot}`} />
+                      <span className="truncate">{id === myId ? "You" : nameOf(id).split(" ")[0]}</span>
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
 
             {/* Hour gutter. */}
             <div className="sticky left-0 z-10 bg-white dark:bg-ink-raised" style={{ height }}>
@@ -429,15 +759,16 @@ export function WeekCalendar({
               ))}
             </div>
 
-            {cols.map((d) => (
+            {shownCols.map((d, ci) => (
               <div
                 key={d}
+                ref={ci === 0 ? measureCol : undefined}
                 className="relative cursor-cell border-l border-line-soft"
                 style={{ height }}
                 title="Tap to add time here"
                 onClick={(ev) => {
                   // An empty spot: a new entry for the person whose lane you tapped,
-                  // starting where you tapped.
+                  // starting where you tapped. A shared column starts with you.
                   const box = ev.currentTarget.getBoundingClientRect();
                   const lane = Math.min(
                     shown.length - 1,
@@ -446,20 +777,42 @@ export function WeekCalendar({
                   const min =
                     range.from * 60 +
                     Math.floor((((ev.clientY - box.top) / HOUR_PX) * 60) / SNAP_MIN) * SNAP_MIN;
-                  startDraft(shown[lane], d, hhmm(Math.min(Math.max(min, 0), 24 * 60 - SNAP_MIN)));
+                  startDraft(
+                    merged ? shown[0] : shown[lane],
+                    d,
+                    hhmm(Math.min(Math.max(min, 0), 24 * 60 - SNAP_MIN)),
+                    isPad,
+                  );
                 }}
               >
                 {draft?.day === d && (
                   <div
-                    aria-hidden
-                    className="pointer-events-none absolute rounded-chip border-2 border-dashed border-accent"
+                    aria-hidden={draft.open}
+                    className={`absolute flex items-center justify-center rounded-chip border-2 border-dashed border-accent ${
+                      draft.open ? "pointer-events-none" : "z-10"
+                    }`}
                     style={{
                       top: ((toMin(ctx.startHint(d)) - range.from * 60) / 60) * HOUR_PX,
                       height: HOUR_PX,
-                      left: `calc(${(Math.max(0, shown.indexOf(draft.who)) * 100) / shown.length}% + 1px)`,
-                      width: `calc(${100 / shown.length}% - 2px)`,
+                      left: merged
+                        ? "1px"
+                        : `calc(${(Math.max(0, shown.indexOf(draft.who)) * 100) / shown.length}% + 1px)`,
+                      width: merged ? "calc(100% - 2px)" : `calc(${100 / shown.length}% - 2px)`,
                     }}
-                  />
+                  >
+                    {!draft.open && (
+                      <IconButton
+                        label="Add time here"
+                        className="bg-accent text-2xl font-semibold leading-none !text-accent-fg shadow"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          setDraft({ ...draft, open: true });
+                        }}
+                      >
+                        +
+                      </IconButton>
+                    )}
+                  </div>
                 )}
                 {hours.map((h) => (
                   <div
@@ -469,37 +822,130 @@ export function WeekCalendar({
                     style={{ top: (h - range.from) * HOUR_PX }}
                   />
                 ))}
-                {perPerson.map((p, lane) =>
-                  placeBlocks(p.entries.filter((e) => e.date === d)).map((b) => {
-                    const laneW = 100 / shown.length;
-                    const on = sel?.who === p.id && sel.id === b.e.id;
-                    const label = rowLabel(b.e);
-                    return (
+                {lanesFor(d).map(({ lane, lanes, pieces }) =>
+                  pieces.map((pc) => {
+                    const laneW = 100 / lanes;
+                    const top = (m: number) => ((m - range.from * 60) / 60) * HOUR_PX;
+                    const tall = (a: number, z: number) => Math.max(((z - a) / 60) * HOUR_PX - 1, 18);
+                    // One button draws both kinds: a single entry, or a fold of overlapping ones.
+                    let key: string;
+                    let title: string;
+                    let on: boolean;
+                    let tone: string;
+                    let style: React.CSSProperties;
+                    let onTap: () => void;
+                    let body: ReactNode;
+                    let st: Stack | null = null;
+                    if (pc.kind === "stack") {
+                      key = `${d}|${lane}|${pc.key}`;
+                      const s: Stack = {
+                        key,
+                        day: d,
+                        items: pc.items,
+                        minutes: pc.minutes,
+                        who: merged ? shown[0] : shown[lane],
+                        end: hhmm(Math.min(pc.end, 24 * 60 - SNAP_MIN)),
+                      };
+                      st = s;
+                      on = stack?.key === key;
+                      title = stackTitle(s);
+                      tone = "border-line-strong bg-neutral-100 text-neutral-900 dark:bg-ink-overlay dark:text-neutral-100";
+                      style = {
+                        top: top(pc.start),
+                        height: tall(pc.start, pc.end),
+                        left: `calc(${lane * laneW}% + 1px)`,
+                        width: `calc(${laneW}% - 2px)`,
+                      };
+                      const wasOn = on;
+                      onTap = () => !isPad && setStack(wasOn ? null : s);
+                      body = (
+                        <>
+                          <span className="flex gap-0.5 py-0.5">
+                            {[...new Set(pc.items.map((e) => e.who))].map((w) => (
+                              <span key={w} aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${hueOf(w).dot}`} />
+                            ))}
+                          </span>
+                          <span className="line-clamp-2 font-semibold tabular-nums">
+                            {pc.items.length} entries · {fmtClock(pc.minutes) || "0:00"}
+                          </span>
+                        </>
+                      );
+                    } else {
+                      const b = pc.b;
+                      const who = b.e.who;
+                      key = `${who}-${b.e.id}`;
+                      on = sel?.who === who && sel.id === b.e.id;
+                      const label = rowLabel(b.e);
+                      title = `${nameOf(who)} · ${label} · ${b.e.startTime}–${b.e.endTime || "now"} · ${fmtClock(b.e.minutes) || "open"}`;
+                      tone = hueOf(who).block;
+                      style = {
+                        top: top(b.start),
+                        height: tall(b.start, b.end),
+                        left: `calc(${lane * laneW + (b.col * laneW) / b.cols}% + 1px)`,
+                        width: `calc(${laneW / b.cols}% - 2px)`,
+                      };
+                      const wasOn = on;
+                      onTap = () => setSel(wasOn ? null : { who, id: b.e.id });
+                      const mark = (b.e.open || b.e.pending) && " •";
+                      // A half hour or less has room for one line: hours and job together.
+                      body =
+                        b.end - b.start <= 30 ? (
+                          <span className="block truncate py-0.5 leading-tight">
+                            <span className="font-semibold tabular-nums">
+                              {fmtClock(b.e.minutes) || "open"}
+                              {mark}
+                            </span>{" "}
+                            · {label}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="block truncate font-semibold tabular-nums">
+                              {fmtClock(b.e.minutes) || "open"}
+                              {mark}
+                            </span>
+                            <span className="line-clamp-2">{label}</span>
+                          </>
+                        );
+                    }
+                    const el = (
                       <button
-                        key={`${p.id}-${b.e.id}`}
+                        key={key}
                         type="button"
+                        aria-label={st ? title : undefined}
+                        title={title}
                         onClick={(ev) => {
                           ev.stopPropagation();
                           setDraft(null);
-                          setSel(on ? null : { who: p.id, id: b.e.id });
+                          onTap();
                         }}
-                        title={`${nameOf(p.id)} · ${label} · ${b.e.startTime}–${b.e.endTime || "now"} · ${fmtClock(b.e.minutes) || "open"}`}
-                        className={`absolute overflow-hidden rounded-chip border-l-[3px] px-1 py-0.5 text-left text-[10px] leading-tight ${
-                          hueOf(p.id).block
-                        } ${on ? "z-10 ring-2 ring-accent" : "hover:brightness-95"}`}
-                        style={{
-                          top: ((b.start - range.from * 60) / 60) * HOUR_PX,
-                          height: Math.max(((b.end - b.start) / 60) * HOUR_PX - 1, 18),
-                          left: `calc(${lane * laneW + (b.col * laneW) / b.cols}% + 1px)`,
-                          width: `calc(${laneW / b.cols}% - 2px)`,
-                        }}
+                        className={`absolute flex flex-col justify-start overflow-hidden rounded-chip border-l-[3px] px-1 py-0.5 text-left text-[10px] leading-tight ${tone} ${
+                          on ? "z-10 ring-2 ring-accent" : "hover:brightness-95"
+                        }`}
+                        style={style}
                       >
-                        <span className="block font-semibold tabular-nums">
-                          {fmtClock(b.e.minutes) || "open"}
-                          {(b.e.open || b.e.pending) && " •"}
-                        </span>
-                        <span className="block break-words">{label}</span>
+                        {body}
                       </button>
+                    );
+                    if (!st || !isPad) return el;
+                    const s = st;
+                    // pad and up: the fold opens a list beside it instead of a sheet.
+                    return (
+                      <Popover
+                        key={key}
+                        open={on}
+                        onOpenChange={(o) => setStack(o ? s : null)}
+                        label={title}
+                        className="w-80 space-y-2"
+                        trigger={el}
+                      >
+                        <p
+                          className="text-xs font-semibold text-neutral-500 dark:text-neutral-400"
+                          onClick={(ev) => ev.stopPropagation()}
+                        >
+                          {title}
+                        </p>
+                        {stackList(s)}
+                      </Popover>
                     );
                   }),
                 )}
@@ -507,7 +953,18 @@ export function WeekCalendar({
             ))}
           </div>
         )}
+        </div>
       </Card>
+
+      <Sheet
+        open={!isPad && !!stack}
+        onClose={() => setStack(null)}
+        title={stack ? stackTitle(stack) : undefined}
+        label="Overlapping entries"
+        expandable={false}
+      >
+        {stack && stackList(stack)}
+      </Sheet>
 
       {sel && picked && !renderPanel && (
         <Card className="space-y-3">
@@ -527,82 +984,23 @@ export function WeekCalendar({
           )}
         </Card>
       )}
-      {draft && (
-        <Card className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-neutral-500">
-            <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(draft.who).dot}`} />
-            New entry for
-            <Select
-              aria-label="Employee"
-              value={draft.who}
-              onChange={(ev) => setDraftWho(ev.target.value)}
-              className="w-auto"
-            >
-              {people
-                .filter((u) => shown.includes(u.id) || shown.length < MAX_PEOPLE)
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                    {u.id === myId ? " (you)" : ""}
-                  </option>
-                ))}
-            </Select>
-            on
-            <Select
-              aria-label="Day"
-              value={draft.day}
-              onChange={(ev) => setDraft({ ...draft, day: ev.target.value, start: "" })}
-              className="w-auto"
-            >
-              {cols.map((d) => (
-                <option key={d} value={d}>
-                  {shortDay(d)}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="max-w-sm">
-            <JobPicker
-              value={draft.job?.id ?? ""}
-              onChange={() => {}}
-              onSelect={(j) =>
-                setDraft({
-                  ...draft,
-                  job: j
-                    ? { id: j.id, label: rowLabel({ customer: j.customer ?? "", jobName: j.name }) }
-                    : null,
-                })
-              }
-              jobs={jobs}
-              includeAll={false}
-              placeholder={draft.job?.label ?? "Pick a job…"}
-            />
-          </div>
-          {draft.job && draft.who !== myId && !subjectRules ? (
-            <Loading />
-          ) : draft.job ? (
-            <NewEntry
-              key={`${draft.who}-${draft.job.id}-${draft.day}-${draft.start}`}
-              jobId={draft.job.id}
-              label={draft.job.label}
-              day={draft.day}
-              open
-              ctx={ctx}
-              onCancel={() => setDraft(null)}
-            />
-          ) : (
-            <div className="flex justify-end">
-              <Button variant="secondary" size="sm" onClick={() => setDraft(null)}>
-                Cancel
-              </Button>
-            </div>
-          )}
-        </Card>
+      {draft && isPad && (
+        <div ref={draftBox} className="scroll-mt-20">
+          <Card className="space-y-3">{draftForm(draft)}</Card>
+        </div>
       )}
+      <Sheet
+        open={!isPad && !!draft?.open}
+        onClose={() => setDraft(null)}
+        title="New entry"
+        expandable={false}
+      >
+        {draft && <div className="space-y-3">{draftForm(draft)}</div>}
+      </Sheet>
       {!sel && !draft && !loading && (
         <p className="text-center text-xs text-neutral-500">
-          Tap an entry to see its note and details. Tap an empty spot in a lane to add time for that
-          person.
+          Tap an entry to see its note and details. Tap an empty spot in a lane, then its +, to add
+          time for that person.
         </p>
       )}
     </div>

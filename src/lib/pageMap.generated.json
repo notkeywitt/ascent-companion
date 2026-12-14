@@ -21,12 +21,22 @@
    "writes": true
   },
   {
+   "route": "/admin/access",
+   "file": "src/app/admin/access/page.tsx",
+   "writes": true
+  },
+  {
    "route": "/admin/activity",
    "file": "src/app/admin/activity/page.tsx"
   },
   {
    "route": "/admin/copy",
    "file": "src/app/admin/copy/page.tsx",
+   "writes": true
+  },
+  {
+   "route": "/admin/owner-todos",
+   "file": "src/app/admin/owner-todos/page.tsx",
    "writes": true
   },
   {
@@ -672,28 +682,47 @@
   },
   {
    "from": "/admin",
+   "to": "/admin/access",
+   "kind": "link",
+   "q": [
+    "tab=digest",
+    "tab=map"
+   ]
+  },
+  {
+   "from": "/admin",
    "to": "/admin/activity",
    "kind": "link"
   },
   {
    "from": "/admin",
    "to": "/admin/copy",
-   "kind": "strip"
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/admin/owner-todos",
+   "kind": "link"
   },
   {
    "from": "/admin",
    "to": "/admin/skins",
-   "kind": "strip"
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/ai-cost",
+   "kind": "link"
   },
   {
    "from": "/admin",
    "to": "/ai-scripts",
-   "kind": "strip"
+   "kind": "link"
   },
   {
    "from": "/admin",
    "to": "/art",
-   "kind": "strip"
+   "kind": "link"
   },
   {
    "from": "/admin",
@@ -733,7 +762,7 @@
   {
    "from": "/admin",
    "to": "/ascentbot",
-   "kind": "strip"
+   "kind": "link"
   },
   {
    "from": "/admin",
@@ -748,7 +777,7 @@
   {
    "from": "/admin",
    "to": "/historical-cost",
-   "kind": "strip"
+   "kind": "link"
   },
   {
    "from": "/admin",
@@ -758,6 +787,11 @@
   {
    "from": "/admin",
    "to": "/jobs-hub/[...path]",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/journal",
    "kind": "link"
   },
   {
@@ -773,7 +807,7 @@
   {
    "from": "/admin",
    "to": "/logs",
-   "kind": "strip"
+   "kind": "link"
   },
   {
    "from": "/admin",
@@ -1905,11 +1939,19 @@
    "to": "/trackingsheet"
   },
   {
+   "from": "/admin/access",
+   "to": "/admin"
+  },
+  {
    "from": "/admin/activity",
    "to": "/admin"
   },
   {
    "from": "/admin/copy",
+   "to": "/admin"
+  },
+  {
+   "from": "/admin/owner-todos",
    "to": "/admin"
   },
   {
