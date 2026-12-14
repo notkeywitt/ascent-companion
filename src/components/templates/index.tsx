@@ -50,6 +50,8 @@ const MENU_TABS = [...WORKSPACES.flatMap((w) => w.tabs), ...JOB_PAGES, ...BILLS_
 const WIDTH = {
   form: "max-w-2xl",
   read: "max-w-4xl",
+  // A queue of cards that lays them in two columns from `xl` (Invoice Status).
+  readWide: "max-w-4xl xl:max-w-7xl",
   // The list-and-detail pair needs room for both columns from `lg` (SplitView).
   split: "max-w-4xl lg:max-w-6xl",
   wide: "max-w-[110rem]",
@@ -337,10 +339,13 @@ export function QueuePageTemplate({
   error,
   empty,
   bare,
+  wide,
   children,
   ...header
 }: HeaderProps & {
   back?: { href: string; label: string };
+  /** Widen to `max-w-7xl` from `xl` so a card grid and the docked bar use the screen. */
+  wide?: boolean;
   /** Filters and search, above the list. */
   toolbar?: ReactNode;
   loading?: boolean;
@@ -351,7 +356,7 @@ export function QueuePageTemplate({
   children?: ReactNode;
 }) {
   return (
-    <Shell width="read" bare={bare}>
+    <Shell width={wide ? "readWide" : "read"} bare={bare}>
       <Header {...header} back={bare ? undefined : back} />
       {toolbar && <div className="space-y-3">{toolbar}</div>}
       <States loading={loading} error={error} empty={empty}>

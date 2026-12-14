@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Dialog } from "@/components/Dialog";
 import { JobPicker, jobLabel, type JobRef } from "@/components/JobPicker";
+import { Menu, MenuItem } from "@/components/Menu";
 import {
   Banner,
   Button,
@@ -956,63 +957,55 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
 
       {/* ---- the right column: a small utility menu over the entry's details ---- */}
       <aside className="sticky-below-header order-first space-y-3 xl:sticky xl:order-none">
-        <Card className="space-y-2 !py-2">
-          <div className="flex flex-wrap items-center gap-2">
-          {changes && (
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => {
-                setCheck(null);
-                setSkipped(new Set());
-              }}
-              disabled={checking}
-            >
-              Cancel
-            </Button>
-          )}
-          <Button size="xs" variant="secondary" onClick={() => void checkRates()} disabled={!entries || checking}>
-            {checking
-              ? "Working…"
-              : changes && changes.size
-                ? `Accept all ${assignable.length}${addCount ? `, add ${addCount} pay ${addCount === 1 ? "type" : "types"}` : ""}`
-                : "Check pay rates"}
-          </Button>
-          <Button size="xs" variant="secondary" onClick={() => setImporting(true)}>
-            Import labor
-          </Button>
-          <Button
-            size="xs"
-            variant="secondary"
-            onClick={() => void downloadMap()}
-            disabled={mapCsv}
-            title="Download every job's cost codes and hourly rates from the Labor Rates Map as a CSV"
-          >
-            {mapCsv ? "Reading budgets…" : "Download rates map"}
-          </Button>
-          <Button
-            size="xs"
-            variant="secondary"
-            onClick={() => setEmailing(true)}
-            title="Email the half month's time entries (JobTread's CSV, every employee) to Casey, Ty and Sara as a Gmail draft"
-          >
-            Email time entries
-          </Button>
-          {kind === "half" && (
-            <Button
-              size="xs"
-              variant="secondary"
-              onClick={() => void closePeriod()}
-              disabled={!entries || !writes || !!closing}
-              title="Approve every entry in this half month, then save the time entries email as a Gmail draft"
-            >
-              {closing || "Close period"}
-            </Button>
-          )}
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Tools</span>
+        <Card className="!py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+            <div className="flex flex-wrap items-center gap-2">
+              {changes && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setCheck(null);
+                    setSkipped(new Set());
+                  }}
+                  disabled={checking}
+                >
+                  Cancel
+                </Button>
+              )}
+              {kind === "half" && (
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  onClick={() => void closePeriod()}
+                  disabled={!entries || !writes || !!closing}
+                  title="Approve every entry in this half month, then save the time entries email as a Gmail draft"
+                >
+                  {closing || "Close period"}
+                </Button>
+              )}
+              <Menu
+                trigger={
+                  <Button size="xs" variant="secondary">
+                    Tools ▾
+                  </Button>
+                }
+              >
+                <MenuItem onClick={() => void checkRates()} disabled={!entries || checking}>
+                  {checking
+                    ? "Working…"
+                    : changes && changes.size
+                      ? `Accept all ${assignable.length}${addCount ? `, add ${addCount} pay ${addCount === 1 ? "type" : "types"}` : ""}`
+                      : "Check pay rates"}
+                </MenuItem>
+                <MenuItem onClick={() => setImporting(true)}>Import labor</MenuItem>
+                <MenuItem onClick={() => void downloadMap()} disabled={mapCsv}>
+                  {mapCsv ? "Reading budgets…" : "Download rates map"}
+                </MenuItem>
+                <MenuItem onClick={() => setEmailing(true)}>Email time entries</MenuItem>
+              </Menu>
+            </div>
           </div>
         </Card>
         {closed.length > 0 && (

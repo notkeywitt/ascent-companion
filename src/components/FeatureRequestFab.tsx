@@ -8,19 +8,20 @@ import { usePathname } from "next/navigation";
 import { useAccess } from "@/components/AccessProvider";
 import { useUsed } from "@/components/HomeActions";
 import { toast } from "@/components/Toast";
-import { CountBadge } from "@/components/ui";
+import { Button, CountBadge } from "@/components/ui";
 import { cached } from "@/lib/homeFacts";
 
 /**
- * Admin's Feature Request circle (owner, 2026-11-14), on every page
- * (owner, 2026-11-21). It opens the request form in a sheet. Mounted once in
- * `app/layout.tsx`. The /requests page has its own form, so the circle hides there.
- * Its badge counts the open requests (owner, 2026-12-09: the count lives here,
- * not in Needs attention).
+ * Admin's Feature Request sheet (owner, 2026-11-14), on every page
+ * (owner, 2026-11-21). Mounted once in `app/layout.tsx`; it owns the sheet and
+ * listens for `openFeatureRequest`. The /requests page has its own form, so
+ * the triggers hide there. The badge counts the open requests (owner,
+ * 2026-12-09: the count lives here, not in Needs attention).
  *
- * On a phone the circle covered Save buttons, so there it is a row at the top
- * of the bottom menu instead (owner, 2026-12-13); the row calls
- * `openFeatureRequest`. The circle shows from `pad` up.
+ * There is no floating circle any more: it covered Save buttons, status
+ * columns and totals. On a phone the trigger is a row at the top of the bottom
+ * menu (owner, 2026-12-13). From `pad` up it is `RequestTrigger`, a small
+ * button in the top bar beside Add doc. Both call `openFeatureRequest`.
  */
 
 const OPEN_EVENT = "ascent:feature-request-open";
@@ -48,6 +49,27 @@ export function useOpenRequests(on: boolean): number {
   return n;
 }
 
+/** Top-bar button for desktop (from `pad`): opens the request sheet. */
+export function RequestTrigger() {
+  const { can, role } = useAccess();
+  const path = usePathname();
+  const shows = role === "admin" && can("requests") && path !== "/requests";
+  const openCount = useOpenRequests(shows);
+  if (!shows) return null;
+  return (
+    <Button
+      variant="secondary"
+      onClick={openFeatureRequest}
+      title="Request a change"
+      aria-label={openCount ? `Request a change (${openCount} open)` : "Request a change"}
+      className="relative hidden shrink-0 pad:inline-flex"
+    >
+      <RequestMark />
+      {openCount > 0 && <CountBadge n={openCount} className="absolute -right-2 -top-2" />}
+    </Button>
+  );
+}
+
 // Loaded on first use, like the Home sheet it came from.
 const Sheet = dynamic(() => import("@/components/Sheet").then((m) => m.Sheet), { ssr: false });
 const FeatureRequestForm = dynamic(
@@ -73,16 +95,6 @@ export function FeatureRequestFab() {
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={openCount ? `New feature request (${openCount} open)` : "New feature request"}
-        onClick={() => setOpen(true)}
-        className="fixed bottom-[calc(var(--tabbar-h)+1rem)] right-4 z-10 hidden h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-fg shadow-lg transition hover:bg-accent-hover active:scale-95 pad:flex"
-      >
-        <RequestMark />
-        {openCount > 0 && <CountBadge n={openCount} className="absolute -right-1 -top-1" />}
-      </button>
-
       {used && (
         <Sheet open={open} onClose={() => setOpen(false)} title="New feature request">
           {open && (

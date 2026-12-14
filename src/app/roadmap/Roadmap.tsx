@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
+  Card,
   Chip,
   ChipScroller,
   FilterChip,
@@ -12,6 +13,7 @@ import {
   Notice,
   PageHeader,
   Segmented,
+  SplitView,
 } from "@/components/ui";
 import { CLASSES, FEATURES, PRIORITIES, type RoadmapClass } from "@/lib/roadmap";
 
@@ -32,6 +34,16 @@ export function Roadmap() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<RoadmapClass | "all">("all");
   const [open, setOpen] = useState<string | null>(null);
+  // From `lg` the open item shows in a panel beside the list; below it the row
+  // opens in place, as it always has.
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setDesktop(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -73,7 +85,30 @@ export function Roadmap() {
   }, [votes, me]);
 
   const shown = ranked.filter((r) => filter === "all" || r.f.cls === filter);
+  const sel = ranked.find((r) => r.f.id === open);
   const unrated = ranked.filter((r) => !r.f.built && !r.mine).length;
+
+  const detail = (f: (typeof FEATURES)[number], mine?: Vote) => (
+    <div className="space-y-3 text-sm">
+      <p>{f.what}</p>
+      {f.was && (
+        <p className="text-[13px] text-neutral-500">
+          <span className="font-semibold">Old system: </span>
+          {f.was}
+        </p>
+      )}
+      <MetaLine items={[`Size ${f.size} — ${SIZE[f.size]}`, f.built && `Built ${f.built}`]} />
+      {!f.built && (
+        <Segmented
+          label="Your priority"
+          size="sm"
+          value={mine ? String(mine.score) : ""}
+          onChange={(v) => void vote(f.id, Number(v))}
+          options={PRIORITIES.map((p) => ({ value: String(p.score), label: p.label }))}
+        />
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -103,75 +138,79 @@ export function Roadmap() {
               {unrated} still to rate by you. Tap a row to read it and set your priority.
             </p>
           )}
-          <ListCard>
-            {shown.map(({ f, vs, total, mine }) => {
-              const rank = ranked.findIndex((r) => r.f.id === f.id) + 1;
-              const isOpen = open === f.id;
-              return (
-                <div key={f.id} className="border-b border-line-soft last:border-b-0">
-                  <button
-                    type="button"
-                    onClick={() => setOpen(isOpen ? null : f.id)}
-                    aria-expanded={isOpen}
-                    className="group flex min-h-[56px] w-full items-start gap-3 px-3 py-2.5 text-left transition hover:bg-accent/5 dark:hover:bg-white/5"
-                  >
-                    <span className="w-6 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-neutral-400">
-                      {f.built ? "✓" : rank}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-sm font-semibold tracking-tight">{f.title}</span>
-                        <Chip tone={CLASSES[f.cls].tone}>{CLASSES[f.cls].label}</Chip>
-                        {f.built && <Chip tone="success">Built</Chip>}
-                      </span>
-                      <MetaLine
-                        className="mt-1"
-                        items={[
-                          `${total} pts`,
-                          ...vs
-                            .slice()
-                            .sort((a, b) => b.score - a.score)
-                            .map((v) => (
-                              <span key={v.email} className={v.email === me ? "font-semibold" : ""}>
-                                {firstName(v)} {label(v.score)}
-                              </span>
-                            )),
-                          !mine && !f.built && <span className="text-warn">not rated by you</span>,
-                        ]}
-                      />
-                    </span>
-                    <span
-                      aria-hidden
-                      className={`shrink-0 pt-0.5 text-lg leading-none text-neutral-300 transition group-hover:text-accent dark:text-neutral-600 ${isOpen ? "rotate-90" : ""}`}
-                    >
-                      ›
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <div className="space-y-3 px-3 pb-4 pl-12 text-sm">
-                      <p>{f.what}</p>
-                      {f.was && (
-                        <p className="text-[13px] text-neutral-500">
-                          <span className="font-semibold">Old system: </span>
-                          {f.was}
-                        </p>
-                      )}
-                      <MetaLine items={[`Size ${f.size} — ${SIZE[f.size]}`, f.built && `Built ${f.built}`]} />
-                      {!f.built && (
-                        <Segmented
-                          label="Your priority"
-                          size="sm"
-                          value={mine ? String(mine.score) : ""}
-                          onChange={(v) => void vote(f.id, Number(v))}
-                          options={PRIORITIES.map((p) => ({ value: String(p.score), label: p.label }))}
-                        />
+          <SplitView
+            onClose={() => setOpen(null)}
+            backLabel="Back to the list"
+            cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+            empty="Pick a feature to read it and set your priority."
+            detail={
+              desktop && sel ? (
+                <Card className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 className="text-base font-semibold tracking-tight">{sel.f.title}</h2>
+                    <Chip tone={CLASSES[sel.f.cls].tone}>{CLASSES[sel.f.cls].label}</Chip>
+                    {sel.f.built && <Chip tone="success">Built</Chip>}
+                  </div>
+                  {detail(sel.f, sel.mine)}
+                </Card>
+              ) : null
+            }
+            list={
+              <ListCard>
+                {shown.map(({ f, vs, total, mine }) => {
+                  const rank = ranked.findIndex((r) => r.f.id === f.id) + 1;
+                  const isOpen = open === f.id;
+                  const inline = isOpen && !desktop;
+                  return (
+                    <div key={f.id} className="border-b border-line-soft last:border-b-0">
+                      <button
+                        type="button"
+                        onClick={() => setOpen(isOpen ? null : f.id)}
+                        aria-expanded={desktop ? undefined : isOpen}
+                        aria-current={desktop && isOpen ? "true" : undefined}
+                        className={`group flex min-h-[56px] w-full items-start gap-3 px-3 py-2.5 text-left transition hover:bg-accent/5 dark:hover:bg-white/5 ${desktop && isOpen ? "bg-accent/10 dark:bg-white/10" : ""}`}
+                      >
+                        <span className="w-6 shrink-0 pt-0.5 text-right text-sm font-semibold tabular-nums text-neutral-400">
+                          {f.built ? "✓" : rank}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm font-semibold tracking-tight">{f.title}</span>
+                            <Chip tone={CLASSES[f.cls].tone}>{CLASSES[f.cls].label}</Chip>
+                            {f.built && <Chip tone="success">Built</Chip>}
+                          </span>
+                          <MetaLine
+                            className="mt-1"
+                            items={[
+                              `${total} pts`,
+                              ...vs
+                                .slice()
+                                .sort((a, b) => b.score - a.score)
+                                .map((v) => (
+                                  <span key={v.email} className={v.email === me ? "font-semibold" : ""}>
+                                    {firstName(v)} {label(v.score)}
+                                  </span>
+                                )),
+                              !mine && !f.built && <span className="text-warn">not rated by you</span>,
+                            ]}
+                          />
+                        </span>
+                        <span
+                          aria-hidden
+                          className={`shrink-0 pt-0.5 text-lg leading-none text-neutral-300 transition group-hover:text-accent dark:text-neutral-600 ${inline ? "rotate-90" : ""}`}
+                        >
+                          ›
+                        </span>
+                      </button>
+                      {inline && (
+                        <div className="px-3 pb-4 pl-12">{detail(f, mine)}</div>
                       )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </ListCard>
+                  );
+                })}
+              </ListCard>
+            }
+          />
           <p className="mt-3 text-[12px] text-neutral-500">
             Points: Must 3 · Should 2 · Later 1 · Skip 0. Ties go to the feature more people rated.
           </p>

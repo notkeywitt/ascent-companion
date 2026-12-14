@@ -12,6 +12,7 @@ import { locate } from "@/lib/workspaces";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAccess } from "@/components/AccessProvider";
 import { btn } from "@/components/ui";
+import { RequestTrigger } from "@/components/FeatureRequestFab";
 
 /**
  * Sticky top chrome, on one line: the ☰ menu (every page, src/lib/workspaces.ts;
@@ -127,6 +128,8 @@ export function AppHeader() {
             <LinkPendingOverlay spinnerClassName="h-4 w-4" />
           </Link>
         )}
+        {/* Admin only, from `pad` up (a phone has it in the menu). */}
+        <RequestTrigger />
       </div>
     </div>
   );

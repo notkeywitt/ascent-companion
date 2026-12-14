@@ -294,6 +294,48 @@ export function WeekAhead() {
     </p>
   );
 
+  // One calendar event. Wide: full width in its day's stack, time then a
+  // title that wraps to two lines. Phone: a block placed by clock time.
+  const eventButton = (t: (typeof timed)[number], k: number) => {
+    const past = todayIn && t.d === 0 && t.f <= now;
+    return (
+      <button
+        key={k}
+        type="button"
+        title={`${t.e.title} · ${t.e.when}`}
+        onClick={() => setPick({ kind: "event", e: t.e })}
+        className={`rounded-inner border border-line bg-neutral-100 px-1.5 text-left text-[11px] font-medium leading-tight hover:border-accent dark:bg-ink-overlay ${
+          wide ? "w-full py-1" : "absolute h-9 overflow-hidden"
+        } ${past ? "opacity-40" : ""}`}
+        style={
+          wide
+            ? undefined
+            : {
+                top: evLane[k] * 40,
+                left: `${x(t.d, t.s)}%`,
+                width: `max(3rem,${x(t.d, t.f) - x(t.d, t.s)}%)`,
+              }
+        }
+      >
+        {wide ? (
+          <>
+            <span className="block text-[10px] font-normal tabular-nums text-neutral-500">
+              {t.span ? clock(t.s) : "All day"}
+            </span>
+            <span className="line-clamp-2 break-words">{t.e.title}</span>
+          </>
+        ) : (
+          <>
+            <span className="block truncate">{t.e.title}</span>
+            <span className="block truncate text-[9px] font-normal text-neutral-500">
+              {t.span ? clock(t.s) : "All day"}
+            </span>
+          </>
+        )}
+      </button>
+    );
+  };
+
   const timeline = (
     <div className="relative min-w-0">
       {/* Day heads and hour ticks. */}
@@ -332,32 +374,28 @@ export function WeekAhead() {
           </div>
         ))}
 
-        {evRows > 0 && (
+        {/* Desktop: each day's calendar events stack in clock order at the
+            full column width, all-day ones first. A phone keeps timed blocks. */}
+        {evRows > 0 && wide && (
+          <div
+            className="relative mb-2 grid items-start"
+            style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, columnGap: `${GAP}%` }}
+          >
+            {shown.map((d, i) => (
+              <div key={d} className="flex min-w-0 flex-col gap-1">
+                {timed
+                  .map((t, k) => ({ t, k }))
+                  .filter(({ t }) => t.d === i)
+                  .sort((a, b) => (a.t.span ? 1 : 0) - (b.t.span ? 1 : 0))
+                  .map(({ t, k }) => eventButton(t, k))}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {evRows > 0 && !wide && (
           <div className="relative mb-2" style={{ height: evRows * 40 }}>
-            {timed.map((t, k) => {
-              const past = todayIn && t.d === 0 && t.f <= now;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  title={`${t.e.title} · ${t.e.when}`}
-                  onClick={() => setPick({ kind: "event", e: t.e })}
-                  className={`absolute h-9 overflow-hidden rounded-inner border border-line bg-neutral-100 px-1.5 dark:bg-ink-overlay text-left text-[11px] font-medium leading-tight hover:border-accent ${
-                    past ? "opacity-40" : ""
-                  }`}
-                  style={{
-                    top: evLane[k] * 40,
-                    left: `${x(t.d, t.s)}%`,
-                    width: `max(3rem,${x(t.d, t.f) - x(t.d, t.s)}%)`,
-                  }}
-                >
-                  <span className="block truncate">{t.e.title}</span>
-                  <span className="block truncate text-[9px] font-normal text-neutral-500">
-                    {t.span ? clock(t.s) : "All day"}
-                  </span>
-                </button>
-              );
-            })}
+            {timed.map((t, k) => eventButton(t, k))}
           </div>
         )}
 

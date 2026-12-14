@@ -759,7 +759,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                   {ringItems ? (
                     // The rings, then the month's notes in the space beside
                     // them (owner, 2026-11-06). The notes scroll on their own.
-                    <div className="flex min-h-full flex-col gap-4 pad:h-full pad:flex-row pad:gap-6">
+                    <div className={`flex min-h-full flex-col gap-4 pad:h-full pad:flex-row pad:gap-6 ${wide ? "2xl:h-auto 2xl:flex-col 2xl:gap-4" : ""}`}>
                       <MonthRings
                         items={ringItems}
                         onSelect={(id) => id !== WARRANTY_SLICE_KEY && pick(id)}
@@ -770,7 +770,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                         ym={ym}
                         jobs={noteJobs}
                         onOpenBill={openBill}
-                        className="min-h-72 pad:h-full pad:min-h-0 pad:min-w-[320px] pad:flex-1"
+                        className={`min-h-72 pad:h-full pad:min-h-0 pad:min-w-[320px] pad:flex-1 ${wide ? "2xl:h-auto 2xl:min-h-72 2xl:min-w-0" : ""}`}
                       />
                     </div>
                   ) : (
@@ -806,7 +806,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
             )}
             {/* A picked job's card carries these in its head row (owner, 2026-11-06). */}
             {!selected && seesMoney && (
-              <div className="order-first flex items-center justify-end gap-4 max-pad:portrait:hidden pad:absolute pad:right-4 pad:top-3 pad:z-10">
+              <div className={`order-first flex items-center justify-end gap-4 max-pad:portrait:hidden pad:absolute pad:right-4 pad:top-3 pad:z-10 ${wide ? "2xl:static" : ""}`}>
                 {monthControls}
               </div>
             )}

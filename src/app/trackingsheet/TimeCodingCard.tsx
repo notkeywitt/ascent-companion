@@ -367,6 +367,7 @@ export function TimeCodingCard({
   // An entry that is already approved has nothing to press, and a running one
   // has no hours to approve yet.
   const canApprove = writes && !entry.isApproved && !openEntry && !saving && !approving && !dirty;
+  const canSplit = writes && !openEntry && !dirty && !staged && !stagedLeafId && !!entry.userId;
 
   /* STAGE AS YOU EDIT — the bill card's deal. Every field change re-stages
      the entry's whole correction (measured against JobTread, so putting a
@@ -773,11 +774,6 @@ export function TimeCodingCard({
         </Button>
       </div>
 
-      {writes && !openEntry && !dirty && !staged && !stagedLeafId && entry.userId && (
-        <Button variant="outline" size="sm" onClick={() => setSplitting(true)} className="mt-2 w-full">
-          Split entry
-        </Button>
-      )}
       {splitting && (
         <SplitTimeDialog
           entry={entry}
@@ -792,22 +788,27 @@ export function TimeCodingCard({
           office reads the entry, fixes what's wrong, and only then says the
           hours are good for payroll. Gone once the entry is approved — JobTread
           keeps the mark, and un-approving is not this panel's job. */}
-      {!entry.isApproved && (
+      {(canSplit || !entry.isApproved) && (
         <div className="mt-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={approve}
-            disabled={!canApprove}
-            className="w-full"
-          >
-            {approving ? "Approving…" : "Approve time"}
-          </Button>
-          <p className="mt-1 text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-            {dirty
-              ? "Save or revert the staged change first — approving reloads the entry."
-              : "Marks the hours approved in JobTread. It changes nothing else — not the coding, not the cost."}
-          </p>
+          <div className={`grid gap-2 ${canSplit && !entry.isApproved ? "grid-cols-2" : ""}`}>
+            {canSplit && (
+              <Button variant="secondary" size="sm" onClick={() => setSplitting(true)}>
+                Split entry
+              </Button>
+            )}
+            {!entry.isApproved && (
+              <Button variant="outline" size="sm" onClick={approve} disabled={!canApprove}>
+                {approving ? "Approving…" : "Approve time"}
+              </Button>
+            )}
+          </div>
+          {!entry.isApproved && (
+            <p className="mt-1 text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+              {dirty
+                ? "Save or revert the staged change first — approving reloads the entry."
+                : "Marks the hours approved in JobTread. It changes nothing else — not the coding, not the cost."}
+            </p>
+          )}
         </div>
       )}
       </div>
