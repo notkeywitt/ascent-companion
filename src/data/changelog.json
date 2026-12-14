@@ -1,5 +1,59 @@
 [
  {
+  "sha": "75a14921",
+  "date": "2026-12-14T04:14:31Z",
+  "title": "time: add time on top of a folded block",
+  "plain": "In Split View you can now add a time entry where other entries are stacked: tap the block and choose Add time here."
+ },
+ {
+  "sha": "b4e89f1e",
+  "date": "2026-12-14T04:02:53Z",
+  "title": "jobs phone: big month top right, no map, one-line empty notes",
+  "plain": "On a phone, the Jobs page now shows its month big in the top right (with a This month link back), drops the map, and folds empty notes into one line, so the job's totals and tabs show without scrolling."
+ },
+ {
+  "sha": "ca85bc46",
+  "date": "2026-12-14T03:57:25Z",
+  "title": "home: phone schedule as a day-by-day agenda, arrange cards at the foot",
+  "plain": "On a phone, Home's Schedule now lists each day top to bottom with full event names, and Arrange cards moved to the bottom of Home."
+ },
+ {
+  "sha": "cd2ebb8d",
+  "date": "2026-12-14T03:48:13Z",
+  "title": "field and lead home redesign — today card, compact map, request sheet",
+  "plain": "Crew and lead Home now opens with a Today card showing whether you are clocked in, the job, and today's and this week's hours, with Clock and Trip buttons right under it, a smaller map, and the request box tucked behind one row."
+ },
+ {
+  "sha": "8e9b94c7",
+  "date": "2026-12-14T03:45:51Z",
+  "title": "time calendar beta: one-line short blocks, 12-hour times in the overlap list, lane names in day view",
+  "plain": "The Beta time calendar shows short entries on one line, lists overlapping entries in 12-hour time, and names each person's lane in the phone's day view."
+ },
+ {
+  "sha": "7f40d80d",
+  "date": "2026-12-14T03:41:37Z",
+  "title": "miles: keep the month comment beside its function",
+  "plain": "No visible change."
+ },
+ {
+  "sha": "4f8d8b0b",
+  "date": "2026-12-14T03:41:16Z",
+  "title": "time clock status dot and recent-job chips",
+  "plain": "The Time Clock now shows a colored status dot next to Clocked in/out and offers your three most recent jobs as one-tap choices."
+ },
+ {
+  "sha": "a646777f",
+  "date": "2026-12-14T03:41:12Z",
+  "title": "miles purpose chips and this-week line",
+  "plain": "On the Miles page you can tap Material pickup, Site visit, Shop or Dump run to fill in the purpose, and a line under Start trip shows this week's miles and your last trip."
+ },
+ {
+  "sha": "421fe006",
+  "date": "2026-12-14T03:39:56Z",
+  "title": "design rules for the time and field pass",
+  "plain": "The design guide now records the field Home, quick-pick chips and phone calendar rules."
+ },
+ {
   "sha": "4c02723d",
   "date": "2026-12-14T03:30:59Z",
   "title": "split view on a phone: one day, your time on top, one-tap copy from another person",

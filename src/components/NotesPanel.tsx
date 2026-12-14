@@ -96,6 +96,7 @@ export function NotesPanel({
   jobs,
   hideHeading = false,
   hideAdd = false,
+  phoneCompactEmpty = false,
   onOpenBill,
   onNotes,
   request,
@@ -112,6 +113,9 @@ export function NotesPanel({
   hideHeading?: boolean;
   /** No floating Add note button: the page has its own (the Jobs page's Tools card). */
   hideAdd?: boolean;
+  /** Phone only (the Jobs page's job card): with no notes, the panel is one
+   *  row — Notes, the month switch and Add note — not a tall empty box. */
+  phoneCompactEmpty?: boolean;
   /** The picked job, or null for the all-jobs view. */
   jobId: string | null;
   jobLabel?: string;
@@ -203,9 +207,15 @@ export function NotesPanel({
   };
 
   const heading = jobId ? (jobLabel ?? "This job") : monthLabel(ym);
+  /** Empty, and the page asked for one row on a phone: the classes below are `max-pad:` only. */
+  const oneRow = phoneCompactEmpty && notes !== null && notes.length === 0 && !adding && !error;
+  const openAdd = () => {
+    setAddBills([]);
+    setAdding(true);
+  };
 
   return (
-    <div className={`relative flex min-h-0 min-w-0 flex-col gap-2 ${className}`}>
+    <div className={`relative flex min-h-0 min-w-0 flex-col gap-2 ${className} ${oneRow ? "max-pad:!min-h-0" : ""}`}>
       <div ref={headRef} className="flex shrink-0 items-center gap-3">
         <div className="min-w-0 truncate">
           <span className={caption}>Notes</span>
@@ -220,14 +230,39 @@ export function NotesPanel({
             value={span}
             onChange={setSpan}
             options={[
-              { value: "month", label: monthLabel(ym) },
-              { value: "all", label: "All months" },
+              {
+                value: "month",
+                label: phoneCompactEmpty ? (
+                  <>
+                    <span className="pad:hidden">{monthLabel(ym).replace(/ \d{4}$/, "").slice(0, 3)}</span>
+                    <span className="max-pad:hidden">{monthLabel(ym)}</span>
+                  </>
+                ) : (
+                  monthLabel(ym)
+                ),
+              },
+              {
+                value: "all",
+                label: phoneCompactEmpty ? (
+                  <>
+                    <span className="pad:hidden">All</span>
+                    <span className="max-pad:hidden">All months</span>
+                  </>
+                ) : (
+                  "All months"
+                ),
+              },
             ]}
           />
         )}
+        {oneRow && !hideAdd && (
+          <Button size="xs" variant="secondary" className="shrink-0 pad:hidden" onClick={openAdd}>
+            + Add note
+          </Button>
+        )}
       </div>
 
-      <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pb-10">
+      <div className={`no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pb-10 ${oneRow ? "max-pad:hidden" : ""}`}>
         {error && <Banner tone="error">{error}</Banner>}
 
         {adding && (
@@ -322,11 +357,8 @@ export function NotesPanel({
         <Button
           size="xs"
           variant="outline"
-          className="absolute bottom-1 right-1 z-10 bg-white shadow-md dark:bg-ink-raised"
-          onClick={() => {
-            setAddBills([]);
-            setAdding(true);
-          }}
+          className={`absolute bottom-1 right-1 z-10 bg-white shadow-md dark:bg-ink-raised ${oneRow ? "max-pad:hidden" : ""}`}
+          onClick={openAdd}
         >
           Add note
         </Button>
