@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import dynamic from "next/dynamic";
 
-import { Dialog } from "@/components/ui";
+import { ChipScroller, Dialog, FilterChip } from "@/components/ui";
+import { weekStart } from "@/lib/timeEntryDates";
 import { JobPicker } from "@/components/JobPicker";
 import type { MapJob } from "@/lib/lopezMap";
 import type { MapMark, MapPick, MapTrip } from "@/components/LopezMap";
@@ -351,6 +352,8 @@ function today(d: Date = new Date()): string {
 }
 
 // Current month as YYYY-MM for the history month dropdown default.
+const PURPOSE_CHIPS = ["Material pickup", "Site visit", "Shop", "Dump run"];
+
 function thisMonth(): string {
   return today().slice(0, 7);
 }
@@ -1417,7 +1420,7 @@ export function MileageClient({
 
   useEffect(() => {
     // From lg the logged miles sit under the form, so load them on any tab.
-    if (tab === "history" || window.matchMedia("(min-width: 1024px)").matches) loadHistory();
+    if (tab === "history" || tab === "record" || window.matchMedia("(min-width: 1024px)").matches) loadHistory();
   }, [tab, loadHistory]);
 
   // The last two years of months for the dropdown, plus the one on screen if
@@ -1433,6 +1436,25 @@ export function MileageClient({
     const sum = trips.reduce((s, t) => s + (Number(t["Miles"]) || 0), 0);
     return Math.round(sum * 10) / 10;
   }, [trips]);
+
+  // One quiet line under Start trip: this week's miles and the latest trip,
+  // from the list already loaded. An admin's list holds every driver, so only
+  // this driver's trips count. Null (nothing shown) until trips have loaded.
+  const weekLine = useMemo(() => {
+    const mine = trips.filter((t) => !isAdmin || !driver || (t["Driver"] ?? "") === driver);
+    if (mine.length === 0) return null;
+    const from = weekStart(today());
+    const inWeek = mine.filter((t) => (t["Date"] ?? "") >= from);
+    let last: Record<string, string> | null = null;
+    for (const t of mine) if (!last || (t["Date"] ?? "") > (last["Date"] ?? "")) last = t;
+    const miles = Math.round(inWeek.reduce((s, t) => s + (Number(t["Miles"]) || 0), 0) * 10) / 10;
+    const day = last?.["Date"] ? new Date(`${last["Date"]}T12:00:00`) : null;
+    const dayName = day && !Number.isNaN(day.getTime()) ? day.toLocaleDateString([], { weekday: "short" }) : "";
+    const lastBits = last
+      ? [dayName, last["Purpose"]?.trim(), `${Math.round((Number(last["Miles"]) || 0) * 10) / 10} mi`].filter(Boolean).join(", ")
+      : "";
+    return `This week: ${miles} mi \u00b7 ${inWeek.length} trip${inWeek.length === 1 ? "" : "s"} \u00b7 last: ${lastBits}`;
+  }, [trips, isAdmin, driver]);
 
   // Admin: render the whole selected month (all drivers) to a PDF in Drive.
   async function createPdf() {
@@ -1658,6 +1680,13 @@ export function MileageClient({
                 onChange={(e) => setPurpose(e.target.value)}
                 placeholder="e.g. material pickup, client meeting"
               />
+              <ChipScroller className="mt-2">
+                {PURPOSE_CHIPS.map((c) => (
+                  <FilterChip key={c} on={purpose === c} onClick={() => setPurpose(purpose === c ? "" : c)}>
+                    {c}
+                  </FilterChip>
+                ))}
+              </ChipScroller>
             </div>
           </Card>
 
@@ -1669,6 +1698,7 @@ export function MileageClient({
           >
             {busy ? "Getting your location…" : "Start trip"}
           </button>
+          {weekLine && <p className="truncate text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{weekLine}</p>}
         </div>
       )}
 
