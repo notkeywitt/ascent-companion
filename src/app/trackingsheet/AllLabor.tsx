@@ -46,7 +46,8 @@ const GROUP_FOR: Record<"none" | "vendor" | "job", GroupBy> = {
  * re-reads the month when it changes; `onStats` reports the count and cost.
  */
 export interface LaborScope {
-  jobId: string;
+  /** One job's entries; left out, the whole month for every job (the Bookkeeper page). */
+  jobId?: string;
   reload: number;
   onOpenEntry: (e: LaborEntry) => void;
   onStats?: (count: number, total: number) => void;
@@ -93,7 +94,7 @@ export function AllLabor({
   }, [ym, scope?.reload]);
 
   const list = useMemo(
-    () => (scope ? (entries ?? []).filter((t) => t.jobId === scope.jobId) : (entries ?? [])),
+    () => (scope?.jobId ? (entries ?? []).filter((t) => t.jobId === scope.jobId) : (entries ?? [])),
     [entries, scope],
   );
   const total = list.reduce((s, t) => s + t.cost, 0);
@@ -170,7 +171,11 @@ export function AllLabor({
   }
 
   if (scope && entries && list.length === 0) {
-    return <EmptyState>No labor entries attached to this invoice.</EmptyState>;
+    return (
+      <EmptyState>
+        {scope.jobId ? "No labor entries attached to this invoice." : "No labor entries this month."}
+      </EmptyState>
+    );
   }
 
   return (

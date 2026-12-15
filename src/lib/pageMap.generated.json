@@ -143,6 +143,12 @@
    "writes": true
   },
   {
+   "route": "/bookkeeper",
+   "file": "src/app/bookkeeper/page.tsx",
+   "template": "QueuePageTemplate",
+   "writes": true
+  },
+  {
    "route": "/budget-import",
    "file": "src/app/budget-import/page.tsx",
    "writes": true
@@ -778,6 +784,11 @@
   },
   {
    "from": "/admin",
+   "to": "/attention",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/bill/[docId]",
    "kind": "link"
   },
@@ -823,8 +834,23 @@
   },
   {
    "from": "/admin",
+   "to": "/mileage-tracker",
+   "kind": "push"
+  },
+  {
+   "from": "/admin",
    "to": "/privacy",
    "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/requests",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/tools",
+   "kind": "push"
   },
   {
    "from": "/admin",
@@ -1012,6 +1038,11 @@
    "kind": "link"
   },
   {
+   "from": "/bookkeeper",
+   "to": "/invoicing-summary",
+   "kind": "link"
+  },
+  {
    "from": "/budget-import",
    "to": "/clients",
    "kind": "strip"
@@ -1059,11 +1090,6 @@
   {
    "from": "/client-budget",
    "to": "/invoice-review",
-   "kind": "strip"
-  },
-  {
-   "from": "/client-budget",
-   "to": "/invoicing-summary",
    "kind": "strip"
   },
   {
@@ -1278,26 +1304,6 @@
   },
   {
    "from": "/invoice-review",
-   "to": "/invoicing-summary",
-   "kind": "strip"
-  },
-  {
-   "from": "/invoice-review",
-   "to": "/trackingsheet",
-   "kind": "strip"
-  },
-  {
-   "from": "/invoicing-summary",
-   "to": "/client-budget",
-   "kind": "strip"
-  },
-  {
-   "from": "/invoicing-summary",
-   "to": "/invoice-review",
-   "kind": "strip"
-  },
-  {
-   "from": "/invoicing-summary",
    "to": "/trackingsheet",
    "kind": "strip"
   },
@@ -1765,7 +1771,7 @@
   {
    "from": "/trackingsheet",
    "to": "/invoicing-summary",
-   "kind": "strip"
+   "kind": "link"
   },
   {
    "from": "/trackingsheet",
@@ -2057,6 +2063,18 @@
    "to": "/bill/[docId]"
   },
   {
+   "from": "/bookkeeper",
+   "to": "/invoicing-summary"
+  },
+  {
+   "from": "/bookkeeper",
+   "to": "/labor"
+  },
+  {
+   "from": "/bookkeeper",
+   "to": "/trackingsheet"
+  },
+  {
    "from": "/email",
    "to": "/"
   },
@@ -2087,6 +2105,10 @@
   {
    "from": "/invoicing-summary",
    "to": "/"
+  },
+  {
+   "from": "/invoicing-summary",
+   "to": "/labor"
   },
   {
    "from": "/invoicing-summary",

@@ -143,7 +143,8 @@ export interface BillPick {
  * totals; `onStats` reports the count and cost of what the list shows.
  */
 export interface BillScope {
-  jobId: string;
+  /** One job's bills; left out, the whole month for every job (the Bookkeeper page). */
+  jobId?: string;
   onChanged?: () => void;
   onStats?: (count: number, total: number) => void;
 }
@@ -237,7 +238,7 @@ export function AllBills({ ym, pick, scope }: { ym: string; pick?: BillPick; sco
   const shown = useMemo(() => {
     let out = bills ?? [];
     if (pick?.jobId) out = out.filter((b) => b.jobId === pick.jobId);
-    if (scope) out = out.filter((b) => b.jobId === scope.jobId);
+    if (scope?.jobId) out = out.filter((b) => b.jobId === scope.jobId);
     if (kindFilter === "labor") return [];
     if (kindFilter !== "all") out = out.filter((b) => b.isExpense === (kindFilter === "expense"));
     if (paidFilter !== "all") {
@@ -592,7 +593,7 @@ export function AllBills({ ym, pick, scope }: { ym: string; pick?: BillPick; sco
                 invoice
               </SectionLabel>
               <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-400">
-                {monthLabel} · {pick?.jobId || scope ? "this job" : "all jobs"}
+                {monthLabel} · {pick?.jobId || scope?.jobId ? "this job" : "all jobs"}
               </span>
             </div>
 
@@ -674,7 +675,7 @@ export function AllBills({ ym, pick, scope }: { ym: string; pick?: BillPick; sco
 
             {kindFilter === "labor" ? null : shown.length === 0 ? (
               <EmptyState>
-                {scope
+                {scope?.jobId
                   ? "No bills attached to this invoice."
                   : (bills ?? []).length === 0
                   ? `No bills issued in ${monthLabel}.`

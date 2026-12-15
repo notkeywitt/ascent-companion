@@ -49,6 +49,7 @@ export const WORKSPACES: Workspace[] = [
     // Its own entry since 2026-12-15; the other three pages moved to Job Costing.
     tabs: [
       tab("invoicing-summary", "/invoicing-summary", "Invoicing", "Every job billed this month — paid or open, emailed or opened, and the invoicing email"),
+      tab("bookkeeper", "/bookkeeper", "Bookkeeper", "The month's package for the bookkeeper: every link, plus the month's bills and labor"),
     ],
   },
   {

@@ -100,9 +100,12 @@ export function PackageEmailButton({
   email,
   ym,
   onOpen,
+  label = "Invoicing email",
 }: {
   email: ReturnType<typeof usePackageEmail>;
   ym: string;
+  /** The button's words; the Bookkeeper page says what the email is for. */
+  label?: string;
   /** Opens the notes card; the card's own button runs the draft. */
   onOpen: () => void;
 }) {
@@ -115,7 +118,7 @@ export function PackageEmailButton({
         disabled={email.running || !ym}
         title={`${stale ? STALE_TITLE + " " : ""}Opens the notes for each job. Save the notes, or draft the Invoicing Package email as a Gmail draft with each job's tracking sheet, Drive folder, per-job Invoicing Summary PDF (filed in its Drive folder) and invoices as links. A new draft replaces this month's draft.`}
       >
-        {email.running ? "Drafting email…" : "Invoicing email"}
+        {email.running ? "Drafting email…" : label}
       </Button>
       <StaleDot show={stale} />
     </span>
