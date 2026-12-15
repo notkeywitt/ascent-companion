@@ -1,5 +1,11 @@
 [
  {
+  "sha": "6381ce67",
+  "date": "2026-12-15T11:48:30-05:00",
+  "title": "invoice review: duplicate invoices, margin p&o, deposit price",
+  "plain": "The monthly invoice check now flags two invoices billing the same work, P&O put on as a margin instead of a markup, and a deposit line priced at $0 or with P&O added."
+ },
+ {
   "sha": "510c86e0",
   "date": "2026-12-15T16:04:40Z",
   "title": "owner to-do: stop sara's pdf access requests",
