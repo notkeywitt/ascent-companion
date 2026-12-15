@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Chip, CountBadge, ListCard, ListRow, MetaLine, SectionHeading } from "@/components/ui";
 import { cached } from "@/lib/homeFacts";
 import type { AttentionRow } from "@/lib/homeAttention";
 import { countNewRequisitions } from "@/lib/requisitionsSeen";
+import { ageNote, triage, type Tier } from "@/lib/attentionTriage";
 
 /**
  * NEEDS ATTENTION — what needs this person, one row per kind of work, each
@@ -103,5 +104,89 @@ export function AttentionList({ rows, done, onPick }: { rows: AttentionRow[]; do
         );
       })}
     </ListCard>
+  );
+}
+
+/**
+ * A tier's count mark. Same pill shape as `CountBadge`, but the colour says how
+ * soon: red for "Needs action today", amber for "Watch & review", plain for
+ * "Housekeeping". Home's bar draws its tier buttons with the same classes.
+ */
+export const TIER_MARK: Record<Tier, string> = {
+  urgent: "bg-danger text-white",
+  review: "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300",
+  housekeeping: "border border-line bg-neutral-100 text-neutral-600 dark:bg-ink-overlay dark:text-neutral-300",
+};
+
+export function TierBadge({ tier, n }: { tier: Tier; n: number }) {
+  return (
+    <span aria-label={`${n} waiting`} className={`shrink-0 rounded-pill px-2 py-0.5 text-xs font-bold tabular-nums ${TIER_MARK[tier]}`}>
+      {n}
+    </span>
+  );
+}
+
+/**
+ * Desktop and iPad: the same rows as `AttentionList`, grouped under the three
+ * tiers of lib/attentionTriage, each row's second line adding how new or old
+ * it is. `focus` scrolls to that tier when the list opens. A phone keeps
+ * `AttentionList`.
+ */
+export function TieredAttentionList({
+  rows,
+  done,
+  onPick,
+  focus = null,
+}: {
+  rows: AttentionRow[];
+  done: boolean;
+  onPick?: () => void;
+  focus?: Tier | null;
+}) {
+  const heads = useRef<Partial<Record<Tier, HTMLDivElement | null>>>({});
+  useEffect(() => {
+    const el = focus && heads.current[focus];
+    if (!el) return;
+    // The panel is still sliding in; wait a beat so the scroll lands.
+    const t = setTimeout(() => {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+      el.focus({ preventScroll: true });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [focus]);
+
+  if (rows.length === 0) return <MetaLine items={[done ? "Nothing waiting." : "Checking…"]} />;
+  return (
+    <div className="space-y-5">
+      {triage(rows).map((g) => (
+        <section key={g.tier} className="space-y-2">
+          <div ref={(el) => void (heads.current[g.tier] = el)} tabIndex={-1} className="outline-none">
+            <SectionHeading>{g.label}</SectionHeading>
+          </div>
+          <ListCard>
+            {g.rows.map((r) => {
+              const fresh = r.ids ? countNewRequisitions(r.ids.map((ReqID) => ({ ReqID, Status: "Requested" }))) : 0;
+              const note = ageNote(r);
+              return (
+                <ListRow
+                  key={r.key}
+                  href={r.href}
+                  onClick={onPick}
+                  label={r.label}
+                  desc={note ? `${r.detail} · ${note}` : r.detail}
+                  badge={
+                    <>
+                      {!!fresh && <Chip tone="accent">{fresh} new</Chip>}
+                      <TierBadge tier={g.tier} n={r.count} />
+                    </>
+                  }
+                />
+              );
+            })}
+          </ListCard>
+        </section>
+      ))}
+    </div>
   );
 }
