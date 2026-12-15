@@ -16,8 +16,8 @@ export function startPreview(role: Role): void {
   window.location.assign("/");
 }
 
-/** Stop previewing and return to the signed-in user's own view. */
+/** Stop previewing and return to the Access page where the preview was started. */
 export function stopPreview(): void {
   document.cookie = `${PREVIEW_COOKIE}=; path=/; max-age=0; samesite=lax`;
-  window.location.assign("/");
+  window.location.assign("/admin/access");
 }
