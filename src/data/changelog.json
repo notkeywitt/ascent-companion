@@ -1,5 +1,11 @@
 [
  {
+  "sha": "217feeba",
+  "date": "2026-12-15T10:13:17-05:00",
+  "title": "bookkeeper: single-column invoice list",
+  "plain": "The Bookkeeper page is now one easy-to-scan list with a row per invoice, showing links, QuickBooks status, cost and a Bills & labor button, plus a month total at the top."
+ },
+ {
   "sha": "68eeb82c",
   "date": "2026-12-15T10:09:53-05:00",
   "title": "checks: one tab bar, wider desktop layout",
