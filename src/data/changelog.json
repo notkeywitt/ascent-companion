@@ -1,5 +1,17 @@
 [
  {
+  "sha": "a0a5fc08",
+  "date": "2026-12-15T03:57:48Z",
+  "title": "invoicing summary: closed count moves onto the to-be-invoiced heading",
+  "plain": "On the Invoicing page, the month's \"0 of 7 closed\" now sits at the right of the \"to be invoiced\" heading instead of on its own row, so there is no empty gap under the filters."
+ },
+ {
+  "sha": "9388e6a4",
+  "date": "2026-12-15T03:57:39Z",
+  "title": "connect bills and labor: explain an empty result",
+  "plain": "When there is nothing left to connect to an invoice, the confirm box now says so instead of showing a blank box with a greyed-out Connect button."
+ },
+ {
   "sha": "da648457",
   "date": "2026-12-15T03:53:57Z",
   "title": "labor calendar: two-row phone toolbar, early entries don't hide the workday",
