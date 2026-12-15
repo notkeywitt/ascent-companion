@@ -44,10 +44,18 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "close",
     title: "Invoicing",
-    desc: "Code the month, check it, bill it — in close order.",
+    desc: "Every job billed this month — paid or open, emailed or opened.",
     // Invoicing is the old Invoice Status page; the hub is retired (owner, 2026-12-14) and /invoicing redirects here.
+    // Its own entry since 2026-12-15; the other three pages moved to Job Costing.
     tabs: [
       tab("invoicing-summary", "/invoicing-summary", "Invoicing", "Every job billed this month — paid or open, emailed or opened, and the invoicing email"),
+    ],
+  },
+  {
+    id: "costing",
+    title: "Job Costing",
+    desc: "Code the month's bills, check them, and print each client's budget.",
+    tabs: [
       tab("recode", "/trackingsheet", "Tracking Sheets", "Code a month's bills against live budget headroom"),
       // Checks holds Bill Corrections and Taxable Flags as sections since
       // 2026-10-18 (CONSOLIDATION_PLAN.md stage 2); their routes redirect.
@@ -276,7 +284,7 @@ export const NO_STRIP_WORKSPACES = new Set(["close"]);
  * one row opening the Jobs page at the owner's ask (2026-11-02): Job Board,
  * Customers, Receivables and Deposit Checks are on the Jobs workspace's tab
  * strip and in the header search. */
-export const MENU_SINGLE_WORKSPACES = new Set(["close", "clients"]);
+export const MENU_SINGLE_WORKSPACES = new Set(["close", "costing", "clients"]);
 
 /** Hubs whose own tab row reaches their other pages: the ☰ menu and the phone
  *  drawer list only these rows (views) of the workspace. Search and the rail
