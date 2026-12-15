@@ -1,5 +1,11 @@
 [
  {
+  "sha": "b34bb39e",
+  "date": "2026-12-15T23:06:45Z",
+  "title": "remove page subtitles",
+  "plain": "The grey description line under each page's title is gone, so pages start straight with their content."
+ },
+ {
   "sha": "5bfd126a",
   "date": "2026-12-15T18:13:56Z",
   "title": "invoicing cards: connect button for re-issued invoices",
