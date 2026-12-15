@@ -1,5 +1,11 @@
 [
  {
+  "sha": "969e5ece",
+  "date": "2026-12-15T16:50:35Z",
+  "title": "page map: bookkeeper links",
+  "plain": "Admin's page map no longer shows links from the Bookkeeper page to pages the bookkeeper cannot open."
+ },
+ {
   "sha": "ad246a62",
   "date": "2026-12-15T14:11:33Z",
   "title": "bookkeeper role (preview, not queued)",
