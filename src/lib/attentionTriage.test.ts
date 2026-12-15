@@ -6,7 +6,6 @@ const item = (source: string, severity: string, ageDays = 0, verdict: string | n
 
 describe("attention tiers", () => {
   it("puts cash and order queues in Needs action today", () => {
-    expect(tierOf({ key: "to-log", count: 12 })).toBe("urgent");
     expect(tierOf({ key: "requisitions", count: 5 })).toBe("urgent");
     expect(tierOf({ key: "stuck", count: 3 })).toBe("urgent");
     expect(tierOf({ key: "bill-deletions", count: 1 })).toBe("housekeeping");

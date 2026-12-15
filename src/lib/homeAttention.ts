@@ -92,20 +92,6 @@ const SOURCES: Source[] = [
     },
   },
   {
-    key: "to-log",
-    view: "email",
-    order: 30,
-    officeOnly: true,
-    label: "Invoices to log",
-    href: "/email",
-    load: async () => {
-      const r = await callAppsScript<{ ok?: boolean; emails?: unknown[]; error?: string }>({ action: "listEmails" });
-      if (r.error || !r.data?.ok) throw new Error(r.error || r.data?.error || "listEmails failed");
-      const n = (r.data.emails ?? []).length;
-      return { count: n, detail: `${plural(n, "invoice email")} to log` };
-    },
-  },
-  {
     key: "time-off",
     view: "time-off-admin",
     order: 70,
