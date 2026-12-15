@@ -19,7 +19,7 @@ import { jobInvoices, type PackageJobInvoice } from "@/lib/packageInvoices";
 import { money } from "@/lib/money";
 import { setUrlParam, urlYm } from "@/lib/urlParam";
 import { InvoiceBreakdownSheet } from "@/app/invoicing-summary/InvoiceBreakdownSheet";
-import { useInvoicingSummary, type JobRow } from "@/app/invoicing-summary/summary";
+import { useInvoicingSummary, type JobRow, type Summary } from "@/app/invoicing-summary/summary";
 
 /**
  * BOOKKEEPER — the month's package for the bookkeeper in one place. One row per
@@ -158,13 +158,39 @@ function BookkeeperPage() {
   const [ym, setYm] = useState("");
 
   const months = useMemo(() => billingMonths(MONTH_COUNT), []);
-  const { data, loading, error, load: loadSummary } = useInvoicingSummary();
+  const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary();
+  const [live, setLive] = useState(false);
+  // The month asked for last: a live read for a month the office has moved off is dropped.
+  const asked = useRef("");
+
+  /** Re-reads the month live from JobTread behind the page; a failure keeps the figures shown. */
+  const liveRead = useCallback(
+    async (period: string) => {
+      setLive(true);
+      try {
+        const res = await fetch(`/api/invoicing-summary?ym=${encodeURIComponent(period)}&refresh=1`, { cache: "no-store" });
+        const body = await res.json();
+        if (res.ok && asked.current === period) setData(body as Summary);
+      } catch {
+        /* the saved figures stay */
+      } finally {
+        if (asked.current === period) setLive(false);
+      }
+    },
+    [setData],
+  );
+
+  // Opens on the saved figures (fast), then brings them up to date behind the page.
   const load = useCallback(
     async (period: string) => {
-      const body = await loadSummary(period, true);
-      if (body) setYm(body.periodKey);
+      asked.current = period;
+      const body = await loadSummary(period);
+      if (!body) return;
+      asked.current = body.periodKey;
+      setYm(body.periodKey);
+      void liveRead(body.periodKey);
     },
-    [loadSummary],
+    [loadSummary, liveRead],
   );
 
   // Mount only: with no month in the address, the route answers for the month
@@ -183,9 +209,13 @@ function BookkeeperPage() {
   };
 
   // A bill or time entry was edited in a sheet: re-read behind it.
-  const reread = useCallback(() => void loadSummary(ym, true, true), [loadSummary, ym]);
+  const reread = useCallback(() => void liveRead(ym), [liveRead, ym]);
 
   const jobs = useMemo(() => emailJobs(data?.jobs ?? []), [data]);
+
+  const readAt = data?.computedAt
+    ? new Date(data.computedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    : "";
 
   // Each job once: a job on two invoices has one cost for the month.
   const totalCost = jobs.reduce((n, j) => n + j.cost, 0);
@@ -228,6 +258,7 @@ function BookkeeperPage() {
           {data && cards.length > 0 && (
             <div className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
               {cards.length} {cards.length === 1 ? "invoice" : "invoices"} · {money(totalCost)} total cost
+              {live ? " · Updating figures…" : readAt ? ` · Figures as of ${readAt}` : ""}
             </div>
           )}
         </div>
