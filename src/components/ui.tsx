@@ -1016,8 +1016,9 @@ export function PageSkeleton({ rows = 4 }: { rows?: number }) {
 /* -------------------------------------------------------------- page header */
 
 /**
- * Standard page header: peak-mark title, optional one-line description, and an
- * optional action slot (buttons/links) that stays top-right at every width.
+ * Standard page header: peak-mark title and an optional action slot
+ * (buttons/links) that stays top-right at every width. No subtitle line
+ * (owner, 2026-12-15): `description` is still accepted but is not drawn.
  * Gives each page the same brand identity whether reached by tab or deep link.
  */
 export function PageHeader({
@@ -1049,7 +1050,6 @@ export function PageHeader({
         {titleSlot ?? <PageTitle className="min-w-0">{title}</PageTitle>}
         {actions && <div className={`flex ml-auto ${actionsClassName}`}>{actions}</div>}
       </div>
-      {description && <p className="mt-1 text-sm text-neutral-500">{description}</p>}
     </header>
   );
 }
