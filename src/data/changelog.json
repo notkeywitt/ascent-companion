@@ -1,5 +1,11 @@
 [
  {
+  "sha": "b5ad203e",
+  "date": "2026-12-15T09:33:09-05:00",
+  "title": "invoice problems: one source for checks and needs attention",
+  "plain": "The Checks page, Needs attention and the Warnings page now count invoice problems from the same list, so \"Not an issue\" clears everywhere at once and the numbers always match."
+ },
+ {
   "sha": "a3c62d44",
   "date": "2026-12-15T09:30:28-05:00",
   "title": "bookkeeper: one card per invoice",
