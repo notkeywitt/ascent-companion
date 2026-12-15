@@ -320,7 +320,6 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
               ))}
             </ChipScroller>
           )}
-          {!embedYm && ym && access.can("tracking-sheet") && <MonthCloseChip homeYm={ym} />}
         </>
       }
       loading={loading}
@@ -343,6 +342,9 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
 
           <StatementBlock
             label={`${data.monthLabel} — to be invoiced`}
+            labelTrailing={
+              !embedYm && ym && access.can("tracking-sheet") ? <MonthCloseChip compact homeYm={ym} /> : undefined
+            }
             value={money(live.total)}
             sub={
               <>
