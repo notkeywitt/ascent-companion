@@ -28,7 +28,7 @@ import { Menu, MenuLabel, MenuLink } from "@/components/Menu";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import { money } from "@/lib/money";
 import {
-  customerEmailed,
+  customerHasIt,
   DELIVERY_LABEL,
   PAYMENT_LABEL,
   type InvoiceStatus,
@@ -114,12 +114,12 @@ const FILTERS: { key: Filter; label: string; test: (j: JobRow) => boolean }[] = 
     },
   },
   {
-    // Open or paid, and no email reached the customer: JobTread has none, and
-    // QuickBooks sent none, or sent it only to company addresses.
+    // Open or paid, and either no email went out (JobTread has none, QuickBooks
+    // sent none) or the invoice is not shared with the customer in JobTread.
     key: "notEmailed",
     label: "Not emailed",
     test: (j) =>
-      jobStatuses(j).some((s) => s.payment !== "draft" && s.payment !== "void" && !customerEmailed(s)),
+      jobStatuses(j).some((s) => s.payment !== "draft" && s.payment !== "void" && !customerHasIt(s)),
   },
 ];
 
@@ -681,8 +681,23 @@ function FindingRow({ f, onFix }: { f: Finding; onFix: () => void }) {
   );
 }
 
-/** Where the email is: JobTread's own record of sending the invoice. */
+/** Where the email is, and an amber tag when the customer is not on the
+ *  invoice in JobTread (it is not in their portal). */
 function DeliveryMark({ status }: { status: InvoiceStatus }) {
+  if (status.sharedWith.length > 0) return <SentMark status={status} />;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <SentMark status={status} />
+      <Chip tone="warning" title="No customer is on this invoice in JobTread, so it is not in their portal. Share it with the customer in JobTread.">
+        Not shared with customer
+      </Chip>
+    </span>
+  );
+}
+
+/** Where the email is: JobTread's record of emailing it, else QuickBooks'. */
+function SentMark({ status }: { status: InvoiceStatus }) {
+  const shared = status.sharedWith.length ? `Shared with ${status.sharedWith.join(", ")}` : undefined;
   const who = status.sentTo.length ? `Emailed to ${status.sentTo.join(", ")}` : undefined;
   if (status.bounced && status.delivery !== "opened") {
     return (
@@ -694,13 +709,6 @@ function DeliveryMark({ status }: { status: InvoiceStatus }) {
   const qbo = status.qboEmail;
   if (qbo && (status.delivery === "notSent" || status.delivery === "bounced")) {
     const to = `Sent from QuickBooks to ${qbo.to.join(", ")}`;
-    if (!qbo.sharedWithCustomer) {
-      return (
-        <Chip tone="warning" title={`${to}. The customer was not on the email: send it to them.`}>
-          Not shared with customer{qbo.sentAt ? ` · sent ${day(qbo.sentAt)}` : ""}
-        </Chip>
-      );
-    }
     return (
       <span className="text-ok" title={to}>
         Sent{qbo.sentAt ? ` ${day(qbo.sentAt)}` : ""} from QuickBooks
@@ -724,7 +732,7 @@ function DeliveryMark({ status }: { status: InvoiceStatus }) {
       return <span title={who}>Sending</span>;
     default:
       return (
-        <span title="JobTread has no record of emailing this invoice. It may have gone out from QuickBooks.">
+        <span title={shared ?? "JobTread has no record of emailing this invoice, and no QuickBooks email for it is in the office mailbox."}>
           {DELIVERY_LABEL.notSent}
           {status.inQbo ? " · in QuickBooks" : ""}
         </span>
