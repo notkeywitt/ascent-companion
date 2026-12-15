@@ -1,5 +1,11 @@
 [
  {
+  "sha": "5bfd126a",
+  "date": "2026-12-15T18:13:56Z",
+  "title": "invoicing cards: connect button for re-issued invoices",
+  "plain": "The Connect bills and labor button now shows on an invoicing card when the month's bills still point at a voided invoice that was copied in JobTread."
+ },
+ {
   "sha": "61fb29cf",
   "date": "2026-12-15T12:27:35-05:00",
   "title": "invoice status: not shared reads jobtread sharing",
