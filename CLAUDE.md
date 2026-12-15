@@ -133,7 +133,9 @@ a local default. Never tell the owner writes are off.
 - Shared logic: `src/lib/` — `jobtread.ts` (typed Pave client), `config.ts`,
   `views.ts` (roles + gating), `workspaces.ts` (nav).
 - Auth: Auth.js (Google). Session carries `user.role`
-  (`admin`/`office`/`lead`/`field`) plus per-user view overrides.
+  (`admin`/`office`/`lead`/`field`/`bookkeeper`) plus per-user view overrides.
+  `bookkeeper` is a one-page role (`ONE_PAGE_ROLES` in `src/lib/views.ts`):
+  the Bookkeeper page, read-only, and nothing else.
 - DB (`src/db`): companion-only data (time-off, tools, requisitions). Not
   JobTread data.
 - **One nav list, one search box.** Every page sits in `WORKSPACES`

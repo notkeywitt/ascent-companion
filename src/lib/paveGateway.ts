@@ -192,6 +192,8 @@ export const ROLE_WRITE_ALLOWLIST: Record<Role, "all" | string[]> = {
   office: OFFICE_WRITES,
   lead: LEAD_WRITES,
   field: FIELD_WRITES,
+  // The outside bookkeeper reads only (owner, 2026-12-15): no JobTread write.
+  bookkeeper: [],
 };
 
 /** True if `role` may run `mutation` through the gateway (allowlist check only). */

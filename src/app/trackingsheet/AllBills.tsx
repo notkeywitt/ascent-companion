@@ -145,6 +145,10 @@ export interface BillPick {
 export interface BillScope {
   /** One job's bills; left out, the whole month for every job (the Bookkeeper page). */
   jobId?: string;
+  /** Where the month is read from, in place of Tracking Sheets' own route. */
+  endpoint?: string;
+  /** A bill shows and opens nothing: no pop-up, no edit (the Bookkeeper page). */
+  readOnly?: boolean;
   onChanged?: () => void;
   onStats?: (count: number, total: number) => void;
 }
@@ -210,7 +214,7 @@ export function AllBills({ ym, pick, scope }: { ym: string; pick?: BillPick; sco
     // Always show the whole month: draft, uninvoiced, and already-invoiced bills
     // alike, each tagged with its state below.
     fetch(
-      `${pick?.endpoint ?? "/api/trackingsheet/all-bills"}?year=${y}&month=${Number(m)}&includeDrafts=1&includeInvoiced=1`,
+      `${pick?.endpoint ?? scope?.endpoint ?? "/api/trackingsheet/all-bills"}?year=${y}&month=${Number(m)}&includeDrafts=1&includeInvoiced=1`,
     )
       .then((r) => r.json())
       .then((j) => {
@@ -505,6 +509,8 @@ export function AllBills({ ym, pick, scope }: { ym: string; pick?: BillPick; sco
               )}
               {body}
             </button>
+          ) : scope?.readOnly ? (
+            <div className="min-w-0 flex-1 p-3">{body}</div>
           ) : wide ? (
             <button
               type="button"

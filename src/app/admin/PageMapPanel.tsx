@@ -58,7 +58,7 @@ export type { Row } from "./pageMapModel";
  * src/lib/pageMapDraft.ts.
  */
 
-const ROLE_LETTER: Record<Role, string> = { admin: "A", office: "O", lead: "L", field: "F" };
+const ROLE_LETTER: Record<Role, string> = { admin: "A", office: "O", lead: "L", field: "F", bookkeeper: "B" };
 const hue = (i: number) => (i < 0 ? "var(--viz-other)" : `var(--viz-${(i % 8) + 1})`);
 const noWay = (r: Row) => !r.menu && r.bars.length === 0 && r.inn.length === 0 && r.embedsIn.length === 0;
 

@@ -114,7 +114,10 @@ describe("bill + invoice editing: office/admin, plus lead through the Jobs Hub",
 
   it("leaves the field role's own writes alone", () => {
     for (const m of ["createTimeEntry", "updateTimeEntry", "createDailyLog", "updateTask"]) {
-      for (const role of ROLES) expect(isMutationAllowed(role, m), `${role} ${m}`).toBe(true);
+      // Every role that works in the app; the outside bookkeeper only reads.
+      for (const role of ROLES.filter((r) => r !== "bookkeeper"))
+        expect(isMutationAllowed(role, m), `${role} ${m}`).toBe(true);
+      expect(isMutationAllowed("bookkeeper", m), `bookkeeper ${m}`).toBe(false);
     }
   });
 });

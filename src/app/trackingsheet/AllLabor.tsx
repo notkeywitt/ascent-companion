@@ -48,8 +48,12 @@ const GROUP_FOR: Record<"none" | "vendor" | "job", GroupBy> = {
 export interface LaborScope {
   /** One job's entries; left out, the whole month for every job (the Bookkeeper page). */
   jobId?: string;
+  /** Where the month is read from, in place of Tracking Sheets' own route. */
+  endpoint?: string;
+  /** Entries show and open nothing: no edit, tick, approve, flag or add (the Bookkeeper page). */
+  readOnly?: boolean;
   reload: number;
-  onOpenEntry: (e: LaborEntry) => void;
+  onOpenEntry?: (e: LaborEntry) => void;
   onStats?: (count: number, total: number) => void;
 }
 
@@ -79,7 +83,7 @@ export function AllLabor({
     if (!scope) setEntries(null);
     setError("");
     setSelected(new Set());
-    fetch(`/api/trackingsheet/all-time?year=${y}&month=${Number(m)}`)
+    fetch(`${scope?.endpoint ?? "/api/trackingsheet/all-time"}?year=${y}&month=${Number(m)}`)
       .then((r) => r.json())
       .then((j) => {
         if (!alive) return;
@@ -247,6 +251,8 @@ export function AllLabor({
         cards.map(([jid, rows, label]) => (
           <JobCard
             key={`${jid}|${label}`}
+            readOnly={scope?.readOnly}
+            link={scope?.readOnly ? null : undefined}
             jobId={jid}
             name={byJob ? rows[0].jobName || label : label}
             list={rows}
@@ -279,7 +285,9 @@ export function AllLabor({
             adding={false}
             approving={approving}
             // An entry opens on its job's sheet, where it is edited and recoded.
-            onOpen={(e) => (scope ? scope.onOpenEntry(e) : e.jobId && openOnBoard(e.jobId, [e.id], e.employee))}
+            onOpen={(e) =>
+              scope ? scope.onOpenEntry?.(e) : e.jobId && openOnBoard(e.jobId, [e.id], e.employee)
+            }
             onAdd={() => jid && openOnBoard(jid, [])}
             onCancelAdd={() => {}}
             onApprove={(e) => void approve(e.id)}
@@ -287,7 +295,7 @@ export function AllLabor({
             onAccept={() => {}}
             onSaved={() => {}}
             ym={ym}
-            onFlag={flag}
+            onFlag={scope?.readOnly ? undefined : flag}
           />
         ))}
     </div>

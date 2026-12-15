@@ -136,7 +136,10 @@ export function liveTotals(jobs: JobRow[]) {
  * the figures; without it they are Apps Script's cache of the last full read,
  * which is what makes opening fast. The statuses are live either way.
  */
-export function useInvoicingSummary() {
+export function useInvoicingSummary(
+  /** The Bookkeeper page reads the same month through its own read-only route. */
+  endpoint = "/api/invoicing-summary",
+) {
   const [data, setData] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -150,7 +153,7 @@ export function useInvoicingSummary() {
       const q = new URLSearchParams();
       if (period) q.set("ym", period);
       if (refresh) q.set("refresh", "1");
-      const res = await fetch(q.size ? `/api/invoicing-summary?${q}` : "/api/invoicing-summary", {
+      const res = await fetch(q.size ? `${endpoint}?${q}` : endpoint, {
         cache: "no-store",
       });
       const body = await res.json();
@@ -164,7 +167,7 @@ export function useInvoicingSummary() {
     } finally {
       if (!quiet) setLoading(false);
     }
-  }, []);
+  }, [endpoint]);
 
   return { data, setData, loading, error, load };
 }

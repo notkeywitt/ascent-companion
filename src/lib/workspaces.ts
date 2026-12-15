@@ -383,6 +383,8 @@ export const BARS: Record<Role, BarSlot[]> = {
     { kind: "tab", view: "mileage" },
     { kind: "tab", view: "employee-time" },
   ],
+  // One page (owner, 2026-12-15). No Today slot: Home is closed to the role.
+  bookkeeper: [{ kind: "tab", view: "bookkeeper" }],
 };
 
 /** A resolved bar slot: where it goes, what it says, and which pages light it. */

@@ -11,7 +11,6 @@ import {
   Button,
   Card,
   CountBadge,
-  EmptyState,
   ListCard,
   ListRow,
   SectionHeading,
@@ -24,20 +23,19 @@ import { money } from "@/lib/money";
 import { setUrlParam, urlYm } from "@/lib/urlParam";
 import { AllBills } from "@/app/trackingsheet/AllBills";
 import { AllLabor } from "@/app/trackingsheet/AllLabor";
-import { EntryPopup } from "@/app/invoicing-summary/InvoiceBreakdownSheet";
 import { useInvoicingSummary, type JobRow } from "@/app/invoicing-summary/summary";
-import type { Entry } from "@/app/labor/JobCard";
 
 /**
  * BOOKKEEPER — the month's package for the bookkeeper in one place (desktop and
  * iPad). On the left: every link the "Invoicing email" puts in the email, job by
- * job, each one to open or copy, and the email itself one button away. On the
- * right: the month's bills and labor, the SAME lists and pop-ups as Tracking
- * Sheets (AllBills, AllLabor), for every job.
+ * job, each one to open or copy. On the right: the month's bills and labor, the
+ * SAME lists as Tracking Sheets (AllBills, AllLabor), for every job.
  *
- * It reads the Invoicing page's month (useInvoicingSummary) and changes nothing
- * of its own: notes and the email draft go through the Invoicing routes, and a
- * bill or time entry is edited in its own pop-up. Opens on the month Invoicing
+ * READ-ONLY (owner, 2026-12-15): a bill or time entry opens nothing. Its reads
+ * are its own GET routes under /api/bookkeeper, so the "bookkeeper" role (this
+ * page and nothing else) needs no other access. Someone who also holds
+ * Invoicing gets the email button too: its notes and draft go through the
+ * Invoicing routes, under that page's own gate. Opens on the month Invoicing
  * opens on.
  */
 
@@ -114,8 +112,8 @@ function LinkRow({ link }: { link: PackageLink }) {
   );
 }
 
-function JobLinks({ job, ym, all }: { job: JobRow; ym: string; all: JobRow[] }) {
-  const links = jobPackageLinks(job, ym, all);
+function JobLinks({ job, ym, all, appLink }: { job: JobRow; ym: string; all: JobRow[]; appLink: boolean }) {
+  const links = jobPackageLinks(job, ym, all, { appLink });
   const note = job.note.trim();
   return (
     <Card pad={false} className="overflow-hidden">
@@ -141,31 +139,20 @@ function JobLinks({ job, ym, all }: { job: JobRow; ym: string; all: JobRow[] }) 
 
 export function Bookkeeper() {
   const { can } = useAccess();
-  // The page reads the Invoicing month and the Tracking Sheets lists; admin and
-  // office hold both. Anyone else is told, not shown a page of errors.
-  if (!can("invoicing-summary") || !can("recode")) {
-    return (
-      <EmptyState>
-        This page needs access to Invoicing and Tracking Sheets. Ask the office manager to turn them on for you.
-      </EmptyState>
-    );
-  }
-  return <BookkeeperPage />;
-}
-
-function BookkeeperPage() {
+  // The email (notes and the Gmail draft) is the Invoicing page's, under its gate.
+  const canEmail = can("invoicing-summary");
+  const appLink = can("jobs-hub");
   const [ym, setYm] = useState("");
-  const email = usePackageEmail(ym);
+  // No month, no reads: the bookkeeper role never asks about the email.
+  const email = usePackageEmail(canEmail ? ym : "");
   const [notesOpen, setNotesOpen] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [bills, setBills] = useState<{ n: number; total: number } | null>(null);
   const [labor, setLabor] = useState<{ n: number; total: number } | null>(null);
-  const [entry, setEntry] = useState<Entry | null>(null);
-  const [laborReload, setLaborReload] = useState(0);
 
   const months = useMemo(() => billingMonths(MONTH_COUNT), []);
-  const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary();
+  const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary("/api/bookkeeper/month");
   const load = useCallback(
     async (period: string, refresh = false) => {
       const body = await loadSummary(period, refresh);
@@ -227,10 +214,13 @@ function BookkeeperPage() {
 
   const onBillStats = useCallback((n: number, total: number) => setBills({ n, total }), []);
   const onLaborStats = useCallback((n: number, total: number) => setLabor({ n, total }), []);
-  const scopeBills = useMemo(() => ({ onChanged: () => recheckEmail(), onStats: onBillStats }), [recheckEmail, onBillStats]);
+  const scopeBills = useMemo(
+    () => ({ endpoint: "/api/bookkeeper/bills", readOnly: true, onStats: onBillStats }),
+    [onBillStats],
+  );
   const scopeLabor = useMemo(
-    () => ({ reload: laborReload, onOpenEntry: setEntry, onStats: onLaborStats }),
-    [laborReload, onLaborStats],
+    () => ({ endpoint: "/api/bookkeeper/labor", readOnly: true, reload: 0, onStats: onLaborStats }),
+    [onLaborStats],
   );
   const tag = (label: string, s: { n: number; total: number } | null) => (s ? `${label} (${s.n})` : label);
 
@@ -245,9 +235,11 @@ function BookkeeperPage() {
             <CopyAction
               size="sm"
               label="every link in the package"
-              text={packageLinksText(`${data.docTitle} - links`, data.jobs, data.periodKey)}
+              text={packageLinksText(`${data.docTitle} - links`, data.jobs, data.periodKey, { appLink })}
             />
-            <PackageEmailButton email={email} ym={ym} onOpen={() => setNotesOpen(true)} label="Draft package email" />
+            {canEmail && (
+              <PackageEmailButton email={email} ym={ym} onOpen={() => setNotesOpen(true)} label="Draft package email" />
+            )}
           </div>
         ) : undefined
       }
@@ -309,14 +301,16 @@ function BookkeeperPage() {
                   external
                 />
               )}
-              <ListRow
-                label="Invoicing page"
-                desc="Paid or open, emailed or opened, for every job"
-                href={`/invoicing-summary?ym=${data.periodKey}`}
-              />
+              {canEmail && (
+                <ListRow
+                  label="Invoicing page"
+                  desc="Paid or open, emailed or opened, for every job"
+                  href={`/invoicing-summary?ym=${data.periodKey}`}
+                />
+              )}
               <ListRow
                 label="PDFs for each job"
-                desc="The tracking sheet PDF and the Invoicing Summary PDF are made and filed in each job's Drive folder when you draft the email"
+                desc="The tracking sheet PDF and the Invoicing Summary PDF are filed in each job's Drive folder when the email is drafted"
                 wrap
                 chevron={false}
               />
@@ -324,7 +318,7 @@ function BookkeeperPage() {
 
             <div className="space-y-3 xl:max-h-[calc(100dvh-24rem)] xl:overflow-y-auto xl:pr-1">
               {jobs.map((j) => (
-                <JobLinks key={j.jtJobId} job={j} ym={data.periodKey} all={data.jobs} />
+                <JobLinks key={j.jtJobId} job={j} ym={data.periodKey} all={data.jobs} appLink={appLink} />
               ))}
             </div>
           </section>
@@ -366,7 +360,7 @@ function BookkeeperPage() {
             </div>
           </section>
 
-          {notesOpen && (
+          {canEmail && notesOpen && (
             <PackageEmailNotes
               ym={ym}
               jobs={jobs}
@@ -381,18 +375,6 @@ function BookkeeperPage() {
             />
           )}
 
-          {entry && (
-            <EntryPopup
-              key={entry.id}
-              entry={entry}
-              onClose={() => setEntry(null)}
-              onSaved={() => {
-                setEntry(null);
-                setLaborReload((n) => n + 1);
-                recheckEmail();
-              }}
-            />
-          )}
         </div>
       )}
     </QueuePageTemplate>
