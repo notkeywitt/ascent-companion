@@ -1038,11 +1038,6 @@
    "kind": "link"
   },
   {
-   "from": "/bookkeeper",
-   "to": "/invoicing-summary",
-   "kind": "link"
-  },
-  {
    "from": "/budget-import",
    "to": "/clients",
    "kind": "strip"
@@ -2065,14 +2060,6 @@
   {
    "from": "/bookkeeper",
    "to": "/invoicing-summary"
-  },
-  {
-   "from": "/bookkeeper",
-   "to": "/labor"
-  },
-  {
-   "from": "/bookkeeper",
-   "to": "/trackingsheet"
   },
   {
    "from": "/email",
