@@ -39,6 +39,12 @@ export interface AttentionRow {
   ids?: string[];
   /** A warnings row, not a work queue: its items carry Later and ✕. */
   warning?: boolean;
+  /** Warnings rows only, for lib/attentionTriage: the worst severity among the
+   *  items, how many were first seen in the last 24 hours, and the age in whole
+   *  days of the oldest. A work queue has no first-seen date, so none of these. */
+  severity?: "error" | "warning" | "info";
+  newToday?: number;
+  oldestDays?: number;
 }
 
 const TIMEOUT_MS = 8_000;
@@ -152,12 +158,19 @@ async function warningRows(email: string, can: (v: string) => boolean, admin: bo
   const anyKind = admin || Object.values(WARNING_KINDS).some((k) => can(k.view));
   if (!anyKind) return [];
   await refreshSources();
-  const by = new Map<string, { n: number; scopes: Set<string> }>();
+  const by = new Map<string, { n: number; scopes: Set<string>; sev: number; fresh: number; oldest: number }>();
+  const now = Date.now();
+  const SEV = ["info", "warning", "error"] as const;
   for (const r of await listFindings({ reader: email })) {
     if (!canSeeKind(r.source, can, admin)) continue;
-    const g = by.get(r.source) ?? { n: 0, scopes: new Set<string>() };
+    const g = by.get(r.source) ?? { n: 0, scopes: new Set<string>(), sev: 0, fresh: 0, oldest: 0 };
     g.n += 1;
     g.scopes.add(r.scope);
+    const sv = SEV.indexOf(r.severity as (typeof SEV)[number]);
+    g.sev = Math.max(g.sev, sv < 0 ? 1 : sv); // an unknown severity counts as a warning
+    const age = now - Date.parse(r.firstSeenAt);
+    if (age < 86_400_000) g.fresh += 1;
+    if (age > g.oldest) g.oldest = age;
     by.set(r.source, g);
   }
   return [...by].map(([source, g]) => {
@@ -169,6 +182,9 @@ async function warningRows(email: string, can: (v: string) => boolean, admin: bo
       count: g.n,
       detail: k ? plural(g.n, k.noun[0], k.noun[1]) : plural(g.n, "warning"),
       warning: true,
+      severity: SEV[g.sev],
+      newToday: g.fresh,
+      oldestDays: Math.floor(g.oldest / 86_400_000),
       order: k?.order ?? 999,
     };
   });

@@ -7,6 +7,8 @@ import { toast } from "@/components/Toast";
 import { Banner, Button, Chip, EmptyState, Loading, MetaLine, Notice, SectionHeading, type BannerTone, type ChipTone } from "@/components/ui";
 import type { FindingRow } from "@/lib/findings";
 import { WARNING_KINDS } from "@/lib/attentionKinds";
+import { ageNote, triage, type TriageRow } from "@/lib/attentionTriage";
+import { TierBadge } from "@/components/TodayQueue";
 import { forgetFact } from "@/lib/homeFacts";
 import { lswddApprovalTarget } from "@/lib/lswddPay";
 import type { FindingDisposition } from "@/lib/invoiceReview/types";
@@ -185,14 +187,36 @@ export function FindingsInbox({ source: only }: { source?: string }) {
   const open = rows.filter((r) => !r.hidden && !fixed.has(r.id));
   const hidden = rows.filter((r) => r.hidden);
   const shown = open;
-  const sources = [...new Set(shown.map((r) => r.source))];
+  // Each kind is one row of the same tiers Home's Needs attention uses.
+  const kinds = [...new Set(shown.map((r) => r.source))].map((source) => {
+    const mine = shown.filter((r) => r.source === source);
+    const now = Date.now();
+    const sev = mine.some((r) => r.severity === "error") ? "error" : mine.every((r) => r.severity === "info") ? "info" : "warning";
+    const row: TriageRow & { source: string } = {
+      key: `w:${source}`,
+      source,
+      count: mine.length,
+      severity: sev,
+      newToday: mine.filter((r) => now - Date.parse(r.firstSeenAt) < 86_400_000).length,
+      oldestDays: Math.floor(Math.max(...mine.map((r) => now - Date.parse(r.firstSeenAt))) / 86_400_000),
+    };
+    return row;
+  });
 
   return (
     <div className="space-y-5">
       {open.length === 0 && <EmptyState>Nothing needs attention.</EmptyState>}
 
-      {sources.map((source) => {
+      {triage(kinds).map((tier) => (
+        <div key={tier.tier} className="space-y-5">
+          <h2 className="flex items-center gap-2 text-sm font-bold">
+            {tier.label}
+            <TierBadge tier={tier.tier} n={tier.count} />
+          </h2>
+      {tier.rows.map((kind) => {
+        const source = kind.source;
         const mine = shown.filter((r) => r.source === source);
+        const note = ageNote(kind);
         return (
           <section key={source} className="space-y-2">
             <SectionHeading
@@ -206,6 +230,7 @@ export function FindingsInbox({ source: only }: { source?: string }) {
               }
             >
               {SOURCE_LABEL[source] ?? source} · {open.filter((r) => r.source === source).length}
+              {note && ` · ${note}`}
             </SectionHeading>
             {!folded.has(source) && mine.map((r) => {
               const t = fixTarget(r);
@@ -235,6 +260,8 @@ export function FindingsInbox({ source: only }: { source?: string }) {
           </section>
         );
       })}
+        </div>
+      ))}
 
       {hidden.length > 0 && (
         <section className="space-y-2">

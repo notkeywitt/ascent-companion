@@ -21,7 +21,8 @@ import { KloiCastButton } from "@/components/KloiCast";
 import { toggleKloi, useKloi } from "@/lib/kloi";
 import { toast } from "@/components/Toast";
 import { useAccess } from "@/components/AccessProvider";
-import { AllWarningsLink, AttentionList, useAttention } from "@/components/TodayQueue";
+import { AllWarningsLink, AttentionList, TieredAttentionList, TIER_PILL, useAttention } from "@/components/TodayQueue";
+import { triage, type Tier } from "@/lib/attentionTriage";
 import { RemindersCard } from "@/components/Reminders";
 import { HomeActions, useUsed } from "@/components/HomeActions";
 import { HubLeadsCard } from "@/components/HubLeadsCard";
@@ -163,7 +164,7 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
       <RemindersCard className="" />
       {desktop && (
         <div className="flex items-stretch gap-2">
-          <NeedsAttention />
+          <NeedsAttention tiered />
           <IconButton
             label="Arrange Home"
             onClick={() => setSettingsOpen(true)}
@@ -262,13 +263,68 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
 
 /* ------------------------------------------------------- needs attention */
 
-/** One count over every waiting queue; a tap lists them in a sheet. */
-function NeedsAttention() {
+/** One count over every waiting queue; a tap lists them in a sheet. On a
+ *  desktop or iPad (`tiered`) the bar shows the three tiers and the sheet
+ *  groups its rows under them; a phone keeps the one count and the flat list. */
+function NeedsAttention({ tiered = false }: { tiered?: boolean }) {
   const { can } = useAccess();
   const { rows, done } = useAttention();
   const [open, setOpen] = useState(false);
+  const [tier, setTier] = useState<Tier | null>(null);
   const used = useUsed(open);
   const total = rows.reduce((n, r) => n + r.count, 0);
+  const show = (t: Tier | null) => {
+    setTier(t);
+    setOpen(true);
+  };
+
+  const sheet = used && (
+    <Sheet open={open} onClose={() => setOpen(false)} title="Needs attention">
+      {tiered ? (
+        <TieredAttentionList rows={rows} done={done} onPick={() => setOpen(false)} focus={tier} />
+      ) : (
+        <AttentionList rows={rows} done={done} onPick={() => setOpen(false)} />
+      )}
+      {can("attention") && <AllWarningsLink onPick={() => setOpen(false)} />}
+    </Sheet>
+  );
+
+  if (tiered) {
+    if (done && total === 0)
+      return (
+        <div className="flex min-h-14 min-w-0 flex-1 items-center rounded-card border border-line-soft px-4 py-3 text-[13px] text-neutral-500">
+          All caught up — nothing needs attention right now.
+        </div>
+      );
+    const groups = triage(rows);
+    const fresh = groups.reduce((n, g) => n + g.newToday, 0);
+    return (
+      <>
+        <div className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-card border border-line bg-white px-4 py-2 dark:bg-ink-raised">
+          <span className="shrink-0 text-[15px] font-semibold">Needs attention</span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {!done && <span className="text-[12px] text-neutral-500">Checking…</span>}
+            {groups.map((g) => (
+              <Button
+                key={g.tier}
+                variant="ghost"
+                size="xs"
+                onClick={() => show(g.tier)}
+                className={`tabular-nums ${TIER_PILL[g.tier]}`}
+              >
+                {g.count} {g.short}
+              </Button>
+            ))}
+            {fresh > 0 && <span className="text-[12px] text-neutral-500">+{fresh} new today</span>}
+          </div>
+          <IconButton label="Open Needs attention" onClick={() => show(null)}>
+            <span aria-hidden>›</span>
+          </IconButton>
+        </div>
+        {sheet}
+      </>
+    );
+  }
 
   return (
     <>
@@ -292,12 +348,7 @@ function NeedsAttention() {
           ›
         </span>
       </button>
-      {used && (
-        <Sheet open={open} onClose={() => setOpen(false)} title="Needs attention">
-          <AttentionList rows={rows} done={done} onPick={() => setOpen(false)} />
-          {can("attention") && <AllWarningsLink onPick={() => setOpen(false)} />}
-        </Sheet>
-      )}
+      {sheet}
     </>
   );
 }
