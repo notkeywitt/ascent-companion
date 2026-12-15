@@ -1,5 +1,11 @@
 [
  {
+  "sha": "4eb3d3b1",
+  "date": "2026-12-15T04:12:54Z",
+  "title": "admin: page map, digest and change log get their own pages",
+  "plain": "In Admin, Access & Roles now stands alone; Page Map and Digest & Change Log each have their own page, listed under Workspace & Look and Audit & Data, and old links still land in the right place."
+ },
+ {
   "sha": "a0a5fc08",
   "date": "2026-12-15T03:57:48Z",
   "title": "invoicing summary: closed count moves onto the to-be-invoiced heading",
