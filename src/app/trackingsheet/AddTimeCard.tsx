@@ -14,6 +14,7 @@ import {
 } from "@/components/ui";
 import { clockOfMinutes, minutesOfClock, orgParts, prettyClock, spanHours } from "@/lib/orgTime";
 import { defaultPayType } from "@/lib/payTypeMatch";
+import { FIRST_START, manualStopTime, nextManualStartTime, type ManualStartEntry } from "@/lib/manualStart";
 
 /**
  * ADD TIME — the "log an entry that never got logged" half of Tracking Sheets'
@@ -53,6 +54,7 @@ export function AddTimeCard({
   jobLabel,
   codeOptions,
   writes,
+  entries,
   onSaved,
   onClose,
 }: {
@@ -61,6 +63,9 @@ export function AddTimeCard({
   /** The job's labor leaves — the same options the edit panel codes against. */
   codeOptions: Option[];
   writes: boolean;
+  /** Time entries already on the page, so a new one starts after that
+   *  person's last stop that day instead of on top of it. */
+  entries?: { userId?: string; startedAt: string | null; endedAt?: string | null }[];
   /** Reload the board — a new entry's hours and cost just landed on a code. */
   onSaved: () => void;
   onClose: () => void;
@@ -79,9 +84,12 @@ export function AddTimeCard({
   const [leafId, setLeafId] = useState("");
   const [payType, setPayType] = useState("");
   const [date, setDate] = useState(today);
-  const [start, setStart] = useState("07:00");
-  const [end, setEnd] = useState("15:30");
-  const [hoursText, setHoursText] = useState(() => (spanHours("07:00", "15:30") ?? 0).toFixed(2));
+  const [start, setStart] = useState(FIRST_START);
+  const [end, setEnd] = useState(() => manualStopTime(FIRST_START, 8.5 * 60));
+  const [hoursText, setHoursText] = useState("8.50");
+  // The start follows the picked person and day (after their last stop that
+  // day, else 8:00 AM) until it is typed by hand.
+  const [startTyped, setStartTyped] = useState(false);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
@@ -126,6 +134,35 @@ export function AddTimeCard({
   useEffect(() => {
     setPayType((prev) => (prev && payTypes.includes(prev) ? prev : payTypes.length ? defaultPayType(payTypes) : ""));
   }, [payTypes]);
+
+  const known = useMemo<ManualStartEntry[]>(
+    () =>
+      (entries ?? []).map((e) => {
+        const s = orgParts(e.startedAt);
+        return {
+          userId: e.userId,
+          date: s.date,
+          startTime: s.time,
+          endTime: e.endedAt ? orgParts(e.endedAt).time : "",
+          open: !e.endedAt,
+        };
+      }),
+    [entries],
+  );
+  const autoStart = userId ? nextManualStartTime(known, userId, date) : FIRST_START;
+  useEffect(() => {
+    if (startTyped || start === autoStart) return;
+    // Keep the length already set, and never run the default past midnight.
+    const keep = spanHours(start, end);
+    setStart(autoStart);
+    if (keep != null) {
+      const nextEnd = manualStopTime(autoStart, keep * 60);
+      setEnd(nextEnd);
+      setHoursText((spanHours(autoStart, nextEnd) ?? keep).toFixed(2));
+    }
+    // Re-run only when the default itself moves; start and end are read as they are now.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, startTyped]);
 
   /* ---- hours ↔ end time ----
      The same three-sided triangle as the edit panel, and for the same reason:
@@ -302,7 +339,10 @@ export function AddTimeCard({
                 type="time"
                 value={start}
                 disabled={!writes}
-                onChange={(e) => changeStart(e.target.value)}
+                onChange={(e) => {
+                  setStartTyped(true);
+                  changeStart(e.target.value);
+                }}
               />
             </div>
             <div>

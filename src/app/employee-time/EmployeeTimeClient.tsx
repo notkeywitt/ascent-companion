@@ -21,6 +21,7 @@ import { jtTimeUrl } from "@/lib/jtLinks";
 import { setUrlParam } from "@/lib/urlParam";
 import { fmtHM } from "@/lib/leaveFormat";
 import { endAfter, parseHours, splitForBreak } from "./weekGrid";
+import { manualStopTime, nextManualStartTime, type ManualStartEntry } from "@/lib/manualStart";
 import { fmtMiles, useNearestJobs } from "@/lib/nearestJob";
 import {
   LS_CLOCK,
@@ -691,6 +692,11 @@ export function EmployeeTimeClient({
   // The Duration field's text while it is being typed ("2:30", "2.5"). null
   // means show the length of the Start-to-Stop range instead.
   const [durText, setDurText] = useState<string | null>(null);
+  // Log a range starts after the day's last logged stop (8:00 AM on an empty
+  // day) until the start time is changed by hand. Ranges logged here this
+  // visit count too, so a day typed in one entry after another stacks.
+  const [manualStartTyped, setManualStartTyped] = useState(false);
+  const [loggedHere, setLoggedHere] = useState<ManualStartEntry[]>([]);
 
   // Shared note/photos — used by Log a range (upfront) and the clock (the note
   // can be written before clocking in; it's required to clock out).
@@ -1263,6 +1269,7 @@ export function EmployeeTimeClient({
   // Recent jobs for the one-tap chips: the last two weeks of this person's
   // entries, read from the same history route the hours total uses.
   const [recentJobIds, setRecentJobIds] = useState<string[]>([]);
+  const [recentEntries, setRecentEntries] = useState<HistoryEntry[]>([]);
   useEffect(() => {
     if (tab !== "clock") return;
     const p = (n: number) => String(n).padStart(2, "0");
@@ -1276,6 +1283,7 @@ export function EmployeeTimeClient({
       .then((j) => {
         if (stale || j.ok === false) return;
         const list: HistoryEntry[] = Array.isArray(j.entries) ? j.entries : [];
+        setRecentEntries(list);
         const sorted = [...list].sort((x, y) =>
           `${y.date} ${y.startTime}`.localeCompare(`${x.date} ${x.startTime}`),
         );
@@ -1288,6 +1296,52 @@ export function EmployeeTimeClient({
       stale = true;
     };
   }, [tab, actingParam, activeEntryId]);
+
+  /* ---- Log a range's default start ----
+     After the latest stop already logged that day, so a day typed in entry by
+     entry stacks end to end; 8:00 AM on a day with nothing yet. The live Clock
+     in button is not this: it starts at the current time. */
+  const knownEntries = useMemo(
+    () => [...recentEntries, ...historyEntries, ...loggedHere],
+    [recentEntries, historyEntries, loggedHere],
+  );
+  const manualDay = startTime.slice(0, 10);
+  const manualAuto = nextManualStartTime(knownEntries, effectiveUserId, manualDay);
+
+  /** Put the start at `day` `time` and move the stop with it, keeping the length. */
+  function placeManualStart(day: string, time: string, clamp: boolean) {
+    const ms = new Date(endTime).getTime() - new Date(startTime).getTime();
+    const keep = Number.isFinite(ms) && ms > 0 ? Math.round(ms / 60000) : 0;
+    setStartTime(`${day}T${time}`);
+    setEndTime(clamp ? `${day}T${manualStopTime(time, keep)}` : endAfter(day, time, keep));
+    setDurText(null);
+  }
+
+  // Entries that load after the form opened (or a switch of whose time it is)
+  // move an untouched start to the new default.
+  useEffect(() => {
+    if (sheet !== "manual" || manualStartTyped || !manualDay) return;
+    if (startTime.slice(11, 16) !== manualAuto) placeManualStart(manualDay, manualAuto, true);
+    // placeManualStart reads the current start and stop; only these should re-run it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet, manualStartTyped, manualDay, manualAuto]);
+
+  function openManual() {
+    setErr("");
+    const day = nowLocal().slice(0, 10);
+    const at = `${day}T${nextManualStartTime(knownEntries, effectiveUserId, day)}`;
+    setStartTime(at);
+    setEndTime(at);
+    setDurText(null);
+    setManualStartTyped(false);
+    openSheet("manual");
+  }
+
+  /** A new date: an untouched start moves to that day's default. */
+  function changeManualDate(day: string) {
+    if (manualStartTyped) placeManualStart(day, startTime.slice(11, 16), false);
+    else placeManualStart(day, nextManualStartTime(knownEntries, effectiveUserId, day), true);
+  }
   // Only jobs the clock offers, newest first, at most three.
   const recentJobs = useMemo(
     () =>
@@ -1874,6 +1928,10 @@ export function EmployeeTimeClient({
         return;
       }
       manualKeyRef.current = ""; // clean success → next submission gets a new key
+      setLoggedHere((l) => [
+        ...l,
+        { userId: effectiveUserId, date: startTime.slice(0, 10), startTime: startTime.slice(11, 16), endTime: endTime.slice(11, 16) },
+      ]);
       // Remembered for next time — but only for your OWN clock-in. Acting as
       // someone else must not overwrite the admin's own last job and code.
       if (!acting) {
@@ -2830,12 +2888,7 @@ export function EmployeeTimeClient({
               type="button"
               aria-label="Log a range of time"
               title="Log a range"
-              onClick={() => {
-                setErr("");
-                setStartTime(nowLocal());
-                setEndTime(nowLocal());
-                openSheet("manual");
-              }}
+              onClick={openManual}
               // A bordered button beside Clock in, the same height and corners,
               // with a word: a round "+" read as a second Add button.
               className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-control border border-line-strong bg-white px-4 text-sm font-semibold text-accent shadow-lg transition active:scale-[0.98] dark:bg-ink-raised dark:text-accent-soft"
@@ -2883,12 +2936,7 @@ export function EmployeeTimeClient({
         <div className="space-y-3">
           <Button
             className="w-full"
-            onClick={() => {
-              setErr("");
-              setStartTime(nowLocal());
-              setEndTime(nowLocal());
-              openSheet("manual");
-            }}
+            onClick={openManual}
           >
             Add timesheet
           </Button>
@@ -3266,14 +3314,18 @@ export function EmployeeTimeClient({
                 value={startTime.slice(0, 10)}
                 display={dayChipLabel(startTime.slice(0, 10))}
                 ariaLabel="Start date"
-                onChange={(d) => d && setStartTime(`${d}T${startTime.slice(11, 16)}`)}
+                onChange={(d) => d && changeManualDate(d)}
               />
               <ChipInput
                 type="time"
                 value={startTime.slice(11, 16)}
                 display={fmt12h(startTime.slice(11, 16))}
                 ariaLabel="Start time"
-                onChange={(t) => t && setStartTime(`${startTime.slice(0, 10)}T${t.slice(0, 5)}`)}
+                onChange={(t) => {
+                  if (!t) return;
+                  setManualStartTyped(true);
+                  setStartTime(`${startTime.slice(0, 10)}T${t.slice(0, 5)}`);
+                }}
               />
             </span>
           </div>

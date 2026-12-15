@@ -3025,6 +3025,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
             jobLabel={jobTitle}
             codeOptions={timeCodeOptions}
             writes={canWrite}
+            entries={data?.timeEntries}
             onSaved={() => {
               setAddTimeOpen(false);
               // The write already landed in JobTread — a re-read, not a sync,

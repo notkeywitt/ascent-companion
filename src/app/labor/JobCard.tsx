@@ -118,6 +118,7 @@ export function JobCard({
   jobId,
   name,
   list,
+  dayEntries,
   writes,
   budget,
   leaves,
@@ -152,6 +153,9 @@ export function JobCard({
   jobId: string;
   name: string;
   list: Entry[];
+  /** Every entry on the page (all jobs), so Add time starts after the
+   *  person's last stop that day. Defaults to this job's entries. */
+  dayEntries?: Entry[];
   writes: boolean;
   budget: Map<string, CostCode> | "error" | null;
   leaves: BudgetLeaf[] | undefined;
@@ -289,6 +293,7 @@ export function JobCard({
               jobLabel={name}
               codeOptions={options}
               writes={writes}
+              entries={dayEntries ?? list}
               onSaved={() => {
                 onCancelAdd();
                 onSaved();

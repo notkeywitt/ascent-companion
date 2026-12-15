@@ -20,6 +20,7 @@ import { Sheet } from "@/components/Sheet";
 import { Popover } from "@/components/Menu";
 import { addDays, shortDay, weekStart } from "@/lib/timeEntryDates";
 import { orgDay } from "@/lib/orgTime";
+import { nextManualStartTime } from "@/lib/manualStart";
 import { JobPicker, type JobRef } from "@/components/JobPicker";
 import {
   defaultCostCode,
@@ -91,6 +92,8 @@ interface Draft {
   who: string;
   day: string;
   start: string;
+  /** The start was typed in the form, so a change of day or person keeps it. */
+  startTyped?: boolean;
   job: { id: string; label: string } | null;
   /** The form is showing. On a phone a tapped spot first shows a dashed box; its + opens the form. */
   open: boolean;
@@ -421,12 +424,6 @@ export function WeekCalendar({
   const entriesOf = (id: string) => perPerson.find((p) => p.id === id)?.entries ?? [];
   const theirs = entriesOf(subject);
   const subjectTypes = users.find((u) => u.id === subject)?.types?.map((t) => t.name) ?? orgTypes;
-  const lastStop = (day: string) =>
-    theirs
-      .filter((e) => e.date === day && e.endTime)
-      .map((e) => e.endTime)
-      .sort()
-      .pop() ?? "07:00";
   const ctx: NewEntryCtx = {
     myId: subject,
     myName: users.find((u) => u.id === subject)?.name ?? "",
@@ -441,7 +438,7 @@ export function WeekCalendar({
     costHint: (jobId) =>
       perPerson.flatMap((p) => p.entries).find((e) => e.jobId === jobId && e.costItemId)
         ?.costItemId ?? "",
-    startHint: (day) => (draft?.day === day && draft.start ? draft.start : lastStop(day)),
+    startHint: (day) => nextManualStartTime(theirs, subject, day),
     onCreated: (e) => {
       const who = subject;
       setPending((p) => [...p, { who, e }]);
@@ -496,7 +493,9 @@ export function WeekCalendar({
         <Select
           aria-label="Day"
           value={draft.day}
-          onChange={(ev) => setDraft({ ...draft, day: ev.target.value, start: "" })}
+          onChange={(ev) =>
+            setDraft({ ...draft, day: ev.target.value, start: draft.startTyped ? draft.start : "" })
+          }
           className="w-auto"
         >
           {cols.map((d) => (
@@ -527,12 +526,14 @@ export function WeekCalendar({
         <Loading />
       ) : draft.job ? (
         <NewEntry
-          key={`${draft.who}-${draft.job.id}-${draft.day}-${draft.start}`}
+          key={`${draft.who}-${draft.job.id}`}
           jobId={draft.job.id}
           label={draft.job.label}
           day={draft.day}
           open
           ctx={ctx}
+          startAt={draft.start}
+          onStartTyped={(start) => setDraft((d) => d && { ...d, start, startTyped: true })}
           onCancel={() => setDraft(null)}
         />
       ) : (
@@ -792,7 +793,7 @@ export function WeekCalendar({
                       draft.open ? "pointer-events-none" : "z-10"
                     }`}
                     style={{
-                      top: ((toMin(ctx.startHint(d)) - range.from * 60) / 60) * HOUR_PX,
+                      top: ((toMin(draft.start || ctx.startHint(d)) - range.from * 60) / 60) * HOUR_PX,
                       height: HOUR_PX,
                       left: merged
                         ? "1px"
