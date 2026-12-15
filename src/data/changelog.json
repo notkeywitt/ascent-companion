@@ -1,5 +1,11 @@
 [
  {
+  "sha": "42061d84",
+  "date": "2026-12-15T02:50:43Z",
+  "title": "manual time entries stack after the day's last entry",
+  "plain": "When you log time by hand, the start now picks up where your last entry that day stopped (8:00 AM on an empty day), so a day typed in one entry after another lines up end to end."
+ },
+ {
   "sha": "59f6fb80",
   "date": "2026-12-14T08:34:42-05:00",
   "title": "wip deposit overhaul, not shipped",
