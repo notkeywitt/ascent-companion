@@ -1,5 +1,11 @@
 [
  {
+  "sha": "cf7f73e6",
+  "date": "2026-12-15T17:03:27Z",
+  "title": "invoice status: single-column job rows on tablet and desktop",
+  "plain": "On tablet and desktop, Invoice Status now lists each job in one wide row: job and checks on the left, cost figures in the middle, billed total and buttons on the right. Phones are unchanged."
+ },
+ {
   "sha": "969e5ece",
   "date": "2026-12-15T16:50:35Z",
   "title": "page map: bookkeeper links",
