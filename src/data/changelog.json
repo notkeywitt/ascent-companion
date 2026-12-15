@@ -1,5 +1,11 @@
 [
  {
+  "sha": "dcc646d7",
+  "date": "2026-12-15T04:28:34Z",
+  "title": "labor: group by no longer repeats levels, tidier phone filters",
+  "plain": "On Labor, every Group by choice now shows the job, person, cost code and date once with nothing repeated, and the phone Filters sheet is sorted into sections with a Reset button and tap-to-clear chips under the top card."
+ },
+ {
   "sha": "4eb3d3b1",
   "date": "2026-12-15T04:12:54Z",
   "title": "admin: page map, digest and change log get their own pages",
