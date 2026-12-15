@@ -9,8 +9,8 @@
  * all read these rules. Pure: no reads, no clock (ages are passed in).
  *
  *   • "Needs action today": an item marked as an error (or that the Mac check
- *     confirmed), a queue that holds up cash or orders (invoices to log,
- *     requisitions, bills that can't reach JobTread), or an ordinary warning
+ *     confirmed), a queue that holds up cash or orders (requisitions,
+ *      bills that can't reach JobTread), or an ordinary warning
  *     14 days old or more.
  *   • "Watch & review": the ordinary warnings, and housekeeping 30 days old or
  *     more.
@@ -30,7 +30,7 @@ export const TIERS: { key: Tier; label: string; short: string }[] = [
 ];
 
 /** Queues that hold up cash or orders. */
-const URGENT_KEYS = new Set(["to-log", "requisitions", "stuck"]);
+const URGENT_KEYS = new Set(["requisitions", "stuck"]);
 /** Routine cleanup: never urgent on its own. */
 const HOUSEKEEPING_KEYS = new Set(["bill-deletions"]);
 const HOUSEKEEPING_SOURCES = new Set(["coi-no-expiry"]);
