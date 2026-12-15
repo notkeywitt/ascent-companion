@@ -1,5 +1,11 @@
 [
  {
+  "sha": "5e9e277a",
+  "date": "2026-12-15T08:43:20-05:00",
+  "title": "invoicing: own sidebar entry, job costing group",
+  "plain": "Invoicing now has its own entry in the sidebar with no tab bar above it; Tracking Sheets, Checks and Client Budget are grouped under a new Job Costing entry."
+ },
+ {
   "sha": "0a986303",
   "date": "2026-12-15T08:36:03-05:00",
   "title": "invoice review: keep not-an-issue notes on reload",
