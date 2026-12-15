@@ -215,6 +215,12 @@ export const VIEWS: ViewDef[] = [
     // /api/backup-fix is the Fix sheet's "move this stray backup PDF".
     paths: ["/invoicing-summary", "/api/invoicing-summary", "/api/invoice-review/job", "/api/invoice-review/ok", "/api/backup-fix"],
   },
+  // The Bookkeeper page: the month's email package for Sara (every link) beside
+  // the month's bills and labor. It holds no data of its own: it reads the
+  // Invoicing page's month (/api/invoicing-summary, the "invoicing-summary"
+  // view) and the Tracking Sheets bill and labor lists, which admin and office
+  // both hold. Not in ADMIN_MENU, so office gets it the way it gets Invoicing.
+  { id: "bookkeeper", label: "Bookkeeper", group: "Financials", paths: ["/bookkeeper"] },
   // The Invoicing hub (page-template pilot, 2026-11-29). Navigation only: its
   // counts read /api/coding-queue and /api/findings under their own gates.
   { id: "invoicing", label: "Invoicing Hub", group: "Financials", paths: ["/invoicing"] },

@@ -26,7 +26,7 @@ import { EntryPanel, type EntryPatch } from "@/app/labor/EntryPanel";
 type Tab = "all" | "bills" | "labor";
 
 /** One time entry, in the Labor page's own edit panel, over the sheet. */
-function EntryPopup({
+export function EntryPopup({
   entry,
   onClose,
   onSaved,

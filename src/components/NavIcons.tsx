@@ -255,6 +255,7 @@ export const ICONS: Record<string, () => React.ReactNode> = {
   labor: HardHatIcon,
   "invoice-review": CheckIcon,
   "invoicing-summary": DocumentIcon,
+  bookkeeper: DocumentIcon,
   "new-hires": UserPlusIcon,
   "labor-rates": PayrollIcon,
   "safety-meeting": SafetyIcon,
