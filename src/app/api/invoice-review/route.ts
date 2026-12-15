@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getPaveConfig, hasGrant } from "@/lib/config";
 import { buildBrief } from "@/lib/invoiceReview/brief";
+import { dismissByKey } from "@/lib/findings";
 import { parseYm } from "@/lib/invoiceReview/evidence";
 import { applyRulings, listRulings, liftRuling, recordRuling } from "@/lib/invoiceReview/rulings";
 import { runInvoiceReview } from "@/lib/invoiceReview/run";
@@ -155,6 +156,7 @@ export async function POST(req: NextRequest) {
     scope?: string;
     reason?: string;
     lift?: boolean;
+    ym?: string;
   };
   try {
     body = await req.json();
@@ -212,6 +214,18 @@ export async function POST(req: NextRequest) {
       reason,
       by: who,
     });
+    // Needs attention reads its own list, refreshed only when a check runs.
+    // Clear the covered rows now so the two places agree straight away.
+    const ym = String(body.ym ?? "").trim();
+    if (parseYm(ym)) {
+      const stored = await readLatestRun(ym);
+      if (stored?.payload) {
+        const covered = applyRulings(stored.payload.findings, await listRulings()).filter(
+          (f) => f.suppressedBy,
+        );
+        for (const f of covered) await dismissByKey("invoice-review", ym, f.key, who || "office");
+      }
+    }
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json(
