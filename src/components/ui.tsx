@@ -733,6 +733,32 @@ export function ChipScroller({
   );
 }
 
+/** A choice that is on, with a × that turns it off: the strip of active filters under a phone's top card. */
+export function DismissChip({
+  children,
+  onDismiss,
+  label,
+}: {
+  children: React.ReactNode;
+  onDismiss: () => void;
+  /** Spoken name for the × (default "Clear <text>"). */
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onDismiss}
+      aria-label={label ?? (typeof children === "string" ? `Clear ${children}` : "Clear")}
+      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill border border-accent bg-accent/10 px-3 text-xs font-semibold text-accent transition hover:bg-accent/20"
+    >
+      {children}
+      <span aria-hidden className="text-sm leading-none">
+        ×
+      </span>
+    </button>
+  );
+}
+
 /** A filter toggle styled as a pill. Filled in the accent when on. */
 export function FilterChip({
   on,

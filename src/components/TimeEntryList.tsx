@@ -507,6 +507,59 @@ function FilterSelect({
   );
 }
 
+/** The Group by drop-down. `grouped` words each choice "Group by …" (the desktop row); without it
+ *  they are bare ("Job", "Person", …) under a "Group by" heading (a phone's Filters sheet). */
+export function TimeGroupSelect({ filters: f, grouped = false }: { filters: TimeFilters; grouped?: boolean }) {
+  const w = (t: string) => (grouped ? `Group by ${t.toLowerCase()}` : t);
+  return (
+    <FilterSelect
+      aria-label="Group by"
+      width="min-w-[8.5rem] flex-1"
+      value={f.groupBy}
+      onChange={(e) => f.setGroupBy(e.target.value as GroupBy)}
+    >
+      <option value="job">{w("Job")}</option>
+      <option value="employee">{w("Person")}</option>
+      <option value="code">{w("Cost code")}</option>
+      <option value="date">{w("Date")}</option>
+      <option value="none">No grouping</option>
+    </FilterSelect>
+  );
+}
+
+/** What is narrowing the list, one entry per choice, each with the call that clears it:
+ *  the chips under a phone's top card. */
+export function activeFilterChips(f: TimeFilters): { key: string; label: string; clear: () => void }[] {
+  const out: { key: string; label: string; clear: () => void }[] = [];
+  for (const name of f.employees) {
+    out.push({ key: `p:${name}`, label: name, clear: () => f.toggleEmployee(name) });
+  }
+  if (f.code) {
+    const c = f.present.codes.find((x) => (x.number || UNCODED) === f.code);
+    out.push({
+      key: "code",
+      label: c ? (c.number ? `${c.number} ${c.name}` : "Uncoded") : "Cost code",
+      clear: () => f.setCode(""),
+    });
+  }
+  if (f.reviewed) {
+    out.push({ key: "status", label: f.reviewed === "yes" ? "Reviewed" : "Unreviewed", clear: () => f.setReviewed("") });
+  }
+  if (f.day) {
+    const w = f.day.startsWith(WEEK) ? rangeOfSelection(f.day, "", "") : null;
+    const label =
+      f.day === CUSTOM_RANGE
+        ? f.from || f.to
+          ? `${f.from ? shortDay(f.from) : "…"} – ${f.to ? shortDay(f.to) : "…"}`
+          : "Custom range"
+        : w
+          ? `Week of ${shortDay(w.from)}`
+          : dayLabel(f.day);
+    out.push({ key: "day", label, clear: () => f.pickDate("") });
+  }
+  return out;
+}
+
 /**
  * The filters as ONE row: an Employees drop-down (ticks, so several can be
  * picked), then cost code, reviewed and date, all in the standard field look
@@ -517,12 +570,25 @@ export function TimeFilterRow({
   filters: f,
   className = "",
   groupWithJob,
+  labeled = false,
 }: {
   filters: TimeFilters;
   className?: string;
   /** Add a Group by drop-down to the row, with "Job" among its choices (the all-jobs Labor page). */
   groupWithJob?: boolean;
+  /** Stack the four filters with a small label over each (a phone's Filters sheet). The Group by
+   *  drop-down and Clear filters are left out: the sheet draws its own. */
+  labeled?: boolean;
 }) {
+  const field = (label: string, node: React.ReactNode) =>
+    labeled ? (
+      <div key={label}>
+        <Label>{label}</Label>
+        {node}
+      </div>
+    ) : (
+      node
+    );
   const who =
     f.employees.size === 0
       ? "Everyone"
@@ -531,8 +597,8 @@ export function TimeFilterRow({
         : `${[...f.employees][0]} +${f.employees.size - 1}`;
   return (
     <div className={className}>
-      <div className="flex flex-wrap items-center gap-2">
-        {f.present.employees.length > 0 && (
+      <div className={labeled ? "grid gap-3" : "flex flex-wrap items-center gap-2"}>
+        {f.present.employees.length > 0 && field("Person",
           <span className="block min-w-[8.5rem] flex-1">
           <Menu
             align="start"
@@ -553,6 +619,7 @@ export function TimeFilterRow({
           </Menu>
           </span>
         )}
+        {field("Cost code",
         <FilterSelect aria-label="Cost code" width="min-w-[10rem] flex-[1.5]" value={f.code} onChange={(e) => f.setCode(e.target.value)}>
           <option value="">All cost codes</option>
           {f.present.codes.map((c) => (
@@ -561,6 +628,8 @@ export function TimeFilterRow({
             </option>
           ))}
         </FilterSelect>
+        )}
+        {field("Status",
         <FilterSelect
           aria-label="Reviewed"
           width="min-w-[8.5rem] flex-1"
@@ -571,6 +640,8 @@ export function TimeFilterRow({
           <option value="yes">Reviewed</option>
           <option value="no">Not reviewed</option>
         </FilterSelect>
+        )}
+        {field("Day",
         <FilterSelect aria-label="Date" width="min-w-[8.5rem] flex-1" value={f.day} onChange={(e) => f.pickDate(e.target.value)}>
           <option value="">All dates</option>
           <optgroup label="A range">
@@ -591,21 +662,9 @@ export function TimeFilterRow({
             </optgroup>
           )}
         </FilterSelect>
-        {groupWithJob && (
-          <FilterSelect
-            aria-label="Group by"
-            width="min-w-[8.5rem] flex-1"
-            value={f.groupBy}
-            onChange={(e) => f.setGroupBy(e.target.value as GroupBy)}
-          >
-            <option value="job">Group by job</option>
-            <option value="date">Group by date</option>
-            <option value="employee">Group by employee</option>
-            <option value="code">Group by cost code</option>
-            <option value="none">No grouping</option>
-          </FilterSelect>
         )}
-        {(f.on || f.day) && (
+        {groupWithJob && !labeled && <TimeGroupSelect filters={f} grouped />}
+        {!labeled && (f.on || f.day) && (
           <Button variant="ghost" size="xs" onClick={f.clear}>
             Clear filters
           </Button>
