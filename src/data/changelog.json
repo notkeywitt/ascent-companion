@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ad246a62",
+  "date": "2026-12-15T14:11:33Z",
+  "title": "bookkeeper role (preview, not queued)",
+  "plain": "New Bookkeeper sign-in level that opens only the Bookkeeper page, read-only."
+ },
+ {
   "sha": "6381ce67",
   "date": "2026-12-15T11:48:30-05:00",
   "title": "invoice review: duplicate invoices, margin p&o, deposit price",
