@@ -1,5 +1,29 @@
 [
  {
+  "sha": "b580bbb7",
+  "date": "2026-12-15T07:46:06-05:00",
+  "title": "invoice status: bills and labor sheet",
+  "plain": "Click an invoice card on Invoice Status to see that job's bills and labor for the month, and open any bill or time entry to edit it without leaving the page."
+ },
+ {
+  "sha": "d8b01d59",
+  "date": "2026-12-15T07:46:02-05:00",
+  "title": "requisitions: desktop and ipad polish",
+  "plain": "On iPad and desktop, Requisitions now has status buttons with counts, one status control per card, bolder cost, date and priority, tidy product link buttons, and a short office note line you tap to edit."
+ },
+ {
+  "sha": "d9e32848",
+  "date": "2026-12-15T07:45:01-05:00",
+  "title": "requisitions: desktop and ipad polish",
+  "plain": "On iPad and desktop, Requisitions now has status buttons with counts, one status control per card, bolder cost, date and priority, tidy product link buttons, and a short office note line you tap to edit."
+ },
+ {
+  "sha": "9d4b6094",
+  "date": "2026-12-15T07:44:34-05:00",
+  "title": "needs attention: honest counts on the phone",
+  "plain": "On the phone, Needs attention now shows the same counts by urgency as the desktop, and opens the same grouped list."
+ },
+ {
   "sha": "dbd2b506",
   "date": "2026-12-15T07:42:47-05:00",
   "title": "needs attention: count invoice problems one by one",
