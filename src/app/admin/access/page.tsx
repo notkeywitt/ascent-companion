@@ -10,7 +10,6 @@ import {
   PageHeader,
   SectionLabel,
   Select,
-  Tabs,
   Toggle,
 } from "@/components/ui";
 import {
@@ -30,11 +29,8 @@ import {
 import { ROLE_LABEL, PREVIEW_COOKIE, parsePreviewRole } from "@/lib/preview";
 import { startPreview, stopPreview } from "@/lib/previewClient";
 import { AdminBackLink } from "../AdminBackLink";
-import { PageMapPanel } from "../PageMapPanel";
 import { BottomBarRow } from "../BottomBarRow";
-import { DigestSettingsPanel } from "../DigestSettingsPanel";
 import { BuildFooter } from "../BuildFooter";
-import { ChangeLogPanel } from "../ChangeLogPanel";
 
 interface Member {
   email: string;
@@ -59,53 +55,12 @@ const GROUPED = GROUP_ORDER.map((g) => ({
   views: VIEWS.filter((v) => v.group === g),
 })).filter((g) => g.views.length > 0);
 
-type AdminTab = "access" | "digest" | "map" | "changelog";
-
-// The Access page's own sections. The other Admin pages are their own routes,
-// listed on the Admin directory (/admin); Activity moved to Audit (2026-11-27).
-// The directory opens a section with ?tab= (map, digest, changelog).
-const ADMIN_SECTIONS: { id: AdminTab; label: string }[] = [
-  { id: "access", label: "Access" },
-  { id: "digest", label: "Digest" },
-  { id: "map", label: "Page Map" },
-  { id: "changelog", label: "Change Log" },
-];
-
-const isTab = (v: string | null): v is AdminTab => ADMIN_SECTIONS.some((t) => t.id === v);
-
 export default function AccessPage() {
-  // No Notices tab since 2026-09-29: /notices is the one place to post one.
-  const [tab, setTabState] = useState<AdminTab>("access");
-  // Read once on mount (not useSearchParams, which would need a Suspense
-  // wrapper), and kept in the address so Back and a shared link reopen it.
-  useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    if (isTab(t)) setTabState(t);
-  }, []);
-  const setTab = (t: AdminTab) => {
-    setTabState(t);
-    const url = new URL(window.location.href);
-    if (t === "access") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", t);
-    window.history.replaceState(window.history.state, "", url);
-  };
   return (
     <main className="w-full max-w-2xl px-4 pad:px-7 pb-24 pt-6 lg:max-w-[1600px]">
       <AdminBackLink />
-      <PageHeader title="Access" className="!mb-4" />
-      <Tabs
-        label="Access sections"
-        items={ADMIN_SECTIONS.map((t) => ({ key: t.id, label: t.label, active: tab === t.id, onClick: () => setTab(t.id) }))}
-      />
-      {tab === "access" ? (
-        <AccessPanel />
-      ) : tab === "map" ? (
-        <PageMapPanel />
-      ) : tab === "changelog" ? (
-        <ChangeLogPanel />
-      ) : (
-        <DigestSettingsPanel />
-      )}
+      <PageHeader title="Access & Roles" className="!mb-4" />
+      <AccessPanel />
       <BuildFooter />
     </main>
   );

@@ -70,6 +70,11 @@ const nextConfig = {
   async redirects() {
     return [
       ...["/more", "/coding", "/stage"].map((source) => ({ source, destination: "/", permanent: false })),
+      // Page Map, Digest and Change Log left the Access page (2026-12-15); old
+      // ?tab= links and bookmarks land on their own pages.
+      { source: "/admin/access", has: [{ type: "query", key: "tab", value: "map" }], destination: "/admin/page-map", permanent: false },
+      { source: "/admin/access", has: [{ type: "query", key: "tab", value: "digest" }], destination: "/admin/digest", permanent: false },
+      { source: "/admin/access", has: [{ type: "query", key: "tab", value: "changelog" }], destination: "/admin/digest?tab=changelog", permanent: false },
       // Folded into Checks, 2026-10-18 (CONSOLIDATION_PLAN.md stage 2).
       { source: "/needs-review", destination: "/invoice-review?section=flagged", permanent: false },
       { source: "/taxable-lines", destination: "/invoice-review?section=taxable", permanent: false },
