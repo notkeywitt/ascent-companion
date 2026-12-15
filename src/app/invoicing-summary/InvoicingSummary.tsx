@@ -363,7 +363,7 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
             }
           />
 
-          <div className="space-y-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0">
+          <div className="space-y-5 pad:max-w-6xl">
             {customers.map((cust) => (
               <section key={cust.name} className="space-y-2">
                 <SectionHeading
@@ -872,10 +872,13 @@ function JobItem({
     <div
       ref={row}
       onClick={openBreakdown}
-      className={`cursor-pointer px-4 py-3 transition hover:bg-accent/5 ${job.include ? "" : "opacity-60"} ${focus ? "bg-accent/10" : ""}`}
+      className={`cursor-pointer px-4 py-3 transition hover:bg-accent/5 pad:grid pad:grid-cols-[minmax(0,1fr)_21rem_18rem] pad:gap-x-6 ${job.include ? "" : "opacity-60"} ${focus ? "bg-accent/10" : ""}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      {/* From tablet width the row reads left to right: the job and its checks,
+          the cost figures in the middle, the billed total and buttons on the
+          right. On a phone these stack top to bottom as before. */}
+      <div className="flex items-start justify-between gap-3 pad:contents">
+        <div className="min-w-0 pad:col-start-1 pad:row-start-1">
           <p className="truncate text-sm font-semibold">{job.jobLabel}</p>
           <MetaLine
             className="mt-1"
@@ -891,7 +894,7 @@ function JobItem({
             }
           />
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-right pad:col-start-3 pad:row-start-1">
           <p className="text-base font-bold tabular-nums">{money(job.total)}</p>
           {cards.length > 1 ? (
             <p className="text-[11px] text-neutral-500">all invoices</p>
@@ -902,22 +905,26 @@ function JobItem({
       </div>
 
       {cards.length > 0 && (
-        <div className="mt-2 space-y-1.5">
+        <div className="mt-2 space-y-1.5 pad:col-start-1 pad:row-start-2">
           {cards.map((iv) => (
             <InvoiceCard key={`inv-${iv.id || iv.number}`} jobId={job.jtJobId} fallbackHref={job.links.jtInvoice} inv={iv} />
           ))}
         </div>
       )}
 
-      <SideBySide job={job} run={run} />
-      <CheckMarks run={run} onCheck={onCheck} onClear={onClear} onUnclear={onUnclear} ym={ym} />
+      <div className="pad:col-start-2 pad:row-span-3 pad:row-start-1 pad:[&>div]:mt-0 pad:[&>p]:mt-0">
+        <SideBySide job={job} run={run} />
+      </div>
+      <div className="pad:col-start-1 pad:row-start-3 pad:[&>div]:mt-3">
+        <CheckMarks run={run} onCheck={onCheck} onClear={onClear} onUnclear={onUnclear} ym={ym} />
+      </div>
 
       {/* One quiet row: Jump to (every link out of the card), Edit for the email,
           and Close month as the one primary action. The total above is the client
           INVOICE on an invoiced job, so it is bigger than labor plus bills by the
           markup and the tax; the side-by-side prints cost against cost for that
           reason. */}
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2 pad:col-start-3 pad:row-span-2 pad:row-start-2 pad:mt-3 pad:content-start pad:justify-end">
         {draft && (
           <InvoiceUpdateButton
             jobId={job.jtJobId}
@@ -992,7 +999,7 @@ function JobItem({
         </button>
         {job.include ? null : <Chip tone="neutral">Left out</Chip>}
         {saving ? <span className="text-xs text-neutral-500">saving…</span> : null}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 pad:ml-0">
           <CloseMonth
             jobId={job.jtJobId}
             ym={monthYm}
@@ -1005,13 +1012,13 @@ function JobItem({
       </div>
 
       {job.note && !open && (
-        <p className="mt-2 border-l-2 border-line pl-2.5 text-[12px] italic text-neutral-500 dark:text-neutral-400">
+        <p className="mt-2 border-l-2 border-line pl-2.5 pad:col-span-full text-[12px] italic text-neutral-500 dark:text-neutral-400">
           {job.note}
         </p>
       )}
 
       {open && (
-        <div className="mt-3 space-y-2.5 border-t border-line-soft pt-3">
+        <div className="mt-3 space-y-2.5 border-t border-line-soft pt-3 pad:col-span-full">
           <Toggle
             checked={job.include}
             label="Include this job in the invoicing email"
