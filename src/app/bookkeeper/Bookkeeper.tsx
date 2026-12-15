@@ -2,163 +2,182 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useAccess } from "@/components/AccessProvider";
-import { PackageEmailButton, PackageEmailNotes, PackageEmailResult, usePackageEmail } from "@/components/PackageEmail";
 import { QueuePageTemplate } from "@/components/templates";
 import {
   Banner,
   btn,
   Button,
-  Card,
-  CountBadge,
   ListCard,
-  ListRow,
-  SectionHeading,
-  Segmented,
   Select,
 } from "@/components/ui";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
-import { emailJobs, isInvoiced, jobPackageLinks, packageLinksText, type PackageLink } from "@/lib/bookkeeperLinks";
+import { emailJobs, jobPackageLinks, type PackageLink } from "@/lib/bookkeeperLinks";
+import { PAYMENT_LABEL, type InvoiceStatus } from "@/lib/invoiceStatus";
+import { jobInvoices, type PackageJobInvoice } from "@/lib/packageInvoices";
 import { money } from "@/lib/money";
 import { setUrlParam, urlYm } from "@/lib/urlParam";
-import { AllBills } from "@/app/trackingsheet/AllBills";
-import { AllLabor } from "@/app/trackingsheet/AllLabor";
-import { useInvoicingSummary, type JobRow } from "@/app/invoicing-summary/summary";
+import { InvoiceBreakdownSheet } from "@/app/invoicing-summary/InvoiceBreakdownSheet";
+import { useInvoicingSummary, type JobRow, type Summary } from "@/app/invoicing-summary/summary";
 
 /**
- * BOOKKEEPER — the month's package for the bookkeeper in one place (desktop and
- * iPad). On the left: every link the "Invoicing email" puts in the email, job by
- * job, each one to open or copy. On the right: the month's bills and labor, the
- * SAME lists as Tracking Sheets (AllBills, AllLabor), for every job.
+ * BOOKKEEPER — the month's package for the bookkeeper in one place. One row per
+ * invoice: client and job, links, cost, note, and a button that opens
+ * the Invoicing page's bills-and-labor sheet for that job and month.
  *
- * READ-ONLY (owner, 2026-12-15): a bill or time entry opens nothing. Its reads
- * are its own GET routes under /api/bookkeeper, so the "bookkeeper" role (this
- * page and nothing else) needs no other access. Someone who also holds
- * Invoicing gets the email button too: its notes and draft go through the
- * Invoicing routes, under that page's own gate. Opens on the month Invoicing
- * opens on.
+ * READ-ONLY (owner, 2026-12-15): the sheet shows the bills and labor and opens
+ * nothing. Every read is the page's own GET route under /api/bookkeeper, so the
+ * "bookkeeper" role (this page and nothing else) needs no other access. Opens on
+ * the month Invoicing opens on.
  */
+
+/** The page's own read-only routes (the "bookkeeper" view). */
+const MONTH_ROUTE = "/api/bookkeeper/month";
+const READ_ONLY = { bills: "/api/bookkeeper/bills", labor: "/api/bookkeeper/labor" };
 
 const MONTH_COUNT = 18;
 
-type Show = "all" | "bills" | "labor";
+type InvoiceRef = Omit<PackageJobInvoice, "status"> & { status?: InvoiceStatus | string | null };
 
-/** Copy to the clipboard; the older way for a page the browser calls insecure. */
-async function copyText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand("copy");
-    } catch {
-      /* nothing more to try */
-    }
-    document.body.removeChild(ta);
-  }
-}
+const PILL_TITLE: Record<string, string> = {
+  sheet: "Tracking Sheet",
+  folder: "Drive folder",
+};
 
-/** A Copy button that says "Copied" for a moment. */
-function CopyAction({ text, label, size = "xs" }: { text: string; label: string; size?: "xs" | "sm" }) {
-  const [done, setDone] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  return (
-    <Button
-      variant={size === "sm" ? "secondary" : "ghost"}
-      size={size}
-      aria-label={`Copy ${label}`}
-      onClick={async () => {
-        await copyText(text);
-        setDone(true);
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => setDone(false), 1500);
-      }}
-    >
-      {done ? "Copied ✓" : size === "sm" ? "Copy all links" : "Copy"}
-    </Button>
-  );
-}
-
-/** One link: its name and a line of what it is, then Open and Copy. */
-function LinkRow({ link }: { link: PackageLink }) {
-  const open = link.external ? (
-    <a href={link.url} target="_blank" rel="noreferrer" className={btn("secondary", "xs")}>
-      Open ↗
+/** One link as a quiet button: opens in the app or on another site. */
+function LinkPill({ link, title }: { link: PackageLink; title: string }) {
+  return link.external ? (
+    <a href={link.url} target="_blank" rel="noreferrer" className={btn("ghost", "sm")}>
+      {title} ↗
     </a>
   ) : (
-    <Link href={link.url} className={btn("secondary", "xs")}>
-      Open
+    <Link href={link.url} className={btn("ghost", "sm")}>
+      {title}
     </Link>
-  );
-  return (
-    <ListRow
-      label={link.title}
-      desc={link.desc}
-      chevron={false}
-      className="min-h-[48px]"
-      trailing={
-        <span className="flex shrink-0 items-center gap-1">
-          {open}
-          <CopyAction text={link.copyUrl} label={`${link.title} link`} />
-        </span>
-      }
-    />
   );
 }
 
-function JobLinks({ job, ym, all, appLink }: { job: JobRow; ym: string; all: JobRow[]; appLink: boolean }) {
-  const links = jobPackageLinks(job, ym, all, { appLink });
+/** One row per invoice: who and what, the links, the cost and the job's bills and labor. */
+function InvoiceRow({
+  job,
+  invoice,
+  ym,
+  all,
+}: {
+  job: JobRow;
+  invoice: InvoiceRef | null;
+  ym: string;
+  all: JobRow[];
+}) {
+  const [open, setOpen] = useState(false);
   const note = job.note.trim();
+  const invKey = invoice ? `invoice:${invoice.number || invoice.id}` : "";
+  const links = jobPackageLinks(job, ym, all).filter((l) => l.key !== "app" && (!l.key.startsWith("invoice:") || l.key === invKey));
+  const st = invoice && typeof invoice.status === "object" && invoice.status ? invoice.status : job.status;
+  const state = invoice && st ? PAYMENT_LABEL[st.payment] : "";
+  const qbo = invoice && st && !invoice.warranty ? (st.inQbo ? "In QuickBooks" : "Not in QuickBooks yet") : "";
+  const label = invoice
+    ? [`#${invoice.number || "—"}`, invoice.warranty ? "Warranty record" : invoice.name || "Invoice", state, qbo]
+        .filter(Boolean)
+        .join(" · ")
+    : "No client invoice yet";
+  const cost = invoice && (invoice.cost ?? 0) > 0 ? (invoice.cost as number) : job.cost;
+  const client = job.customerLabel || job.customer;
+  const hours = job.laborHours ? `${Math.round(job.laborHours * 10) / 10} hrs` : "no labor";
+
+  // A tap on the row opens the sheet; a tap on a link or button does its own thing.
+  const openFromRow = (e: React.MouseEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    if (window.getSelection()?.toString()) return;
+    setOpen(true);
+  };
+
   return (
-    <Card pad={false} className="overflow-hidden">
-      <div className="border-b border-line-soft px-3 py-2">
-        <div className="truncate text-sm font-semibold tracking-tight">
-          {job.customerLabel} - {job.jobLabel}
-        </div>
-        {note && (
-          <div className="mt-0.5 line-clamp-2 whitespace-pre-line text-[12px] text-neutral-500 dark:text-neutral-400">
-            {note}
+    <>
+      <div
+        onClick={openFromRow}
+        className="flex cursor-pointer flex-col gap-2 border-b border-line-soft px-3 py-3 transition last:border-b-0 hover:bg-accent/5 dark:hover:bg-white/5 pad:flex-row pad:items-center pad:gap-4"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold tracking-tight">
+            {client} · {job.jobLabel}
           </div>
-        )}
+          <div className="truncate text-[12px] text-neutral-500 dark:text-neutral-400">{label}</div>
+          {note && (
+            <div className="mt-1 line-clamp-2 whitespace-pre-line text-[12px] text-neutral-600 dark:text-neutral-300">{note}</div>
+          )}
+        </div>
+        <div className="-mx-2 flex flex-wrap items-center gap-x-1 pad:mx-0 pad:w-72 pad:shrink-0">
+          {links.map((l) => (
+            <LinkPill key={l.key} link={l} title={l.key.startsWith("invoice:") ? "JobTread invoice" : (PILL_TITLE[l.key] ?? l.title)} />
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-3 pad:shrink-0 pad:justify-end">
+          <div className="text-sm font-semibold tabular-nums">{money(cost)}</div>
+          <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+            Bills &amp; labor ({job.billCount} · {hours})
+          </Button>
+        </div>
       </div>
-      {links.map((l) => (
-        <LinkRow key={l.key} link={l} />
-      ))}
-      {!isInvoiced(job) && (
-        <ListRow label="No client invoice yet" desc="The email says so under this job" chevron={false} className="min-h-[48px]" />
-      )}
-    </Card>
+      <InvoiceBreakdownSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        jobId={job.jtJobId}
+        ym={ym}
+        heading={job.jobLabel}
+        client={client}
+        invoice={label}
+        monthName={monthLabel(ym)}
+        summary={
+          <div className="flex justify-between gap-3 text-sm tabular-nums">
+            <span>Bills {money(job.bills)}</span>
+            <span>Labor {money(job.labor)}</span>
+            <span className="font-semibold">Cost {money(job.cost)}</span>
+          </div>
+        }
+        onChanged={() => {}}
+        readOnly={READ_ONLY}
+      />
+    </>
   );
 }
 
 export function Bookkeeper() {
-  const { can } = useAccess();
-  // The email (notes and the Gmail draft) is the Invoicing page's, under its gate.
-  const canEmail = can("invoicing-summary");
-  const appLink = can("jobs-hub");
   const [ym, setYm] = useState("");
-  // No month, no reads: the bookkeeper role never asks about the email.
-  const email = usePackageEmail(canEmail ? ym : "");
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [saveError, setSaveError] = useState("");
-  const [show, setShow] = useState<Show>("all");
-  const [bills, setBills] = useState<{ n: number; total: number } | null>(null);
-  const [labor, setLabor] = useState<{ n: number; total: number } | null>(null);
 
   const months = useMemo(() => billingMonths(MONTH_COUNT), []);
-  const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary("/api/bookkeeper/month");
-  const load = useCallback(
-    async (period: string, refresh = false) => {
-      const body = await loadSummary(period, refresh);
-      if (body) setYm(body.periodKey);
+  const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary(MONTH_ROUTE);
+  const [live, setLive] = useState(false);
+  // The month asked for last: a live read for a month the office has moved off is dropped.
+  const asked = useRef("");
+
+  /** Re-reads the month live from JobTread behind the page; a failure keeps the figures shown. */
+  const liveRead = useCallback(
+    async (period: string) => {
+      setLive(true);
+      try {
+        const res = await fetch(`${MONTH_ROUTE}?ym=${encodeURIComponent(period)}&refresh=1`, { cache: "no-store" });
+        const body = await res.json();
+        if (res.ok && asked.current === period) setData(body as Summary);
+      } catch {
+        /* the saved figures stay */
+      } finally {
+        if (asked.current === period) setLive(false);
+      }
     },
-    [loadSummary],
+    [setData],
+  );
+
+  // Opens on the saved figures (fast), then brings them up to date behind the page.
+  const load = useCallback(
+    async (period: string) => {
+      asked.current = period;
+      const body = await loadSummary(period);
+      if (!body) return;
+      asked.current = body.periodKey;
+      setYm(body.periodKey);
+      void liveRead(body.periodKey);
+    },
+    [loadSummary, liveRead],
   );
 
   // Mount only: with no month in the address, the route answers for the month
@@ -173,92 +192,59 @@ export function Bookkeeper() {
   const onPickMonth = (next: string) => {
     setYm(next);
     setUrlParam("ym", next);
-    setBills(null);
-    setLabor(null);
     void load(next);
   };
 
-  // A note edit changes the email: ask again when the notes card closes.
-  const { recheck: recheckEmail } = email;
-  const notesWereOpen = useRef(false);
-  useEffect(() => {
-    if (!notesOpen && notesWereOpen.current) recheckEmail();
-    notesWereOpen.current = notesOpen;
-  }, [notesOpen, recheckEmail]);
-
-  const patchJob = (jobId: string, patch: Partial<JobRow>) =>
-    setData((d) => (d ? { ...d, jobs: d.jobs.map((j) => (j.jtJobId === jobId ? { ...j, ...patch } : j)) } : d));
-
-  /** Saves one job's note for the email; false when it did not save. */
-  const saveNote = async (jobId: string, note: string): Promise<boolean> => {
-    if (!data) return false;
-    setSaveError("");
-    try {
-      const res = await fetch("/api/invoicing-summary", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ op: "save", ym: data.periodKey, jobId, note }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
-      return true;
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "That note did not save.");
-      return false;
-    }
-  };
-
   const jobs = useMemo(() => emailJobs(data?.jobs ?? []), [data]);
-  const notInvoiced = jobs.filter((j) => !isInvoiced(j)).length;
-  const month = ym ? monthLabel(ym) : "";
 
-  const onBillStats = useCallback((n: number, total: number) => setBills({ n, total }), []);
-  const onLaborStats = useCallback((n: number, total: number) => setLabor({ n, total }), []);
-  const scopeBills = useMemo(
-    () => ({ endpoint: "/api/bookkeeper/bills", readOnly: true, onStats: onBillStats }),
-    [onBillStats],
+  const readAt = data?.computedAt
+    ? new Date(data.computedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    : "";
+
+  // Each job once: a job on two invoices has one cost for the month.
+  const totalCost = jobs.reduce((n, j) => n + j.cost, 0);
+
+  const cards = useMemo<{ job: JobRow; invoice: InvoiceRef | null }[]>(
+    () =>
+      [...jobs]
+        .sort((x, y) => (x.customerLabel || x.customer).localeCompare(y.customerLabel || y.customer) || x.jobLabel.localeCompare(y.jobLabel))
+        .flatMap((j): { job: JobRow; invoice: InvoiceRef | null }[] => {
+          const list = j.invoices?.length ? j.invoices : jobInvoices(j);
+          return list.length ? list.map((iv) => ({ job: j, invoice: iv })) : [{ job: j, invoice: null }];
+        }),
+    [jobs],
   );
-  const scopeLabor = useMemo(
-    () => ({ endpoint: "/api/bookkeeper/labor", readOnly: true, reload: 0, onStats: onLaborStats }),
-    [onLaborStats],
-  );
-  const tag = (label: string, s: { n: number; total: number } | null) => (s ? `${label} (${s.n})` : label);
 
   return (
     <QueuePageTemplate
       wide
       title="Bookkeeper"
-      subtitle={`${month || "The month"}'s package for the bookkeeper, with its bills and labor`}
-      action={
-        data ? (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <CopyAction
-              size="sm"
-              label="every link in the package"
-              text={packageLinksText(`${data.docTitle} - links`, data.jobs, data.periodKey, { appLink })}
-            />
-            {canEmail && (
-              <PackageEmailButton email={email} ym={ym} onOpen={() => setNotesOpen(true)} label="Draft package email" />
+      toolbar={
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-44 max-w-[50vw]">
+              <Select aria-label="Billing month" value={ym} onChange={(e) => onPickMonth(e.target.value)} disabled={loading}>
+                {/* The month in force can be older than the picker's 18 months. */}
+                {ym && !months.some((m) => m.value === ym) && <option value={ym}>{monthLabel(ym)}</option>}
+                {months.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            {data?.docUrl && (
+              <a href={data.docUrl} target="_blank" rel="noreferrer" className={btn("secondary", "sm")}>
+                Invoicing package ↗
+              </a>
             )}
           </div>
-        ) : undefined
-      }
-      toolbar={
-        <div className="flex items-center justify-between gap-2">
-          <div className="w-44 max-w-[50vw]">
-            <Select aria-label="Billing month" value={ym} onChange={(e) => onPickMonth(e.target.value)} disabled={loading}>
-              {/* The month in force can be older than the picker's 18 months. */}
-              {ym && !months.some((m) => m.value === ym) && <option value={ym}>{monthLabel(ym)}</option>}
-              {months.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <Button variant="ghost" size="sm" disabled={loading} onClick={() => void load(ym, true)}>
-            Refresh figures
-          </Button>
+          {data && cards.length > 0 && (
+            <div className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+              {cards.length} {cards.length === 1 ? "invoice" : "invoices"} · {money(totalCost)} total cost
+              {live ? " · Updating figures…" : readAt ? ` · Figures as of ${readAt}` : ""}
+            </div>
+          )}
         </div>
       }
       loading={loading}
@@ -266,115 +252,23 @@ export function Bookkeeper() {
       empty={!loading && data && jobs.length === 0 ? `Nothing is in ${monthLabel(data.periodKey)}'s package yet.` : null}
     >
       {data && (
-        <div className="space-y-4 xl:grid xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:items-start xl:gap-5 xl:space-y-0">
-          {/* ---- Left: every link in the email ---- */}
-          <section aria-label="Package links" className="min-w-0 space-y-3">
-            {data.warnings.map((w) => (
-              <Banner key={w} tone="warning">
-                {w}
-              </Banner>
-            ))}
-            {saveError && <Banner tone="error">{saveError}</Banner>}
-            <PackageEmailResult email={email} />
-
-            <SectionHeading
-              trailing={
-                <span className="flex items-center gap-2 text-xs tabular-nums text-neutral-500">
-                  {jobs.length} {jobs.length === 1 ? "job" : "jobs"}
-                  {notInvoiced > 0 && (
-                    <>
-                      <CountBadge n={notInvoiced} /> no invoice yet
-                    </>
-                  )}
-                </span>
-              }
-            >
-              Package links
-            </SectionHeading>
-
-            <ListCard>
-              {data.docUrl && (
-                <ListRow
-                  label="Invoicing package"
-                  desc="The month's written summary of what each client is billed"
-                  href={data.docUrl}
-                  external
-                />
-              )}
-              {canEmail && (
-                <ListRow
-                  label="Invoicing page"
-                  desc="Paid or open, emailed or opened, for every job"
-                  href={`/invoicing-summary?ym=${data.periodKey}`}
-                />
-              )}
-              <ListRow
-                label="PDFs for each job"
-                desc="The tracking sheet PDF and the Invoicing Summary PDF are filed in each job's Drive folder when the email is drafted"
-                wrap
-                chevron={false}
+        <div className="mx-auto max-w-6xl space-y-4">
+          {data.warnings.map((w) => (
+            <Banner key={w} tone="warning">
+              {w}
+            </Banner>
+          ))}
+          <ListCard>
+            {cards.map(({ job, invoice }) => (
+              <InvoiceRow
+                key={`${job.jtJobId}:${invoice?.id || invoice?.number || "none"}`}
+                job={job}
+                invoice={invoice}
+                ym={data.periodKey}
+                all={data.jobs}
               />
-            </ListCard>
-
-            <div className="space-y-3 xl:max-h-[calc(100dvh-24rem)] xl:overflow-y-auto xl:pr-1">
-              {jobs.map((j) => (
-                <JobLinks key={j.jtJobId} job={j} ym={data.periodKey} all={data.jobs} appLink={appLink} />
-              ))}
-            </div>
-          </section>
-
-          {/* ---- Right: the month's bills and labor ---- */}
-          <section aria-label="Bills and labor" className="min-w-0 space-y-3">
-            <SectionHeading
-              trailing={
-                <Segmented
-                  label="Show"
-                  value={show}
-                  onChange={setShow}
-                  options={[
-                    { value: "all", label: "All" },
-                    { value: "bills", label: tag("Bills", bills) },
-                    { value: "labor", label: tag("Labor", labor) },
-                  ]}
-                />
-              }
-            >
-              Bills and labor · {month}
-            </SectionHeading>
-
-            <div className={show === "labor" ? "hidden" : ""}>
-              <div className="mb-1.5 flex items-baseline justify-between text-sm font-semibold">
-                <span>Bills</span>
-                {bills && <span className="tabular-nums">{money(bills.total)}</span>}
-              </div>
-              <AllBills key={`bills-${data.periodKey}`} ym={data.periodKey} scope={scopeBills} />
-            </div>
-
-            {/* Kept on the page behind the Bills choice so its count is known up front. */}
-            <div className={show === "bills" ? "hidden" : ""}>
-              <div className="mb-1.5 flex items-baseline justify-between text-sm font-semibold">
-                <span>Labor (time entries)</span>
-                {labor && <span className="tabular-nums">{money(labor.total)}</span>}
-              </div>
-              <AllLabor key={`labor-${data.periodKey}`} ym={data.periodKey} groupBy="job" scope={scopeLabor} />
-            </div>
-          </section>
-
-          {canEmail && notesOpen && (
-            <PackageEmailNotes
-              ym={ym}
-              jobs={jobs}
-              running={email.running}
-              onPatch={(id, note) => patchJob(id, { note })}
-              onSave={saveNote}
-              onDraft={async () => {
-                await email.run();
-                setNotesOpen(false);
-              }}
-              onClose={() => setNotesOpen(false)}
-            />
-          )}
-
+            ))}
+          </ListCard>
         </div>
       )}
     </QueuePageTemplate>

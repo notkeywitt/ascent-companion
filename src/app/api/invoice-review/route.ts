@@ -4,9 +4,10 @@ import { auth } from "@/auth";
 import { getPaveConfig, hasGrant } from "@/lib/config";
 import { buildBrief } from "@/lib/invoiceReview/brief";
 import { parseYm } from "@/lib/invoiceReview/evidence";
-import { applyRulings, listRulings, liftRuling, recordRuling } from "@/lib/invoiceReview/rulings";
+import { liftRuling, recordRuling } from "@/lib/invoiceReview/rulings";
 import { runInvoiceReview } from "@/lib/invoiceReview/run";
-import { listRuns, readLatestRun } from "@/lib/invoiceReview/runs";
+import { currentRun } from "@/lib/invoiceReview/current";
+import { listRuns } from "@/lib/invoiceReview/runs";
 import type { FindingKind, ReviewPayload, RulingScope } from "@/lib/invoiceReview/types";
 
 /**
@@ -102,16 +103,11 @@ export async function GET(req: NextRequest) {
     //                asked for.
     const storedMode = req.nextUrl.searchParams.get("stored");
     if (storedMode) {
-      const stored = await readLatestRun(monthYm);
-      if (stored?.payload) {
-        // Stamped so the page can never present a filed run as a fresh one.
-        // Notes written since the run was filed still count: re-apply them so
-        // a finding marked "not an issue" stays gone on reload.
-        payload = {
-          ...stored.payload,
-          findings: applyRulings(stored.payload.findings, await listRulings()),
-          storedAt: stored.ranAt,
-        };
+      // With today's "Not an issue" rulings and verdicts laid on, and stamped
+      // so the page can never present a filed run as a fresh one.
+      const stored = await currentRun(monthYm);
+      if (stored) {
+        payload = stored;
       } else if (storedMode === "only") {
         return NextResponse.json({ stored: null });
       }

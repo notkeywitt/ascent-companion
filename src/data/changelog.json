@@ -1,5 +1,65 @@
 [
  {
+  "sha": "510c86e0",
+  "date": "2026-12-15T16:04:40Z",
+  "title": "owner to-do: stop sara's pdf access requests",
+  "plain": "Owner To-Dos lists the three steps that stop Sara from having to request access to invoicing PDFs."
+ },
+ {
+  "sha": "befa2362",
+  "date": "2026-12-15T10:43:10-05:00",
+  "title": "bookkeeper: fast open, live refresh behind",
+  "plain": "The Bookkeeper page opens right away on the saved figures, then brings them up to date from JobTread on its own and shows when they were last read."
+ },
+ {
+  "sha": "217feeba",
+  "date": "2026-12-15T10:13:17-05:00",
+  "title": "bookkeeper: single-column invoice list",
+  "plain": "The Bookkeeper page is now one easy-to-scan list with a row per invoice, showing links, QuickBooks status, cost and a Bills & labor button, plus a month total at the top."
+ },
+ {
+  "sha": "68eeb82c",
+  "date": "2026-12-15T10:09:53-05:00",
+  "title": "checks: one tab bar, wider desktop layout",
+  "plain": "On the Checks page, Findings / Flagged bills / Taxable lines now sit beside the page title as a switch, and on iPad and desktop the page is wider with the month controls and the latest run summary side by side."
+ },
+ {
+  "sha": "0cafcc2e",
+  "date": "2026-12-15T10:06:40-05:00",
+  "title": "bills inbox: one tab row",
+  "plain": "On Bills > Inbox, To log / Stuck / Check mail is now a small switch beside Refresh instead of a second tab bar under the main one."
+ },
+ {
+  "sha": "ba424285",
+  "date": "2026-12-15T10:00:51-05:00",
+  "title": "bookkeeper: trim buttons",
+  "plain": "The Bookkeeper page is simpler: no subtitle, no Copy all links, Draft email, Refresh or Job in the app buttons, and the figures now refresh on their own."
+ },
+ {
+  "sha": "b5ad203e",
+  "date": "2026-12-15T09:33:09-05:00",
+  "title": "invoice problems: one source for checks and needs attention",
+  "plain": "The Checks page, Needs attention and the Warnings page now count invoice problems from the same list, so \"Not an issue\" clears everywhere at once and the numbers always match."
+ },
+ {
+  "sha": "a3c62d44",
+  "date": "2026-12-15T09:30:28-05:00",
+  "title": "bookkeeper: one card per invoice",
+  "plain": "The Bookkeeper page now shows one card per invoice for the month, with cost, notes, quick links and a Bills & labor button, instead of one long list of every bill and time entry."
+ },
+ {
+  "sha": "7701f0ea",
+  "date": "2026-12-15T09:21:04-05:00",
+  "title": "invoice review: needs attention clears on not-an-issue",
+  "plain": "Marking a check \"Not an issue\" now also clears it from Needs attention on the home page right away."
+ },
+ {
+  "sha": "8ffc64dd",
+  "date": "2026-12-15T13:59:28Z",
+  "title": "bookkeeper page (preview, not queued)",
+  "plain": "New Bookkeeper page showing the month's bookkeeper email links with its bills and labor."
+ },
+ {
   "sha": "5e9e277a",
   "date": "2026-12-15T08:43:20-05:00",
   "title": "invoicing: own sidebar entry, job costing group",

@@ -30,7 +30,7 @@ const isStale = (err?: string) => /already in JobTread/i.test(err ?? "");
 // "Sold-To" that names a customer with more than one job, and no PO# to
 // disambiguate). Pick the job from the PDF and assign — it pushes to JobTread
 // and re-files in Drive.
-export function NotInJobTread({ embedded = false }: { embedded?: boolean } = {}) {
+export function NotInJobTread({ embedded = false, switcher }: { embedded?: boolean; switcher?: React.ReactNode } = {}) {
   const canUncaptured = useAccess().can("bill-manage");
   const [items, setItems] = useState<NeedsItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,7 +162,7 @@ export function NotInJobTread({ embedded = false }: { embedded?: boolean } = {})
     <Wrap embedded={embedded}>
       <PageHeader
         title="Not in JobTread"
-        titleSlot={embedded ? <span className="sr-only">Stuck</span> : undefined}
+        titleSlot={embedded ? (switcher ?? <span className="sr-only">Stuck</span>) : undefined}
         description={embedded ? undefined : "Every bill that has not reached JobTread: no job yet, a vendor JobTread does not have, or a capture that was never pushed."}
         actions={
           <Button variant="secondary" size="sm" onClick={() => load()} disabled={loading}>

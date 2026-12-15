@@ -115,6 +115,15 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
   { id: "sunset-statement", title: "Ask Sunset for one monthly statement", group: "Bills and billing", added: ADDED, source: OTHER },
   { id: "fixed-schedule", title: "Bill clients on a fixed schedule", group: "Bills and billing", added: ADDED, source: OTHER },
   { id: "berger-credit", title: "Send the Berger credit and answer his materials question", group: "Bills and billing", added: ADDED, source: OTHER },
+  {
+    id: "sara-pdf-access",
+    title: "Stop Sara's PDF access requests",
+    group: "Bills and billing",
+    note: "1) Deploy the Apps Script update. 2) In the Apps Script editor, run restorePackagePdfsFromQuarantine, check the log, then run restorePackagePdfsFromQuarantine_LIVE. 3) In Drive, share Invoices → 2026 Invoicing with Sara as a viewer.",
+    links: [{ label: "Invoices → 2026 Invoicing", url: "https://drive.google.com/drive/folders/1y-_-Lbyh3qRStqla43QpU34Z88UA73Ic" }],
+    added: "2026-12-15",
+    source: OTHER,
+  },
   { id: "invoice-review", title: "Run the invoice review every month", group: "Bills and billing", links: [PAGE.invoiceReview], added: ADDED, source: OTHER },
 
   // Paperwork and setup

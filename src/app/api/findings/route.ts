@@ -7,6 +7,7 @@ import { refreshSources } from "@/lib/findingSources";
 import { nextCompanyMidnight } from "@/lib/reminders";
 import { resolveAllowedViews } from "@/lib/views";
 import { readDispositions } from "@/lib/invoiceReview/dispositions";
+import { reviewTiers } from "@/lib/invoiceReview/current";
 import { liftRuling, recordRuling } from "@/lib/invoiceReview/rulings";
 import type { FindingDisposition, FindingKind } from "@/lib/invoiceReview/types";
 
@@ -48,17 +49,28 @@ export async function GET() {
 
   // The Mac check's verdicts join on (month, key): scope + key here.
   const months = [...new Set(rows.filter((r) => r.source === "invoice-review").map((r) => r.scope))];
-  const verdicts = new Map<string, Map<string, FindingDisposition>>(
-    await Promise.all(months.map(async (ym) => [ym, await readDispositions(ym)] as const)),
-  );
+  const [verdicts, tiers] = await Promise.all([
+    Promise.all(months.map(async (ym) => [ym, await readDispositions(ym)] as const)).then(
+      (e) => new Map<string, Map<string, FindingDisposition>>(e),
+    ),
+    reviewTiers(months),
+  ]);
 
-  return NextResponse.json({
-    rows: rows.map((r) => ({
+  // An invoice problem sits in the Checks page's own list (tier). One no
+  // longer in its month's latest check is dropped; a set-aside one is hidden.
+  const out = rows.flatMap((r) => {
+    if (r.source !== "invoice-review") return [{ ...r, hidden: isHidden(r), verdict: null, tier: null }];
+    const month = tiers.get(r.scope);
+    if (month && !month.has(r.key)) return [];
+    const tier = month?.get(r.key);
+    return [{
       ...r,
-      hidden: isHidden(r),
-      verdict: r.source === "invoice-review" ? (verdicts.get(r.scope)?.get(r.key) ?? null) : null,
-    })),
+      hidden: isHidden(r) || tier === null,
+      verdict: verdicts.get(r.scope)?.get(r.key) ?? null,
+      tier: tier ?? null,
+    }];
   });
+  return NextResponse.json({ rows: out });
 }
 
 export async function POST(req: NextRequest) {
@@ -90,7 +102,8 @@ export async function POST(req: NextRequest) {
   } else if (body.action === "restore") {
     // Lifts a ruling on this one finding. A wider ruling (a whole job or
     // customer) is lifted on the review page; the next run dismisses again.
-    if (review && row.dismissedBy) await liftRuling(row.key);
+    // A row set aside by a ruling alone carries no dismissal of its own.
+    if (review) await liftRuling(row.key);
     await restore(row.id);
   } else {
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

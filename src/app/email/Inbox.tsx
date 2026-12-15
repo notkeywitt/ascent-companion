@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAccess } from "@/components/AccessProvider";
-import { Tabs } from "@/components/ui";
+import { Segmented } from "@/components/ui";
 import { setUrlParam } from "@/lib/urlParam";
 import { EmailInvoices } from "./EmailInvoices";
 import { NotInJobTread } from "@/app/needs-project/NotInJobTread";
@@ -36,21 +36,24 @@ export function Inbox() {
     return sections.some((x) => x.id === want) ? want : sections[0]?.id ?? "log";
   });
 
+  // One tab row on the Bills page: these three sit as a compact switch in the
+  // open section's header, beside its Refresh button.
+  const switcher =
+    sections.length > 1 ? (
+      <Segmented
+        label="Inbox sections"
+        value={section}
+        options={sections.map((x) => ({ value: x.id, label: x.label }))}
+        onChange={(id) => {
+          setSection(id);
+          setUrlParam("section", id === sections[0].id ? "" : id);
+        }}
+      />
+    ) : undefined;
+
   return (
     <>
-      <Tabs
-        label="Inbox sections"
-        items={sections.map((x) => ({
-          key: x.id,
-          label: x.label,
-          active: section === x.id,
-          onClick: () => {
-            setSection(x.id);
-            setUrlParam("section", x.id === sections[0].id ? "" : x.id);
-          },
-        }))}
-      />
-      {section === "log" && can("email") && <EmailInvoices embedded />}
+      {section === "log" && can("email") && <EmailInvoices embedded switcher={switcher} />}
       {/* The email scans, from the retired Actions page (stage 6). */}
       {section === "log" && can("actions") && (
         <div className="mt-8 lg:max-w-4xl">
@@ -61,8 +64,8 @@ export function Inbox() {
         </div>
       )}
       <div className="lg:max-w-4xl">
-        {section === "stuck" && can("needs-project") && <NotInJobTread embedded />}
-        {section === "mail" && can("vendor-mail") && <VendorMail embedded />}
+        {section === "stuck" && can("needs-project") && <NotInJobTread embedded switcher={switcher} />}
+        {section === "mail" && can("vendor-mail") && <VendorMail embedded switcher={switcher} />}
       </div>
     </>
   );

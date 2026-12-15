@@ -103,7 +103,7 @@ function attKey(messageId: string, index: number): string {
   return `${messageId}#${index}`;
 }
 
-export function EmailInvoices({ embedded = false }: { embedded?: boolean } = {}) {
+export function EmailInvoices({ embedded = false, switcher }: { embedded?: boolean; switcher?: React.ReactNode } = {}) {
   const [emails, setEmails] = useState<EmailRow[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -327,7 +327,7 @@ export function EmailInvoices({ embedded = false }: { embedded?: boolean } = {})
     <Wrap embedded={embedded}>
       <PageHeader
         title="Email Invoices"
-        titleSlot={embedded ? <span className="sr-only">To log</span> : undefined}
+        titleSlot={embedded ? (switcher ?? <span className="sr-only">To log</span>) : undefined}
         description={embedded ? undefined : "Unprocessed invoice emails from the office inbox — pick a job and log each one."}
         actions={
           <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>

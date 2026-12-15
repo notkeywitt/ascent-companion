@@ -23,9 +23,10 @@ import {
   SectionHeading,
   SectionLabel,
   Select,
-  Textarea, Tabs } from "@/components/ui";
+  Textarea, Segmented } from "@/components/ui";
 import { ReportText } from "@/components/ReportText";
 import { buildBrief, buildFindingPrompt } from "@/lib/invoiceReview/brief";
+import { lensOf } from "@/lib/invoiceReview/lens";
 import { findingPrint, money } from "@/lib/invoiceReview/types";
 import type { Finding, ReviewPayload, RulingScope } from "@/lib/invoiceReview/types";
 
@@ -123,20 +124,6 @@ const LENSES: { id: Lens; label: string }[] = [
   { id: "set-aside", label: "Set aside" },
   { id: "all", label: "Everything" },
 ];
-
-/**
- * Which list a finding is on. Claude's verdict decides when there is a current
- * one; the check's own severity decides when there is none, or when the
- * finding moved after the verdict.
- */
-function lensOf(f: Finding): Exclude<Lens, "all"> {
-  if (f.suppressedBy) return "set-aside";
-  const v = f.disposition && !f.disposition.stale ? f.disposition.verdict : null;
-  if (v === "confirmed") return "fix";
-  if (v === "probably-fine") return "fine";
-  if (v === "needs-human") return "look";
-  return f.severity === "error" ? "fix" : "look";
-}
 
 const LENS_CHIP: Record<Exclude<Lens, "all">, { label: string; tone: "danger" | "warning" | "neutral" }> = {
   fix: { label: "Fix", tone: "danger" },
@@ -591,21 +578,28 @@ export function InvoiceReview({ embedYm, focusJobId }: { embedYm?: string; focus
   const monthLabel = months.find((m) => m.ym === ym)?.label ?? ym;
 
   return (
-    <div className={embedYm ? "w-full" : "w-full max-w-2xl px-4 pad:px-7 pb-24 pt-6"}>
+    <div className={embedYm ? "w-full" : "w-full max-w-2xl pad:max-w-5xl 2xl:max-w-6xl px-4 pad:px-7 pb-24 pt-6"}>
       {!embedYm && <InvoicingTabs ym={ym} />}
-      {!embedYm && <PageHeader title="Checks" />}
-      <Tabs
-        label="Checks sections"
-        items={sections.map((x) => ({
-          key: x.id,
-          label: x.label,
-          active: section === x.id,
-          onClick: () => {
-            setSection(x.id);
-                if (!embedYm) setUrlParam("section", x.id === "findings" ? "" : x.id);
-          },
-        }))}
-      />
+      {(() => {
+        const switcher =
+          sections.length < 2 ? null : (
+            <Segmented
+              label="Checks sections"
+              size="md"
+              value={section}
+              onChange={(id) => {
+                setSection(id);
+                if (!embedYm) setUrlParam("section", id === "findings" ? "" : id);
+              }}
+              options={sections.map((x) => ({ value: x.id, label: x.label }))}
+            />
+          );
+        return embedYm ? (
+          switcher && <div className="mb-4">{switcher}</div>
+        ) : (
+          <PageHeader title="Checks" actions={switcher} />
+        );
+      })()}
       {section === "flagged" && (
         <div className="mt-4">
           <FlaggedBills />
@@ -619,7 +613,8 @@ export function InvoiceReview({ embedYm, focusJobId }: { embedYm?: string; focus
       {section === "findings" && (
       <>
 
-      <Card className="mt-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Card className="h-full">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex-1">
             <span className="mb-1 block text-xs uppercase tracking-wide opacity-70">
@@ -678,6 +673,17 @@ export function InvoiceReview({ embedYm, focusJobId }: { embedYm?: string; focus
           </p>
         ) : null}
       </Card>
+      {/* ONE account of the month: Claude Code's report, then the findings
+          line by line. The headline figure, the built-in summary and the
+          short reading were three more summaries of the same list, and
+          the owner asked for them gone (2026-11-10). */}
+      {data && report ? (
+        <section className="h-full rounded-card border border-line px-4 py-4">
+          <ReportText markdown={report} />
+        </section>
+      ) : null}
+
+      </div>
 
       {error ? (
         <Banner tone="error" className="mt-4">
@@ -709,16 +715,6 @@ export function InvoiceReview({ embedYm, focusJobId }: { embedYm?: string; focus
               {runs[0].message}
               {runs[0].log ? " Its log is under Scheduled runs, below." : null}
             </Banner>
-          ) : null}
-
-          {/* ONE account of the month: Claude Code's report, then the findings
-              line by line. The headline figure, the built-in summary and the
-              short reading were three more summaries of the same list, and
-              the owner asked for them gone (2026-11-10). */}
-          {report ? (
-            <section className="mt-6 rounded-card border border-line px-4 py-4">
-              <ReportText markdown={report} />
-            </section>
           ) : null}
 
           {runs.length ? (

@@ -49,9 +49,13 @@ export interface TriageItem {
   ageDays: number;
   /** The Mac check's reading of an invoice problem, when it has one. */
   verdict?: string | null;
+  /** An invoice problem's tier from the Checks page's own lists
+   *  (lib/invoiceReview/current.ts). Wins over everything above. */
+  tier?: Tier | null;
 }
 
 export function itemTier(i: TriageItem): Tier {
+  if (i.tier) return i.tier;
   if (i.verdict === "probably-fine") return "housekeeping";
   if (i.verdict === "confirmed" || i.severity === "error") return "urgent";
   const aging = !NO_AGING.has(i.source);
@@ -77,7 +81,7 @@ const DAY = 86_400_000;
  * Home (lib/homeAttention) and the warnings page both build their rows here.
  */
 export function kindFacts(
-  items: { source: string; severity?: string; firstSeenAt: string; verdict?: string | null }[],
+  items: { source: string; severity?: string; firstSeenAt: string; verdict?: string | null; tier?: Tier | null }[],
   now: number,
 ): { split: TierSplit; newToday: number; oldestDays: number } {
   const ages = items.map((i) => Math.max(0, now - Date.parse(i.firstSeenAt)) || 0);
