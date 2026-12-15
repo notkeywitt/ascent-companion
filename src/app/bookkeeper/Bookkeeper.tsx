@@ -8,8 +8,8 @@ import {
   Banner,
   btn,
   Button,
-  Card,
   EmptyState,
+  ListCard,
   Select,
 } from "@/components/ui";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
@@ -22,8 +22,8 @@ import { InvoiceBreakdownSheet } from "@/app/invoicing-summary/InvoiceBreakdownS
 import { useInvoicingSummary, type JobRow } from "@/app/invoicing-summary/summary";
 
 /**
- * BOOKKEEPER — the month's package for the bookkeeper in one place. One card per
- * invoice: client and job, cost, note, compact links, and a button that opens
+ * BOOKKEEPER — the month's package for the bookkeeper in one place. One row per
+ * invoice: client and job, links, cost, note, and a button that opens
  * the Invoicing page's bills-and-labor sheet for that job and month.
  *
  * It reads the Invoicing page's month (useInvoicingSummary) and changes nothing
@@ -41,21 +41,21 @@ const PILL_TITLE: Record<string, string> = {
   folder: "Drive folder",
 };
 
-/** One link as a small pill: opens in the app or on another site. */
+/** One link as a quiet button: opens in the app or on another site. */
 function LinkPill({ link, title }: { link: PackageLink; title: string }) {
   return link.external ? (
-    <a href={link.url} target="_blank" rel="noreferrer" className={btn("secondary", "xs")}>
+    <a href={link.url} target="_blank" rel="noreferrer" className={btn("ghost", "sm")}>
       {title} ↗
     </a>
   ) : (
-    <Link href={link.url} className={btn("secondary", "xs")}>
+    <Link href={link.url} className={btn("ghost", "sm")}>
       {title}
     </Link>
   );
 }
 
-/** One card per invoice: who and what, the cost, the note, the links, and the job's bills and labor. */
-function InvoiceCard({
+/** One row per invoice: who and what, the links, the cost and the job's bills and labor. */
+function InvoiceRow({
   job,
   invoice,
   ym,
@@ -74,39 +74,49 @@ function InvoiceCard({
   const links = jobPackageLinks(job, ym, all).filter((l) => l.key !== "app" && (!l.key.startsWith("invoice:") || l.key === invKey));
   const st = invoice && typeof invoice.status === "object" && invoice.status ? invoice.status : job.status;
   const state = invoice && st ? PAYMENT_LABEL[st.payment] : "";
+  const qbo = invoice && st && !invoice.warranty ? (st.inQbo ? "In QuickBooks" : "Not in QuickBooks yet") : "";
   const label = invoice
-    ? [`#${invoice.number || "—"}`, invoice.warranty ? "Warranty record" : invoice.name || "Invoice", state]
+    ? [`#${invoice.number || "—"}`, invoice.warranty ? "Warranty record" : invoice.name || "Invoice", state, qbo]
         .filter(Boolean)
         .join(" · ")
     : "No client invoice yet";
   const cost = invoice && (invoice.cost ?? 0) > 0 ? (invoice.cost as number) : job.cost;
   const client = job.customerLabel || job.customer;
+  const hours = job.laborHours ? `${Math.round(job.laborHours * 10) / 10} hrs` : "no labor";
+
+  // A tap on the row opens the sheet; a tap on a link or button does its own thing.
+  const openFromRow = (e: React.MouseEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    if (window.getSelection()?.toString()) return;
+    setOpen(true);
+  };
+
   return (
-    <Card className="flex flex-col gap-2.5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+    <>
+      <div
+        onClick={openFromRow}
+        className="flex cursor-pointer flex-col gap-2 border-b border-line-soft px-3 py-3 transition last:border-b-0 hover:bg-accent/5 dark:hover:bg-white/5 pad:flex-row pad:items-center pad:gap-4"
+      >
+        <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold tracking-tight">
             {client} · {job.jobLabel}
           </div>
-          <div className="truncate text-xs text-neutral-500 dark:text-neutral-400">{label}</div>
+          <div className="truncate text-[12px] text-neutral-500 dark:text-neutral-400">{label}</div>
+          {note && (
+            <div className="mt-1 line-clamp-2 whitespace-pre-line text-[12px] text-neutral-600 dark:text-neutral-300">{note}</div>
+          )}
         </div>
-        <div className="shrink-0 text-right">
-          <div className="text-[11px] text-neutral-500 dark:text-neutral-400">Cost total</div>
+        <div className="-mx-2 flex flex-wrap items-center gap-x-1 pad:mx-0 pad:w-72 pad:shrink-0">
+          {links.map((l) => (
+            <LinkPill key={l.key} link={l} title={l.key.startsWith("invoice:") ? "JobTread invoice" : (PILL_TITLE[l.key] ?? l.title)} />
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-3 pad:shrink-0 pad:justify-end">
           <div className="text-sm font-semibold tabular-nums">{money(cost)}</div>
+          <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+            Bills &amp; labor ({job.billCount} · {hours})
+          </Button>
         </div>
-      </div>
-      {note && (
-        <div className="whitespace-pre-line rounded-control border border-line-soft bg-ink-raised px-2.5 py-1.5 text-[12px] text-neutral-600 dark:text-neutral-300">
-          {note}
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {links.map((l) => (
-          <LinkPill key={l.key} link={l} title={l.key.startsWith("invoice:") ? "JobTread invoice" : (PILL_TITLE[l.key] ?? l.title)} />
-        ))}
-        <Button size="xs" className="ml-auto" onClick={() => setOpen(true)}>
-          Bills &amp; labor ({job.billCount} bills · {job.laborHours ? `${Math.round(job.laborHours * 10) / 10} hrs` : "no labor"})
-        </Button>
       </div>
       <InvoiceBreakdownSheet
         open={open}
@@ -126,7 +136,7 @@ function InvoiceCard({
         }
         onChanged={onChanged}
       />
-    </Card>
+    </>
   );
 }
 
@@ -177,6 +187,9 @@ function BookkeeperPage() {
 
   const jobs = useMemo(() => emailJobs(data?.jobs ?? []), [data]);
 
+  // Each job once: a job on two invoices has one cost for the month.
+  const totalCost = jobs.reduce((n, j) => n + j.cost, 0);
+
   const cards = useMemo<{ job: JobRow; invoice: InvoiceRef | null }[]>(
     () =>
       [...jobs]
@@ -193,16 +206,30 @@ function BookkeeperPage() {
       wide
       title="Bookkeeper"
       toolbar={
-        <div className="w-44 max-w-[50vw]">
-          <Select aria-label="Billing month" value={ym} onChange={(e) => onPickMonth(e.target.value)} disabled={loading}>
-            {/* The month in force can be older than the picker's 18 months. */}
-            {ym && !months.some((m) => m.value === ym) && <option value={ym}>{monthLabel(ym)}</option>}
-            {months.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </Select>
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-44 max-w-[50vw]">
+              <Select aria-label="Billing month" value={ym} onChange={(e) => onPickMonth(e.target.value)} disabled={loading}>
+                {/* The month in force can be older than the picker's 18 months. */}
+                {ym && !months.some((m) => m.value === ym) && <option value={ym}>{monthLabel(ym)}</option>}
+                {months.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            {data?.docUrl && (
+              <a href={data.docUrl} target="_blank" rel="noreferrer" className={btn("secondary", "sm")}>
+                Invoicing package ↗
+              </a>
+            )}
+          </div>
+          {data && cards.length > 0 && (
+            <div className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+              {cards.length} {cards.length === 1 ? "invoice" : "invoices"} · {money(totalCost)} total cost
+            </div>
+          )}
         </div>
       }
       loading={loading}
@@ -210,23 +237,15 @@ function BookkeeperPage() {
       empty={!loading && data && jobs.length === 0 ? `Nothing is in ${monthLabel(data.periodKey)}'s package yet.` : null}
     >
       {data && (
-        <div className="space-y-4">
+        <div className="mx-auto max-w-6xl space-y-4">
           {data.warnings.map((w) => (
             <Banner key={w} tone="warning">
               {w}
             </Banner>
           ))}
-          {data.docUrl && (
-            <Card className="flex flex-wrap items-center gap-1.5">
-              <a href={data.docUrl} target="_blank" rel="noreferrer" className={btn("secondary", "xs")}>
-                Invoicing package ↗
-              </a>
-            </Card>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <ListCard>
             {cards.map(({ job, invoice }) => (
-              <InvoiceCard
+              <InvoiceRow
                 key={`${job.jtJobId}:${invoice?.id || invoice?.number || "none"}`}
                 job={job}
                 invoice={invoice}
@@ -235,8 +254,7 @@ function BookkeeperPage() {
                 onChanged={reread}
               />
             ))}
-          </div>
-
+          </ListCard>
         </div>
       )}
     </QueuePageTemplate>
