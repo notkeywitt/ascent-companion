@@ -1,5 +1,11 @@
 [
  {
+  "sha": "510c86e0",
+  "date": "2026-12-15T16:04:40Z",
+  "title": "owner to-do: stop sara's pdf access requests",
+  "plain": "Owner To-Dos lists the three steps that stop Sara from having to request access to invoicing PDFs."
+ },
+ {
   "sha": "befa2362",
   "date": "2026-12-15T10:43:10-05:00",
   "title": "bookkeeper: fast open, live refresh behind",
