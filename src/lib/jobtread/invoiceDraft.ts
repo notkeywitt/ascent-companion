@@ -320,7 +320,8 @@ export async function readInvoiceDraftSource(
   year: number,
   month: number,
 ): Promise<InvoiceDraftSource> {
-  const uninvoiced = await getUninvoicedBills(cfg, jobId, year, month);
+  // A bill on a void invoice only is open again: the void can stay for the record.
+  const uninvoiced = await getUninvoicedBills(cfg, jobId, year, month, false, false, true);
   const billIds = uninvoiced.lines.flatMap((l) => (l.bills ?? []).map((b) => b.id));
   const leafIds = Array.from(
     new Set((uninvoiced.lines.find((l) => l.key === "time")?.timeEntries ?? []).flatMap((t) => (t.costItemId ? [t.costItemId] : []))),

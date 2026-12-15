@@ -31,6 +31,20 @@ export function _isInvoicedToClient(node: any): boolean {
 }
 
 /**
+ * `_isInvoicedToClient` with void invoices left out as well: what the invoice
+ * builder treats as billed (Create, Update, Connect, the drift check). A bill
+ * whose only invoice is void is billable again, so the office can keep the
+ * void for the record instead of deleting it to free the bills (owner,
+ * 2026-12-15). JobTread lets a bill point at a void and its re-issue at once
+ * (Pottery Barn bills on void #19 and live #29, checked 2026-12-15).
+ */
+export function _isOnLiveInvoice(node: any): boolean {
+  return (node?.referencedDocuments?.nodes ?? []).some(
+    (n: any) => n?.type === "customerInvoice" && n?.status !== "draft" && n?.status !== "denied",
+  );
+}
+
+/**
  * Is this bill/time entry ON a customer invoice AT ALL — draft included?
  *
  * The wider twin of `_isInvoicedToClient`, and a different question: that one

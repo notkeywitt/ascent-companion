@@ -4,7 +4,7 @@
 import { WARRANTY_CSI } from "@/lib/warranty";
 import { isSalesTaxLine } from "@/lib/salesTax";
 import { cachedRef, clearJobCostCaches, pageAll, pageEach, pave, type PaveConfig, PaveTooManyPagesError } from "./core";
-import { _isInvoicedToClient, _isOnAnyInvoice } from "./unbilled";
+import { _isInvoicedToClient, _isOnAnyInvoice, _isOnLiveInvoice } from "./unbilled";
 import { orgMonthWindow } from "./timeEntries";
 import { _getJobBudgetUncached, type BudgetItem, getJobBudget, getSalesTaxByDoc, getWarrantyByDoc } from "./codingQueue";
 import { createLine, deleteLine } from "./homeJobBoard";
@@ -705,6 +705,7 @@ export async function getUninvoicedBills(
   month?: number,
   includeInvoiced = false,
   includeDrafts = false,
+  ignoreVoids = false,
 ): Promise<UninvoicedBills> {
   // When a billing month is given, only include bills/time dated in that month.
   // issueDate is standardized to the last day of the billing month, so a June
@@ -762,7 +763,8 @@ export async function getUninvoicedBills(
     pick: (r) => r?.job?.documents,
   });
 
-  const isInvoiced = _isInvoicedToClient;
+  // ignoreVoids: a bill on a void invoice only is still open (the invoice builder).
+  const isInvoiced = ignoreVoids ? _isOnLiveInvoice : _isInvoicedToClient;
   // includeInvoiced relaxes the uninvoiced filter (shows bills already on a
   // customer invoice too); the invoiced flag lets the UI mark them.
   const open = bills.filter((b) => (includeInvoiced || !isInvoiced(b)) && inMonth(b.issueDate));
