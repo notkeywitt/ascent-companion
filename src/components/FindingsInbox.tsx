@@ -7,7 +7,7 @@ import { toast } from "@/components/Toast";
 import { Banner, Button, Chip, EmptyState, Loading, MetaLine, Notice, SectionHeading, type BannerTone, type ChipTone } from "@/components/ui";
 import type { FindingRow } from "@/lib/findings";
 import { WARNING_KINDS } from "@/lib/attentionKinds";
-import { ageNote, triage, type TriageRow } from "@/lib/attentionTriage";
+import { ageNote, kindFacts, splitNote, triage, type TriageRow } from "@/lib/attentionTriage";
 import { TierBadge } from "@/components/TodayQueue";
 import { forgetFact } from "@/lib/homeFacts";
 import { lswddApprovalTarget } from "@/lib/lswddPay";
@@ -190,15 +190,11 @@ export function FindingsInbox({ source: only }: { source?: string }) {
   // Each kind is one row of the same tiers Home's Needs attention uses.
   const kinds = [...new Set(shown.map((r) => r.source))].map((source) => {
     const mine = shown.filter((r) => r.source === source);
-    const now = Date.now();
-    const sev = mine.some((r) => r.severity === "error") ? "error" : mine.every((r) => r.severity === "info") ? "info" : "warning";
     const row: TriageRow & { source: string } = {
       key: `w:${source}`,
       source,
       count: mine.length,
-      severity: sev,
-      newToday: mine.filter((r) => now - Date.parse(r.firstSeenAt) < 86_400_000).length,
-      oldestDays: Math.floor(Math.max(...mine.map((r) => now - Date.parse(r.firstSeenAt))) / 86_400_000),
+      ...kindFacts(mine.map((r) => ({ ...r, verdict: r.verdict?.verdict ?? null })), Date.now()),
     };
     return row;
   });
@@ -216,7 +212,7 @@ export function FindingsInbox({ source: only }: { source?: string }) {
       {tier.rows.map((kind) => {
         const source = kind.source;
         const mine = shown.filter((r) => r.source === source);
-        const note = ageNote(kind);
+        const note = [splitNote(kind), ageNote(kind)].filter(Boolean).join(" · ");
         return (
           <section key={source} className="space-y-2">
             <SectionHeading

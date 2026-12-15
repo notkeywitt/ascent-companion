@@ -6,7 +6,7 @@ import { Chip, CountBadge, ListCard, ListRow, MetaLine, SectionHeading } from "@
 import { cached } from "@/lib/homeFacts";
 import type { AttentionRow } from "@/lib/homeAttention";
 import { countNewRequisitions } from "@/lib/requisitionsSeen";
-import { ageNote, triage, type Tier } from "@/lib/attentionTriage";
+import { ageNote, splitNote, tierCount, triage, type Tier } from "@/lib/attentionTriage";
 
 /**
  * NEEDS ATTENTION — what needs this person, one row per kind of work, each
@@ -175,18 +175,20 @@ export function TieredAttentionList({
           <ListCard>
             {g.rows.map((r) => {
               const fresh = r.ids ? countNewRequisitions(r.ids.map((ReqID) => ({ ReqID, Status: "Requested" }))) : 0;
-              const note = ageNote(r);
+              // A kind that spans tiers says so ("3 need action · 56 to review");
+              // its badge counts only the items in this tier.
+              const note = [splitNote(r) || r.detail, ageNote(r)].filter(Boolean).join(" · ");
               return (
                 <ListRow
                   key={r.key}
                   href={r.href}
                   onClick={onPick}
                   label={r.label}
-                  desc={note ? `${r.detail} · ${note}` : r.detail}
+                  desc={note}
                   badge={
                     <>
                       {!!fresh && <Chip tone="accent">{fresh} new</Chip>}
-                      <TierBadge tier={g.tier} n={r.count} />
+                      <TierBadge tier={g.tier} n={tierCount(r)} />
                     </>
                   }
                 />
