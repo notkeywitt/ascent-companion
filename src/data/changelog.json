@@ -1,5 +1,17 @@
 [
  {
+  "sha": "34e9fed7",
+  "date": "2026-12-15T07:31:55-05:00",
+  "title": "invoice builder: void invoice can stay",
+  "plain": "Connect bills and labor, Create and Update draft invoice now work with the voided invoice kept — no need to delete it first."
+ },
+ {
+  "sha": "5c48ebdc",
+  "date": "2026-12-15T07:31:14-05:00",
+  "title": "invoice builder: void invoice can stay",
+  "plain": "Connect bills and labor, Create and Update draft invoice now work with the voided invoice kept — no need to delete it first."
+ },
+ {
   "sha": "cd6241e4",
   "date": "2026-12-15T07:27:30-05:00",
   "title": "needs attention: sort by urgency",
