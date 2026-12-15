@@ -20,9 +20,10 @@ import { draftFingerprint, readDraftInvoice, type DraftInvoiceState } from "./in
 // CONNECT BILLS AND LABOR — "Connect bills and labor to #N" (owner, 2026-12-13).
 //
 // An invoice cloned in JobTread (the office's way to change one already in
-// QuickBooks: clone, void and delete the old one, fix the clone, approve it)
-// carries the lines but not the billed list: no bill or time entry points at
-// it. The app then reads the month as never invoiced, the invoice check says
+// QuickBooks: clone, void the old one, fix the clone, approve it) carries the
+// lines but not the billed list: no bill or time entry points at it. The void
+// can stay for the record: a bill on a void invoice only still reads as open
+// (`_isOnLiveInvoice`), so it connects to the clone. The app then reads the month as never invoiced, the invoice check says
 // the labor is missing, and Create draft invoice would bill it all again.
 //
 // This only ADDS references (createDocumentReference), one per bill and time
