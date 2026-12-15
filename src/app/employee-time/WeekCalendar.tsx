@@ -731,13 +731,14 @@ export function WeekCalendar({
 
       <Card pad={false} className="relative overflow-hidden">
         {earlierCount > 0 && !loading && (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="xs"
             onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
-            className="absolute left-1/2 top-1.5 z-40 -translate-x-1/2 rounded-pill border border-line bg-white px-2.5 py-0.5 text-[11px] text-neutral-500 shadow-sm dark:bg-ink-overlay dark:text-neutral-400"
+            className="absolute left-1/2 top-1.5 z-40 -translate-x-1/2 !rounded-pill shadow-sm"
           >
             ↑ {earlierCount} earlier
-          </button>
+          </Button>
         )}
         <div
           ref={scrollRef}
