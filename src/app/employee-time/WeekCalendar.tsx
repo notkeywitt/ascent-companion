@@ -86,6 +86,8 @@ const HUES = [
 const MAX_PEOPLE = HUES.length;
 const HOUR_PX = 44;
 const SNAP_MIN = 15;
+/** Entries before 6 AM never pick where the day opens (they stay drawn, above). */
+const EARLY_CUTOFF_MIN = 6 * 60;
 
 /** A new entry being placed: whose, the day, the tapped start ("" = after the day's last stop), and its job. */
 interface Draft {
@@ -148,6 +150,7 @@ export function WeekCalendar({
   onExit,
   renderPanel,
   weekdaysOnly = false,
+  leading,
 }: {
   users: User[];
   appUserIds: string[];
@@ -164,6 +167,8 @@ export function WeekCalendar({
   onExit?: () => void;
   /** True → Saturday and Sunday are not drawn (the Labor page). */
   weekdaysOnly?: boolean;
+  /** A switch the page owns (Labor's List | Calendar). A phone draws it on the left of the + Add time row; pad and up, above the toolbar. */
+  leading?: ReactNode;
   /** Given → a tapped entry opens this panel to the right of the calendar (below it on a narrow screen) instead of the details card. */
   renderPanel?: (a: {
     entry: Entry;
@@ -233,6 +238,7 @@ export function WeekCalendar({
   const [stack, setStack] = useState<Stack | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrolled = useRef(false);
+  const [scrollTop, setScrollTop] = useState(0);
 
   // You, then the default comparison — the same start Split View makes.
   const [others, setOthers] = useState<string[]>(() => {
@@ -322,25 +328,48 @@ export function WeekCalendar({
   const errors = perPerson.filter((p) => p.side?.err);
   const today = orgToday();
 
-  // Open the calendar 30 minutes before the first entry in view (else at 7 AM), once per load.
+  // Open the calendar 30 minutes before the first entry in view at or after 6 AM (else at 7 AM),
+  // once per load and again when the day changes. One middle-of-the-night entry stays drawn
+  // above, a scroll away, but never picks where the day opens.
   const firstStart = Math.min(
     ...perPerson.flatMap((p) =>
-      p.entries.filter((e) => shownCols.includes(e.date)).map((e) => entrySpan(e).start),
+      p.entries
+        .filter((e) => shownCols.includes(e.date))
+        .map((e) => entrySpan(e).start)
+        .filter((s) => s >= EARLY_CUTOFF_MIN),
     ),
   );
   const scrollTarget = Math.max(
     0,
     (((Number.isFinite(firstStart) ? firstStart - 30 : 7 * 60) - range.from * 60) / 60) * HOUR_PX,
   );
+  const shownKey = shownCols.join("|");
+  const lastShownKey = useRef(shownKey);
   useEffect(() => {
     if (loading) {
       scrolled.current = false;
       return;
     }
+    if (lastShownKey.current !== shownKey) {
+      lastShownKey.current = shownKey;
+      scrolled.current = false;
+    }
     if (scrolled.current || !scrollRef.current) return;
     scrolled.current = true;
     scrollRef.current.scrollTop = scrollTarget;
-  }, [loading, scrollTarget]);
+    setScrollTop(scrollTarget);
+  }, [loading, scrollTarget, shownKey]);
+  // Entries drawn above the top of what you can see: a quiet pill says so and scrolls up to them.
+  const earlierCount = perPerson.reduce(
+    (n, p) =>
+      n +
+      p.entries.filter(
+        (e) =>
+          shownCols.includes(e.date) &&
+          ((entrySpan(e).end - range.from * 60) / 60) * HOUR_PX <= scrollTop,
+      ).length,
+    0,
+  );
 
   // Each day column's blocks: one lane per person while a lane stays readable,
   // else everyone's time shares the column. Overlaps too thin to read fold up.
@@ -568,9 +597,17 @@ export function WeekCalendar({
   return (
     <div className={renderPanel ? "xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-4" : ""}>
     <div className="min-w-0 space-y-3">
+      {/* pad and up: the page's own switch (Labor's List | Calendar) stays above, as it was. */}
+      {isPad && leading}
       <div className="flex flex-wrap items-center gap-2">
-        {/* Phone: one compact toolbar on top. pad and up: on the right of the week. */}
-        <div className="flex w-full items-center gap-2 pad:order-last pad:ml-auto pad:w-auto">
+        {/* Phone row 1: the page's switch on the left (when it has one), + Add time on the right.
+            pad and up: on the right of the week. */}
+        <div
+          className={`flex w-full items-center gap-2 pad:order-last pad:ml-auto pad:w-auto ${
+            leading && !isPad ? "justify-between" : ""
+          }`}
+        >
+          {!isPad && leading}
           <Button
             size="sm"
             onClick={() => startDraft(myId, days.includes(orgToday()) ? orgToday() : days[0], "")}
@@ -586,40 +623,55 @@ export function WeekCalendar({
             </>
           )}
         </div>
-        <div className="flex items-center gap-1">
-          <IconButton label="Previous week" onClick={() => setWeek((w) => addDays(w, -7))}>
-            ‹
-          </IconButton>
-          <span className="text-center text-sm font-bold tabular-nums pad:min-w-40">
-            {shortDay(cols[0])} – {shortDay(cols[cols.length - 1])}
-            <span className="hidden pad:inline">, {days[6].slice(0, 4)}</span>
-          </span>
-          <IconButton label="Next week" onClick={() => setWeek((w) => addDays(w, 7))}>
-            ›
-          </IconButton>
+        {/* Phone row 2: the week on the left, Today and Day | 3-Day on the right, never wrapping. */}
+        <div className="flex w-full flex-nowrap items-center justify-between gap-2 pad:contents">
+          <div className="flex min-w-0 shrink items-center gap-0.5 pad:gap-1">
+            <IconButton
+              label="Previous week"
+              className="!w-8 pad:!w-11"
+              onClick={() => setWeek((w) => addDays(w, -7))}
+            >
+              ‹
+            </IconButton>
+            <span className="whitespace-nowrap text-center text-sm font-bold tabular-nums pad:min-w-40">
+              {shortDay(cols[0])} – {shortDay(cols[cols.length - 1])}
+              <span className="hidden pad:inline">, {days[6].slice(0, 4)}</span>
+            </span>
+            <IconButton
+              label="Next week"
+              className="!w-8 pad:!w-11"
+              onClick={() => setWeek((w) => addDays(w, 7))}
+            >
+              ›
+            </IconButton>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5 pad:contents">
+            {(isPad || !days.includes(orgToday())) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="shrink-0 whitespace-nowrap !px-2.5 pad:!px-3"
+                onClick={() => {
+                  setWeek(weekStart(orgToday()));
+                  setFocus(todayIndex());
+                }}
+              >
+                <span className="pad:hidden">Today</span>
+                <span className="hidden pad:inline">This week</span>
+              </Button>
+            )}
+            <Segmented
+              label="Days shown"
+              className="pad:hidden"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "day", label: "Day" },
+                { value: "3day", label: "3-Day" },
+              ]}
+            />
+          </div>
         </div>
-        {(isPad || !days.includes(orgToday())) && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setWeek(weekStart(orgToday()));
-              setFocus(todayIndex());
-            }}
-          >
-            This week
-          </Button>
-        )}
-        <Segmented
-          label="Days shown"
-          className="ml-auto pad:hidden"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "day", label: "Day" },
-            { value: "3day", label: "3-Day" },
-          ]}
-        />
       </div>
 
       <ChipScroller>
@@ -677,9 +729,20 @@ export function WeekCalendar({
         </Banner>
       ))}
 
-      <Card pad={false} className="overflow-hidden">
+      <Card pad={false} className="relative overflow-hidden">
+        {earlierCount > 0 && !loading && (
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+            className="absolute left-1/2 top-1.5 z-40 -translate-x-1/2 !rounded-pill shadow-sm"
+          >
+            ↑ {earlierCount} earlier
+          </Button>
+        )}
         <div
           ref={scrollRef}
+          onScroll={(ev) => setScrollTop(ev.currentTarget.scrollTop)}
           className="max-h-[70dvh] overflow-auto pad:max-h-none"
           onTouchStart={(ev) => {
             const t = ev.touches[0];
