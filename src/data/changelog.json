@@ -1,5 +1,11 @@
 [
  {
+  "sha": "61fb29cf",
+  "date": "2026-12-15T12:27:35-05:00",
+  "title": "invoice status: not shared reads jobtread sharing",
+  "plain": "On Invoice Status, Not shared with customer now means the customer is not on the invoice in JobTread (not in their portal), whoever QuickBooks emailed it to."
+ },
+ {
   "sha": "223d7b43",
   "date": "2026-12-15T12:15:45-05:00",
   "title": "invoice status: sent from quickbooks marks",
