@@ -866,9 +866,11 @@ function JobItem({
   const draft = cards.find((iv) => !iv.warranty && iv.status?.payment === "draft");
   // The job check still finds labor and bills to invoice while the month has a
   // sent invoice: it may be a clone with none of the links (owner, 2026-12-13).
+  // A clone whose original was voided reads as invoiced in toBeInvoiced, so the
+  // bills that point only at the void count too (Bunkhouse #523, 2026-12-15).
   const f = run?.mem?.result.figures;
   const connectTo =
-    f && f.toBeInvoiced > AGREE
+    f && f.toBeInvoiced + (f.onVoidOnly ?? 0) > AGREE
       ? cards.filter((iv) => iv.id && !iv.warranty && iv.status && iv.status.payment !== "draft" && iv.status.payment !== "void")
       : [];
 
