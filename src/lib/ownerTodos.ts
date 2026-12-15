@@ -94,6 +94,14 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
 
   // Data and security
   { id: "bookkeeper-email", title: "Give the bookkeeper a company email address", group: "Data and security", added: ADDED, source: OTHER },
+  {
+    id: "bookkeeper-role",
+    title: "Add the bookkeeper in Admin → Access with the Bookkeeper role",
+    group: "Data and security",
+    note: "Use the Google account she signs in with. That account then opens only the Bookkeeper page, to read.",
+    added: "2026-12-15",
+    source: "Claude session, Bookkeeper role",
+  },
   { id: "drive-access", title: "Remove outside Drive access", group: "Data and security", links: [DRIVE.sharing], added: ADDED, source: OTHER },
   { id: "offer-letter", title: "Take edit access off the signed offer letter", group: "Data and security", added: ADDED, source: OTHER },
   { id: "bank-change", title: "Write the bank-change rule", group: "Data and security", note: "Call a number already on file before changing a vendor's bank details.", links: [PAGE.sops], added: ADDED, source: OTHER },

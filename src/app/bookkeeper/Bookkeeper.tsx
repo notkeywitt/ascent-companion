@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useAccess } from "@/components/AccessProvider";
 import { QueuePageTemplate } from "@/components/templates";
 import {
   Banner,
   btn,
   Button,
-  EmptyState,
   ListCard,
   Select,
 } from "@/components/ui";
@@ -26,11 +24,15 @@ import { useInvoicingSummary, type JobRow, type Summary } from "@/app/invoicing-
  * invoice: client and job, links, cost, note, and a button that opens
  * the Invoicing page's bills-and-labor sheet for that job and month.
  *
- * It reads the Invoicing page's month (useInvoicingSummary) and changes nothing
- * of its own: notes and the email draft go through the Invoicing routes, and a
- * bill or time entry is edited in its own pop-up. Opens on the month Invoicing
- * opens on.
+ * READ-ONLY (owner, 2026-12-15): the sheet shows the bills and labor and opens
+ * nothing. Every read is the page's own GET route under /api/bookkeeper, so the
+ * "bookkeeper" role (this page and nothing else) needs no other access. Opens on
+ * the month Invoicing opens on.
  */
+
+/** The page's own read-only routes (the "bookkeeper" view). */
+const MONTH_ROUTE = "/api/bookkeeper/month";
+const READ_ONLY = { bills: "/api/bookkeeper/bills", labor: "/api/bookkeeper/labor" };
 
 const MONTH_COUNT = 18;
 
@@ -60,13 +62,11 @@ function InvoiceRow({
   invoice,
   ym,
   all,
-  onChanged,
 }: {
   job: JobRow;
   invoice: InvoiceRef | null;
   ym: string;
   all: JobRow[];
-  onChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const note = job.note.trim();
@@ -134,31 +134,18 @@ function InvoiceRow({
             <span className="font-semibold">Cost {money(job.cost)}</span>
           </div>
         }
-        onChanged={onChanged}
+        onChanged={() => {}}
+        readOnly={READ_ONLY}
       />
     </>
   );
 }
 
 export function Bookkeeper() {
-  const { can } = useAccess();
-  // The page reads the Invoicing month and the Tracking Sheets lists; admin and
-  // office hold both. Anyone else is told, not shown a page of errors.
-  if (!can("invoicing-summary") || !can("recode")) {
-    return (
-      <EmptyState>
-        This page needs access to Invoicing and Tracking Sheets. Ask the office manager to turn them on for you.
-      </EmptyState>
-    );
-  }
-  return <BookkeeperPage />;
-}
-
-function BookkeeperPage() {
   const [ym, setYm] = useState("");
 
   const months = useMemo(() => billingMonths(MONTH_COUNT), []);
-  const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary();
+  const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary(MONTH_ROUTE);
   const [live, setLive] = useState(false);
   // The month asked for last: a live read for a month the office has moved off is dropped.
   const asked = useRef("");
@@ -168,7 +155,7 @@ function BookkeeperPage() {
     async (period: string) => {
       setLive(true);
       try {
-        const res = await fetch(`/api/invoicing-summary?ym=${encodeURIComponent(period)}&refresh=1`, { cache: "no-store" });
+        const res = await fetch(`${MONTH_ROUTE}?ym=${encodeURIComponent(period)}&refresh=1`, { cache: "no-store" });
         const body = await res.json();
         if (res.ok && asked.current === period) setData(body as Summary);
       } catch {
@@ -207,9 +194,6 @@ function BookkeeperPage() {
     setUrlParam("ym", next);
     void load(next);
   };
-
-  // A bill or time entry was edited in a sheet: re-read behind it.
-  const reread = useCallback(() => void liveRead(ym), [liveRead, ym]);
 
   const jobs = useMemo(() => emailJobs(data?.jobs ?? []), [data]);
 
@@ -282,7 +266,6 @@ function BookkeeperPage() {
                 invoice={invoice}
                 ym={data.periodKey}
                 all={data.jobs}
-                onChanged={reread}
               />
             ))}
           </ListCard>

@@ -16,8 +16,12 @@
  * server-side by the same middleware rule as everything else.
  */
 
-export type Role = "admin" | "office" | "lead" | "field";
-export const ROLES: Role[] = ["admin", "office", "lead", "field"];
+// "bookkeeper" (owner, 2026-12-15): the outside bookkeeper. One page, the
+// Bookkeeper page, read-only. Middleware keeps the role on it (see
+// ONE_PAGE_ROLES below), so it cannot reach the pages and routes every other
+// signed-in role shares.
+export type Role = "admin" | "office" | "lead" | "field" | "bookkeeper";
+export const ROLES: Role[] = ["admin", "office", "lead", "field", "bookkeeper"];
 
 export type ViewGroup = "Financials" | "Field" | "Assistant" | "Office" | "System";
 
@@ -220,7 +224,9 @@ export const VIEWS: ViewDef[] = [
   // Invoicing page's month (/api/invoicing-summary, the "invoicing-summary"
   // view) and the Tracking Sheets bill and labor lists, which admin and office
   // both hold. Not in ADMIN_MENU, so office gets it the way it gets Invoicing.
-  { id: "bookkeeper", label: "Bookkeeper", group: "Financials", paths: ["/bookkeeper"] },
+  // Its reads are its own read-only routes under /api/bookkeeper (the month's
+  // package, bills and labor), so the bookkeeper role needs no other view.
+  { id: "bookkeeper", label: "Bookkeeper", group: "Financials", paths: ["/bookkeeper", "/api/bookkeeper"] },
   // The Invoicing hub (page-template pilot, 2026-11-29). Navigation only: its
   // counts read /api/coding-queue and /api/findings under their own gates.
   { id: "invoicing", label: "Invoicing Hub", group: "Financials", paths: ["/invoicing"] },
@@ -843,10 +849,11 @@ export const ROLE_VIEWS: Record<Role, string[]> = {
   office: OFFICE_VIEWS,
   lead: LEAD_VIEWS,
   field: FIELD_VIEWS,
+  bookkeeper: ["bookkeeper"],
 };
 
 function asRole(role: string | null | undefined): Role {
-  return role === "admin" || role === "office" || role === "lead" || role === "field"
+  return role === "admin" || role === "office" || role === "lead" || role === "field" || role === "bookkeeper"
     ? role
     : "field";
 }
@@ -978,6 +985,31 @@ export const SIGNED_IN_API: { path: string; why: string }[] = [
   { path: "/api/team/roles", why: "checks admin in the handler" },
   { path: "/api/usage", why: "checks admin in the handler" },
 ];
+
+/**
+ * Roles kept on their own pages (middleware). Every other role may open a page
+ * on no view (Home, Today, Help) and call SIGNED_IN_API; these may not. A page
+ * they cannot open sends them to `home`, and only the routes in `api` join
+ * their views' own.
+ */
+export const ONE_PAGE_ROLES: Partial<Record<Role, { home: string; api: string[] }>> = {
+  bookkeeper: {
+    home: "/bookkeeper",
+    // The app's own plumbing, nothing with data: the new-version notice, the
+    // page-view beacon, the help overlay and the reader's own notices.
+    api: ["/api/version", "/api/usage-track", "/api/page-guide", "/api/notices", "/api/notices/dismiss"],
+  },
+};
+
+/** The one-page role's rules for `role`, or null for every other role. */
+export function onePageRole(role: string | null | undefined): { home: string; api: string[] } | null {
+  return ONE_PAGE_ROLES[role as Role] ?? null;
+}
+
+/** True when a one-page role may call the API route `pathname` that no view holds. */
+export function onePageApi(rules: { api: string[] }, pathname: string): boolean {
+  return rules.api.some((r) => routeMatches(pathname, r));
+}
 
 function routeMatches(pathname: string, route: string): boolean {
   const a = pathname.split("/");

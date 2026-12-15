@@ -57,7 +57,7 @@ export const allowedUsers = sqliteTable("allowed_users", {
   email: text("email").primaryKey(),
   addedBy: text("added_by").notNull().default(""),
   createdAt: text("created_at").notNull(),
-  role: text("role").notNull().default("field"), // "admin" | "office" | "lead" | "field"
+  role: text("role").notNull().default("field"), // "admin" | "office" | "lead" | "field" | "bookkeeper"
   viewsAllow: text("views_allow").notNull().default("[]"), // JSON string[]
   viewsDeny: text("views_deny").notNull().default("[]"), // JSON string[]
 });

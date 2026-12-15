@@ -86,7 +86,7 @@ async function accessForEmail(
 }
 
 function asRole(v: unknown): Role {
-  return v === "admin" || v === "office" || v === "lead" || v === "field" ? v : "field";
+  return v === "admin" || v === "office" || v === "lead" || v === "field" || v === "bookkeeper" ? v : "field";
 }
 
 /**

@@ -111,8 +111,9 @@ export function AppHeader() {
         </div>
         {/* From `pad`, the flexible item — it absorbs whatever the buttons leave.
             The spacer keeps the rest right-aligned for the field role, which has
-            no search box. On a phone the search is an icon that opens a field. */}
-        {access.role === "field" ? <div className="hidden min-w-0 flex-1 pad:block" /> : <GlobalSearch />}
+            no search box, and the bookkeeper, which has one page. On a phone the
+            search is an icon that opens a field. */}
+        {access.role === "field" || access.role === "bookkeeper" ? <div className="hidden min-w-0 flex-1 pad:block" /> : <GlobalSearch />}
         {/* /add-bill rides the "bill-manage" gate — without the same check
             here the middleware bounces the person back to home. */}
         {access.can("bill-manage") && (

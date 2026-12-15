@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROLES, VIEWS, resolveAllowedViews, viewIdForPath } from "@/lib/views";
+import { ROLES, VIEWS, onePageRole, resolveAllowedViews, viewIdForPath } from "@/lib/views";
 import {
   BARS,
   EXTRA_LINKS,
@@ -49,7 +49,11 @@ describe("the bottom bar", () => {
   };
 
   it("gives every role a bar of at most five slots it can open", () => {
-    for (const role of ROLES) {
+    // A one-page role's bar is its one page (the bookkeeper, owner 2026-12-15).
+    for (const role of ROLES.filter((r) => onePageRole(r))) {
+      expect(barFor(role, canFor(role)).map((i) => i.href), role).toEqual([onePageRole(role)!.home]);
+    }
+    for (const role of ROLES.filter((r) => !onePageRole(r))) {
       const items = barFor(role, canFor(role));
       expect(items.length, role).toBeGreaterThan(1);
       expect(items.length, role).toBeLessThanOrEqual(5);
@@ -259,7 +263,9 @@ describe("the phone bar's drawer", () => {
     expect(hrefs).not.toContain("/expenditure-history");
   });
   it("holds pages each role can open, none already on the bar, none twice", () => {
-    for (const role of ROLES) {
+    // A one-page role's page is on its bar, so its drawer is empty.
+    for (const role of ROLES.filter((r) => onePageRole(r))) expect(drawerFor(role, can(role)), role).toEqual([]);
+    for (const role of ROLES.filter((r) => !onePageRole(r))) {
       const items = drawerFor(role, can(role));
       const bar = barFor(role, can(role)).map((i) => i.href);
       expect(items.length, role).toBeGreaterThan(0);

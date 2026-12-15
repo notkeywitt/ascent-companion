@@ -26,7 +26,7 @@ import { EntryPanel, type EntryPatch } from "@/app/labor/EntryPanel";
 type Tab = "all" | "bills" | "labor";
 
 /** One time entry, in the Labor page's own edit panel, over the sheet. */
-export function EntryPopup({
+function EntryPopup({
   entry,
   onClose,
   onSaved,
@@ -85,6 +85,7 @@ export function InvoiceBreakdownSheet({
   summary,
   connect,
   onChanged,
+  readOnly,
 }: {
   open: boolean;
   onClose: () => void;
@@ -101,6 +102,9 @@ export function InvoiceBreakdownSheet({
   connect?: React.ReactNode;
   /** A bill or time entry was edited: re-read the page behind. */
   onChanged: () => void;
+  /** Look only (the Bookkeeper page): a bill or time entry opens nothing, and
+   *  the month is read from these routes instead of Tracking Sheets'. */
+  readOnly?: { bills: string; labor: string };
 }) {
   const [tab, setTab] = useState<Tab>("all");
   const [bills, setBills] = useState<{ n: number; total: number } | null>(null);
@@ -110,12 +114,18 @@ export function InvoiceBreakdownSheet({
   const onBillStats = useCallback((n: number, total: number) => setBills({ n, total }), []);
   const onLaborStats = useCallback((n: number, total: number) => setLabor({ n, total }), []);
   const scopeBills = useMemo(
-    () => ({ jobId, onChanged, onStats: onBillStats }),
-    [jobId, onChanged, onBillStats],
+    () =>
+      readOnly
+        ? { jobId, endpoint: readOnly.bills, readOnly: true, onStats: onBillStats }
+        : { jobId, onChanged, onStats: onBillStats },
+    [jobId, onChanged, onBillStats, readOnly],
   );
   const scopeLabor = useMemo(
-    () => ({ jobId, reload: laborReload, onOpenEntry: setEntry, onStats: onLaborStats }),
-    [jobId, laborReload, onLaborStats],
+    () =>
+      readOnly
+        ? { jobId, endpoint: readOnly.labor, readOnly: true, reload: 0, onStats: onLaborStats }
+        : { jobId, reload: laborReload, onOpenEntry: setEntry, onStats: onLaborStats },
+    [jobId, laborReload, onLaborStats, readOnly],
   );
   const tag = (label: string, s: { n: number; total: number } | null) => (s ? `${label} (${s.n})` : label);
 
@@ -141,7 +151,7 @@ export function InvoiceBreakdownSheet({
     >
       <div className="space-y-3 pb-2">
         {summary}
-        {connect && (
+        {connect && !readOnly && (
           <div className="rounded-card border border-line-soft bg-neutral-50 p-2.5 dark:bg-ink-raised/50">
             <p className="mb-1.5 text-xs text-neutral-500 dark:text-neutral-400">
               This invoice may be missing its links to the month’s bills and labor.
@@ -178,7 +188,7 @@ export function InvoiceBreakdownSheet({
           <AllLabor ym={ym} groupBy="job" scope={scopeLabor} />
         </section>
       </div>
-      {entry && (
+      {entry && !readOnly && (
         <EntryPopup
           key={entry.id}
           entry={entry}

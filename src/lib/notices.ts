@@ -180,6 +180,7 @@ export const ROLE_PLURAL: Record<Role, string> = {
   office: "Office",
   lead: "Leads",
   field: "Field",
+  bookkeeper: "Bookkeepers",
 };
 
 /** One line naming the audience — "Everyone", "Office, Field · 2 people". */

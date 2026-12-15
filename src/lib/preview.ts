@@ -24,6 +24,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   office: "Office",
   lead: "Lead",
   field: "Field",
+  bookkeeper: "Bookkeeper",
 };
 
 /** A cookie value → a valid Role, or null if it isn't one. */

@@ -52,7 +52,7 @@ export interface Draft {
 export const EMPTY_DRAFT: Draft = { pages: {}, planned: [] };
 export const DRAFT_KEY = "ascent:page-map-draft:v1";
 
-export const ROLE_NAME: Record<Role, string> = { admin: "Admin", office: "Office", lead: "Lead", field: "Field" };
+export const ROLE_NAME: Record<Role, string> = { admin: "Admin", office: "Office", lead: "Lead", field: "Field", bookkeeper: "Bookkeeper" };
 
 export function placementName(to: Placement, device: Device): string {
   switch (to) {

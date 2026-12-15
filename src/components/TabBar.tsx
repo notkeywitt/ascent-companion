@@ -280,7 +280,8 @@ export function TabBar() {
           const railPages = rail.map((t) => ({ ...t, label: labelOf(t) }));
           // The bar's own pages already sit in the drawer's top row.
           const barItems = items;
-          if (access.role === "field")
+          // The bookkeeper has one page: the menu keeps only the theme, like field's.
+          if (access.role === "field" || access.role === "bookkeeper")
             return <AppMenu themeOnly open={open} onOpenChange={setOpen} />;
           return access.role === "office" ? (
             <AppMenu account qs={qs} top={top} railPages={railPages} barItems={barItems} open={open} onOpenChange={setOpen} />

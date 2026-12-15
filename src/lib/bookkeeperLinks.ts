@@ -62,11 +62,17 @@ export function emailJobs<T extends BookkeeperJob>(jobs: T[]): T[] {
   return [...left.filter(billed), ...left.filter((j) => !billed(j))];
 }
 
-export function jobPackageLinks(j: BookkeeperJob, ym: string, all: BookkeeperJob[]): PackageLink[] {
+/** `appLink: false` leaves out "Job in the app", for a reader who cannot open the Jobs page. */
+export function jobPackageLinks(
+  j: BookkeeperJob,
+  ym: string,
+  all: BookkeeperJob[],
+  { appLink = true }: { appLink?: boolean } = {},
+): PackageLink[] {
   const out: PackageLink[] = [];
   const hubJobs = all.filter((x) => x.include).map((x) => ({ id: x.jtJobId, name: x.jobLabel, customer: x.customerLabel }));
   const path = hubPath({ id: j.jtJobId, name: j.jobLabel, customer: j.customerLabel }, hubJobs, ym);
-  out.push({
+  if (appLink) out.push({
     key: "app",
     title: "Job in the app",
     desc: "The job's page for this month, with its bills and labor",
@@ -124,9 +130,14 @@ export function jobPackageLinks(j: BookkeeperJob, ym: string, all: BookkeeperJob
 export const isInvoiced = (j: BookkeeperJob): boolean => jobInvoices(j).length > 0;
 
 /** Every link of the month as plain text, one block per job, to paste anywhere. */
-export function packageLinksText(title: string, jobs: BookkeeperJob[], ym: string): string {
+export function packageLinksText(
+  title: string,
+  jobs: BookkeeperJob[],
+  ym: string,
+  opts: { appLink?: boolean } = {},
+): string {
   const blocks = emailJobs(jobs).map((j) => {
-    const lines = jobPackageLinks(j, ym, jobs).map((l) => `  ${l.title}: ${l.copyUrl}`);
+    const lines = jobPackageLinks(j, ym, jobs, opts).map((l) => `  ${l.title}: ${l.copyUrl}`);
     if (!isInvoiced(j)) lines.push("  No client invoice yet.");
     return [`${j.customerLabel} - ${j.jobLabel}`, ...lines].join("\n");
   });

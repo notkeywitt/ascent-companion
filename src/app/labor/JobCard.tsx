@@ -151,6 +151,7 @@ export function JobCard({
   drift,
   slim = false,
   mode = "job",
+  readOnly = false,
 }: {
   jobId: string;
   name: string;
@@ -202,6 +203,9 @@ export function JobCard({
   /** What the card stands for (the page's Group by). What sits inside it is every other
    *  dimension, never the card's own, so no heading repeats (`laborTree.ts`). */
   mode?: LaborGroup;
+  /** Look only (the Bookkeeper page): no ticks, no Add time, and an entry
+   *  opens nothing, approves nothing and flags nothing. */
+  readOnly?: boolean;
 }) {
   const options = useMemo(
     () => (leaves ? laborOptions(leaves, list.map((e) => e.costItemId)) : []),
@@ -248,6 +252,7 @@ export function JobCard({
           onApprove={() => onApprove(e)}
           onAccept={() => onAccept(e)}
           onFlag={onFlag}
+          readOnly={readOnly}
           showRate={mixed || forceRate}
           show={show}
           cols={cols}
@@ -341,7 +346,7 @@ export function JobCard({
         } ${cardOpen ? "border-b border-line" : ""}`}
       >
         <Fold open={cardOpen} label={name} onClick={foldCard} />
-        {list.length > 0 && (
+        {list.length > 0 && !readOnly && (
           <Checkbox
             checked={allOn}
             onChange={() => onToggleAll(list.map((e) => e.id), !allOn)}
@@ -363,7 +368,7 @@ export function JobCard({
         <span className={`text-sm font-semibold tabular-nums ${slim ? "shrink-0" : "hidden pad:inline"}`}>
           {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
         </span>
-        {jobId && (
+        {jobId && !readOnly && (
           <Button
             size="xs"
             variant={slim ? "ghost" : "secondary"}
@@ -546,6 +551,7 @@ function EntryRow({
   show,
   cols,
   drift,
+  readOnly = false,
 }: {
   entry: Entry;
   open: boolean;
@@ -568,32 +574,46 @@ function EntryRow({
   cols: string;
   /** Set when the entry no longer matches its draft client invoice. */
   drift?: RowMark;
+  /** A row to read: it opens nothing and carries no tick or Approve. */
+  readOnly?: boolean;
 }) {
+  // Read-only, the row is plain text: no button role, no tap, no hover.
+  const press = readOnly
+    ? {}
+    : {
+        role: "button",
+        tabIndex: 0,
+        "aria-pressed": open,
+        onClick: onOpen,
+        onKeyDown: (ev: React.KeyboardEvent<HTMLDivElement>) => {
+          if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) {
+            ev.preventDefault();
+            onOpen();
+          }
+        },
+      };
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={open}
-      onClick={onOpen}
-      onKeyDown={(ev) => {
-        if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) {
-          ev.preventDefault();
-          onOpen();
-        }
-      }}
-      className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:items-start ${cols} ${
+      {...press}
+      className={`grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-sm md:items-start ${cols} ${
+        readOnly ? "" : "cursor-pointer"
+      } ${
         open
           ? "bg-accent/10 dark:[&_input:not(:checked)]:border-neutral-400"
           : change
             ? "bg-warn/15"
-            : "hover:bg-neutral-50 dark:hover:bg-white/5"
+            : readOnly
+              ? ""
+              : "hover:bg-neutral-50 dark:hover:bg-white/5"
       }`}
     >
       <span className="text-neutral-600 dark:text-neutral-300">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
-            <Checkbox checked={selected} onChange={onToggle} aria-label="Select this entry" />
-          </span>
+          {!readOnly && (
+            <span onClick={(ev) => ev.stopPropagation()} className="inline-flex">
+              <Checkbox checked={selected} onChange={onToggle} aria-label="Select this entry" />
+            </span>
+          )}
           {dayLabel(e.date)}
           {staged && <span className="text-[11px] font-semibold text-accent">changed</span>}
           <InvoiceDriftTag mark={drift} />
@@ -630,7 +650,7 @@ function EntryRow({
                   : `→ ${Number.isFinite(change.rate) ? `${money(change.rate)}/h: ` : ""}${change.why ?? "no pay type at that rate"}`}
             </b>
           )}
-          {(change?.type || change?.moveTo) && (
+          {!readOnly && (change?.type || change?.moveTo) && (
             <Button
               size="xs"
               variant="secondary"
@@ -665,7 +685,7 @@ function EntryRow({
         )}
       </span>
       <span className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-span-1">
-        {!e.isApproved && (
+        {!e.isApproved && !readOnly && (
           <Button
             size="xs"
             variant="ghost"
