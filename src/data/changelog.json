@@ -1,5 +1,11 @@
 [
  {
+  "sha": "0a986303",
+  "date": "2026-12-15T08:36:03-05:00",
+  "title": "invoice review: keep not-an-issue notes on reload",
+  "plain": "Marking a check as \"Not an issue\" now sticks: the finding stays cleared when you reopen the page, without running a new check."
+ },
+ {
   "sha": "a572c608",
   "date": "2026-12-15T07:57:58-05:00",
   "title": "needs attention: drop invoices to log",
