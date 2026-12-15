@@ -135,8 +135,21 @@ export interface BillPick {
   onToggle: (b: PickedBill) => void;
 }
 
+/**
+ * ONE JOB'S MONTH, inside a sheet (Invoice Status's breakdown): the same rows,
+ * and the same bill pop-up on a tap at every width, but only this job's bills —
+ * no labor above them, no tools card, no coding panel beside them.
+ * `onChanged` runs when the pop-up closes, so the page behind can re-read its
+ * totals; `onStats` reports the count and cost of what the list shows.
+ */
+export interface BillScope {
+  jobId: string;
+  onChanged?: () => void;
+  onStats?: (count: number, total: number) => void;
+}
+
 /** The month's bills, all jobs. The billing month picker is the page's (AllJobs). */
-export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
+export function AllBills({ ym, pick, scope }: { ym: string; pick?: BillPick; scope?: BillScope }) {
   const [bills, setBills] = useState<AllBill[] | null>(null);
   // The ✍ chip: bills whose invoice is handwritten — ./useHandwriting
   const handwritten = useHandwriting((bills ?? []).map((b) => b.id));
@@ -157,7 +170,7 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
 
   // By job unless this device chose otherwise (owner, 2026-11-10). The key is
   // v2 so a choice saved before Job existed does not override the new default.
-  const [groupBy, setGroupBy] = useState<GroupBy>("job");
+  const [groupBy, setGroupBy] = useState<GroupBy>(scope ? "none" : "job");
   // Not remembered per device, unlike the grouping: a filter HIDES bills, and a
   // month that silently opens short is how one gets missed.
   const [paidFilter, setPaidFilter] = useState<PaidFilter>("all");
@@ -169,6 +182,7 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
   // Read in an effect, not in the initial state: this page is server-rendered
   // too, and a first render that read `window` would disagree with the HTML.
   useEffect(() => {
+    if (scope) return;
     try {
       const saved = localStorage.getItem(GROUP_KEY);
       if (saved === "vendor" || saved === "none") setGroupBy(saved);
@@ -223,6 +237,7 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
   const shown = useMemo(() => {
     let out = bills ?? [];
     if (pick?.jobId) out = out.filter((b) => b.jobId === pick.jobId);
+    if (scope) out = out.filter((b) => b.jobId === scope.jobId);
     if (kindFilter === "labor") return [];
     if (kindFilter !== "all") out = out.filter((b) => b.isExpense === (kindFilter === "expense"));
     if (paidFilter !== "all") {
@@ -230,7 +245,12 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bills, kindFilter, paidFilter, pick?.jobId]);
+  }, [bills, kindFilter, paidFilter, pick?.jobId, scope?.jobId]);
+
+  const onStats = scope?.onStats;
+  useEffect(() => {
+    if (bills) onStats?.(shown.length, shown.reduce((s, b) => s + b.cost, 0));
+  }, [bills, shown, onStats]);
 
   // The headline figure is what's still TO BE INVOICED this month, so it stays
   // stable as the list grows: an already-invoiced bill is done, and a draft
@@ -295,7 +315,8 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
 
   // ---- the coding workbench (xl and up) ------------------------------------
 
-  const wide = useIsWide();
+  // A scoped list has no coding panel beside it: a tap always opens the pop-up.
+  const wide = useIsWide() && !scope;
   const [selId, setSelId] = useState("");
 
   // Visual order — main list then the Sunset pane, or vendor by vendor when
@@ -559,6 +580,9 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
     );
   };
 
+  // The list scrolls inside itself beside the coding panel; in a sheet the sheet scrolls.
+  const scrollCls = scope ? "" : "xl:-mx-1 xl:max-h-[calc(100dvh-13rem)] xl:overflow-y-auto xl:px-1 xl:py-1";
+
   // The list itself — the page's middle column, and the whole of a picker.
   const listSection = (
           <section className="min-w-0">
@@ -568,14 +592,14 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
                 invoice
               </SectionLabel>
               <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-400">
-                {monthLabel} · {pick?.jobId ? "this job" : "all jobs"}
+                {monthLabel} · {pick?.jobId || scope ? "this job" : "all jobs"}
               </span>
             </div>
 
             {/* THE TOOLS CARD, the same as a picked job's (owner, 2026-12-13): a
                 Filter icon (Show, Paid) and a Group icon over the labor and
                 bills, each opening its panel under the row. */}
-            {(bills ?? []).length > 0 && (
+            {(bills ?? []).length > 0 && !scope && (
               <Card pad={false} className="mb-2 overflow-hidden">
                 <div className="flex min-h-11 items-center gap-1.5 px-3 py-2">
                   <span className="mr-auto" aria-hidden />
@@ -644,20 +668,22 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
 
             {/* The month's labor, every job — above the bills, as on a job's
                 board. Hidden when Show picks bills or expenses only. */}
-            {!pick && (kindFilter === "all" || kindFilter === "labor") && (
+            {!pick && !scope && (kindFilter === "all" || kindFilter === "labor") && (
               <AllLabor ym={ym} groupBy={groupBy} />
             )}
 
             {kindFilter === "labor" ? null : shown.length === 0 ? (
               <EmptyState>
-                {(bills ?? []).length === 0
+                {scope
+                  ? "No bills attached to this invoice."
+                  : (bills ?? []).length === 0
                   ? `No bills issued in ${monthLabel}.`
                   : `No bills in ${monthLabel} match these filters.`}
               </EmptyState>
             ) : groupBy !== "none" ? (
               /* One pane per vendor or job, alphabetical. Same scroll-inside-itself
                  list as below, so the two docked columns stay put. */
-              <div className="space-y-2 xl:-mx-1 xl:max-h-[calc(100dvh-13rem)] xl:overflow-y-auto xl:px-1 xl:py-1">
+              <div className={`space-y-2 ${scrollCls}`}>
                 {vendorGroups.map((g) =>
                   renderPane({
                     title: g.vendor,
@@ -673,7 +699,7 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
                     the two docked side columns stay put while you work down
                     the month. */}
                 {nonSunsetBills.length > 0 && (
-                  <ul className="space-y-2 xl:-mx-1 xl:max-h-[calc(100dvh-13rem)] xl:overflow-y-auto xl:px-1 xl:py-1">
+                  <ul className={`space-y-2 ${scrollCls}`}>
                     {nonSunsetBills.map(renderBillCard)}
                   </ul>
                 )}
@@ -705,9 +731,9 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
 
       {loading && <Loading label="Loading this month’s bills…" />}
 
-      {!loading && !error && pick && listSection}
+      {!loading && !error && (pick || scope) && listSection}
 
-      {!loading && !error && !pick && (
+      {!loading && !error && !pick && !scope && (
         // One column on a phone (the list alone), bills | Coding from xl. No
         // budget column with no job picked (owner, 2026-12-10): the first
         // panel is closed to nothing, but stays in the grid so the other two
@@ -762,6 +788,7 @@ export function AllBills({ ym, pick }: { ym: string; pick?: BillPick }) {
                 setPopupId(null);
                 quietReload.current = true;
                 setReload((n) => n + 1);
+                scope?.onChanged?.();
               }}
             />
           );

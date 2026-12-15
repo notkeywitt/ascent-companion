@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAccess } from "@/components/AccessProvider";
-import { Banner, Button, Card, Loading } from "@/components/ui";
+import { Banner, Button, Card, EmptyState, Loading } from "@/components/ui";
 import { TimeFilterStrip, useTimeFilters, type GroupBy, type TimeEntryRow } from "@/components/TimeEntryList";
 import {
   JobCard,
@@ -39,12 +39,27 @@ const GROUP_FOR: Record<"none" | "vendor" | "job", GroupBy> = {
   job: "job",
 };
 
+/**
+ * ONE JOB'S MONTH, inside a sheet (Invoice Status's breakdown): this job's
+ * cards only, open from the start. A tap on an entry runs `onOpenEntry` (the
+ * sheet's own edit pop-up) instead of leaving for the job's board. `reload`
+ * re-reads the month when it changes; `onStats` reports the count and cost.
+ */
+export interface LaborScope {
+  jobId: string;
+  reload: number;
+  onOpenEntry: (e: LaborEntry) => void;
+  onStats?: (count: number, total: number) => void;
+}
+
 export function AllLabor({
   ym,
   groupBy,
+  scope,
 }: {
   ym: string;
   groupBy: "none" | "vendor" | "job";
+  scope?: LaborScope;
 }) {
   const router = useRouter();
   const { can, role } = useAccess();
@@ -52,14 +67,15 @@ export function AllLabor({
   const drift = useInvoiceDrift(can("bill-manage") && (role === "admin" || role === "office"));
   const [entries, setEntries] = useState<TimeEntryRow[] | null>(null);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!scope);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [approving, setApproving] = useState("");
 
   useEffect(() => {
     let alive = true;
     const [y, m] = ym.split("-");
-    setEntries(null);
+    // A re-read after an edit keeps the list on screen.
+    if (!scope) setEntries(null);
     setError("");
     setSelected(new Set());
     fetch(`/api/trackingsheet/all-time?year=${y}&month=${Number(m)}`)
@@ -73,9 +89,19 @@ export function AllLabor({
     return () => {
       alive = false;
     };
-  }, [ym]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ym, scope?.reload]);
 
-  const list = useMemo(() => entries ?? [], [entries]);
+  const list = useMemo(
+    () => (scope ? (entries ?? []).filter((t) => t.jobId === scope.jobId) : (entries ?? [])),
+    [entries, scope],
+  );
+  const total = list.reduce((s, t) => s + t.cost, 0);
+  const hours = list.reduce((s, t) => s + t.hours, 0);
+  const onStats = scope?.onStats;
+  useEffect(() => {
+    if (entries) onStats?.(list.length, total);
+  }, [entries, list.length, total, onStats]);
   const filters = useTimeFilters(list, { resetKey: ym, defaultGroupBy: GROUP_FOR[groupBy] });
   const { setGroupBy } = filters;
   // The page's Group choice re-cuts the labor list too.
@@ -104,9 +130,6 @@ export function AllLabor({
     if (byJob) out.sort((a, b) => jobCardOrder(a[1][0]?.jobName ?? "", b[1][0]?.jobName ?? ""));
     return out;
   }, [filters.groups, byJob]);
-
-  const total = list.reduce((s, t) => s + t.cost, 0);
-  const hours = list.reduce((s, t) => s + t.hours, 0);
 
   /** Every ticked entry, when they all sit on one job — the board recodes one job at a time. */
   const picked = list.filter((t) => selected.has(t.id));
@@ -144,6 +167,10 @@ export function AllLabor({
         Labor: {error}
       </Banner>
     );
+  }
+
+  if (scope && entries && list.length === 0) {
+    return <EmptyState>No labor entries attached to this invoice.</EmptyState>;
   }
 
   return (
@@ -247,7 +274,7 @@ export function AllLabor({
             adding={false}
             approving={approving}
             // An entry opens on its job's sheet, where it is edited and recoded.
-            onOpen={(e) => e.jobId && openOnBoard(e.jobId, [e.id], e.employee)}
+            onOpen={(e) => (scope ? scope.onOpenEntry(e) : e.jobId && openOnBoard(e.jobId, [e.id], e.employee))}
             onAdd={() => jid && openOnBoard(jid, [])}
             onCancelAdd={() => {}}
             onApprove={(e) => void approve(e.id)}
