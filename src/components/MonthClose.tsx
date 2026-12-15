@@ -67,8 +67,11 @@ export function MonthCloseChip({
   homeYm,
   onSheetsYm,
   silent,
+  compact,
 }: {
   homeYm: string;
+  /** Short "0 of 7 closed" (no month name) for a spot that already names the month. */
+  compact?: boolean;
   /** Reads the sheets' month for the caller and shows nothing. */
   silent?: boolean;
   /** Tells Home the sheets' month, for its closed-month warning. */
@@ -112,7 +115,7 @@ export function MonthCloseChip({
         <button type="button" onClick={() => setOpen(true)} className={btn("ghost", "xs", "min-h-8")}>
           {p.done
             ? `${name}: all closed · move to ${shortMonth(nextMonth(state.sheetsYm)).replace(/ '\d\d$/, "")}`
-            : `${name}: ${p.closed} of ${p.total} closed`}
+            : `${compact ? "" : `${name}: `}${p.closed} of ${p.total} closed`}
         </button>
       )}
       {behind && catchUp && (

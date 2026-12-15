@@ -577,11 +577,14 @@ export function StatementBlock({
   footnote,
   rule = true,
   className = "",
+  labelTrailing,
 }: {
   label: React.ReactNode;
   value: React.ReactNode;
   sub?: React.ReactNode;
   footnote?: React.ReactNode;
+  /** Sits right-aligned on the label's row. */
+  labelTrailing?: React.ReactNode;
   /** The accent rule above the label. Drop it (`rule={false}`) where the block
    *  already sits under a heading or a header of its own and the second line
    *  reads as a stray divider. */
@@ -590,7 +593,14 @@ export function StatementBlock({
 }) {
   return (
     <div className={`${rule ? "border-t-[3px] border-accent pt-3" : ""} ${className}`}>
-      <SectionLabel>{label}</SectionLabel>
+      {labelTrailing ? (
+        <div className="flex items-center justify-between gap-2">
+          <SectionLabel>{label}</SectionLabel>
+          {labelTrailing}
+        </div>
+      ) : (
+        <SectionLabel>{label}</SectionLabel>
+      )}
       <p className="mt-1 text-[32px] font-bold leading-none tracking-tight tabular-nums">{value}</p>
       {sub && <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">{sub}</p>}
       {footnote && (
