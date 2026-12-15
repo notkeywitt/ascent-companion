@@ -105,7 +105,7 @@ const STATE_LABEL: Record<State, string> = {
 
 type Filter = "all" | "new" | "likely" | "captured" | "handled";
 
-export default function VendorMail({ embedded = false }: { embedded?: boolean } = {}) {
+export default function VendorMail({ embedded = false, switcher }: { embedded?: boolean; switcher?: React.ReactNode } = {}) {
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -151,7 +151,7 @@ export default function VendorMail({ embedded = false }: { embedded?: boolean } 
     <Wrap embedded={embedded}>
       <PageHeader
         title="Mail Check"
-        titleSlot={embedded ? <span className="sr-only">Check mail</span> : undefined}
+        titleSlot={embedded ? (switcher ?? <span className="sr-only">Check mail</span>) : undefined}
         description={embedded ? undefined : "Every email from a vendor we have an address for, and whether it reached JobTread."}
         actions={
           <Select
