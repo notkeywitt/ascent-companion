@@ -1,5 +1,11 @@
 [
  {
+  "sha": "b801ebd9",
+  "date": "2026-12-15T04:23:00Z",
+  "title": "page map: role flow and layout builder",
+  "plain": "Page Map now opens on a tree of each role's phone or computer menus, where you can stage page moves, role changes, retirements, new pages and layout notes as a draft, then copy the plan for Claude or send it to Feature Requests."
+ },
+ {
   "sha": "dcc646d7",
   "date": "2026-12-15T04:28:34Z",
   "title": "labor: group by no longer repeats levels, tidier phone filters",
