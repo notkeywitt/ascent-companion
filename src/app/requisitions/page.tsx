@@ -10,7 +10,10 @@ import {
   Banner,
   Button,
   Card,
+  Chip,
+  CountBadge,
   EmptyState,
+  FilterChip,
   Label,
   Loading,
   PageHeader,
@@ -66,6 +69,31 @@ function StatusBadge({ status }: { status: string }) {
 const jobLabelOf = (j: { name: string; customer?: string }) =>
   j.customer ? `${j.customer} - ${j.name}` : j.name;
 
+// Long product links (tracking strings and all) become one short tap-able chip
+// instead of a wall of text that runs out of the card.
+function Linkified({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/\S+)/g);
+  return (
+    <>
+      {parts.map((part, i) =>
+        /^https?:\/\//.test(part) ? (
+          <a
+            key={i}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 rounded-pill border border-line px-2 py-0.5 align-baseline text-xs font-semibold text-accent hover:border-accent"
+          >
+            Product link ↗
+          </a>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 function newClientKey() {
   try {
     return crypto.randomUUID();
@@ -84,7 +112,8 @@ function Requisitions() {
   const [isOffice, setIsOffice] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
-  // ?status= opens the list filtered (Home's Requisitions row sends "Requested").
+  // ?status= opens the list filtered; the filter works on the loaded list so each
+  // status can show its count (Home's Requisitions row sends "Requested").
   const [statusFilter, setStatusFilter] = useState(() => search.get("status") ?? "");
 
   // Job id → label, so the submit can send a human label alongside the id (the
@@ -110,8 +139,7 @@ function Requisitions() {
     setLoading(true);
     setLoadErr("");
     try {
-      const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
-      const res = await fetch(`/api/requisitions${qs}`);
+      const res = await fetch("/api/requisitions");
       const json = await res.json();
       if (!res.ok || json.ok === false) {
         setLoadErr(json.error || "Could not load requisitions.");
@@ -129,11 +157,10 @@ function Requisitions() {
     }
   }
 
-  // Reload when the office status filter changes (and on first mount).
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+  }, []);
 
   useEffect(() => {
     fetch("/api/jobs")
@@ -196,6 +223,10 @@ function Requisitions() {
       setSaving(false);
     }
   }
+
+  const shownRows = statusFilter
+    ? rows.filter((r) => (r["Status"] || "Requested") === statusFilter)
+    : rows;
 
   return (
     <main className="w-full max-w-2xl lg:max-w-6xl 2xl:max-w-[1600px] px-4 pad:px-7 pb-24 pt-6">
@@ -326,23 +357,43 @@ function Requisitions() {
       )}
 
       <div className="min-w-0">
-      {/* Office-only status filter */}
+      {/* Office-only status filter: a dropdown on a phone, one chip per status from iPad up */}
       {isOffice && !loading && rows.length > 0 && (
-        <div className="mb-3 flex items-center gap-2">
-          <Label className="!mb-0">Status</Label>
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="!w-auto"
-          >
-            <option value="">All</option>
-            {statuses.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <>
+          <div className="mb-3 flex items-center gap-2 pad:hidden">
+            <Label className="!mb-0">Status</Label>
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="!w-auto"
+            >
+              <option value="">All</option>
+              {statuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div role="group" aria-label="Status" className="mb-4 hidden flex-wrap gap-2 pad:flex">
+            <FilterChip on={!statusFilter} onClick={() => setStatusFilter("")}>
+              All <span className="tabular-nums opacity-70">{rows.length}</span>
+            </FilterChip>
+            {statuses.map((s) => {
+              const n = rows.filter((x) => (x["Status"] || "Requested") === s).length;
+              return (
+                <FilterChip key={s} on={statusFilter === s} onClick={() => setStatusFilter(s)}>
+                  {s}
+                  {s === "Requested" && n > 0 ? (
+                    <CountBadge n={n} />
+                  ) : (
+                    <span className="tabular-nums opacity-70">{n}</span>
+                  )}
+                </FilterChip>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {loadErr && (
@@ -353,7 +404,7 @@ function Requisitions() {
 
       {loading ? (
         <Loading label="Loading requisitions…" />
-      ) : rows.length === 0 ? (
+      ) : shownRows.length === 0 ? (
         <EmptyState>
           {statusFilter
             ? `No ${statusFilter.toLowerCase()} requisitions.`
@@ -364,8 +415,14 @@ function Requisitions() {
       ) : (
         // One hairline list, not a card per request (THEME.md: a hairline, not a box).
         <Card pad={false} className="overflow-hidden">
-        <ul className="divide-y divide-line-soft xl:grid xl:grid-cols-2 xl:divide-y-0 xl:[&>li]:border-t xl:[&>li]:border-line-soft">
-          {rows.map((r) => (
+        <ul
+          className={`divide-y divide-line-soft ${
+            showNew
+              ? "2xl:grid 2xl:grid-cols-2 2xl:divide-y-0 2xl:[&>li]:border-t 2xl:[&>li:nth-child(-n+2)]:border-t-0 2xl:[&>li:nth-child(odd)]:border-r 2xl:[&>li]:border-line-soft"
+              : "lg:grid lg:grid-cols-2 lg:divide-y-0 lg:[&>li]:border-t lg:[&>li:nth-child(-n+2)]:border-t-0 lg:[&>li:nth-child(odd)]:border-r lg:[&>li]:border-line-soft"
+          }`}
+        >
+          {shownRows.map((r) => (
             <RequisitionCard
               key={r["ReqID"]}
               r={r}
@@ -399,6 +456,7 @@ function RequisitionCard({
   const [notes, setNotes] = useState(r["Office Notes"] ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [editing, setEditing] = useState(false); // iPad/desktop: the notes box is open
 
   const meta = useMemo(() => {
     const bits = [
@@ -410,7 +468,7 @@ function RequisitionCard({
     return bits.join(" · ");
   }, [r]);
 
-  async function patch(payload: Record<string, unknown>) {
+  async function patch(payload: Record<string, unknown>): Promise<boolean> {
     setErr("");
     setBusy(true);
     try {
@@ -422,11 +480,13 @@ function RequisitionCard({
       const json = await res.json();
       if (!res.ok || json.ok === false) {
         setErr(json.error || "Update failed.");
-        return;
+        return false;
       }
       if (json.requisition) onUpdated(json.requisition);
+      return true;
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Update failed.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -434,8 +494,27 @@ function RequisitionCard({
 
   const notesDirty = notes !== (r["Office Notes"] ?? "");
 
+  const priority = r["Priority"] ?? "";
+  const rush = priority !== "" && priority !== "Normal";
+  const savedNotes = r["Office Notes"] ?? "";
+  const statusSelect = (
+    <Select
+      value={r["Status"] || "Requested"}
+      onChange={(e) => patch({ status: e.target.value })}
+      disabled={busy}
+      aria-label="Status"
+      className="!w-auto"
+    >
+      {statuses.map((s) => (
+        <option key={s} value={s}>
+          {s}
+        </option>
+      ))}
+    </Select>
+  );
+
   return (
-    <li className="space-y-2 p-4">
+    <li className="flex flex-col gap-2 p-4 pad:gap-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">
@@ -451,60 +530,129 @@ function RequisitionCard({
                 .join(" · ")}
             </div>
           </div>
-          <StatusBadge status={r["Status"]} />
+          {/* iPad/desktop: the office's one status control lives here, in place of the badge */}
+          {isOffice && <div className="hidden shrink-0 pad:block">{statusSelect}</div>}
+          <div className={isOffice ? "pad:hidden" : ""}>
+            <StatusBadge status={r["Status"]} />
+          </div>
         </div>
 
-        <p className="whitespace-pre-wrap text-sm">{r["Description"]}</p>
+        <p className="whitespace-pre-wrap break-words text-sm">
+          <Linkified text={r["Description"] ?? ""} />
+        </p>
 
-        {meta && <div className="text-xs text-neutral-500">{meta}</div>}
+        {meta && <div className="text-xs text-neutral-500 pad:hidden">{meta}</div>}
         {r["Deliver To"] && (
-          <div className="text-xs text-neutral-500">Deliver to: {r["Deliver To"]}</div>
+          <div className="text-xs text-neutral-500 pad:hidden">Deliver to: {r["Deliver To"]}</div>
         )}
+
+        {/* iPad/desktop: the buying facts stand out one by one */}
+        <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs pad:flex">
+          {r["Est. Cost"] && (
+            <span className="text-sm font-semibold tabular-nums">
+              ~${r["Est. Cost"]}
+            </span>
+          )}
+          {r["Needed By"] && (
+            <span className="text-neutral-500 dark:text-neutral-400">
+              Needed by <span className="font-semibold">{r["Needed By"]}</span>
+            </span>
+          )}
+          {rush && <Chip tone="danger">{priority}</Chip>}
+          {r["Type"] && <span className="text-neutral-500 dark:text-neutral-400">{r["Type"]}</span>}
+          {!rush && priority && <span className="text-neutral-400">{priority}</span>}
+          {r["Deliver To"] && (
+            <span className="min-w-0 break-words text-neutral-500 dark:text-neutral-400">
+              Deliver to: <span className="font-medium">{r["Deliver To"]}</span>
+            </span>
+          )}
+        </div>
 
         {/* Office notes — read-only line for a lead, editable for the office. */}
         {isOffice ? (
-          <div className="space-y-2 border-t border-line pt-2 ">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-2 border-t border-line-soft pt-2 pad:mt-auto">
+            <div className="flex flex-wrap items-center gap-2 pad:hidden">
               <Label className="!mb-0">Status</Label>
-              <Select
-                value={r["Status"] || "Requested"}
-                onChange={(e) => patch({ status: e.target.value })}
-                disabled={busy}
-                className="!w-auto"
-              >
-                {statuses.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </Select>
+              {statusSelect}
             </div>
-            <Textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={2}
-              placeholder="Office notes (PO #, vendor, ETA…)"
-            />
-            {notesDirty && (
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => patch({ officeNotes: notes })} disabled={busy}>
-                  {busy ? "Saving…" : "Save notes"}
+            {/* Phone: the notes box is always open */}
+            <div className="space-y-2 pad:hidden">
+              <Textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={2}
+                placeholder="Office notes (PO #, vendor, ETA…)"
+              />
+              {notesDirty && (
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => patch({ officeNotes: notes })} disabled={busy}>
+                    {busy ? "Saving…" : "Save notes"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setNotes(savedNotes)}
+                    disabled={busy}
+                  >
+                    Discard
+                  </Button>
+                </div>
+              )}
+            </div>
+            {/* iPad/desktop: a short note line; tap to open the box */}
+            <div className="hidden pad:block">
+              {editing ? (
+                <div className="space-y-2">
+                  <Textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={2}
+                    autoFocus
+                    placeholder="Office notes (PO #, vendor, ETA…)"
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        if (!notesDirty || (await patch({ officeNotes: notes }))) setEditing(false);
+                      }}
+                      disabled={busy}
+                    >
+                      {busy ? "Saving…" : "Save notes"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setNotes(savedNotes);
+                        setEditing(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Discard
+                    </Button>
+                  </div>
+                </div>
+              ) : savedNotes ? (
+                <div className="flex items-start gap-2 text-sm">
+                  <p className="line-clamp-2 min-w-0 flex-1 whitespace-pre-wrap break-words">
+                    <span className="font-semibold">Office:</span> <Linkified text={savedNotes} />
+                  </p>
+                  <Button size="xs" variant="ghost" className="shrink-0" onClick={() => setEditing(true)}>
+                    Edit
+                  </Button>
+                </div>
+              ) : (
+                <Button size="xs" variant="ghost" onClick={() => setEditing(true)}>
+                  + Add office note
                 </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setNotes(r["Office Notes"] ?? "")}
-                  disabled={busy}
-                >
-                  Discard
-                </Button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         ) : (
-          r["Office Notes"] && (
-            <div className="border-t border-line pt-2 text-xs text-neutral-500 ">
-              <span className="font-semibold">Office:</span> {r["Office Notes"]}
+          savedNotes && (
+            <div className="border-t border-line-soft pt-2 text-xs text-neutral-500 pad:mt-auto">
+              <span className="font-semibold">Office:</span> <Linkified text={savedNotes} />
             </div>
           )
         )}
