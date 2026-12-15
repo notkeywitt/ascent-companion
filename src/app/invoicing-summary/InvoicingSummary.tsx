@@ -28,6 +28,7 @@ import { Menu, MenuLabel, MenuLink } from "@/components/Menu";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import { money } from "@/lib/money";
 import {
+  customerEmailed,
   DELIVERY_LABEL,
   PAYMENT_LABEL,
   type InvoiceStatus,
@@ -113,17 +114,12 @@ const FILTERS: { key: Filter; label: string; test: (j: JobRow) => boolean }[] = 
     },
   },
   {
-    // Open or paid, and JobTread has no email that reached anyone. Sent from
-    // QuickBooks is possible, so this is a list to check, not a list of misses.
+    // Open or paid, and no email reached the customer: JobTread has none, and
+    // QuickBooks sent none, or sent it only to company addresses.
     key: "notEmailed",
     label: "Not emailed",
     test: (j) =>
-      jobStatuses(j).some(
-        (s) =>
-          s.payment !== "draft" &&
-          s.payment !== "void" &&
-          (s.delivery === "notSent" || s.delivery === "bounced"),
-      ),
+      jobStatuses(j).some((s) => s.payment !== "draft" && s.payment !== "void" && !customerEmailed(s)),
   },
 ];
 
@@ -693,6 +689,22 @@ function DeliveryMark({ status }: { status: InvoiceStatus }) {
       <Chip tone="danger" title={who}>
         Email bounced
       </Chip>
+    );
+  }
+  const qbo = status.qboEmail;
+  if (qbo && (status.delivery === "notSent" || status.delivery === "bounced")) {
+    const to = `Sent from QuickBooks to ${qbo.to.join(", ")}`;
+    if (!qbo.sharedWithCustomer) {
+      return (
+        <Chip tone="warning" title={`${to}. The customer was not on the email: send it to them.`}>
+          Not shared with customer{qbo.sentAt ? ` · sent ${day(qbo.sentAt)}` : ""}
+        </Chip>
+      );
+    }
+    return (
+      <span className="text-ok" title={to}>
+        Sent{qbo.sentAt ? ` ${day(qbo.sentAt)}` : ""} from QuickBooks
+      </span>
     );
   }
   switch (status.delivery) {

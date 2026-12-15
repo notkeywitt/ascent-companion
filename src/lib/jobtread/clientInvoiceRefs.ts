@@ -96,7 +96,7 @@ export async function getInvoiceStatuses(
     amountPaid: number | null;
     balance: number | null;
     qboId: string | null;
-    job: { id: string } | null;
+    job: { id: string; number: string | null } | null;
   }>(cfg, {
     label: "organization.documents (client invoice status)",
     query: (args) => ({
@@ -125,7 +125,7 @@ export async function getInvoiceStatuses(
             amountPaid: {},
             balance: {},
             qboId: {},
-            job: { id: {} },
+            job: { id: {}, number: {} },
           },
         },
       },
@@ -183,6 +183,8 @@ export async function getInvoiceStatuses(
       amountPaid: Number(n.amountPaid ?? 0),
       balance: Number(n.balance ?? 0),
       qboId: n.qboId,
+      number: String(n.number ?? ""),
+      jobNumber: n.job?.number ?? "",
       recipients: (recipients[n.id] ?? []).map((r) => ({
         name: r.user?.name ?? "",
         emailDeliveryStatus: r.emailDeliveryStatus,
