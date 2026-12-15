@@ -1,5 +1,11 @@
 [
  {
+  "sha": "befa2362",
+  "date": "2026-12-15T10:43:10-05:00",
+  "title": "bookkeeper: fast open, live refresh behind",
+  "plain": "The Bookkeeper page opens right away on the saved figures, then brings them up to date from JobTread on its own and shows when they were last read."
+ },
+ {
   "sha": "217feeba",
   "date": "2026-12-15T10:13:17-05:00",
   "title": "bookkeeper: single-column invoice list",
