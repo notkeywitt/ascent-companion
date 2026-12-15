@@ -1,5 +1,11 @@
 [
  {
+  "sha": "8ffc64dd",
+  "date": "2026-12-15T13:59:28Z",
+  "title": "bookkeeper page (preview, not queued)",
+  "plain": "New Bookkeeper page showing the month's bookkeeper email links with its bills and labor."
+ },
+ {
   "sha": "5e9e277a",
   "date": "2026-12-15T08:43:20-05:00",
   "title": "invoicing: own sidebar entry, job costing group",
