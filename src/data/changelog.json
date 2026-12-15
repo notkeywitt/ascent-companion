@@ -1,5 +1,11 @@
 [
  {
+  "sha": "dbd2b506",
+  "date": "2026-12-15T07:42:47-05:00",
+  "title": "needs attention: count invoice problems one by one",
+  "plain": "Needs attention now counts only the invoice problems that really need action today, and the Mac check's \"probably fine\" ones move to Housekeeping."
+ },
+ {
   "sha": "34e9fed7",
   "date": "2026-12-15T07:31:55-05:00",
   "title": "invoice builder: void invoice can stay",
