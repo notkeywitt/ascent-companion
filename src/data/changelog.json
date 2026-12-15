@@ -1,5 +1,11 @@
 [
  {
+  "sha": "a3c62d44",
+  "date": "2026-12-15T09:30:28-05:00",
+  "title": "bookkeeper: one card per invoice",
+  "plain": "The Bookkeeper page now shows one card per invoice for the month, with cost, notes, quick links and a Bills & labor button, instead of one long list of every bill and time entry."
+ },
+ {
   "sha": "7701f0ea",
   "date": "2026-12-15T09:21:04-05:00",
   "title": "invoice review: needs attention clears on not-an-issue",
