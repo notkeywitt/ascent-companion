@@ -35,9 +35,17 @@
    "writes": true
   },
   {
+   "route": "/admin/digest",
+   "file": "src/app/admin/digest/page.tsx"
+  },
+  {
    "route": "/admin/owner-todos",
    "file": "src/app/admin/owner-todos/page.tsx",
    "writes": true
+  },
+  {
+   "route": "/admin/page-map",
+   "file": "src/app/admin/page-map/page.tsx"
   },
   {
    "route": "/admin/skins",
@@ -230,9 +238,7 @@
   },
   {
    "route": "/invoicing",
-   "file": "src/app/invoicing/page.tsx",
-   "template": "HubTemplate",
-   "writes": true
+   "file": "src/app/invoicing/page.tsx"
   },
   {
    "route": "/invoicing-summary",
@@ -683,11 +689,7 @@
   {
    "from": "/admin",
    "to": "/admin/access",
-   "kind": "link",
-   "q": [
-    "tab=digest",
-    "tab=map"
-   ]
+   "kind": "link"
   },
   {
    "from": "/admin",
@@ -701,7 +703,17 @@
   },
   {
    "from": "/admin",
+   "to": "/admin/digest",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
    "to": "/admin/owner-todos",
+   "kind": "link"
+  },
+  {
+   "from": "/admin",
+   "to": "/admin/page-map",
    "kind": "link"
   },
   {
@@ -1046,6 +1058,21 @@
   },
   {
    "from": "/client-budget",
+   "to": "/invoice-review",
+   "kind": "strip"
+  },
+  {
+   "from": "/client-budget",
+   "to": "/invoicing-summary",
+   "kind": "strip"
+  },
+  {
+   "from": "/client-budget",
+   "to": "/trackingsheet",
+   "kind": "strip"
+  },
+  {
+   "from": "/client-budget",
    "to": "/unbilled",
    "kind": "link"
   },
@@ -1246,48 +1273,38 @@
   },
   {
    "from": "/invoice-review",
+   "to": "/client-budget",
+   "kind": "strip"
+  },
+  {
+   "from": "/invoice-review",
    "to": "/invoicing-summary",
    "kind": "strip"
   },
   {
+   "from": "/invoice-review",
+   "to": "/trackingsheet",
+   "kind": "strip"
+  },
+  {
    "from": "/invoicing-summary",
-   "to": "/invoicing",
-   "kind": "link"
-  },
-  {
-   "from": "/invoicing",
-   "to": "/ar-aging",
-   "kind": "link"
-  },
-  {
-   "from": "/invoicing",
-   "to": "/bill/[docId]",
-   "kind": "link"
-  },
-  {
-   "from": "/invoicing",
    "to": "/client-budget",
-   "kind": "link"
+   "kind": "strip"
   },
   {
-   "from": "/invoicing",
-   "to": "/deposit-tracker",
-   "kind": "link"
-  },
-  {
-   "from": "/invoicing",
+   "from": "/invoicing-summary",
    "to": "/invoice-review",
-   "kind": "link"
+   "kind": "strip"
+  },
+  {
+   "from": "/invoicing-summary",
+   "to": "/trackingsheet",
+   "kind": "strip"
   },
   {
    "from": "/invoicing",
    "to": "/invoicing-summary",
-   "kind": "link"
-  },
-  {
-   "from": "/invoicing",
-   "to": "/trackingsheet",
-   "kind": "link"
+   "kind": "redirect"
   },
   {
    "from": "/job-board",
@@ -1738,12 +1755,17 @@
   {
    "from": "/trackingsheet",
    "to": "/client-budget",
-   "kind": "link"
+   "kind": "strip"
+  },
+  {
+   "from": "/trackingsheet",
+   "to": "/invoice-review",
+   "kind": "strip"
   },
   {
    "from": "/trackingsheet",
    "to": "/invoicing-summary",
-   "kind": "link"
+   "kind": "strip"
   },
   {
    "from": "/trackingsheet",
@@ -1951,7 +1973,15 @@
    "to": "/admin"
   },
   {
+   "from": "/admin/digest",
+   "to": "/admin"
+  },
+  {
    "from": "/admin/owner-todos",
+   "to": "/admin"
+  },
+  {
+   "from": "/admin/page-map",
    "to": "/admin"
   },
   {
@@ -2056,11 +2086,11 @@
   },
   {
    "from": "/invoicing-summary",
-   "to": "/trackingsheet"
+   "to": "/"
   },
   {
-   "from": "/invoicing",
-   "to": "/invoicing-summary"
+   "from": "/invoicing-summary",
+   "to": "/trackingsheet"
   },
   {
    "from": "/job-board/[id]",

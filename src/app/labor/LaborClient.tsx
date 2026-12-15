@@ -16,6 +16,9 @@ import {
   Loading,
   PageHeader,
   Segmented,
+  DismissChip,
+  ChipScroller,
+  SectionLabel,
   Toggle,
 } from "@/components/ui";
 import { toast } from "@/components/Toast";
@@ -35,7 +38,13 @@ import type { Entry as WeekEntry, User } from "@/app/employee-time/WeekCompare";
 import type { CostCodeDefault, PayTypeRule } from "@/lib/payTypeMatch";
 import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
 import { laborOptions, type TimeEntryRow } from "@/app/trackingsheet/TimeCodingCard";
-import { TimeFilterRow, TimeRecodeCard, useTimeFilters } from "@/components/TimeEntryList";
+import {
+  TimeFilterRow,
+  TimeGroupSelect,
+  TimeRecodeCard,
+  activeFilterChips,
+  useTimeFilters,
+} from "@/components/TimeEntryList";
 import { LaborImport } from "@/app/labor-import/LaborImport";
 import { TimeEntriesEmailButton } from "@/app/employee-time/TimeEntriesEmailButton";
 import { EntryPanel, type EntryPatch } from "./EntryPanel";
@@ -814,6 +823,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       ]}
     />
   );
+  const GROUP_LABEL = { job: "Job", employee: "Person", code: "Cost code", date: "Date", none: "None" } as const;
   // How many of the Filters sheet's choices are off their default: the count on a phone's Filters button.
   const filtersOn =
     (filters.employees.size > 0 ? 1 : 0) +
@@ -822,6 +832,25 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     (filters.day ? 1 : 0) +
     (filters.groupBy !== "job" ? 1 : 0) +
     (showBudget ? 1 : 0);
+
+  const resetFilters = () => {
+    filters.clear();
+    filters.setGroupBy("job");
+    setShowBudget(false);
+  };
+  const activeChips = [
+    ...(filters.groupBy !== "job"
+      ? [
+          {
+            key: "group",
+            label: `Grouped by: ${GROUP_LABEL[filters.groupBy]}`,
+            clear: () => filters.setGroupBy("job"),
+          },
+        ]
+      : []),
+    ...activeFilterChips(filters),
+    ...(showBudget ? [{ key: "budget", label: "Budget", clear: () => setShowBudget(false) }] : []),
+  ];
 
   if (calendar && view === "calendar") {
     return (
@@ -925,19 +954,54 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       <Sheet
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        title="Filters"
+        label="Filters"
+        title={
+          <span className="flex items-center justify-between gap-2">
+            Filters
+            {filtersOn > 0 && (
+              <Button variant="ghost" size="xs" onClick={resetFilters}>
+                Reset
+              </Button>
+            )}
+          </span>
+        }
         footer={
           <Button className="w-full" onClick={() => setFiltersOpen(false)}>
             Done
           </Button>
         }
       >
-        <div className="space-y-4">
-          {entries && <TimeFilterRow filters={filters} groupWithJob />}
-          {periodSwitch(true)}
-          <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+        <div className="space-y-5">
+          {entries && (
+            <section className="space-y-2">
+              <SectionLabel>Filter by</SectionLabel>
+              <TimeFilterRow filters={filters} labeled />
+            </section>
+          )}
+          {entries && (
+            <section className="space-y-2">
+              <SectionLabel>Group by</SectionLabel>
+              <TimeGroupSelect filters={filters} />
+            </section>
+          )}
+          <section className="space-y-2">
+            <SectionLabel>Period &amp; display</SectionLabel>
+            {periodSwitch(true)}
+            <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+          </section>
         </div>
       </Sheet>
+
+      {/* A phone: what is on, one tap to clear each, so the sheet need not reopen. */}
+      {activeChips.length > 0 && (
+        <ChipScroller className="-mt-2 mb-3 pad:hidden">
+          {activeChips.map((c) => (
+            <DismissChip key={c.key} onDismiss={c.clear}>
+              {c.label}
+            </DismissChip>
+          ))}
+        </ChipScroller>
+      )}
 
       {error && (
         <Banner tone="error" className="mb-3">
@@ -957,6 +1021,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
               <JobCard
                 key={`${jid}|${label}` || "none"}
                 jobId={jid}
+                mode={filters.groupBy}
                 name={byJob || !label ? jobName(jid, list) : label}
                 list={list}
                 dayEntries={entries ?? undefined}

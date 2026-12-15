@@ -11,6 +11,7 @@ import { hoursLabel } from "@/app/trackingsheet/boardMath";
 import type { RateChange } from "@/lib/laborRateMatch";
 import type { RowMark } from "@/lib/invoiceDrift";
 import { InvoiceDriftTag } from "@/components/InvoiceDriftTag";
+import { levelsFor, rowShows, rowShowsRate, type LaborDim, type LaborGroup } from "./laborTree";
 
 /**
  * THE labor card: one card per group (a job, by default), then each employee,
@@ -149,6 +150,7 @@ export function JobCard({
   headroomFor,
   drift,
   slim = false,
+  mode = "job",
 }: {
   jobId: string;
   name: string;
@@ -197,6 +199,9 @@ export function JobCard({
   /** A header the height of the Tracking sheet's Bills row (owner, 2026-12-13):
    *  a smaller name, and the buttons keep their tap size without adding height. */
   slim?: boolean;
+  /** What the card stands for (the page's Group by). What sits inside it is every other
+   *  dimension, never the card's own, so no heading repeats (`laborTree.ts`). */
+  mode?: LaborGroup;
 }) {
   const options = useMemo(
     () => (leaves ? laborOptions(leaves, list.map((e) => e.costItemId)) : []),
@@ -219,6 +224,112 @@ export function JobCard({
     });
   const cardOpen = open ?? !shut.has("card");
   const foldCard = () => (onOpenChange ? onOpenChange(!cardOpen) : fold("card"));
+
+  const levels = levelsFor(mode);
+  const show = rowShows(mode);
+  const forceRate = rowShowsRate(mode);
+
+  /** A group's entries, each saying whatever no heading above it does. */
+  const entryRows = (rows: Entry[], mixed: boolean) => (
+    <div className="ml-7 divide-y divide-line-soft border-l border-line-soft md:ml-10">
+      {rows.map((e) => (
+        <EntryRow
+          key={e.id}
+          entry={e}
+          open={openId === e.id}
+          selected={selected.has(e.id)}
+          staged={staged.has(e.id) || e.id in drafts}
+          onToggle={() => onToggle(e.id)}
+          change={changes?.get(e.id)}
+          writes={writes}
+          approving={approving === e.id}
+          accepting={accepting}
+          onOpen={() => onOpen(e)}
+          onApprove={() => onApprove(e)}
+          onAccept={() => onAccept(e)}
+          onFlag={onFlag}
+          showRate={mixed || forceRate}
+          show={show}
+          cols={cols}
+          drift={drift?.[e.id]}
+        />
+      ))}
+    </div>
+  );
+
+  /** One heading level (a person or a job) and, under it, the next level down. */
+  const renderLevel = (rows: Entry[], depth: number, path: string): ReactNode => {
+    const level = levels[depth];
+    if (!level) return <div className="pl-3 md:pl-4">{entryRows(rows, groupRate(rows).mixed)}</div>;
+    if (level === "code") {
+      return groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => {
+        const rate = groupRate(codeRows);
+        const fk = `c|${path}${key}`;
+        return (
+          <div key={key} className="pl-3 md:pl-4">
+            {/* Wide screens: the code's hours and total line up under the Hours and Total headings. */}
+            {/* A phone: two lines, the code and its total, then its rate and hours under the name. */}
+            <div className={`flex flex-wrap items-center gap-x-2 px-3 pb-1 pt-3 text-sm md:grid md:flex-nowrap ${cols}`}>
+              <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
+                <Fold
+                  open={!shut.has(fk)}
+                  label={`${codeRows[0].code || "Uncoded"} ${codeRows[0].codeName}`}
+                  onClick={() => fold(fk)}
+                />
+                <span className="min-w-0 truncate font-semibold">
+                  {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
+                </span>
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums md:hidden">{money(sum(codeRows, "cost"))}</span>
+              <span className="-mt-1 basis-full truncate pl-7 text-xs tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
+                {rate.label} · {hoursLabel(sum(codeRows, "hours"))}
+                {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
+              </span>
+              <span className={`hidden md:block ${SUM_CLS}`}>{rate.label}</span>
+              <span className={`hidden md:block ${SUM_CLS}`}>{hoursLabel(sum(codeRows, "hours"))}</span>
+              <span className={`hidden md:block ${SUM_CLS}`}>{money(sum(codeRows, "cost"))}</span>
+              {headroomFor && (
+                <span className="hidden text-right text-xs font-semibold tabular-nums text-neutral-500 md:block dark:text-neutral-400">
+                  <Left head={headroomFor(codeRows[0].code)} />
+                </span>
+              )}
+            </div>
+            {!shut.has(fk) && entryRows(codeRows, rate.mixed)}
+          </div>
+        );
+      });
+    }
+    const of = (e: Entry) => (level === "job" ? e.jobName || "No job" : e.employee);
+    return groupBy(rows, of).map(([name, sub]) => {
+      const fk = `${level === "job" ? "j" : "e"}|${path}${name}`;
+      return (
+        <section key={fk} className="border-b border-line-soft last:border-0">
+          {/* The first heading carries the Rate / Hours / Total headings, over the entries' columns. */}
+          <div className={`flex items-center gap-2 bg-neutral-50 px-3 py-2 md:grid md:items-center dark:bg-white/5 ${cols}`}>
+            <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
+              <Fold open={!shut.has(fk)} label={name} onClick={() => fold(fk)} />
+              <h3 className="min-w-0 truncate text-sm font-semibold">{name}</h3>
+            </span>
+            <span aria-hidden className={HEAD_CLS}>Rate</span>
+            {/* Wide screens: the group's totals sit under the Hours and Total headings. */}
+            <span className={HEAD_CLS}>
+              <span aria-hidden>Hours</span>
+              <span className={`block ${SUM_CLS}`}>{hoursLabel(sum(sub, "hours"))}</span>
+            </span>
+            <span className={HEAD_CLS}>
+              <span aria-hidden>Total</span>
+              <span className={`block ${SUM_CLS}`}>{money(sum(sub, "cost"))}</span>
+            </span>
+            <span className="text-right text-xs font-semibold tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
+              {hoursLabel(sum(sub, "hours"))} · {money(sum(sub, "cost"))}
+            </span>
+          </div>
+          {/* Each level sits in from the one above it. */}
+          {!shut.has(fk) && renderLevel(sub, depth + 1, `${path}${name}|`)}
+        </section>
+      );
+    });
+  };
 
   return (
     <Card pad={false} className="overflow-hidden">
@@ -345,94 +456,7 @@ export function JobCard({
         </div>
       )}
 
-      {groupBy(list, (e) => e.employee).map(([employee, rows]) => (
-        <section key={employee} className="border-b border-line-soft last:border-0">
-          {/* The employee's row carries the Rate / Hours / Total headings, over the entries' columns. */}
-          <div className={`flex items-center gap-2 bg-neutral-50 px-3 py-2 md:grid md:items-center dark:bg-white/5 ${cols}`}>
-            <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
-              <Fold open={!shut.has(`e|${employee}`)} label={employee} onClick={() => fold(`e|${employee}`)} />
-              <h3 className="min-w-0 truncate text-sm font-semibold">{employee}</h3>
-            </span>
-            <span aria-hidden className={HEAD_CLS}>Rate</span>
-            {/* Wide screens: the employee's totals sit under the Hours and Total headings. */}
-            <span className={HEAD_CLS}>
-              <span aria-hidden>Hours</span>
-              <span className={`block ${SUM_CLS}`}>{hoursLabel(sum(rows, "hours"))}</span>
-            </span>
-            <span className={HEAD_CLS}>
-              <span aria-hidden>Total</span>
-              <span className={`block ${SUM_CLS}`}>{money(sum(rows, "cost"))}</span>
-            </span>
-            <span className="text-right text-xs font-semibold tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
-              {hoursLabel(sum(rows, "hours"))} · {money(sum(rows, "cost"))}
-            </span>
-          </div>
-          {!shut.has(`e|${employee}`) && (
-          <>
-          {/* Each level sits in from the one above it: employee, then cost code, then its entries. */}
-          {groupBy(rows, (e) => `${e.code}|${e.costItemId}`).map(([key, codeRows]) => {
-            const rate = groupRate(codeRows);
-            return (
-            <div key={key} className="pl-3 md:pl-4">
-              {/* Wide screens: the code's hours and total line up under the Hours and Total headings. */}
-              {/* A phone: two lines, the code and its total, then its rate and hours under the name. */}
-              <div className={`flex flex-wrap items-center gap-x-2 px-3 pb-1 pt-3 text-sm md:grid md:flex-nowrap ${cols}`}>
-                <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
-                  <Fold
-                    open={!shut.has(`c|${employee}|${key}`)}
-                    label={`${codeRows[0].code || "Uncoded"} ${codeRows[0].codeName}`}
-                    onClick={() => fold(`c|${employee}|${key}`)}
-                  />
-                  <span className="min-w-0 truncate font-semibold">
-                    {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
-                  </span>
-                </span>
-                <span className="shrink-0 font-semibold tabular-nums md:hidden">{money(sum(codeRows, "cost"))}</span>
-                <span className="-mt-1 basis-full truncate pl-7 text-xs tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
-                  {rate.label} · {hoursLabel(sum(codeRows, "hours"))}
-                  {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
-                </span>
-                <span className={`hidden md:block ${SUM_CLS}`}>{rate.label}</span>
-                <span className={`hidden md:block ${SUM_CLS}`}>{hoursLabel(sum(codeRows, "hours"))}</span>
-                <span className={`hidden md:block ${SUM_CLS}`}>{money(sum(codeRows, "cost"))}</span>
-                {headroomFor && (
-                  <span className="hidden text-right text-xs font-semibold tabular-nums text-neutral-500 md:block dark:text-neutral-400">
-                    <Left head={headroomFor(codeRows[0].code)} />
-                  </span>
-                )}
-              </div>
-              {!shut.has(`c|${employee}|${key}`) && (
-              <div className="ml-7 divide-y divide-line-soft border-l border-line-soft md:ml-10">
-                {codeRows.map((e) => (
-                  <EntryRow
-                    key={e.id}
-                    entry={e}
-                    open={openId === e.id}
-                    selected={selected.has(e.id)}
-                    staged={staged.has(e.id) || e.id in drafts}
-                    onToggle={() => onToggle(e.id)}
-                    change={changes?.get(e.id)}
-                    writes={writes}
-                    approving={approving === e.id}
-                    accepting={accepting}
-                    onOpen={() => onOpen(e)}
-                    onApprove={() => onApprove(e)}
-                    onAccept={() => onAccept(e)}
-                    onFlag={onFlag}
-                    showRate={rate.mixed}
-                    cols={cols}
-                    drift={drift?.[e.id]}
-                  />
-                ))}
-              </div>
-              )}
-            </div>
-            );
-          })}
-          </>
-          )}
-        </section>
-      ))}
+      {renderLevel(list, 0, "")}
       {bottom}
       </>
       )}
@@ -519,6 +543,7 @@ function EntryRow({
   onAccept,
   onFlag,
   showRate,
+  show,
   cols,
   drift,
 }: {
@@ -537,6 +562,8 @@ function EntryRow({
   onFlag?: (id: string, flagged: boolean) => void;
   /** Show this entry's own rate: only when its cost code's entries are at different rates. */
   showRate: boolean;
+  /** What this row must say itself (job, person, cost code): whatever no heading above it names. */
+  show: Record<LaborDim, boolean>;
   /** The card's column set (ENTRY_COLS, or ENTRY_COLS_FLAG with the review flag). */
   cols: string;
   /** Set when the entry no longer matches its draft client invoice. */
@@ -580,11 +607,18 @@ function EntryRow({
         {e.isApproved && <Approved />}
       </span>
       <span className="col-span-2 flex flex-col gap-0.5 md:col-span-1">
+        {show.job && (
+          <span className="order-none truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            {e.jobName || "No job"}
+          </span>
+        )}
         <span className="order-2 whitespace-pre-wrap break-words text-sm text-neutral-900 md:order-1 dark:text-neutral-100">
           {e.notes || <span className="text-neutral-400">No note</span>}
         </span>
         <span className="order-1 text-xs text-neutral-500 md:order-2 dark:text-neutral-400">
           <span className="md:hidden">{spanLabel(e)} · </span>
+          {show.person && <>{e.employee} · </>}
+          {show.code && <>{e.code || "Uncoded"} {e.codeName} · </>}
           {e.type || "No pay type"}
           {showRate && e.hourlyRate ? <span className="md:hidden"> @ {money(e.hourlyRate)}/h</span> : null}
           {change && (
