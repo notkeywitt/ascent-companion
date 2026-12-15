@@ -38,9 +38,11 @@ export function _isInvoicedToClient(node: any): boolean {
  * 2026-12-15). JobTread lets a bill point at a void and its re-issue at once
  * (Pottery Barn bills on void #19 and live #29, checked 2026-12-15).
  */
-export function _isOnLiveInvoice(node: any): boolean {
+export function _isOnLiveInvoice(node: {
+  referencedDocuments?: { nodes?: { type?: string; status?: string }[] };
+}): boolean {
   return (node?.referencedDocuments?.nodes ?? []).some(
-    (n: any) => n?.type === "customerInvoice" && n?.status !== "draft" && n?.status !== "denied",
+    (n) => n?.type === "customerInvoice" && n?.status !== "draft" && n?.status !== "denied",
   );
 }
 
