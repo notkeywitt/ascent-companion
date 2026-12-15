@@ -1,5 +1,11 @@
 [
  {
+  "sha": "7701f0ea",
+  "date": "2026-12-15T09:21:04-05:00",
+  "title": "invoice review: needs attention clears on not-an-issue",
+  "plain": "Marking a check \"Not an issue\" now also clears it from Needs attention on the home page right away."
+ },
+ {
   "sha": "8ffc64dd",
   "date": "2026-12-15T13:59:28Z",
   "title": "bookkeeper page (preview, not queued)",
