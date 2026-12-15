@@ -1,5 +1,11 @@
 [
  {
+  "sha": "a572c608",
+  "date": "2026-12-15T07:57:58-05:00",
+  "title": "needs attention: drop invoices to log",
+  "plain": "Needs attention no longer lists Invoices to log."
+ },
+ {
   "sha": "b580bbb7",
   "date": "2026-12-15T07:46:06-05:00",
   "title": "invoice status: bills and labor sheet",
