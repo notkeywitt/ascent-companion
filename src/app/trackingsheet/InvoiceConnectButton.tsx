@@ -68,15 +68,20 @@ export function InvoiceConnectButton({
   const [writes, setWrites] = useState(true);
   const [done, setDone] = useState<ConnectResult | null>(null);
   const [previewOnly, setPreviewOnly] = useState(false);
+  // The read came back with nothing to connect (every approved bill and time
+  // entry this month is already on an invoice), so say so, not a blank box.
+  const [empty, setEmpty] = useState(false);
   const label = number != null && number !== "" ? `#${number}` : "this invoice";
 
   const start = async () => {
     setOpen(true);
     setBusy(true);
     setError("");
+    setEmpty(false);
     try {
       const j = await call({ jobId, ym, invoiceId });
       setPlan(j.plans?.[0] ?? null);
+      setEmpty(!j.plans?.[0]);
       setWrites(j.writes !== false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read the invoice.");
@@ -107,6 +112,7 @@ export function InvoiceConnectButton({
     setDone(null);
     setError("");
     setPreviewOnly(false);
+    setEmpty(false);
   };
 
   const count = plan ? plan.bills.length + plan.time.length : 0;
@@ -142,7 +148,7 @@ export function InvoiceConnectButton({
             ) : (
               <div className="grid w-full grid-cols-2 gap-2">
                 <Button variant="secondary" className="min-h-11 w-full" onClick={close} disabled={busy}>
-                  {previewOnly ? "Close" : "Cancel"}
+                  {previewOnly || empty ? "Close" : "Cancel"}
                 </Button>
                 <Button className="min-h-11 w-full" onClick={connect} disabled={busy || !plan || !count || previewOnly}>
                   {busy && plan ? "Connecting…" : "Connect"}
@@ -207,6 +213,14 @@ export function InvoiceConnectButton({
               )}
               {previewOnly && <p className="text-warn">Preview only: nothing was changed.</p>}
             </div>
+          )}
+
+          {empty && !error && (
+            <p className="text-sm">
+              Nothing to connect. This month has no approved bill or time entry left off an invoice, so there is
+              nothing to mark as billed by {label}. If a bill is still missing, check that it is approved in
+              JobTread, then run the job check again.
+            </p>
           )}
 
           {error && <p className="mt-2 text-sm text-danger">{error}</p>}
