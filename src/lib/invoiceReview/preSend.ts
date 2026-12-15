@@ -84,6 +84,11 @@ export interface PreSendFigures {
   toBeInvoiced: number;
   /** The invoices' total with tax: what the client is billed. */
   invoiceTotal: number;
+  /** The month's bills that point only at a voided invoice, so no live invoice
+   *  bills them directly. A re-issue copied in JobTread has the lines but not the
+   *  links; this is what Connect bills and labor would link. Absent on runs saved
+   *  before 2026-12-15. */
+  onVoidOnly?: number;
 }
 
 export interface PreSendResult {
@@ -179,6 +184,9 @@ export async function preSendCheck(
         job.draftBillsCost
       : 0,
     invoiceTotal: invoices.reduce((s, i) => s + i.priceWithTax, 0),
+    onVoidOnly: cents(
+      (job?.bills ?? []).reduce((s, b) => (b.invoiced && !b.invoiceIds.length ? s + b.cost : s), 0),
+    ),
   };
   return {
     jobId,
