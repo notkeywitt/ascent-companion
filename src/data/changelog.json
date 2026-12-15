@@ -1,5 +1,11 @@
 [
  {
+  "sha": "8ad30fcb",
+  "date": "2026-12-15T07:08:09-05:00",
+  "title": "role preview: exit returns to access page",
+  "plain": "Leaving a role preview now takes an admin back to the Access page instead of Home."
+ },
+ {
   "sha": "b801ebd9",
   "date": "2026-12-15T04:23:00Z",
   "title": "page map: role flow and layout builder",
