@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useAccess } from "@/components/AccessProvider";
-import { PackageEmailButton, PackageEmailNotes, PackageEmailResult, usePackageEmail } from "@/components/PackageEmail";
 import { QueuePageTemplate } from "@/components/templates";
 import {
   Banner,
@@ -14,7 +13,7 @@ import {
   Select,
 } from "@/components/ui";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
-import { emailJobs, isInvoiced, jobPackageLinks, packageLinksText, type PackageLink } from "@/lib/bookkeeperLinks";
+import { emailJobs, jobPackageLinks, type PackageLink } from "@/lib/bookkeeperLinks";
 import { PAYMENT_LABEL, type InvoiceStatus } from "@/lib/invoiceStatus";
 import { jobInvoices, type PackageJobInvoice } from "@/lib/packageInvoices";
 import { money } from "@/lib/money";
@@ -35,52 +34,9 @@ import { useInvoicingSummary, type JobRow } from "@/app/invoicing-summary/summar
 
 const MONTH_COUNT = 18;
 
-/** Copy to the clipboard; the older way for a page the browser calls insecure. */
-async function copyText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand("copy");
-    } catch {
-      /* nothing more to try */
-    }
-    document.body.removeChild(ta);
-  }
-}
-
-/** A Copy button that says "Copied" for a moment. */
-function CopyAction({ text, label, size = "xs" }: { text: string; label: string; size?: "xs" | "sm" }) {
-  const [done, setDone] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  return (
-    <Button
-      variant={size === "sm" ? "secondary" : "ghost"}
-      size={size}
-      aria-label={`Copy ${label}`}
-      onClick={async () => {
-        await copyText(text);
-        setDone(true);
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => setDone(false), 1500);
-      }}
-    >
-      {done ? "Copied ✓" : size === "sm" ? "Copy all links" : "Copy"}
-    </Button>
-  );
-}
-
 type InvoiceRef = Omit<PackageJobInvoice, "status"> & { status?: InvoiceStatus | string | null };
 
 const PILL_TITLE: Record<string, string> = {
-  app: "Job in the app",
   sheet: "Tracking Sheet",
   folder: "Drive folder",
 };
@@ -115,7 +71,7 @@ function InvoiceCard({
   const [open, setOpen] = useState(false);
   const note = job.note.trim();
   const invKey = invoice ? `invoice:${invoice.number || invoice.id}` : "";
-  const links = jobPackageLinks(job, ym, all).filter((l) => !l.key.startsWith("invoice:") || l.key === invKey);
+  const links = jobPackageLinks(job, ym, all).filter((l) => l.key !== "app" && (!l.key.startsWith("invoice:") || l.key === invKey));
   const st = invoice && typeof invoice.status === "object" && invoice.status ? invoice.status : job.status;
   const state = invoice && st ? PAYMENT_LABEL[st.payment] : "";
   const label = invoice
@@ -190,15 +146,12 @@ export function Bookkeeper() {
 
 function BookkeeperPage() {
   const [ym, setYm] = useState("");
-  const email = usePackageEmail(ym);
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [saveError, setSaveError] = useState("");
 
   const months = useMemo(() => billingMonths(MONTH_COUNT), []);
-  const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary();
+  const { data, loading, error, load: loadSummary } = useInvoicingSummary();
   const load = useCallback(
-    async (period: string, refresh = false) => {
-      const body = await loadSummary(period, refresh);
+    async (period: string) => {
+      const body = await loadSummary(period, true);
       if (body) setYm(body.periodKey);
     },
     [loadSummary],
@@ -219,39 +172,10 @@ function BookkeeperPage() {
     void load(next);
   };
 
-  // A note edit changes the email: ask again when the notes card closes.
-  const { recheck: recheckEmail } = email;
-  const notesWereOpen = useRef(false);
-  useEffect(() => {
-    if (!notesOpen && notesWereOpen.current) recheckEmail();
-    notesWereOpen.current = notesOpen;
-  }, [notesOpen, recheckEmail]);
-
-  const patchJob = (jobId: string, patch: Partial<JobRow>) =>
-    setData((d) => (d ? { ...d, jobs: d.jobs.map((j) => (j.jtJobId === jobId ? { ...j, ...patch } : j)) } : d));
-
-  /** Saves one job's note for the email; false when it did not save. */
-  const saveNote = async (jobId: string, note: string): Promise<boolean> => {
-    if (!data) return false;
-    setSaveError("");
-    try {
-      const res = await fetch("/api/invoicing-summary", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ op: "save", ym: data.periodKey, jobId, note }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
-      return true;
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "That note did not save.");
-      return false;
-    }
-  };
+  // A bill or time entry was edited in a sheet: re-read behind it.
+  const reread = useCallback(() => void loadSummary(ym, true, true), [loadSummary, ym]);
 
   const jobs = useMemo(() => emailJobs(data?.jobs ?? []), [data]);
-  const notInvoiced = jobs.filter((j) => !isInvoiced(j)).length;
-  const month = ym ? monthLabel(ym) : "";
 
   const cards = useMemo<{ job: JobRow; invoice: InvoiceRef | null }[]>(
     () =>
@@ -268,35 +192,17 @@ function BookkeeperPage() {
     <QueuePageTemplate
       wide
       title="Bookkeeper"
-      subtitle={`${month || "The month"}'s package for the bookkeeper, one card per invoice`}
-      action={
-        data ? (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <CopyAction
-              size="sm"
-              label="every link in the package"
-              text={packageLinksText(`${data.docTitle} - links`, data.jobs, data.periodKey)}
-            />
-            <PackageEmailButton email={email} ym={ym} onOpen={() => setNotesOpen(true)} label="Draft package email" />
-          </div>
-        ) : undefined
-      }
       toolbar={
-        <div className="flex items-center justify-between gap-2">
-          <div className="w-44 max-w-[50vw]">
-            <Select aria-label="Billing month" value={ym} onChange={(e) => onPickMonth(e.target.value)} disabled={loading}>
-              {/* The month in force can be older than the picker's 18 months. */}
-              {ym && !months.some((m) => m.value === ym) && <option value={ym}>{monthLabel(ym)}</option>}
-              {months.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <Button variant="ghost" size="sm" disabled={loading} onClick={() => void load(ym, true)}>
-            Refresh figures
-          </Button>
+        <div className="w-44 max-w-[50vw]">
+          <Select aria-label="Billing month" value={ym} onChange={(e) => onPickMonth(e.target.value)} disabled={loading}>
+            {/* The month in force can be older than the picker's 18 months. */}
+            {ym && !months.some((m) => m.value === ym) && <option value={ym}>{monthLabel(ym)}</option>}
+            {months.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </Select>
         </div>
       }
       loading={loading}
@@ -310,23 +216,13 @@ function BookkeeperPage() {
               {w}
             </Banner>
           ))}
-          {saveError && <Banner tone="error">{saveError}</Banner>}
-          <PackageEmailResult email={email} />
-
-          <Card className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs tabular-nums text-neutral-500">
-              {jobs.length} {jobs.length === 1 ? "job" : "jobs"}
-              {notInvoiced > 0 && <> · {notInvoiced} with no invoice yet</>}
-            </span>
-            {data.docUrl && (
+          {data.docUrl && (
+            <Card className="flex flex-wrap items-center gap-1.5">
               <a href={data.docUrl} target="_blank" rel="noreferrer" className={btn("secondary", "xs")}>
                 Invoicing package ↗
               </a>
-            )}
-            <Link href={`/invoicing-summary?ym=${data.periodKey}`} className={btn("secondary", "xs")}>
-              Invoicing page
-            </Link>
-          </Card>
+            </Card>
+          )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {cards.map(({ job, invoice }) => (
@@ -336,25 +232,10 @@ function BookkeeperPage() {
                 invoice={invoice}
                 ym={data.periodKey}
                 all={data.jobs}
-                onChanged={recheckEmail}
+                onChanged={reread}
               />
             ))}
           </div>
-
-          {notesOpen && (
-            <PackageEmailNotes
-              ym={ym}
-              jobs={jobs}
-              running={email.running}
-              onPatch={(id, note) => patchJob(id, { note })}
-              onSave={saveNote}
-              onDraft={async () => {
-                await email.run();
-                setNotesOpen(false);
-              }}
-              onClose={() => setNotesOpen(false)}
-            />
-          )}
 
         </div>
       )}
