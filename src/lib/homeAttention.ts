@@ -5,6 +5,7 @@ import { canSeeKind, kindHref, kindLabel, WARNING_KINDS } from "@/lib/attentionK
 import { kindFacts, type TierSplit } from "@/lib/attentionTriage";
 import { list as listFindings, type FindingRow } from "@/lib/findings";
 import { readDispositions } from "@/lib/invoiceReview/dispositions";
+import { reviewTiers } from "@/lib/invoiceReview/current";
 import { refreshSources } from "@/lib/findingSources";
 import { listRequests } from "@/lib/leaveService";
 import { resolveAllowedViews } from "@/lib/views";
@@ -154,15 +155,28 @@ async function warningRows(email: string, can: (v: string) => boolean, admin: bo
   // The Mac check's reading of each invoice problem, joined on (month, key) as
   // /api/findings does: "probably fine" ones stop counting as action today.
   const months = [...new Set((by.get("invoice-review") ?? []).map((r) => r.scope))];
-  const verdicts = new Map(
-    await Promise.all(months.map(async (ym) => [ym, await readDispositions(ym)] as const)),
-  );
+  const [verdicts, tiers] = await Promise.all([
+    Promise.all(months.map(async (ym) => [ym, await readDispositions(ym)] as const)).then((e) => new Map(e)),
+    reviewTiers(months),
+  ]);
+  // Invoice problems sit in the Checks page's own lists: a set-aside one, or
+  // one no longer in the month's latest check, is not counted.
+  const review = by.get("invoice-review");
+  if (review) {
+    const kept = review.filter((r) => !tiers.has(r.scope) || tiers.get(r.scope)!.get(r.key));
+    if (kept.length) by.set("invoice-review", kept);
+    else by.delete("invoice-review");
+  }
   const now = Date.now();
   return [...by].map(([source, items]) => {
     const k = WARNING_KINDS[source];
     const n = items.length;
     const facts = kindFacts(
-      items.map((r) => ({ ...r, verdict: verdicts.get(r.scope)?.get(r.key)?.verdict ?? null })),
+      items.map((r) => ({
+        ...r,
+        verdict: verdicts.get(r.scope)?.get(r.key)?.verdict ?? null,
+        tier: source === "invoice-review" ? tiers.get(r.scope)?.get(r.key) : undefined,
+      })),
       now,
     );
     return {

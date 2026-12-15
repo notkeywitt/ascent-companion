@@ -7,7 +7,7 @@ import { toast } from "@/components/Toast";
 import { Banner, Button, Chip, EmptyState, Loading, MetaLine, Notice, SectionHeading, type BannerTone, type ChipTone } from "@/components/ui";
 import type { FindingRow } from "@/lib/findings";
 import { WARNING_KINDS } from "@/lib/attentionKinds";
-import { ageNote, kindFacts, splitNote, triage, type TriageRow } from "@/lib/attentionTriage";
+import { ageNote, kindFacts, splitNote, triage, type Tier, type TriageRow } from "@/lib/attentionTriage";
 import { TierBadge } from "@/components/TodayQueue";
 import { forgetFact } from "@/lib/homeFacts";
 import { lswddApprovalTarget } from "@/lib/lswddPay";
@@ -28,7 +28,7 @@ import type { FindingDisposition } from "@/lib/invoiceReview/types";
  * source stops reporting it, so "resolved" still means the source saw it fixed.
  */
 
-type Row = FindingRow & { hidden: boolean; verdict: FindingDisposition | null };
+type Row = FindingRow & { hidden: boolean; verdict: FindingDisposition | null; tier: Tier | null };
 
 /** A source's heading, for history too (Admin → Activity): the plain names of
  *  lib/attentionKinds first, then the retired sources' old names. */
