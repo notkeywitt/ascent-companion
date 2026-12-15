@@ -24,7 +24,6 @@ import {
 import { StickyActionBar } from "@/components/StickyActionBar";
 import { useAccess } from "@/components/AccessProvider";
 import { MonthCloseChip } from "@/components/MonthClose";
-import { InvoicingTabs } from "@/components/InvoicingTabs";
 import { Menu, MenuLabel, MenuLink } from "@/components/Menu";
 import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import { money } from "@/lib/money";
@@ -281,7 +280,6 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
       bare={!!embedYm}
       wide
       title="Invoicing"
-      tabs={<InvoicingTabs ym={ym} />}
       toolbar={
         <>
           {/* One row: the month on the left, Refresh on the right. The Select is

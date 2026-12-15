@@ -37,7 +37,7 @@ describe("the workspace list", () => {
 
   it("finds the workspace for a child route", () => {
     expect(locate("/admin/copy")?.tab.view).toBe("page-copy");
-    expect(locate("/trackingsheet")?.workspace.id).toBe("close");
+    expect(locate("/trackingsheet")?.workspace.id).toBe("costing");
     expect(locate("/bill/123")).toBeNull();
   });
 });

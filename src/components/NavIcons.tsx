@@ -233,6 +233,7 @@ export const ICONS: Record<string, () => React.ReactNode> = {
   today: MountainIcon,
   "jobs-hub": HomeIcon,
   close: BanknoteIcon,
+  costing: ClipboardIcon,
   incoming: InboxIcon,
   office: ComputerIcon,
   mywork: BriefcaseIcon,
