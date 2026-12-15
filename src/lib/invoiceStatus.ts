@@ -13,8 +13,12 @@
  * QuickBooks fills that gap: office@ is copied on every invoice QuickBooks
  * emails, and appscript `listQboInvoiceEmails` lists those emails. QuickBooks
  * numbers an invoice "<job number>-<invoice number>" (JobTread #26 on job 30
- * is "30-26", checked 2026-12-15). An email that went only to
- * @ascentbuildingco.com addresses reached nobody outside the company.
+ * is "30-26", checked 2026-12-15).
+ *
+ * SHARED is JobTread's own word: a customer on the document's recipient list
+ * sees it in their portal, emailed or not. October 2026's invoices were shared
+ * that way with no email; an invoice with no recipient is not shared (checked
+ * 2026-12-15).
  */
 
 /** One recipient, as JobTread holds it. */
@@ -61,6 +65,9 @@ export interface InvoiceStatus {
   deliveryAt: string;
   /** Latest time any recipient viewed the invoice (ISO), or "". */
   viewedAt: string;
+  /** Names on the recipient list: the customers it is shared with in
+   *  JobTread, emailed or not. Empty = not shared. */
+  sharedWith: string[];
   /** A recipient's email bounced, even if another one got through. */
   bounced: boolean;
   /** The invoice is synced to QuickBooks. */
@@ -83,8 +90,6 @@ export interface QboEmail {
   sentAt: string;
   /** Every To and Cc address, lower case. */
   to: string[];
-  /** At least one address outside @ascentbuildingco.com. */
-  sharedWithCustomer: boolean;
 }
 
 /** "005-118" and "5-118" are the same invoice: leading zeros dropped. */
@@ -97,8 +102,6 @@ export function qboKey(number: string): string {
     .toLowerCase();
 }
 
-const OWN_DOMAIN = /@ascentbuildingco\.com$/;
-
 /** The QuickBooks emails by invoice (`qboKey`): earliest date, every address. */
 export function qboEmailsByNumber(rows: QboEmailRow[]): Record<string, QboEmail> {
   const out: Record<string, QboEmail> = {};
@@ -106,19 +109,21 @@ export function qboEmailsByNumber(rows: QboEmailRow[]): Record<string, QboEmail>
     if (!r?.number) continue;
     const key = qboKey(String(r.number));
     const addrs = `${r.to ?? ""},${r.cc ?? ""}`.toLowerCase().match(/[^\s<>,;"']+@[^\s<>,;"']+/g) ?? [];
-    const e = (out[key] ??= { sentAt: "", to: [], sharedWithCustomer: false });
+    const e = (out[key] ??= { sentAt: "", to: [] });
     if (r.date && (!e.sentAt || r.date < e.sentAt)) e.sentAt = r.date;
     for (const a of addrs) if (!e.to.includes(a)) e.to.push(a);
-    e.sharedWithCustomer = e.to.some((a) => !OWN_DOMAIN.test(a));
   }
   return out;
 }
 
-/** True when the customer has the invoice by some email: JobTread delivered it,
- *  or QuickBooks sent it to an outside address. */
-export function customerEmailed(s: InvoiceStatus): boolean {
-  if (s.delivery !== "notSent" && s.delivery !== "bounced") return true;
-  return !!s.qboEmail?.sharedWithCustomer;
+/** Sent: JobTread emailed it to someone, or QuickBooks emailed it. */
+export function invoiceSent(s: InvoiceStatus): boolean {
+  return (s.delivery !== "notSent" && s.delivery !== "bounced") || !!s.qboEmail;
+}
+
+/** Sent AND shared with the customer in JobTread: nothing left to do. */
+export function customerHasIt(s: InvoiceStatus): boolean {
+  return invoiceSent(s) && s.sharedWith.length > 0;
 }
 
 /** Half a cent: a balance under this is paid. */
@@ -167,6 +172,7 @@ export function invoiceStatus(inv: InvoiceRaw, qbo: Record<string, QboEmail> = {
     sentTo: emailed.map((r) => r.name).filter(Boolean),
     deliveryAt: latest(emailed.map((r) => r.emailDeliveryStatusUpdatedAt)),
     viewedAt: latest(emailed.map((r) => r.documentLastViewedAt)),
+    sharedWith: inv.recipients.map((r) => r.name || "Customer"),
     bounced: states.includes("bounced"),
     inQbo: !!inv.qboId,
     qboEmail: inv.jobNumber ? (qbo[qboKey(`${inv.jobNumber}-${inv.number}`)] ?? null) : null,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  customerEmailed,
+  customerHasIt,
+  invoiceSent,
   invoiceStatus,
   paymentState,
   qboEmailsByNumber,
@@ -80,32 +81,30 @@ describe("invoiceStatus delivery", () => {
   });
 });
 
-describe("QuickBooks invoice emails", () => {
+describe("QuickBooks invoice emails and sharing", () => {
   const rows = [
     { number: "30-26", date: "2026-12-15T16:00:00Z", to: "Kevin <kevin@graphiti.com>", cc: "office@ascentbuildingco.com" },
-    { number: "005-118", date: "2026-12-10T10:00:00Z", to: "keillor.ferron@ascentbuildingco.com", cc: "office@ascentbuildingco.com" },
+    { number: "005-118", date: "2026-12-10T10:00:00Z", to: "nat@natburgess.com", cc: "" },
     { number: "5-118", date: "2026-12-05T10:00:00Z", to: "Office <office@ascentbuildingco.com>", cc: "" },
   ];
   const qbo = qboEmailsByNumber(rows);
+  const shared = [rcpt({ name: "Kevin Berger" })];
 
   it("matches job number and invoice number, ignoring leading zeros", () => {
     const s = invoiceStatus(inv({ jobNumber: "30", number: "26" }), qbo);
-    expect(s.qboEmail?.sharedWithCustomer).toBe(true);
     expect(s.qboEmail?.to).toEqual(["kevin@graphiti.com", "office@ascentbuildingco.com"]);
-    expect(customerEmailed(s)).toBe(true);
-    expect(invoiceStatus(inv({ jobNumber: "5", number: "118" }), qbo).qboEmail?.sentAt).toBe("2026-12-05T10:00:00Z");
+    expect(invoiceSent(s)).toBe(true);
+    expect(invoiceStatus(inv({ jobNumber: "005", number: "118" }), qbo).qboEmail?.sentAt).toBe("2026-12-05T10:00:00Z");
   });
 
-  it("flags an invoice sent only to company addresses as not with the customer", () => {
-    const s = invoiceStatus(inv({ jobNumber: "005", number: "118" }), qbo);
-    expect(s.qboEmail?.sharedWithCustomer).toBe(false);
-    expect(customerEmailed(s)).toBe(false);
+  it("counts a customer on the recipient list as shared, emailed or not", () => {
+    expect(invoiceStatus(inv({ recipients: shared })).sharedWith).toEqual(["Kevin Berger"]);
+    expect(invoiceStatus(inv({})).sharedWith).toEqual([]);
   });
 
-  it("leaves an invoice with no QuickBooks email alone", () => {
-    const s = invoiceStatus(inv({ jobNumber: "30", number: "27" }), qbo);
-    expect(s.qboEmail).toBeNull();
-    expect(customerEmailed(s)).toBe(false);
-    expect(customerEmailed(invoiceStatus(inv({ recipients: [rcpt({ emailDeliveryStatus: "delivered" })] })))).toBe(true);
+  it("needs both sent and shared before the customer has it", () => {
+    expect(customerHasIt(invoiceStatus(inv({ jobNumber: "30", number: "26", recipients: shared }), qbo))).toBe(true);
+    expect(customerHasIt(invoiceStatus(inv({ jobNumber: "30", number: "26" }), qbo))).toBe(false);
+    expect(customerHasIt(invoiceStatus(inv({ jobNumber: "30", number: "27", recipients: shared }), qbo))).toBe(false);
   });
 });
