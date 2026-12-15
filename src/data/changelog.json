@@ -1,5 +1,11 @@
 [
  {
+  "sha": "68eeb82c",
+  "date": "2026-12-15T10:09:53-05:00",
+  "title": "checks: one tab bar, wider desktop layout",
+  "plain": "On the Checks page, Findings / Flagged bills / Taxable lines now sit beside the page title as a switch, and on iPad and desktop the page is wider with the month controls and the latest run summary side by side."
+ },
+ {
   "sha": "0cafcc2e",
   "date": "2026-12-15T10:06:40-05:00",
   "title": "bills inbox: one tab row",
