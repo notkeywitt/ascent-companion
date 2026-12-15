@@ -766,7 +766,6 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
   const viewToggle = calendar && (
     <Segmented
       label="Labor view"
-      className={view === "calendar" ? "mb-4" : ""}
       value={view}
       onChange={setView}
       options={[
@@ -828,10 +827,10 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     return (
       <main className="w-full px-4 pad:px-7 pb-24 pt-6">
         <PageHeader title="Labor" />
-        {viewToggle}
         <WeekCalendar
           {...calendar}
           weekdaysOnly
+          leading={viewToggle}
           renderPanel={({ entry: e, who, name, close, reload: reloadWeek }) => (
             <CalendarEntryPanel
               key={e.id}
