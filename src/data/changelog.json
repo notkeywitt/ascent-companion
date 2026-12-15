@@ -1,5 +1,11 @@
 [
  {
+  "sha": "0cafcc2e",
+  "date": "2026-12-15T10:06:40-05:00",
+  "title": "bills inbox: one tab row",
+  "plain": "On Bills > Inbox, To log / Stuck / Check mail is now a small switch beside Refresh instead of a second tab bar under the main one."
+ },
+ {
   "sha": "ba424285",
   "date": "2026-12-15T10:00:51-05:00",
   "title": "bookkeeper: trim buttons",
