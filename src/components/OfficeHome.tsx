@@ -7,7 +7,6 @@ import Link from "next/link";
 import {
   Card,
   Chip,
-  CountBadge,
   IconButton,
   MetaLine,
   Segmented,
@@ -21,7 +20,7 @@ import { KloiCastButton } from "@/components/KloiCast";
 import { toggleKloi, useKloi } from "@/lib/kloi";
 import { toast } from "@/components/Toast";
 import { useAccess } from "@/components/AccessProvider";
-import { AllWarningsLink, AttentionList, TieredAttentionList, TIER_PILL, useAttention } from "@/components/TodayQueue";
+import { AllWarningsLink, TierBadge, TieredAttentionList, TIER_PILL, useAttention } from "@/components/TodayQueue";
 import { triage, type Tier } from "@/lib/attentionTriage";
 import { RemindersCard } from "@/components/Reminders";
 import { HomeActions, useUsed } from "@/components/HomeActions";
@@ -265,7 +264,8 @@ export function OfficeHome({ layout: initial }: { layout: HomeLayout }) {
 
 /** One count over every waiting queue; a tap lists them in a sheet. On a
  *  desktop or iPad (`tiered`) the bar shows the three tiers and the sheet
- *  groups its rows under them; a phone keeps the one count and the flat list. */
+ *  groups its rows under them. A phone keeps the one bar, its line naming the
+ *  tiers' counts, and opens the same grouped list. */
 function NeedsAttention({ tiered = false }: { tiered?: boolean }) {
   const { can } = useAccess();
   const { rows, done } = useAttention();
@@ -280,15 +280,12 @@ function NeedsAttention({ tiered = false }: { tiered?: boolean }) {
 
   const sheet = used && (
     <Sheet open={open} onClose={() => setOpen(false)} title="Needs attention">
-      {tiered ? (
-        <TieredAttentionList rows={rows} done={done} onPick={() => setOpen(false)} focus={tier} />
-      ) : (
-        <AttentionList rows={rows} done={done} onPick={() => setOpen(false)} />
-      )}
+      <TieredAttentionList rows={rows} done={done} onPick={() => setOpen(false)} focus={tier} />
       {can("attention") && <AllWarningsLink onPick={() => setOpen(false)} />}
     </Sheet>
   );
 
+  const groups = triage(rows);
   if (tiered) {
     if (done && total === 0)
       return (
@@ -296,7 +293,6 @@ function NeedsAttention({ tiered = false }: { tiered?: boolean }) {
           All caught up — nothing needs attention right now.
         </div>
       );
-    const groups = triage(rows);
     const fresh = groups.reduce((n, g) => n + g.newToday, 0);
     return (
       <>
@@ -330,7 +326,7 @@ function NeedsAttention({ tiered = false }: { tiered?: boolean }) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => show(null)}
         className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-card border border-line bg-white px-4 py-3 text-left transition hover:border-line-strong active:scale-[0.99] dark:bg-ink-raised"
       >
         <span className="min-w-0 flex-1">
@@ -340,10 +336,10 @@ function NeedsAttention({ tiered = false }: { tiered?: boolean }) {
               ? "Checking…"
               : total === 0
                 ? "Nothing waiting."
-                : rows.map((r) => r.label).join(" · ")}
+                : groups.map((g) => `${g.count} ${g.short}`).join(" · ")}
           </span>
         </span>
-        {total > 0 && <CountBadge n={total} className="text-sm" />}
+        {groups[0] && <TierBadge tier={groups[0].tier} n={groups[0].count} />}
         <span aria-hidden className="text-neutral-400">
           ›
         </span>
