@@ -93,11 +93,12 @@ export function AttentionList({ rows, done, onPick }: { rows: AttentionRow[]; do
             href={r.href}
             onClick={onPick}
             label={r.label}
-            desc={r.detail}
+            desc={splitNote(r) || r.detail}
             badge={
               <>
                 {!!fresh && <Chip tone="accent">{fresh} new</Chip>}
-                <CountBadge n={r.count} />
+                {/* A kind that spans tiers counts only its most pressing items. */}
+                <CountBadge n={tierCount(r)} />
               </>
             }
           />
