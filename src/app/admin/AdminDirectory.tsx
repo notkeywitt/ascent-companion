@@ -39,8 +39,6 @@ const GROUPS: { title: string; tools: Tool[] }[] = [
     tools: [
       { view: "admin", href: "/admin/access", label: "Access & Roles", desc: "Who can sign in, and what each role can open", icon: ShieldIcon, also: "users allowlist side menu bottom bar preview" },
       { view: "skins", href: "/admin/skins", label: "Skins", desc: "Set a person's skin on all their devices", icon: UserIcon },
-      { view: "admin", href: "/admin/access?tab=map", label: "Page Map", desc: "Every page, and how each role reaches it", icon: RoadmapIcon, also: "templates flow chart" },
-      { view: "admin", href: "/admin/access?tab=digest", label: "Digest & Change Log", desc: "The digest email, and every change to the app", icon: MailIcon, also: "changelog what's new" },
     ],
   },
   {
@@ -58,11 +56,13 @@ const GROUPS: { title: string; tools: Tool[] }[] = [
       { view: "journal", href: "/journal", label: "Financial Journal", desc: "Every change the app made to a money record", icon: ClipboardIcon, also: "audit history" },
       { view: "admin", href: "/admin/activity", label: "Activity", desc: "Visits per page and per person", icon: ClockIcon, also: "usage audit" },
       { view: "historical-cost", href: "/historical-cost", label: "Historical Cost", desc: "Bring a job's pre-JobTread costs in as one draft bill", icon: CalendarIcon, also: "import backfill" },
+      { view: "admin", href: "/admin/digest", label: "Digest & Change Log", desc: "The digest email, and every change to the app", icon: MailIcon, also: "changelog what's new" },
     ],
   },
   {
     title: "Workspace & Look",
     tools: [
+      { view: "admin", href: "/admin/page-map", label: "Page Map", desc: "Every page, and how each role reaches it", icon: RoadmapIcon, also: "templates flow chart" },
       { view: "owner-todos", href: "/admin/owner-todos", label: "Owner To-Dos", desc: "Steps only you can do; tick each one as you finish", icon: CheckIcon },
       { view: "page-copy", href: "/admin/copy", label: "Look & Text", desc: "Reword the app's on-screen text, and tune the colours", icon: PaletteIcon, also: "page text theme palette wording" },
       { view: "art", href: "/art", label: "Art / Boids", desc: "Pictures the company's own data draws", icon: BoidsIcon, also: "cost cloud" },
