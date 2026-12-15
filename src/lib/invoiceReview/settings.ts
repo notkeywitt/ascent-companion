@@ -42,6 +42,8 @@ import type { DepositLineConfig, DepositOverdrawnConfig } from "./checks/deposit
 import type { DraftBillsConfig } from "./checks/draftBills";
 import type { DuplicateBillConfig } from "./checks/duplicateBill";
 import type { DuplicateDraftConfig } from "./checks/duplicateDraft";
+import type { DuplicateInvoiceConfig } from "./checks/duplicateInvoice";
+import type { LinePricingConfig } from "./checks/linePricing";
 import type { DuplicateWideConfig } from "./checks/duplicateWide";
 import type { DuplicateCrossJobConfig } from "./checks/duplicateCrossJob";
 import type { TrackingSheetConfig } from "./checks/trackingSheet";
@@ -98,6 +100,9 @@ export interface InvoiceReviewSettings {
     "deposit-overdrawn": SettingsBlock<DepositOverdrawnConfig>;
     "deposit-line-taxable": SettingsBlock<DepositLineConfig>;
     "deposit-line-uncoded": SettingsBlock<DepositLineConfig>;
+    "deposit-line-priced": SettingsBlock<DepositLineConfig>;
+    "duplicate-invoice": SettingsBlock<DuplicateInvoiceConfig>;
+    "line-pricing": SettingsBlock<LinePricingConfig>;
   };
 }
 
@@ -253,6 +258,14 @@ export const DEFAULT_SETTINGS: InvoiceReviewSettings = {
     "deposit-overdrawn": { enabled: true, config: {} },
     "deposit-line-taxable": { enabled: true, config: {} },
     "deposit-line-uncoded": { enabled: true, config: {} },
+    "deposit-line-priced": { enabled: true, config: {} },
+    // ── Invoice against invoice, and line against markup (Berger Bunkhouse
+    // #523 and Ferron #506, November 2026) ───────────────────────────────
+    // Five shared lines and half the smaller invoice: a copied month, not two
+    // invoices that happen to share a dump fee.
+    "duplicate-invoice": { enabled: true, config: { minSharedLines: 5, minSharedShare: 0.5 } },
+    // Nine lines in ten on one unrounded ratio: a P&O setting, not chance.
+    "line-pricing": { enabled: true, config: { minUnitCost: 1, minLines: 5, minShare: 0.9 } },
     // ── Labor rates ───────────────────────────────────────────────────────
     // JobTread snapshots the hourly rate onto a time entry and never re-costs
     // it, so a rate changed today leaves every entry already logged behind.
