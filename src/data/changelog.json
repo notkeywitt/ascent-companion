@@ -1,5 +1,11 @@
 [
  {
+  "sha": "223d7b43",
+  "date": "2026-12-15T12:15:45-05:00",
+  "title": "invoice status: sent from quickbooks marks",
+  "plain": "Invoice Status now shows invoices QuickBooks emailed as Sent, warns when one went only to Ascent addresses and not the customer, and keeps those in the Not emailed filter."
+ },
+ {
   "sha": "cf7f73e6",
   "date": "2026-12-15T17:03:27Z",
   "title": "invoice status: single-column job rows on tablet and desktop",
