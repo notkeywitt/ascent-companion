@@ -44,6 +44,7 @@ import {
 } from "./summary";
 import { checkedAtLabel, clearedCount, openFindings, tally } from "@/app/trackingsheet/preSendMemory";
 import { FixSheet } from "./FixSheet";
+import { InvoiceBreakdownSheet } from "./InvoiceBreakdownSheet";
 import { CloseMonth, type ClosedMark } from "@/app/trackingsheet/CloseMonth";
 import { InvoiceUpdateButton } from "@/app/trackingsheet/InvoiceUpdateButton";
 import { InvoiceConnectButton } from "@/app/trackingsheet/InvoiceConnectButton";
@@ -152,8 +153,8 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
   // the office is invoicing.
   const { data, setData, loading, error, load: loadSummary } = useInvoicingSummary();
   const load = useCallback(
-    async (period: string, refresh = false) => {
-      const body = await loadSummary(period, refresh);
+    async (period: string, refresh = false, quiet = false) => {
+      const body = await loadSummary(period, refresh, quiet);
       if (body) setYm(body.periodKey);
     },
     [loadSummary],
@@ -391,6 +392,7 @@ export function InvoicingSummary({ embedYm, focusJobId }: { embedYm?: string; fo
                       closed={closedJobs[j.jtJobId] ?? null}
                       onClosed={(next) => setClosedJobs((m) => ({ ...m, [j.jtJobId]: next }))}
                       onInvoiceUpdated={() => void load(data.periodKey, true)}
+                      onBreakdownChanged={() => void load(data.periodKey, true, true)}
                       saving={savingField.startsWith(j.jtJobId)}
                       onPatch={(patch) => patchJob(j.jtJobId, patch)}
                       onSave={(field, patch) =>
@@ -734,17 +736,24 @@ function InvoiceCard({ jobId, fallbackHref, inv }: { jobId: string; fallbackHref
   const total = inv.priceWithTax || 0;
   const title = inv.warranty ? "Warranty record" : inv.name || "Invoice";
   return (
-    <a
-      href={inv.id ? jtDocumentUrl(jobId, inv.id) : fallbackHref}
-      target="_blank"
-      rel="noreferrer"
+    // A tap anywhere on the box opens the card's bills and labor (JobItem);
+    // only the title goes out to JobTread.
+    <div
       title={inv.description || (inv.warranty ? "Every line 88 90 00, billed at $0" : undefined)}
-      className="block rounded-inner border border-line-soft px-3 py-2 hover:bg-neutral-50 dark:hover:bg-neutral-800/40"
+      className="rounded-inner border border-line-soft px-3 py-2 transition hover:border-line hover:bg-neutral-50 dark:hover:bg-ink-raised"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold">
-            #{inv.number || "—"} · {title} ↗
+            <a
+              href={inv.id ? jtDocumentUrl(jobId, inv.id) : fallbackHref}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="hover:underline"
+            >
+              #{inv.number || "—"} · {title} ↗
+            </a>
           </p>
           <MetaLine
             className="mt-0.5 text-xs"
@@ -779,7 +788,7 @@ function InvoiceCard({ jobId, fallbackHref, inv }: { jobId: string; fallbackHref
           ) : null}
         </div>
       </div>
-    </a>
+    </div>
   );
 }
 
@@ -799,6 +808,7 @@ function JobItem({
   closed,
   onClosed,
   onInvoiceUpdated,
+  onBreakdownChanged,
   saving,
   onPatch,
   onSave,
@@ -817,11 +827,14 @@ function JobItem({
   onClosed: (next: ClosedMark) => void;
   /** A draft invoice was just rebuilt: re-read the month. */
   onInvoiceUpdated: () => void;
+  /** A bill or time entry was edited in the breakdown sheet: re-read quietly. */
+  onBreakdownChanged: () => void;
   saving: boolean;
   onPatch: (patch: Partial<JobRow>) => void;
   onSave: (field: string, patch: Record<string, unknown>) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [breakdown, setBreakdown] = useState(false);
   const s = job.status;
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -841,8 +854,28 @@ function JobItem({
       ? cards.filter((iv) => iv.id && !iv.warranty && iv.status && iv.status.payment !== "draft" && iv.status.payment !== "void")
       : [];
 
+  // A tap on the card's own space opens the bills and labor behind it. A tap
+  // on anything that already does something (a button, a link, a field, the
+  // Jump to menu, a pop-up opened from here) does what it did before: those
+  // are skipped here, so none of them also opens the sheet. A pop-up's clicks
+  // reach this handler through React, but are not inside the card's own DOM.
+  const openBreakdown = (e: React.MouseEvent<HTMLElement>) => {
+    const t = e.target as HTMLElement;
+    if (open || !e.currentTarget.contains(t)) return;
+    if (t.closest("a, button, input, textarea, select, label, [role=menuitem], [role=switch]")) return;
+    if (window.getSelection()?.toString()) return;
+    setBreakdown(true);
+  };
+  const invoiceLabel = cards.length === 1
+    ? `#${cards[0].number || "—"} · ${cards[0].warranty ? "Warranty record" : cards[0].name || "Invoice"}`
+    : cards.map((iv) => `#${iv.number || "—"}`).join(", ");
+
   return (
-    <div ref={row} className={`px-4 py-3 ${job.include ? "" : "opacity-60"} ${focus ? "bg-accent/10" : ""}`}>
+    <div
+      ref={row}
+      onClick={openBreakdown}
+      className={`cursor-pointer px-4 py-3 transition hover:bg-accent/5 ${job.include ? "" : "opacity-60"} ${focus ? "bg-accent/10" : ""}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{job.jobLabel}</p>
@@ -948,6 +981,9 @@ function JobItem({
           )}
           <MenuLink href={job.links.appLabor}>Labor Review</MenuLink>
         </Menu>
+        <Button variant="secondary" size="xs" onClick={() => setBreakdown(true)}>
+          View bills &amp; labor <span aria-hidden>›</span>
+        </Button>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -1017,6 +1053,42 @@ function JobItem({
           </label>
         </div>
       )}
+
+      <InvoiceBreakdownSheet
+        open={breakdown}
+        onClose={() => setBreakdown(false)}
+        jobId={job.jtJobId}
+        ym={monthYm}
+        heading={job.jobLabel}
+        client={job.customerLabel || job.customer}
+        invoice={invoiceLabel}
+        monthName={monthLabel(monthYm)}
+        summary={<SideBySide job={job} run={run} />}
+        connect={
+          connectTo.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {connectTo.map((iv) => (
+                <InvoiceConnectButton
+                  key={`sheet-connect-${iv.id}`}
+                  jobId={job.jtJobId}
+                  ym={monthYm}
+                  invoiceId={iv.id}
+                  number={iv.number || null}
+                  small
+                  onDone={() => {
+                    onInvoiceUpdated();
+                    onCheck();
+                  }}
+                />
+              ))}
+            </div>
+          ) : undefined
+        }
+        onChanged={() => {
+          onBreakdownChanged();
+          if (run?.mem) onCheck();
+        }}
+      />
     </div>
   );
 }

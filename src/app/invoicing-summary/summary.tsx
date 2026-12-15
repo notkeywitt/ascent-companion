@@ -141,8 +141,10 @@ export function useInvoicingSummary() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async (period: string, refresh = false): Promise<Summary | null> => {
-    setLoading(true);
+  // `quiet`: a re-read behind an open sheet. The page stays on screen while it
+  // runs, and a failed read keeps the figures already shown.
+  const load = useCallback(async (period: string, refresh = false, quiet = false): Promise<Summary | null> => {
+    if (!quiet) setLoading(true);
     setError("");
     try {
       const q = new URLSearchParams();
@@ -156,11 +158,11 @@ export function useInvoicingSummary() {
       setData(body as Summary);
       return body as Summary;
     } catch (e) {
-      setData(null);
+      if (!quiet) setData(null);
       setError(e instanceof Error ? e.message : "Could not read the month.");
       return null;
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
 
