@@ -2,7 +2,9 @@ import { auth } from "@/auth";
 import { callAppsScript } from "@/lib/appsScript";
 import { countOpenMarks } from "@/lib/billDeletions";
 import { canSeeKind, kindHref, kindLabel, WARNING_KINDS } from "@/lib/attentionKinds";
-import { list as listFindings } from "@/lib/findings";
+import { kindFacts, type TierSplit } from "@/lib/attentionTriage";
+import { list as listFindings, type FindingRow } from "@/lib/findings";
+import { readDispositions } from "@/lib/invoiceReview/dispositions";
 import { refreshSources } from "@/lib/findingSources";
 import { listRequests } from "@/lib/leaveService";
 import { resolveAllowedViews } from "@/lib/views";
@@ -39,10 +41,10 @@ export interface AttentionRow {
   ids?: string[];
   /** A warnings row, not a work queue: its items carry Later and ✕. */
   warning?: boolean;
-  /** Warnings rows only, for lib/attentionTriage: the worst severity among the
-   *  items, how many were first seen in the last 24 hours, and the age in whole
-   *  days of the oldest. A work queue has no first-seen date, so none of these. */
-  severity?: "error" | "warning" | "info";
+  /** Warnings rows only, for lib/attentionTriage: the items by tier, how many
+   *  were first seen in the last 24 hours, and the age in whole days of the
+   *  oldest. A work queue has no first-seen date, so none of these. */
+  split?: TierSplit;
   newToday?: number;
   oldestDays?: number;
 }
@@ -158,33 +160,33 @@ async function warningRows(email: string, can: (v: string) => boolean, admin: bo
   const anyKind = admin || Object.values(WARNING_KINDS).some((k) => can(k.view));
   if (!anyKind) return [];
   await refreshSources();
-  const by = new Map<string, { n: number; scopes: Set<string>; sev: number; fresh: number; oldest: number }>();
-  const now = Date.now();
-  const SEV = ["info", "warning", "error"] as const;
+  const by = new Map<string, FindingRow[]>();
   for (const r of await listFindings({ reader: email })) {
     if (!canSeeKind(r.source, can, admin)) continue;
-    const g = by.get(r.source) ?? { n: 0, scopes: new Set<string>(), sev: 0, fresh: 0, oldest: 0 };
-    g.n += 1;
-    g.scopes.add(r.scope);
-    const sv = SEV.indexOf(r.severity as (typeof SEV)[number]);
-    g.sev = Math.max(g.sev, sv < 0 ? 1 : sv); // an unknown severity counts as a warning
-    const age = now - Date.parse(r.firstSeenAt);
-    if (age < 86_400_000) g.fresh += 1;
-    if (age > g.oldest) g.oldest = age;
-    by.set(r.source, g);
+    by.set(r.source, [...(by.get(r.source) ?? []), r]);
   }
-  return [...by].map(([source, g]) => {
+  // The Mac check's reading of each invoice problem, joined on (month, key) as
+  // /api/findings does: "probably fine" ones stop counting as action today.
+  const months = [...new Set((by.get("invoice-review") ?? []).map((r) => r.scope))];
+  const verdicts = new Map(
+    await Promise.all(months.map(async (ym) => [ym, await readDispositions(ym)] as const)),
+  );
+  const now = Date.now();
+  return [...by].map(([source, items]) => {
     const k = WARNING_KINDS[source];
+    const n = items.length;
+    const facts = kindFacts(
+      items.map((r) => ({ ...r, verdict: verdicts.get(r.scope)?.get(r.key)?.verdict ?? null })),
+      now,
+    );
     return {
       key: `w:${source}`,
       label: kindLabel(source),
-      href: kindHref(source, [...g.scopes]),
-      count: g.n,
-      detail: k ? plural(g.n, k.noun[0], k.noun[1]) : plural(g.n, "warning"),
+      href: kindHref(source, [...new Set(items.map((r) => r.scope))]),
+      count: n,
+      detail: k ? plural(n, k.noun[0], k.noun[1]) : plural(n, "warning"),
       warning: true,
-      severity: SEV[g.sev],
-      newToday: g.fresh,
-      oldestDays: Math.floor(g.oldest / 86_400_000),
+      ...facts,
       order: k?.order ?? 999,
     };
   });
