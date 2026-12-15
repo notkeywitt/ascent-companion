@@ -638,22 +638,14 @@ function RequisitionCard({
                   <p className="line-clamp-2 min-w-0 flex-1 whitespace-pre-wrap break-words">
                     <span className="font-semibold">Office:</span> <Linkified text={savedNotes} />
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(true)}
-                    className="shrink-0 text-xs font-semibold text-accent hover:underline"
-                  >
+                  <Button size="xs" variant="ghost" className="shrink-0" onClick={() => setEditing(true)}>
                     Edit
-                  </button>
+                  </Button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="text-xs font-semibold text-accent hover:underline"
-                >
+                <Button size="xs" variant="ghost" onClick={() => setEditing(true)}>
                   + Add office note
-                </button>
+                </Button>
               )}
             </div>
           </div>
