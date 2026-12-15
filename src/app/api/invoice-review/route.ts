@@ -4,7 +4,7 @@ import { auth } from "@/auth";
 import { getPaveConfig, hasGrant } from "@/lib/config";
 import { buildBrief } from "@/lib/invoiceReview/brief";
 import { parseYm } from "@/lib/invoiceReview/evidence";
-import { liftRuling, recordRuling } from "@/lib/invoiceReview/rulings";
+import { applyRulings, listRulings, liftRuling, recordRuling } from "@/lib/invoiceReview/rulings";
 import { runInvoiceReview } from "@/lib/invoiceReview/run";
 import { listRuns, readLatestRun } from "@/lib/invoiceReview/runs";
 import type { FindingKind, ReviewPayload, RulingScope } from "@/lib/invoiceReview/types";
@@ -105,7 +105,13 @@ export async function GET(req: NextRequest) {
       const stored = await readLatestRun(monthYm);
       if (stored?.payload) {
         // Stamped so the page can never present a filed run as a fresh one.
-        payload = { ...stored.payload, storedAt: stored.ranAt };
+        // Notes written since the run was filed still count: re-apply them so
+        // a finding marked "not an issue" stays gone on reload.
+        payload = {
+          ...stored.payload,
+          findings: applyRulings(stored.payload.findings, await listRulings()),
+          storedAt: stored.ranAt,
+        };
       } else if (storedMode === "only") {
         return NextResponse.json({ stored: null });
       }
