@@ -114,8 +114,16 @@ export function AttentionList({ rows, done, onPick }: { rows: AttentionRow[]; do
  */
 export const TIER_MARK: Record<Tier, string> = {
   urgent: "bg-danger text-white",
-  review: "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300",
+  review: "bg-amber-500/15 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300",
   housekeeping: "border border-line bg-neutral-100 text-neutral-600 dark:bg-ink-overlay dark:text-neutral-300",
+};
+
+/** The same marks as buttons: `Button` brings its own colour and corners, so each class is forced. */
+export const TIER_PILL: Record<Tier, string> = {
+  urgent: "!rounded-pill !bg-danger !text-white",
+  review: "!rounded-pill !bg-amber-500/15 !text-amber-800 dark:!bg-amber-950/50 dark:!text-amber-300",
+  housekeeping:
+    "!rounded-pill border !border-line !bg-neutral-100 !text-neutral-600 dark:!bg-ink-overlay dark:!text-neutral-300",
 };
 
 export function TierBadge({ tier, n }: { tier: Tier; n: number }) {

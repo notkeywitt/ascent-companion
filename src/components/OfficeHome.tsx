@@ -21,7 +21,7 @@ import { KloiCastButton } from "@/components/KloiCast";
 import { toggleKloi, useKloi } from "@/lib/kloi";
 import { toast } from "@/components/Toast";
 import { useAccess } from "@/components/AccessProvider";
-import { AllWarningsLink, AttentionList, TieredAttentionList, TIER_MARK, useAttention } from "@/components/TodayQueue";
+import { AllWarningsLink, AttentionList, TieredAttentionList, TIER_PILL, useAttention } from "@/components/TodayQueue";
 import { triage, type Tier } from "@/lib/attentionTriage";
 import { RemindersCard } from "@/components/Reminders";
 import { HomeActions, useUsed } from "@/components/HomeActions";
@@ -301,35 +301,25 @@ function NeedsAttention({ tiered = false }: { tiered?: boolean }) {
     return (
       <>
         <div className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-card border border-line bg-white px-4 py-2 dark:bg-ink-raised">
-          <button
-            type="button"
-            onClick={() => show(null)}
-            className="min-h-11 shrink-0 text-[15px] font-semibold"
-          >
-            Needs attention
-          </button>
+          <span className="shrink-0 text-[15px] font-semibold">Needs attention</span>
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             {!done && <span className="text-[12px] text-neutral-500">Checking…</span>}
             {groups.map((g) => (
-              <button
+              <Button
                 key={g.tier}
-                type="button"
+                variant="ghost"
+                size="xs"
                 onClick={() => show(g.tier)}
-                className={`min-h-8 rounded-pill px-3 text-xs font-bold tabular-nums transition hover:opacity-80 active:scale-[0.98] ${TIER_MARK[g.tier]}`}
+                className={`tabular-nums ${TIER_PILL[g.tier]}`}
               >
                 {g.count} {g.short}
-              </button>
+              </Button>
             ))}
             {fresh > 0 && <span className="text-[12px] text-neutral-500">+{fresh} new today</span>}
           </div>
-          <button
-            type="button"
-            aria-label="Open Needs attention"
-            onClick={() => show(null)}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-neutral-400"
-          >
+          <IconButton label="Open Needs attention" onClick={() => show(null)}>
             <span aria-hidden>›</span>
-          </button>
+          </IconButton>
         </div>
         {sheet}
       </>
