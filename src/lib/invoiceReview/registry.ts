@@ -28,14 +28,21 @@ import { compareFindings, isElectricalJob, type Finding, type MonthEvidence } fr
 
 import { backupCheck } from "./checks/backup";
 import { costBasisCheck } from "./checks/costBasis";
-import { depositLineTaxableCheck, depositLineUncodedCheck, depositOverdrawnCheck } from "./checks/deposits";
+import {
+  depositLinePricedCheck,
+  depositLineTaxableCheck,
+  depositLineUncodedCheck,
+  depositOverdrawnCheck,
+} from "./checks/deposits";
 import { draftBillsCheck } from "./checks/draftBills";
 import { duplicateBillCheck } from "./checks/duplicateBill";
 import { duplicateDraftCheck } from "./checks/duplicateDraft";
+import { duplicateInvoiceCheck } from "./checks/duplicateInvoice";
 import { duplicateWideCheck } from "./checks/duplicateWide";
 import { duplicateCrossJobCheck } from "./checks/duplicateCrossJob";
 import { invoiceLinesCheck } from "./checks/invoiceLines";
 import { lineCodeMismatchCheck } from "./checks/lineCodeMismatch";
+import { linePricingCheck } from "./checks/linePricing";
 import { taxDoubledCheck } from "./checks/taxDoubled";
 import { invoiceMathCheck } from "./checks/invoiceMath";
 import { issueDateCheck } from "./checks/issueDate";
@@ -64,6 +71,7 @@ const JOB_CHECKS: JobCheck<never>[] = [
   taxDoubledCheck,
   duplicateWideCheck,
   depositOverdrawnCheck,
+  duplicateInvoiceCheck,
 ] as unknown as JobCheck<never>[];
 
 /** Once per client invoice. */
@@ -77,6 +85,8 @@ const INVOICE_CHECKS: InvoiceCheck<never>[] = [
   lineCodeMismatchCheck,
   depositLineTaxableCheck,
   depositLineUncodedCheck,
+  depositLinePricedCheck,
+  linePricingCheck,
 ] as unknown as InvoiceCheck<never>[];
 
 /** Once per review. */

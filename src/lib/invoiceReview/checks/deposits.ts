@@ -9,6 +9,8 @@
  *                        that is not a sale.
  *   deposit-line-uncoded a line named "Deposit" on another cost code: it counts
  *                        as work, and the deposit balance never sees it.
+ *   deposit-line-priced  a CD line priced away from its own cost: $0 credits
+ *                        nothing, marked up credits more than was paid.
  */
 import { DEPOSIT_CSI } from "@/lib/deposits";
 import { defineInvoiceCheck, defineJobCheck } from "../checkTypes";
@@ -104,6 +106,46 @@ export const depositLineTaxableCheck = defineInvoiceCheck<DepositLineConfig>({
         sourceLabel: "Open in JobTread",
       },
     ];
+  },
+});
+
+/**
+ * A deposit line priced away from its own cost. The draw is passed through:
+ * price = cost. Berger Bunkhouse #523 (Nov 2026) held −$18,282 of cost at a $0
+ * price, so the client was not credited; Ferron #505 marked −$21,000 up 18% to
+ * −$24,780, crediting more than was paid.
+ */
+export const depositLinePricedCheck = defineInvoiceCheck<DepositLineConfig>({
+  id: "deposit-line-priced",
+  title: "Deposit line priced at its deposit",
+  description: `Every Deposit (${DEPOSIT_CSI}) line is priced at its own cost, no markup and not $0.`,
+  kinds: ["deposit-line-priced"],
+  scope: "invoice",
+  run({ job, invoice: inv, global }) {
+    if (inv.status === "denied") return [];
+    const out: Finding[] = [];
+    for (const l of inv.lines) {
+      if (!isDepositLine(l) || Math.abs(l.cost) <= global.tolerance) continue;
+      const gap = cents(l.price - l.cost);
+      if (Math.abs(gap) <= global.tolerance) continue;
+      out.push({
+        ...base(job, inv),
+        key: findingKey("deposit-line-priced", job.jobId, l.id),
+        kind: "deposit-line-priced",
+        severity: "error",
+        title: `Invoice #${inv.number || inv.id} — deposit line priced ${money(l.price)}, deposit is ${money(l.cost)}`,
+        detail:
+          `A deposit draw is priced at exactly what it draws, with no P&O. ` +
+          (Math.abs(l.price) <= global.tolerance
+            ? `At ${money(0)} the client is not credited the ${money(Math.abs(l.cost))} deposit and is billed that much too much. `
+            : `At ${money(l.price)} the client is credited ${money(Math.abs(gap))} ${gap < 0 ? "more" : "less"} than the deposit draw. `) +
+          `Set the line's price to ${money(l.cost)} in JobTread.`,
+        amount: Math.abs(gap),
+        sourceLink: inv.jtUrl,
+        sourceLabel: "Open in JobTread",
+      });
+    }
+    return out;
   },
 });
 

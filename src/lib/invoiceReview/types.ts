@@ -135,7 +135,13 @@ export type FindingKind =
   /** A CD (deposit) line marked taxable. */
   | "deposit-line-taxable"
   /** A line named "Deposit" that is not coded CD. */
-  | "deposit-line-uncoded";
+  | "deposit-line-uncoded"
+  /** A deposit line priced away from its own cost ($0, or marked up). */
+  | "deposit-line-priced"
+  /** Two live invoices on one job bill the same lines. */
+  | "invoice-duplicate"
+  /** An invoice's lines are not priced at cost × its own markup. */
+  | "invoice-line-off-markup";
 
 /** One thing the review wants a human to look at. */
 export interface Finding {
