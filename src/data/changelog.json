@@ -1,5 +1,17 @@
 [
  {
+  "sha": "da648457",
+  "date": "2026-12-15T03:53:57Z",
+  "title": "labor calendar: two-row phone toolbar, early entries don't hide the workday",
+  "plain": "On a phone, the Labor calendar's controls now fit on two rows, Today stays on the same line as Day | 3-Day, and one middle-of-the-night entry no longer scrolls the calendar past the real workday (a small '↑ earlier' note points to it)."
+ },
+ {
+  "sha": "4ba309f8",
+  "date": "2026-12-15T03:53:16Z",
+  "title": "labor calendar: two-row phone toolbar, early entries don't hide the workday",
+  "plain": "On a phone, the Labor calendar's controls now fit on two rows, Today stays on the same line as Day | 3-Day, and one middle-of-the-night entry no longer scrolls the calendar past the real workday (a small '↑ earlier' note points to it)."
+ },
+ {
   "sha": "42061d84",
   "date": "2026-12-15T02:50:43Z",
   "title": "manual time entries stack after the day's last entry",
