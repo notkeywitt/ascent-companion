@@ -26,6 +26,7 @@ import {
   Textarea, Tabs } from "@/components/ui";
 import { ReportText } from "@/components/ReportText";
 import { buildBrief, buildFindingPrompt } from "@/lib/invoiceReview/brief";
+import { lensOf } from "@/lib/invoiceReview/lens";
 import { findingPrint, money } from "@/lib/invoiceReview/types";
 import type { Finding, ReviewPayload, RulingScope } from "@/lib/invoiceReview/types";
 
@@ -123,20 +124,6 @@ const LENSES: { id: Lens; label: string }[] = [
   { id: "set-aside", label: "Set aside" },
   { id: "all", label: "Everything" },
 ];
-
-/**
- * Which list a finding is on. Claude's verdict decides when there is a current
- * one; the check's own severity decides when there is none, or when the
- * finding moved after the verdict.
- */
-function lensOf(f: Finding): Exclude<Lens, "all"> {
-  if (f.suppressedBy) return "set-aside";
-  const v = f.disposition && !f.disposition.stale ? f.disposition.verdict : null;
-  if (v === "confirmed") return "fix";
-  if (v === "probably-fine") return "fine";
-  if (v === "needs-human") return "look";
-  return f.severity === "error" ? "fix" : "look";
-}
 
 const LENS_CHIP: Record<Exclude<Lens, "all">, { label: string; tone: "danger" | "warning" | "neutral" }> = {
   fix: { label: "Fix", tone: "danger" },
@@ -417,7 +404,6 @@ export function InvoiceReview({ embedYm, focusJobId }: { embedYm?: string; focus
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ym,
           key: ruling.finding.key,
           kind: ruling.finding.kind,
           jobId: ruling.finding.jobId,
