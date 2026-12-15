@@ -25,8 +25,19 @@ import { cached } from "@/lib/homeFacts";
  */
 
 const OPEN_EVENT = "ascent:feature-request-open";
-/** Opens the request form sheet from anywhere (the phone menu's row). */
-export const openFeatureRequest = () => window.dispatchEvent(new Event(OPEN_EVENT));
+export interface RequestPrefill {
+  title: string;
+  detail: string;
+}
+/** Opens the request form sheet from anywhere (the phone menu's row). With a
+ *  prefill (Page Map's plan), the form opens already filled in. */
+export const openFeatureRequest = (prefill?: RequestPrefill | React.MouseEvent) =>
+  window.dispatchEvent(
+    new CustomEvent<RequestPrefill | undefined>(OPEN_EVENT, {
+      // Used as an onClick handler too: a click event is not a prefill.
+      detail: prefill && "title" in prefill && typeof prefill.title === "string" ? (prefill as RequestPrefill) : undefined,
+    }),
+  );
 
 /** Open feature requests, cached per tab for ten minutes. A failed read is 0. */
 export function useOpenRequests(on: boolean): number {
@@ -81,12 +92,16 @@ export function FeatureRequestFab() {
   const { can, role } = useAccess();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [prefill, setPrefill] = useState<RequestPrefill | undefined>();
   const used = useUsed(open);
   const shows = role === "admin" && can("requests") && path !== "/requests";
   const openCount = useOpenRequests(shows);
 
   useEffect(() => {
-    const show = () => setOpen(true);
+    const show = (e: Event) => {
+      setPrefill((e as CustomEvent<RequestPrefill | undefined>).detail);
+      setOpen(true);
+    };
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, []);
@@ -99,6 +114,7 @@ export function FeatureRequestFab() {
         <Sheet open={open} onClose={() => setOpen(false)} title="New feature request">
           {open && (
             <FeatureRequestForm
+              initial={prefill}
               onDone={() => {
                 setOpen(false);
                 toast("Request sent");

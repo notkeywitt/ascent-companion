@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ROLE_VIEWS } from "@/lib/views";
 import { NO_MENU_CHANGE, barFor } from "@/lib/workspaces";
-import { build, entriesFor } from "./pageMapModel";
+import { build, entriesFor, treeFor } from "./pageMapModel";
 
 // The Page Map groups pages the way a person meets them: under the side-menu
 // entry whose page leads there (owner, 2026-11-29).
@@ -39,5 +39,27 @@ describe("the phone view", () => {
     const routes = entriesFor("office", NO_MENU_CHANGE, "phone").map((e) => e.route);
     expect(new Set(routes).size).toBe(routes.length);
     expect(routes).toContain("/invoicing-summary");
+  });
+});
+
+describe("the navigation tree", () => {
+  it("phone: bottom bar slots in order, then the menu, then search only", () => {
+    const { rows, entries } = build("office", NO_MENU_CHANGE, "phone");
+    const { groups } = treeFor(rows, entries, "office", "phone");
+    const bar = barFor("office", (v) => ROLE_VIEWS.office.includes(v));
+    expect(groups[0].id).toBe("bar");
+    expect(groups[0].nodes.map((n) => n.row.route)).toEqual(bar.map((b) => b.href.split("?")[0]));
+    expect(groups.map((g) => g.id)).toContain("menu");
+    expect(groups[groups.length - 1].id).toBe("search");
+  });
+
+  it("computer: the side menu, then search only, and only pages the role can open", () => {
+    const { rows, entries } = build("field", NO_MENU_CHANGE, "computer");
+    const { groups, where } = treeFor(rows, entries, "field", "computer");
+    expect(groups[0].id).toBe("rail");
+    const listed = groups.flatMap((g) => [...g.nodes.flatMap((n) => [n.row, ...n.tabs, ...n.subs]), ...g.loose]);
+    expect(listed.every((r) => r.roles.includes("field"))).toBe(true);
+    expect(new Set(listed.map((r) => r.route)).size).toBe(listed.length);
+    for (const r of listed) expect(where.has(r.route)).toBe(true);
   });
 });

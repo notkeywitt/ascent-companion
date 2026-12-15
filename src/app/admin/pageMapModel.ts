@@ -200,3 +200,66 @@ export function build(
   }
   return { rows, wsIndex, entries };
 }
+
+/** One side-menu or bottom-bar entry in the Page Map tree, with the pages under it. */
+export interface TreeNode {
+  row: Row;
+  /** Pages in the entry page's own top tab row. */
+  tabs: Row[];
+  /** Every other page reached from it by links or pages drawn inside. */
+  subs: Row[];
+}
+
+export interface TreeGroup {
+  id: "bar" | "menu" | "rail" | "search";
+  title: string;
+  nodes: TreeNode[];
+  /** Pages with no entry of their own (the Search only group). */
+  loose: Row[];
+}
+
+/**
+ * The navigation a role meets on a device, as a tree. Phone: the bottom bar's
+ * slots in order, then the ☰ menu's rows, then Search only. Computer: the side
+ * menu in order, then Search only. Only pages the role can open are listed.
+ * `where` says, per page, where it opens from today.
+ */
+export function treeFor(
+  rows: Row[],
+  entries: Entry[],
+  role: Role,
+  device: Device,
+): { groups: TreeGroup[]; where: Map<string, string> } {
+  const can = (v: string) => ROLE_VIEWS[role].includes(v);
+  const seen = rows.filter((r) => r.roles.includes(role));
+  const byRoute = new Map(seen.map((r) => [r.route, r]));
+  const strip = new Set(MAP.links.filter((l) => l.kind === "strip").map((l) => l.from + " " + l.to));
+  const bars = device === "phone" ? barFor(role, can).length : 0;
+  const where = new Map<string, string>();
+  const node = (e: Entry, slot: string): TreeNode | null => {
+    const row = byRoute.get(e.route);
+    if (!row || where.has(row.route)) return null;
+    where.set(row.route, slot);
+    const under = seen
+      .filter((r) => r.ws === e.id && r.route !== e.route && !r.menu)
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const tabs = under.filter((r) => strip.has(e.route + " " + r.route));
+    const subs = under.filter((r) => !tabs.includes(r));
+    for (const r of tabs) where.set(r.route, `Top tab under ${e.title}`);
+    for (const r of subs) where.set(r.route, `Linked from ${e.title}`);
+    return { row, tabs, subs };
+  };
+  const pick = (list: Entry[], slot: string) =>
+    list.map((e) => node(e, slot)).filter((n): n is TreeNode => n !== null);
+  const groups: TreeGroup[] =
+    device === "phone"
+      ? [
+          { id: "bar", title: "Bottom bar", nodes: pick(entries.slice(0, bars), "Bottom bar"), loose: [] },
+          { id: "menu", title: "☰ Menu", nodes: pick(entries.slice(bars), "☰ Menu"), loose: [] },
+        ]
+      : [{ id: "rail", title: "Side menu", nodes: pick(entries, "Side menu"), loose: [] }];
+  const loose = seen.filter((r) => !where.has(r.route)).sort((a, b) => a.label.localeCompare(b.label));
+  for (const r of loose) where.set(r.route, "Search only");
+  groups.push({ id: "search", title: "Search only / not linked", nodes: [], loose });
+  return { groups: groups.filter((g) => g.nodes.length || g.loose.length), where };
+}

@@ -2,60 +2,117 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { Banner, Card, FilterChip, Input, SectionLabel, Segmented, Select } from "@/components/ui";
-import { PageFlow } from "./PageFlow";
-import { PageTemplatesPanel } from "./PageTemplatesPanel";
+import { useAccess } from "@/components/AccessProvider";
+import { Dialog } from "@/components/Dialog";
+import { openFeatureRequest } from "@/components/FeatureRequestFab";
+import { StickyActionBar } from "@/components/StickyActionBar";
+import { toast } from "@/components/Toast";
+import {
+  Button,
+  Chip,
+  ChipScroller,
+  CountBadge,
+  FilterChip,
+  IconButton,
+  Input,
+  ListCard,
+  ListRow,
+  SectionHeading,
+  Segmented,
+  Select,
+} from "@/components/ui";
+import {
+  DRAFT_KEY,
+  EMPTY_DRAFT,
+  ROLE_NAME,
+  changeCount,
+  cleanDraft,
+  planMarkdown,
+  type Draft,
+  type NewPlacement,
+  type PageDraft,
+  type PlannedPage,
+} from "@/lib/pageMapDraft";
 import { ROLES, type Role } from "@/lib/views";
 import { NO_MENU_CHANGE, type RoleMenu } from "@/lib/workspaces";
-import { MAP, OUTSIDE, build, type Device, type Link, type Row } from "./pageMapModel";
+import { PageFlow } from "./PageFlow";
+import { PageSheet, PlanSheet } from "./PageMapEditor";
+import { MAP, OUTSIDE, build, treeFor, type Device, type Row, type TreeGroup, type TreeNode } from "./pageMapModel";
+import { PageTemplatesPanel } from "./PageTemplatesPanel";
 
 export type { Row } from "./pageMapModel";
 
 /**
- * Admin → Page Map. Every page, grouped the way a person meets it: under the
- * side-menu entry (railFor, with the role's saved Side Menu edits) whose page
- * leads to it, following links and tab rows inside pages (owner, 2026-11-29:
- * the map must match what the user sees, not the code's workspace groups).
+ * Admin → Page Map: the Role Flow & Layout Builder (owner, 2026-12-15). The
+ * default view is the navigation a chosen role meets on a phone (bottom bar,
+ * ☰ menu, search only) or a computer (side menu, search only), each entry
+ * opening to its top tabs and the pages linked from it. Tapping a page opens a
+ * sheet that stages a move, a role change, retirement or a layout note; new
+ * pages can be planned into any slot. All of it is a draft kept in this
+ * browser (localStorage) and copied out as a Markdown plan for Claude. Nothing
+ * here changes the menus, pages or permissions.
  *
- * Live (always current): side menu, view gate, roles, bar slots — read from
- * workspaces.ts and views.ts. Scanned (current at each build, see
- * scripts/gen-page-map.mjs): the links between pages, the pages one page draws
- * inside itself, and the redirects.
+ * Live: side menu, gate, roles, bar slots (workspaces.ts, views.ts). Scanned
+ * at each build (scripts/gen-page-map.mjs): links, embeds, redirects. The
+ * grouping and the tree: pageMapModel.ts. The draft and its plan text:
+ * src/lib/pageMapDraft.ts.
  */
 
-
-
 const ROLE_LETTER: Record<Role, string> = { admin: "A", office: "O", lead: "L", field: "F" };
-const ROLE_NAME: Record<Role, string> = { admin: "Admin", office: "Office", lead: "Lead", field: "Field" };
-
-/** Eight chart colours, then they repeat; the name is always written beside the colour. */
 const hue = (i: number) => (i < 0 ? "var(--viz-other)" : `var(--viz-${(i % 8) + 1})`);
-
-
 const noWay = (r: Row) => !r.menu && r.bars.length === 0 && r.inn.length === 0 && r.embedsIn.length === 0;
 
+type Lens = "all" | "unused" | "unlinked" | "draft";
+type Mode = "tree" | "flow" | "templates";
+
+function useMedia(q: string) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const f = () => setOn(mq.matches);
+    f();
+    mq.addEventListener("change", f);
+    return () => mq.removeEventListener("change", f);
+  }, [q]);
+  return on;
+}
+
 export function PageMapPanel() {
-  const [role, setRole] = useState<Role | null>(null);
+  const access = useAccess();
+  const pad = useMedia("(min-width: 744px)");
+  const wide = useMedia("(min-width: 1024px)");
+  const [role, setRole] = useState<Role>("office");
+  const [device, setDevice] = useState<Device>("phone");
   const [menus, setMenus] = useState<Partial<Record<Role, RoleMenu>>>({});
-  // No role picked: the admin's side menu, the one that lists every page.
-  const seen: Role = role ?? "admin";
-  const [device, setDevice] = useState<Device>("computer");
-  const { rows: base, wsIndex, entries } = useMemo(
-    () => build(seen, menus[seen] ?? NO_MENU_CHANGE, device),
-    [seen, menus, device],
-  );
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [q, setQ] = useState("");
-  const [wsOn, setWsOn] = useState<string | null>(null);
-  const [lens, setLens] = useState<"" | "noway">("");
-  const [sel, setSel] = useState<string | null>(null);
-  const [mode, setMode] = useState<"flow" | "cards" | "templates">("flow");
+  const [lens, setLens] = useState<Lens>("all");
+  const [mode, setMode] = useState<Mode>("tree");
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState<string | null>(null);
+  const [planning, setPlanning] = useState<PlannedPage | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [flowSel, setFlowSel] = useState<string | null>(null);
+  const [draft, setDraftState] = useState<Draft>(EMPTY_DRAFT);
 
-  // A phone opens on Cards (owner, 2026-12-14): the flow chart needs a wide
-  // screen, and its zoom and legend only show with it.
+  // The draft survives a refresh: read once, written on every change.
   useEffect(() => {
-    if (!window.matchMedia("(min-width: 744px)").matches) setMode("cards");
+    try {
+      const s = localStorage.getItem(DRAFT_KEY);
+      if (s) setDraftState(cleanDraft(JSON.parse(s)));
+    } catch {
+      /* a bad stored draft starts empty */
+    }
   }, []);
+  const setDraft = (next: Draft) => {
+    setDraftState(next);
+    try {
+      if (changeCount(next) === 0) localStorage.removeItem(DRAFT_KEY);
+      else localStorage.setItem(DRAFT_KEY, JSON.stringify(next));
+    } catch {
+      toast("The draft could not be saved on this device", { tone: "error" });
+    }
+  };
 
   useEffect(() => {
     fetch("/api/team/menu")
@@ -80,173 +137,223 @@ export function PageMapPanel() {
     };
   }, []);
 
+  // The flow chart needs a wide screen; a phone never shows it.
+  useEffect(() => {
+    if (!wide && mode === "flow") setMode("tree");
+  }, [wide, mode]);
+
+  const { rows: base, wsIndex, entries } = useMemo(
+    () => build(role, menus[role] ?? NO_MENU_CHANGE, device),
+    [role, menus, device],
+  );
   const rows = useMemo(
     () => base.map((r) => ({ ...r, views30: counts && r.view ? counts[r.view] ?? 0 : null })),
     [base, counts],
   );
   const byRoute = useMemo(() => new Map(rows.map((r) => [r.route, r])), [rows]);
-  const colorOf = (route: string) => {
-    const r = byRoute.get(route);
-    return hue(r && r.ws !== OUTSIDE ? wsIndex.get(r.ws) ?? -1 : -1);
-  };
+  const { groups, where } = useMemo(() => treeFor(rows, entries, role, device), [rows, entries, role, device]);
+  const visible = useMemo(() => rows.filter((r) => r.roles.includes(role)).sort((a, b) => a.label.localeCompare(b.label)), [rows, role]);
+
+  const staged = (route: string) => !!draft.pages[route];
+  const needle = q.trim().toLowerCase();
+  const match = (r: Row) =>
+    (!needle || (r.label + " " + r.route).toLowerCase().includes(needle)) &&
+    (lens === "all" ||
+      (lens === "unused" && r.views30 === 0) ||
+      (lens === "unlinked" && noWay(r)) ||
+      (lens === "draft" && staged(r.route)));
+  const filtering = needle !== "" || lens !== "all";
+  const plannedHere = draft.planned.filter((p) => p.roles.includes(role));
+  const plannedMatch = (p: PlannedPage) =>
+    (!needle || p.title.toLowerCase().includes(needle)) && (lens === "all" || lens === "draft");
+
+  const unusedN = visible.filter((r) => r.views30 === 0).length;
+  const unlinkedN = visible.filter(noWay).length;
+  const n = changeCount(draft);
+  const lenses: { id: Lens; label: string; chip: React.ReactNode; title?: string }[] = [
+    { id: "all", label: `All (${visible.length})`, chip: `All (${visible.length})` },
+    { id: "unused", label: `Unused (${counts ? unusedN : "…"})`, chip: `Unused (${counts ? unusedN : "…"})`, title: "No visits in the last 30 days" },
+    { id: "unlinked", label: `Not linked (${unlinkedN})`, chip: `Not linked (${unlinkedN})`, title: "Not in a menu or the bottom bar, and no page links to it" },
+    { id: "draft", label: `Draft changes (${n})`, chip: <>Draft changes {n > 0 && <CountBadge n={n} />}</> },
+  ];
+
   const nameOf = (route: string) => byRoute.get(route)?.label ?? route;
-
-  const keepNoWs = (r: Row) => {
-    const needle = q.trim().toLowerCase();
-    return (
-      (!role || r.roles.includes(role)) &&
-      (lens === "" || noWay(r)) &&
-      (!needle || (r.label + " " + r.route).toLowerCase().includes(needle))
-    );
+  const facts = (route: string) => {
+    const r = byRoute.get(route);
+    return r ? { label: r.label, views30: r.views30, roles: r.roles, where: where.get(route) ?? "Not open to this role" } : undefined;
   };
-  // The flow chart draws Home as its root, so Home is not one of its branches.
-  const wsList = useMemo(
-    () => entries.map((e, i) => ({ id: e.id, title: e.title, color: hue(i) })).filter((e) => e.id !== "today"),
-    [entries],
-  );
-  const groupList = useMemo(
-    () => [...entries.map((e) => ({ id: e.id, title: e.title })), { id: OUTSIDE, title: "Search only" }],
-    [entries],
-  );
-  const groups = useMemo(() => {
-    const keep = (r: Row) => (!wsOn || r.ws === wsOn) && keepNoWs(r);
-    return groupList
-      .map((g) => ({ ...g, rows: rows.filter((r) => r.ws === g.id && keep(r)) }))
-      .filter((g) => g.rows.length > 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, groupList, q, wsOn, role, lens]);
 
-  const picked = sel ? byRoute.get(sel) : undefined;
-  const flagged = rows.filter(noWay).length;
-
-  const jump = (route: string) => {
-    setSel(route);
-    if (mode === "cards") requestAnimationFrame(() => document.getElementById("pm-" + route)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  const setPage = (route: string, next: PageDraft | null) => {
+    const pages = { ...draft.pages };
+    if (next) pages[route] = next;
+    else delete pages[route];
+    setDraft({ ...draft, pages });
   };
+  const newPlan = (to: NewPlacement, parent?: string) =>
+    setPlanning({ id: `p${Date.now().toString(36)}`, title: "", to, parent, roles: [role], note: "", role, device });
+  const savePlan = (p: PlannedPage) => {
+    const has = draft.planned.some((x) => x.id === p.id);
+    setDraft({ ...draft, planned: has ? draft.planned.map((x) => (x.id === p.id ? p : x)) : [...draft.planned, p] });
+    setPlanning(null);
+    toast(has ? "Planned page saved" : "Planned page added to the draft");
+  };
+
+  const copyPlan = async () => {
+    const md = planMarkdown(draft, facts, new Date().toISOString().slice(0, 10));
+    try {
+      await navigator.clipboard.writeText(md);
+      toast("Plan copied for Claude");
+    } catch {
+      toast("Could not copy. Your browser blocked the clipboard.", { tone: "error" });
+    }
+  };
+  const canRequest = access.role === "admin" && access.can("requests");
+  const sendPlan = () =>
+    openFeatureRequest({
+      title: `Page Map plan: ${n} staged change${n === 1 ? "" : "s"}`,
+      detail: planMarkdown(draft, facts, new Date().toISOString().slice(0, 10)),
+    });
+
+  const toggle = (k: string) => {
+    const next = new Set(open);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    setOpen(next);
+  };
+
+  const editRow = editing ? byRoute.get(editing) ?? null : null;
 
   return (
-    <div>
-      {/* Phone: one quiet line, then find + two drop-downs, so the pages start
-          above the fold. iPad and up keep the full note and the chips. */}
-      <p className="text-xs text-neutral-500 pad:hidden dark:text-neutral-400">
-        {rows.length} pages as {ROLE_NAME[seen]} sees the app. Tap a page to see how to get there.
-      </p>
-      <Input
-        type="search"
-        placeholder="Find a page"
-        aria-label="Find a page"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        className="mt-2 w-full pad:hidden"
-      />
-      <div className="mt-2 grid grid-cols-2 gap-2 pad:hidden">
-        <Select
-          aria-label="Section"
-          value={lens === "noway" ? "__noway" : wsOn ?? ""}
-          onChange={(e) => {
-            const v = e.target.value;
-            setLens(v === "__noway" ? "noway" : "");
-            setWsOn(v === "" || v === "__noway" ? null : v);
-          }}
-          className="min-w-0"
-        >
-          <option value="">Section: All</option>
-          {groupList.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.title}
-            </option>
-          ))}
-          <option value="__noway">Not linked ({flagged})</option>
-        </Select>
-        <Select
-          aria-label="Role"
-          value={role ?? ""}
-          onChange={(e) => setRole(e.target.value ? (e.target.value as Role) : null)}
-          className="min-w-0"
-        >
-          <option value="">Role: All</option>
-          {ROLES.map((r) => (
-            <option key={r} value={r}>
-              {ROLE_NAME[r]} can view
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      <Banner tone="info" className="hidden pad:block">
-        {rows.length} pages, grouped as {ROLE_NAME[seen]} sees the app{" "}
-        {device === "phone"
-          ? "on a phone: each bottom-bar button and ☰ menu row"
-          : "on a computer or iPad: each side-menu entry"}
-        , then the pages reached from it by links and tab rows. Pick a role below to see theirs. Click a page to see how to
-        get there and what it links to. Links between pages were scanned during the last update.
-      </Banner>
-
-      <div className="mt-4 hidden flex-wrap items-center gap-2 pad:flex">
-        <FilterChip on={wsOn === null && !lens} onClick={() => { setWsOn(null); setLens(""); }}>
-          All
-        </FilterChip>
-        {groupList.map((w) => (
-          <FilterChip key={w.id} on={wsOn === w.id} onClick={() => setWsOn(wsOn === w.id ? null : w.id)}>
-            <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: hue(w.id === OUTSIDE ? -1 : wsIndex.get(w.id) ?? -1) }} />
-            {w.title}
-          </FilterChip>
-        ))}
-      </div>
-      <div className="mt-2 hidden flex-wrap items-center gap-2 pad:flex">
-        {ROLES.map((r) => (
-          <FilterChip key={r} on={role === r} onClick={() => setRole(role === r ? null : r)} title={`Pages a ${ROLE_NAME[r]} can open`}>
-            {ROLE_NAME[r]} can view
-          </FilterChip>
-        ))}
-        <FilterChip on={lens === "noway"} onClick={() => setLens(lens === "noway" ? "" : "noway")} title="Not in the main menu, bottom bar, or linked from another page">
-          Not linked ({flagged})
-        </FilterChip>
-        <Input placeholder="Find a page" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-[14rem]" />
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+    <div className={n > 0 ? "pb-4" : ""}>
+      {/* Row 1: who and which device. Row 2: find + quick filters. */}
+      <div className="flex items-center gap-2">
+        {pad ? (
+          <Segmented label="Role" value={role} onChange={setRole} options={ROLES.map((r) => ({ value: r, label: ROLE_NAME[r] }))} />
+        ) : (
+          <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)} className="min-w-0 flex-1">
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_NAME[r]}
+              </option>
+            ))}
+          </Select>
+        )}
         <Segmented
           label="Device"
           value={device}
           onChange={setDevice}
           options={[
-            { value: "computer", label: "Computer" },
             { value: "phone", label: "Phone" },
+            { value: "computer", label: "Computer" },
           ]}
         />
-        <Segmented
-          label="View"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "flow", label: "Flow chart" },
-            { value: "cards", label: "Cards" },
-            { value: "templates", label: "Templates" },
-          ]}
-        />
+        <Button size="sm" variant="secondary" className="shrink-0 pad:hidden" onClick={() => newPlan("primary")}>
+          + Plan
+        </Button>
+        <div className="ml-auto hidden items-center gap-2 pad:flex">
+          <Segmented
+            label="View"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "tree", label: "Tree" },
+              ...(wide ? [{ value: "flow" as const, label: "Flow chart" }] : []),
+              { value: "templates", label: "Templates" },
+            ]}
+          />
+          <Button size="sm" variant="secondary" onClick={() => newPlan("primary")}>
+            + Plan new page
+          </Button>
+        </div>
       </div>
 
-      {mode === "flow" && (
+      {mode === "tree" && (
+        <>
+          <div className="mt-2 flex items-center gap-2">
+            <Input
+              type="search"
+              placeholder="Find a page…"
+              aria-label="Find a page"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="min-w-0 flex-1 pad:max-w-xs"
+            />
+            {/* A phone gets one drop-down; from pad up the chips sit beside the find box. */}
+            <Select aria-label="Show" value={lens} onChange={(e) => setLens(e.target.value as Lens)} className="w-36 shrink-0 pad:hidden">
+              {lenses.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </Select>
+            <ChipScroller className="hidden min-w-0 flex-1 pad:flex">
+              {lenses.map((l) => (
+                <FilterChip key={l.id} on={lens === l.id} onClick={() => setLens(lens === l.id ? "all" : l.id)} title={l.title}>
+                  {l.chip}
+                </FilterChip>
+              ))}
+            </ChipScroller>
+          </div>
+
+          <div className="mt-3 space-y-5">
+            {groups.map((g) => (
+              <Group
+                key={g.id}
+                g={g}
+                role={role}
+                device={device}
+                open={open}
+                filtering={filtering}
+                match={match}
+                draft={draft}
+                planned={plannedHere.filter((p) => plannedMatch(p) && slotOf(p, device) === g.id)}
+                plannedUnder={(route) => plannedHere.filter((p) => plannedMatch(p) && p.to === "tab" && p.parent === route)}
+                wsIndex={wsIndex}
+                toggle={toggle}
+                edit={setEditing}
+                editPlan={setPlanning}
+                planTab={(route) => newPlan("tab", route)}
+                planHere={g.id === "search" ? undefined : () => newPlan(g.id === "menu" ? "menu" : "primary")}
+              />
+            ))}
+            <Orphans
+              planned={plannedHere.filter((p) => plannedMatch(p) && p.to === "tab" && (!p.parent || !where.has(p.parent)))}
+              nameOf={nameOf}
+              editPlan={setPlanning}
+            />
+            {filtering && groups.every((g) => !g.nodes.some((x) => nodeShows(x, match)) && !g.loose.some(match)) && plannedHere.filter(plannedMatch).length === 0 && (
+              <p className="text-sm text-neutral-500 dark:text-neutral-400">No matching pages.</p>
+            )}
+          </div>
+
+          <SectionHeading className="mt-8">Old links (auto-redirect)</SectionHeading>
+          <ListCard className="mt-1">
+            {MAP.redirects.map((r) => {
+              const to = r.to.split("?")[0];
+              return <ListRow key={r.from} label={nameOf(to)} desc={`${r.from} → ${r.to}`} onClick={byRoute.has(to) ? () => setEditing(to) : undefined} />;
+            })}
+          </ListCard>
+        </>
+      )}
+
+      {mode === "flow" && wide && (
         <div className="mt-4">
           <PageFlow
             rows={rows}
-            workspaces={wsList}
+            workspaces={entries.map((e, i) => ({ id: e.id, title: e.title, color: hue(i) })).filter((e) => e.id !== "today")}
             links={MAP.links}
             embeds={MAP.embeds}
-            colorOf={colorOf}
-            match={keepNoWs}
-            sel={sel}
-            setSel={setSel}
+            colorOf={(route) => {
+              const r = byRoute.get(route);
+              return hue(r && r.ws !== OUTSIDE ? wsIndex.get(r.ws) ?? -1 : -1);
+            }}
+            match={(r) => r.roles.includes(role) && match(r)}
+            sel={flowSel}
+            setSel={(route) => {
+              setFlowSel(route);
+              if (route) setEditing(route);
+            }}
           />
-          {picked && (
-            <Card pad={false} className="mt-3">
-              <div className="px-3 pt-2 text-sm font-semibold">
-                {picked.label} <span className="font-mono text-[11px] font-normal text-neutral-500">{picked.route}</span>
-              </div>
-              <Detail r={picked} colorOf={colorOf} nameOf={nameOf} jump={jump} />
-            </Card>
-          )}
         </div>
       )}
 
@@ -254,154 +361,320 @@ export function PageMapPanel() {
         <div className="mt-4">
           <PageTemplatesPanel
             rows={rows}
-            groups={groupList}
+            groups={[...entries.map((e) => ({ id: e.id, title: e.title })), { id: OUTSIDE, title: "Search only" }]}
           />
         </div>
       )}
 
-      <div className={mode === "cards" ? "mt-5 space-y-6" : "hidden"}>
-        {groups.map((g) => {
-          const c = hue(g.id === OUTSIDE ? -1 : wsIndex.get(g.id) ?? -1);
+      {n > 0 && (
+        <StickyActionBar className="mt-4 flex-wrap">
+          <span className="text-sm font-semibold tabular-nums">
+            {n} staged change{n === 1 ? "" : "s"}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)}>
+            Clear draft
+          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            {canRequest && (
+              <Button variant="secondary" size="sm" onClick={sendPlan}>
+                Send to Feature Requests
+              </Button>
+            )}
+            <Button size="sm" onClick={copyPlan}>
+              Copy Plan for Claude
+            </Button>
+          </div>
+        </StickyActionBar>
+      )}
+
+      <PageSheet
+        row={editRow}
+        where={editing ? where.get(editing) ?? `Not open to ${ROLE_NAME[role]}` : ""}
+        linkedFrom={editRow ? [...new Set([...editRow.inn.map((l) => l.from), ...editRow.embedsIn])].map(nameOf) : []}
+        draft={editing ? draft.pages[editing] : undefined}
+        role={role}
+        device={device}
+        parents={visible}
+        onChange={setPage}
+        onClose={() => setEditing(null)}
+      />
+      <PlanSheet
+        start={planning}
+        parents={visible}
+        onSave={savePlan}
+        onRemove={(id) => {
+          setDraft({ ...draft, planned: draft.planned.filter((p) => p.id !== id) });
+          setPlanning(null);
+        }}
+        onClose={() => setPlanning(null)}
+      />
+      {confirmClear && (
+        <Dialog
+          role="alertdialog"
+          title="Clear the whole draft?"
+          description={`This removes all ${n} staged change${n === 1 ? "" : "s"} from this device. Copy the plan first if you want to keep it.`}
+          onClose={() => setConfirmClear(false)}
+          size="sm"
+          footer={
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setConfirmClear(false)}>
+                Keep it
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  setDraft({ pages: {}, planned: [] });
+                  setConfirmClear(false);
+                  toast("Draft cleared");
+                }}
+              >
+                Clear draft
+              </Button>
+            </>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+/** Which group a planned page draws in on this device. Tabs draw under their parent. */
+function slotOf(p: PlannedPage, device: Device): TreeGroup["id"] | null {
+  if (p.to === "tab") return null;
+  if (device === "computer") return "rail";
+  return p.to === "menu" ? "menu" : "bar";
+}
+
+const nodeShows = (x: TreeNode, match: (r: Row) => boolean) =>
+  match(x.row) || x.tabs.some(match) || x.subs.some(match);
+
+function Group({
+  g,
+  role,
+  device,
+  open,
+  filtering,
+  match,
+  draft,
+  planned,
+  plannedUnder,
+  wsIndex,
+  toggle,
+  edit,
+  editPlan,
+  planTab,
+  planHere,
+}: {
+  g: TreeGroup;
+  role: Role;
+  device: Device;
+  open: Set<string>;
+  filtering: boolean;
+  match: (r: Row) => boolean;
+  draft: Draft;
+  planned: PlannedPage[];
+  plannedUnder: (route: string) => PlannedPage[];
+  wsIndex: Map<string, number>;
+  toggle: (k: string) => void;
+  edit: (route: string) => void;
+  editPlan: (p: PlannedPage) => void;
+  planTab: (route: string) => void;
+  planHere?: () => void;
+}) {
+  const nodes = filtering ? g.nodes.filter((x) => nodeShows(x, match) || plannedUnder(x.row.route).length > 0) : g.nodes;
+  const loose = filtering ? g.loose.filter(match) : g.loose;
+  if (!nodes.length && !loose.length && !planned.length) return null;
+  const count = g.nodes.length + g.loose.length;
+  return (
+    <section>
+      <SectionHeading
+        trailing={
+          planHere ? (
+            <Button variant="ghost" size="xs" onClick={planHere}>
+              + Plan a page here
+            </Button>
+          ) : undefined
+        }
+      >
+        {g.title} · {count}
+      </SectionHeading>
+      {g.id === "search" && (
+        <p className="mb-1 text-[12px] text-neutral-500 dark:text-neutral-400">
+          {ROLE_NAME[role]} can open these, but no {device === "phone" ? "bottom-bar button or menu row" : "side-menu entry"} leads to them.
+        </p>
+      )}
+      <ListCard className="mt-1">
+        {nodes.map((x, i) => {
+          const k = `${g.id}:${x.row.route}`;
+          const kids = x.tabs.length + x.subs.length + plannedUnder(x.row.route).length;
+          const isOpen = open.has(k) || (filtering && kids > 0);
+          const tabs = filtering ? x.tabs.filter(match) : x.tabs;
+          const subs = filtering ? x.subs.filter(match) : x.subs;
           return (
-            <section key={g.id}>
-              <div className="mb-2 flex items-center gap-2 border-l-4 pl-2" style={{ borderColor: c }}>
-                <SectionLabel className="mb-0">{g.title}</SectionLabel>
-                <span className="text-xs text-neutral-500">{g.rows.length}</span>
+            <div key={k} className="border-b border-line-soft last:border-b-0">
+              <div className="flex items-center">
+                <div className="min-w-0 flex-1">
+                  <PageRow
+                    r={x.row}
+                    lead={g.id === "bar" ? `${i + 1}` : undefined}
+                    dot={hue(wsIndex.get(x.row.ws) ?? -1)}
+                    d={draft.pages[x.row.route]}
+                    edit={edit}
+                    dim={filtering && !match(x.row)}
+                  />
+                </div>
+                {kids > 0 && (
+                  <IconButton label={isOpen ? `Collapse ${x.row.label}` : `Show the ${kids} pages under ${x.row.label}`} onClick={() => toggle(k)}>
+                    <span aria-hidden className={`text-[10px] transition-transform ${isOpen ? "rotate-90" : ""}`}>
+                      ▶
+                    </span>
+                    <span className="sr-only">{kids}</span>
+                  </IconButton>
+                )}
               </div>
-              <div className="grid grid-cols-1 gap-2 pad:grid-cols-2 lg:grid-cols-3">
-                {g.rows.map((r) => {
-                  const open = sel === r.route;
-                  return (
-                    <div key={r.route} id={"pm-" + r.route} className={open ? "col-span-full" : ""}>
-                      <Card pad={false} className="overflow-hidden" >
-                        <button
-                          type="button"
-                          onClick={() => setSel(open ? null : r.route)}
-                          aria-expanded={open}
-                          className="block w-full border-l-4 px-3 py-2 text-left"
-                          style={{ borderColor: c }}
-                        >
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-sm font-semibold">{r.label}</span>
-                            <span className="shrink-0 text-[11px] text-neutral-500">
-                              {r.views30 !== null ? `${r.views30} views / 30d` : ""}
-                            </span>
-                          </div>
-                          <div className="font-mono text-[11px] text-neutral-500">{r.route}</div>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                            <span title="Roles that can open it">
-                              {ROLES.map((x) => (
-                                <span
-                                  key={x}
-                                  className={`mr-0.5 inline-block w-4 rounded-chip text-center font-semibold ${
-                                    r.roles.includes(x) ? "bg-ok/15 text-ok" : "text-neutral-400 line-through"
-                                  }`}
-                                >
-                                  {ROLE_LETTER[x]}
-                                </span>
-                              ))}
-                            </span>
-                            <span>{r.menu ? "Main menu" : r.searchOnly ? "Search or in-page link" : "Not in menu"}</span>
-                            {r.bars.length > 0 && <span>Bottom bar: {r.bars.map((x) => ROLE_LETTER[x]).join("")}</span>}
-                            <span>
-                              {r.inn.length + r.embedsIn.length} links in · {r.out.length} links out
-                            </span>
-                            {noWay(r) && <span className="font-semibold text-danger">Not linked</span>}
-                          </div>
-                        </button>
-                        {open && picked && <Detail r={picked} colorOf={colorOf} nameOf={nameOf} jump={jump} />}
-                      </Card>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+              {isOpen && (
+                <div className="border-t border-line-soft bg-page/60 pb-2 pl-4 dark:bg-ink/40">
+                  {tabs.length > 0 && <SubHead>Top tabs</SubHead>}
+                  {tabs.map((r) => (
+                    <PageRow key={r.route} r={r} d={draft.pages[r.route]} edit={edit} />
+                  ))}
+                  {plannedUnder(x.row.route).map((p) => (
+                    <PlannedRow key={p.id} p={p} edit={editPlan} />
+                  ))}
+                  {subs.length > 0 && <SubHead>Linked pages</SubHead>}
+                  {subs.map((r) => (
+                    <PageRow key={r.route} r={r} d={draft.pages[r.route]} edit={edit} />
+                  ))}
+                  <Button variant="ghost" size="xs" className="mt-1" onClick={() => planTab(x.row.route)}>
+                    + Plan a tab under {x.row.label}
+                  </Button>
+                </div>
+              )}
+            </div>
           );
         })}
-        {groups.length === 0 && <p className="text-sm text-neutral-500">No matching pages.</p>}
-      </div>
+        {loose.map((r) => (
+          <div key={r.route} className="border-b border-line-soft last:border-b-0">
+            <PageRow r={r} d={draft.pages[r.route]} edit={edit} />
+          </div>
+        ))}
+        {planned.map((p) => (
+          <PlannedRow key={p.id} p={p} edit={editPlan} />
+        ))}
+      </ListCard>
+    </section>
+  );
+}
 
-      <div className="mt-8">
-        <SectionLabel>Old links (auto-redirect)</SectionLabel>
-        <Card pad={false}>
-          <ul className="divide-y divide-line-soft text-sm">
-            {MAP.redirects.map((r) => (
-              <li key={r.from} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
-                <span className="font-mono text-xs text-neutral-500">{r.from}</span>
-                <span aria-hidden>→</span>
-                <Chipish color={colorOf(r.to.split("?")[0])} label={nameOf(r.to.split("?")[0])} extra={r.to.includes("?") ? r.to.split("?")[1] : ""} onClick={() => jump(r.to.split("?")[0])} />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+function SubHead({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="ui-caption px-3 pb-0.5 pt-2 text-[10px] font-semibold uppercase tracking-[var(--caption-tracking)] text-neutral-500 dark:text-neutral-400">
+      {children}
     </div>
   );
 }
 
-function Chipish({ color, label, extra, onClick, dashed }: { color: string; label: string; extra?: string; onClick: () => void; dashed?: boolean }) {
+function RoleDots({ roles }: { roles: Role[] }) {
+  if (roles.length === ROLES.length) return null;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-2.5 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10"
-      style={{ borderColor: color, borderStyle: dashed ? "dashed" : "solid" }}
-    >
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: color }} />
-      {label}
-      {extra ? <span className="text-neutral-500">?{extra}</span> : null}
-    </button>
+    <span className="inline-flex gap-0.5" title={`Can open: ${roles.map((r) => ROLE_NAME[r]).join(", ")}`}>
+      {ROLES.map((x) => (
+        <span
+          key={x}
+          className={`w-3.5 text-center text-[10px] font-semibold ${roles.includes(x) ? "text-ok" : "text-neutral-300 line-through dark:text-neutral-600"}`}
+        >
+          {ROLE_LETTER[x]}
+        </span>
+      ))}
+    </span>
   );
 }
 
-function Detail({
+function PageRow({
   r,
-  colorOf,
-  nameOf,
-  jump,
+  d,
+  edit,
+  lead,
+  dot,
+  dim = false,
 }: {
   r: Row;
-  colorOf: (route: string) => string;
-  nameOf: (route: string) => string;
-  jump: (route: string) => void;
+  d: PageDraft | undefined;
+  edit: (route: string) => void;
+  lead?: string;
+  dot?: string;
+  dim?: boolean;
 }) {
-  const kindMark = (k: Link["kind"]) => (k === "redirect" ? " (redirects)" : k === "push" ? " (after saving)" : k === "strip" ? " (top tab)" : "");
+  const marks: React.ReactNode[] = [];
+  if (d?.move?.to === "retire") marks.push(<Chip key="r" tone="danger">Retire</Chip>);
+  else if (d?.move) marks.push(<Chip key="m" tone="accent">Moved</Chip>);
+  if (d?.roles) marks.push(<Chip key="o" tone="info">Roles</Chip>);
+  if (d?.note?.trim()) marks.push(<Chip key="n" tone="neutral" title={d.note}>✎ Note</Chip>);
   return (
-    <div className="grid gap-4 border-t border-line-soft px-3 py-3 pad:grid-cols-2">
-      <div>
-        <SectionLabel>Links to ({r.out.length + r.embedsOut.length})</SectionLabel>
-        <div className="flex flex-wrap gap-1.5">
-          {r.out.map((l) => (
-            <Chipish key={l.to} color={colorOf(l.to)} label={nameOf(l.to) + kindMark(l.kind)} extra={l.q?.join(", ")} onClick={() => jump(l.to)} />
-          ))}
-          {r.embedsOut.map((to) => (
-            <Chipish key={"e" + to} dashed color={colorOf(to)} label={nameOf(to) + " (shown inside this page)"} onClick={() => jump(to)} />
-          ))}
-          {r.out.length + r.embedsOut.length === 0 && <span className="text-sm text-neutral-500">No links out. Use the menu or Back button to leave.</span>}
-        </div>
-      </div>
-      <div>
-        <SectionLabel>How to get here</SectionLabel>
-        <ul className="mb-2 space-y-0.5 text-sm">
-          <li>{r.menu ? `Main menu: ${r.wsTitle}` : "Not in the main menu"}</li>
-          {r.bars.length > 0 && <li>Mobile bottom bar: {r.bars.map((x) => ROLE_NAME[x]).join(", ")}</li>}
-          {r.searchOnly && <li className="text-neutral-500">{r.searchOnly}</li>}
-          {r.redirectsIn.length > 0 && <li className="text-neutral-500">Old links that redirect here: {r.redirectsIn.join(", ")}</li>}
-          <li className="text-neutral-500">
-            Permission: {r.view ?? "none"} · File: {MAP.pages.find((p) => p.route === r.route)?.file}
-          </li>
-        </ul>
-        <SectionLabel>Linked from ({r.inn.length + r.embedsIn.length})</SectionLabel>
-        <div className="flex flex-wrap gap-1.5">
-          {r.inn.map((l) => (
-            <Chipish key={l.from} color={colorOf(l.from)} label={nameOf(l.from)} extra={l.q?.join(", ")} onClick={() => jump(l.from)} />
-          ))}
-          {r.embedsIn.map((from) => (
-            <Chipish key={"e" + from} dashed color={colorOf(from)} label={nameOf(from) + " (displays this inside)"} onClick={() => jump(from)} />
-          ))}
-          {r.inn.length + r.embedsIn.length === 0 && <span className="text-sm text-neutral-500">No other page links here.</span>}
-        </div>
-      </div>
-    </div>
+    <ListRow
+      onClick={() => edit(r.route)}
+      className={`${d ? "outline-dashed outline-1 -outline-offset-4 outline-accent" : ""} ${dim ? "opacity-60" : ""}`}
+      icon={
+        lead ? (
+          <span className="w-4 text-center text-xs font-semibold tabular-nums">{lead}</span>
+        ) : dot ? (
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: dot }} />
+        ) : undefined
+      }
+      label={r.label}
+      desc={<span className="font-mono">{r.route}</span>}
+      badge={
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className="flex items-center gap-1">{marks}</span>
+          <span className="flex items-center gap-2">
+            <RoleDots roles={r.roles} />
+            {r.views30 !== null && (
+              <span
+                className={`text-[11px] tabular-nums ${r.views30 === 0 ? "font-semibold text-warn" : "text-neutral-500 dark:text-neutral-400"}`}
+                title="Visits in the last 30 days"
+              >
+                {r.views30 === 0 ? "0 views" : `${r.views30} views`}
+              </span>
+            )}
+          </span>
+        </span>
+      }
+      chevron={false}
+    />
+  );
+}
+
+function PlannedRow({ p, edit }: { p: PlannedPage; edit: (p: PlannedPage) => void }) {
+  return (
+    <ListRow
+      onClick={() => edit(p)}
+      className="outline-dashed outline-1 -outline-offset-4 outline-accent"
+      icon={<span className="w-4 text-center text-sm font-semibold text-accent">+</span>}
+      label={p.title}
+      desc={p.note || "Planned page"}
+      badge={
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <Chip tone="accent">New</Chip>
+          <RoleDots roles={p.roles} />
+        </span>
+      }
+      chevron={false}
+    />
+  );
+}
+
+/** Planned tabs whose parent page this role cannot see. */
+function Orphans({ planned, nameOf, editPlan }: { planned: PlannedPage[]; nameOf: (route: string) => string; editPlan: (p: PlannedPage) => void }) {
+  if (!planned.length) return null;
+  return (
+    <section>
+      <SectionHeading>Planned tabs under other pages</SectionHeading>
+      <ListCard className="mt-1">
+        {planned.map((p) => (
+          <PlannedRow key={p.id} p={{ ...p, note: p.parent ? `Under ${nameOf(p.parent)}` : "No parent page picked" }} edit={() => editPlan(p)} />
+        ))}
+      </ListCard>
+    </section>
   );
 }
