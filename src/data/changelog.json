@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ba424285",
+  "date": "2026-12-15T10:00:51-05:00",
+  "title": "bookkeeper: trim buttons",
+  "plain": "The Bookkeeper page is simpler: no subtitle, no Copy all links, Draft email, Refresh or Job in the app buttons, and the figures now refresh on their own."
+ },
+ {
   "sha": "b5ad203e",
   "date": "2026-12-15T09:33:09-05:00",
   "title": "invoice problems: one source for checks and needs attention",
