@@ -22,6 +22,7 @@ import { addDays, shortDay, weekStart } from "@/lib/timeEntryDates";
 import { Sheet } from "@/components/Sheet";
 import { toast } from "@/components/Toast";
 import { orgDay } from "@/lib/orgTime";
+import { nextManualStartTime } from "@/lib/manualStart";
 import {
   buildGrid,
   endAfter,
@@ -209,12 +210,7 @@ export function WeekCompare({
     payHint: myEntries.find((e) => e.payType)?.payType ?? "",
     codeFor: (jobId) => defaultCostCode(codeDefaults, { jtUserId: myId, jobId }),
     costHint: (jobId) => [...myEntries, ...theirs.entries].find((e) => e.jobId === jobId && e.costItemId)?.costItemId ?? "",
-    startHint: (day) =>
-      myEntries
-        .filter((e) => e.date === day && e.endTime)
-        .map((e) => e.endTime)
-        .sort()
-        .pop() ?? "07:00",
+    startHint: (day) => nextManualStartTime(myEntries, myId, day),
     onCreated: (e) => {
       setPending((p) => [...p, e]);
       // The JobTread write finishes after the answer (Apps Script log first),
@@ -986,6 +982,7 @@ export interface NewEntryCtx {
   /** The office's default cost code NUMBER for you on this job, "" when none. */
   codeFor: (jobId: string) => string;
   costHint: (jobId: string) => string;
+  /** Where a new entry on `day` starts by default: after that day's last stop, else 8:00 AM. */
   startHint: (day: string) => string;
   onCreated: (e: Entry) => void;
 }
@@ -1077,6 +1074,8 @@ export function NewEntry({
   ctx,
   onCancel,
   prefill,
+  startAt,
+  onStartTyped,
 }: {
   jobId: string;
   label: string;
@@ -1087,12 +1086,24 @@ export function NewEntry({
   prefill?: { start: string; hours: string; note: string; costItemId: string };
   /** Cancel hands control back to the host instead of folding to "+ Add time". */
   onCancel?: () => void;
+  /** A start the host chose (a tapped spot on the calendar); "" = the day's default. */
+  startAt?: string;
+  /** Told when the start is typed by hand, so the host can keep it. */
+  onStartTyped?: (start: string) => void;
 }) {
   const [open, setOpen] = useState(startOpen);
   const [costs, setCosts] = useState<CostItem[] | null>(null);
   const [costItemId, setCostItemId] = useState(prefill?.costItemId ?? "");
   const [payType, setPayType] = useState(ctx.payTypes.includes(ctx.payHint) ? ctx.payHint : (ctx.payTypes[0] ?? ""));
-  const [start, setStart] = useState(() => prefill?.start || ctx.startHint(day));
+  // The start follows the day's default (after its last stop) until it is
+  // typed by hand. A start handed in (a tapped spot, a copied entry) is kept.
+  const pinned = prefill?.start || startAt || "";
+  const autoStart = ctx.startHint(day);
+  const [start, setStart] = useState(() => pinned || autoStart);
+  const [startTyped, setStartTyped] = useState(false);
+  useEffect(() => {
+    if (!startTyped) setStart(pinned || autoStart);
+  }, [pinned, autoStart, startTyped]);
   const [hours, setHours] = useState(prefill?.hours ?? "");
   const [note, setNote] = useState(prefill?.note ?? "");
   const [busy, setBusy] = useState(false);
@@ -1165,6 +1176,7 @@ export function NewEntry({
       keyRef.current = "";
       setHours("");
       setNote("");
+      setStartTyped(false); // the next one stacks after this one
       setOpen(false);
     } catch {
       setMsg("Couldn't reach the server — try Save again.");
@@ -1215,7 +1227,11 @@ export function NewEntry({
             type="time"
             aria-label="Start time"
             value={start}
-            onChange={(e) => setStart(e.target.value)}
+            onChange={(e) => {
+              setStart(e.target.value);
+              setStartTyped(true);
+              onStartTyped?.(e.target.value);
+            }}
             className={`${quietInputCls} w-28 tabular-nums`}
           />
         </label>

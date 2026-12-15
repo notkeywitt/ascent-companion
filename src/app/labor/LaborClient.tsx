@@ -960,6 +960,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                 jobId={jid}
                 name={byJob || !label ? jobName(jid, list) : label}
                 list={list}
+                dayEntries={entries ?? undefined}
                 writes={writes}
                 budget={showBudget ? budgets[jid] ?? new Map() : null}
                 leaves={leaves[jid]}
