@@ -3,7 +3,7 @@ import { callAppsScript } from "@/lib/appsScript";
 import { currentBillingPeriod } from "@/lib/billingMonth";
 import { getPaveConfig, hasGrant } from "@/lib/config";
 import { getInvoiceStatuses } from "@/lib/jobtread";
-import { invoiceStatus } from "@/lib/invoiceStatus";
+import { invoiceStatus, qboEmailsByNumber, type QboEmail, type QboEmailRow } from "@/lib/invoiceStatus";
 import { jobInvoices, type PackageJobInvoiceSource } from "@/lib/packageInvoices";
 
 /**
@@ -135,7 +135,10 @@ async function withInvoiceStatus(data: Record<string, unknown>) {
   };
   if (wanted.length === 0 || !hasGrant()) return plain;
   try {
-    const raw = await getInvoiceStatuses(getPaveConfig(), wanted);
+    const [raw, qbo] = await Promise.all([
+      getInvoiceStatuses(getPaveConfig(), wanted),
+      qboInvoiceEmails(Number(data.year), Number(data.month)),
+    ]);
     return {
       ...data,
       jobs: jobs.map((j, k) => {
@@ -144,7 +147,7 @@ async function withInvoiceStatus(data: Record<string, unknown>) {
           if (!r) return { ...i, status: null };
           return {
             ...i,
-            status: invoiceStatus(r),
+            status: invoiceStatus(r, qbo),
             name: r.name ?? "",
             description: r.description ?? "",
             cost: r.cost ?? 0,
@@ -163,6 +166,29 @@ async function withInvoiceStatus(data: Record<string, unknown>) {
       warnings: [...warnings, "JobTread did not answer for invoice status, so paid and sent marks are missing. Refresh to try again."],
     };
   }
+}
+
+/**
+ * The invoices QuickBooks emailed (office@ is copied on each), from the work
+ * month to three months after it: the invoice goes out the month after the
+ * work, and a reminder can follow later. A failed read costs only the "Sent
+ * from QuickBooks" marks, so it is logged, not shown.
+ */
+async function qboInvoiceEmails(year: number, month: number): Promise<Record<string, QboEmail>> {
+  if (!year || !month) return {};
+  const day = (m: number) => {
+    const d = new Date(Date.UTC(year, month - 1 + m, 1));
+    return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/01`;
+  };
+  const res = await callAppsScript<{ ok?: boolean; error?: string; emails?: QboEmailRow[] }>(
+    { action: "listQboInvoiceEmails", after: day(0), before: day(4) },
+    { timeoutMs: 60_000 },
+  );
+  if (res.error || res.data?.ok !== true) {
+    console.error("[invoicing-summary] QuickBooks invoice emails", res.error || res.data?.error);
+    return {};
+  }
+  return qboEmailsByNumber(res.data.emails ?? []);
 }
 
 export async function POST(req: NextRequest) {

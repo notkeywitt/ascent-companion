@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { invoiceStatus, paymentState, type InvoiceRaw, type InvoiceRecipientRaw } from "./invoiceStatus";
+import {
+  customerEmailed,
+  invoiceStatus,
+  paymentState,
+  qboEmailsByNumber,
+  type InvoiceRaw,
+  type InvoiceRecipientRaw,
+} from "./invoiceStatus";
 
 const rcpt = (p: Partial<InvoiceRecipientRaw>): InvoiceRecipientRaw => ({
   name: "Client",
@@ -70,5 +77,35 @@ describe("invoiceStatus delivery", () => {
     );
     expect(s.delivery).toBe("delivered");
     expect(s.bounced).toBe(true);
+  });
+});
+
+describe("QuickBooks invoice emails", () => {
+  const rows = [
+    { number: "30-26", date: "2026-12-15T16:00:00Z", to: "Kevin <kevin@graphiti.com>", cc: "office@ascentbuildingco.com" },
+    { number: "005-118", date: "2026-12-10T10:00:00Z", to: "keillor.ferron@ascentbuildingco.com", cc: "office@ascentbuildingco.com" },
+    { number: "5-118", date: "2026-12-05T10:00:00Z", to: "Office <office@ascentbuildingco.com>", cc: "" },
+  ];
+  const qbo = qboEmailsByNumber(rows);
+
+  it("matches job number and invoice number, ignoring leading zeros", () => {
+    const s = invoiceStatus(inv({ jobNumber: "30", number: "26" }), qbo);
+    expect(s.qboEmail?.sharedWithCustomer).toBe(true);
+    expect(s.qboEmail?.to).toEqual(["kevin@graphiti.com", "office@ascentbuildingco.com"]);
+    expect(customerEmailed(s)).toBe(true);
+    expect(invoiceStatus(inv({ jobNumber: "5", number: "118" }), qbo).qboEmail?.sentAt).toBe("2026-12-05T10:00:00Z");
+  });
+
+  it("flags an invoice sent only to company addresses as not with the customer", () => {
+    const s = invoiceStatus(inv({ jobNumber: "005", number: "118" }), qbo);
+    expect(s.qboEmail?.sharedWithCustomer).toBe(false);
+    expect(customerEmailed(s)).toBe(false);
+  });
+
+  it("leaves an invoice with no QuickBooks email alone", () => {
+    const s = invoiceStatus(inv({ jobNumber: "30", number: "27" }), qbo);
+    expect(s.qboEmail).toBeNull();
+    expect(customerEmailed(s)).toBe(false);
+    expect(customerEmailed(invoiceStatus(inv({ recipients: [rcpt({ emailDeliveryStatus: "delivered" })] })))).toBe(true);
   });
 });
