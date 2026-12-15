@@ -417,6 +417,7 @@ export function InvoiceReview({ embedYm, focusJobId }: { embedYm?: string; focus
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ym,
           key: ruling.finding.key,
           kind: ruling.finding.kind,
           jobId: ruling.finding.jobId,
