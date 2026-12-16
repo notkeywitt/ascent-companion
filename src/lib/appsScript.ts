@@ -98,6 +98,9 @@ const EXTRA_READ_ACTIONS = new Set([
   // drops the /exec POST and answers an HTML page instead of the script's
   // JSON. A second attempt is free and usually finds the answer cached.
   "invoicingSummary",
+  // The SOP Doc copy read back, and the "did Drive change it" check (appscript SopDocs.js). Neither writes.
+  "readSopDoc",
+  "checkSopDocsStatus",
 ]);
 
 /** Whether an action is safe to send twice. Unknown ⇒ assume it writes. */

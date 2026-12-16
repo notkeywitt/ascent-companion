@@ -82,6 +82,13 @@ export function SopsBrowser() {
   /** What the Drive sync is doing right now, like "Updating Google Docs: 3 of 40". Empty when idle. */
   const [syncing, setSyncing] = useState("");
   const [synced, setSynced] = useState("");
+  /** SOPs whose Google Doc was edited in Drive since the last push or pull. */
+  const [edited, setEdited] = useState<string[]>([]);
+  /** An SOP whose save was not pushed because its Doc changed in Drive: the office picks pull or overwrite. */
+  const [conflictId, setConflictId] = useState<string | null>(null);
+  /** An SOP read back from its Google Doc and open in the editor, not saved yet. */
+  const [pulled, setPulled] = useState<{ id: string; ai: boolean } | null>(null);
+  const [pulling, setPulling] = useState(false);
   const { role: myRole } = useAccess();
   const canSync = myRole === "admin" || myRole === "office";
 
@@ -91,6 +98,16 @@ export function SopsBrowser() {
       .then((j) => setList(j.sops))
       .catch(() => setError("Could not load SOPs."));
   }, []);
+
+  useEffect(() => {
+    if (!canSync || !list?.some((s) => s.googleDocId) || edited.length) return;
+    // Which Docs were changed in Drive. A failed check just shows no marks.
+    fetch("/api/sops/status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && Array.isArray(j.edited) && setEdited(j.edited))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSync, list === null]);
 
   async function save(next: Sop[]) {
     const before = list;
@@ -109,40 +126,90 @@ export function SopsBrowser() {
     return true;
   }
 
-  /** Update one SOP's Google Doc and keep the link it comes back with. Never throws; false means it did not work (the notice says why). */
-  async function syncDoc(id: string): Promise<boolean> {
-    if (!canSync) return true;
+  /**
+   * Push one SOP to its Google Doc and keep the link and sync time that come back. Never throws.
+   * "conflict" means the Doc was edited in Drive since the last sync, so nothing was overwritten.
+   */
+  async function syncDoc(id: string, opts: { force?: boolean; quiet?: boolean } = {}): Promise<"ok" | "conflict" | "failed"> {
+    if (!canSync) return "ok";
+    const failed = (msg?: string) => {
+      setNotice(msg || "Saved, but the Google Doc could not be updated. Your edits are safe in the app.");
+      return "failed" as const;
+    };
     try {
       const r = await fetch("/api/sops/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id, force: !!opts.force }),
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) {
-        setList((cur) => cur && cur.map((x) => (x.id === id ? { ...x, googleDocId: j.googleDocId, googleDocUrl: j.googleDocUrl } : x)));
-        return true;
+        setList((cur) =>
+          cur && cur.map((x) => (x.id === id ? { ...x, googleDocId: j.googleDocId, googleDocUrl: j.googleDocUrl, googleDocSyncedAt: j.googleDocSyncedAt || undefined } : x)),
+        );
+        setEdited((e) => e.filter((x) => x !== id));
+        setConflictId((c) => (c === id ? null : c));
+        return "ok";
       }
-      setNotice(j.notice || j.error || "Saved, but the Google Doc could not be updated. Your edits are safe in the app.");
+      if (r.ok && j.conflict) {
+        setEdited((e) => (e.includes(id) ? e : [...e, id]));
+        if (!opts.quiet) setConflictId(id);
+        return "conflict";
+      }
+      return failed(j.notice || j.error);
     } catch {
-      setNotice("Saved, but the Google Doc could not be updated. Your edits are safe in the app.");
+      return failed();
     }
-    return false;
   }
   async function syncAll() {
     setNotice("");
     setSynced("");
     const all = list ?? [];
+    const skipped: string[] = [];
+    let done = 0;
     for (let i = 0; i < all.length; i++) {
       setSyncing(`Updating Google Docs: ${i + 1} of ${all.length}`);
-      if (!(await syncDoc(all[i].id))) {
+      const r = await syncDoc(all[i].id, { quiet: true });
+      if (r === "failed") {
         setSyncing("");
-        setNotice((n) => `Stopped after ${i} of ${all.length} SOPs. ${n}`);
+        setNotice((n) => `Stopped after ${done} of ${all.length} SOPs. ${n}`);
         return;
       }
+      if (r === "conflict") skipped.push(all[i].title);
+      else done++;
     }
     setSyncing("");
-    setSynced(`All ${all.length} SOPs are in Drive, in "0) Operations" → "SOPs".`);
+    setSynced(`${done} of ${all.length} SOPs are up to date in Drive, in "0) Operations" → "SOPs".`);
+    if (skipped.length) {
+      setNotice(
+        `Skipped ${skipped.length} SOP${skipped.length === 1 ? "" : "s"} edited in Drive since the last sync: ${skipped.join(", ")}. Open each one and tap Pull from Google Doc to bring those edits in.`,
+      );
+    }
+  }
+  /** Read the Google Doc back and open it in the editor. Nothing is saved until the office taps Save. */
+  async function pull(id: string) {
+    setNotice("");
+    setSynced("");
+    setPulling(true);
+    try {
+      const r = await fetch("/api/sops/pull-doc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.draft) throw new Error(j.error || "Could not read the Google Doc.");
+      setConflictId(null);
+      setFresh(null);
+      setOpenId(id);
+      setDraft({ ...j.draft, googleDocSyncedAt: j.googleDocSyncedAt || undefined });
+      setPulled({ id, ai: !!j.ai });
+      setEditing(true);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not read the Google Doc.");
+    } finally {
+      setPulling(false);
+    }
   }
 
   const shown = useMemo(() => {
@@ -183,6 +250,7 @@ export function SopsBrowser() {
   }
   async function markReviewed(s: Sop) {
     setNotice("");
+    setConflictId(null);
     if (await save(list!.map((x) => (x.id === s.id ? { ...x, reviewed: today() } : x)))) await syncDoc(s.id);
   }
   async function runImport(useAi: boolean) {
@@ -222,11 +290,14 @@ export function SopsBrowser() {
     if (ok) {
       setFresh(null);
       setEditing(false);
+      setPulled(null);
       setNotice("");
+      setConflictId(null);
       await syncDoc(next.id);
     }
   }
   function cancelEdit() {
+    setPulled(null);
     if (fresh) {
       setFresh(null);
       setOpenId(null);
@@ -318,6 +389,22 @@ export function SopsBrowser() {
       {error && <Banner tone="error">{error}</Banner>}
       {notice && <Banner tone="warning">{notice}</Banner>}
       {synced && <Banner tone="success">{synced}</Banner>}
+      {conflictId && (
+        <Banner tone="warning">
+          <p>This SOP&apos;s Google Doc was edited in Drive since the last sync. Pull Drive changes to compare, or overwrite the Google Doc? Your changes in the app are saved either way.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="xs" variant="secondary" disabled={pulling} onClick={() => pull(conflictId)}>
+              Pull from Google Doc
+            </Button>
+            <Button size="xs" variant="secondary" onClick={() => syncDoc(conflictId, { force: true })}>
+              Overwrite Google Doc
+            </Button>
+            <Button size="xs" variant="ghost" onClick={() => setConflictId(null)}>
+              Decide later
+            </Button>
+          </div>
+        </Banner>
+      )}
       <SplitView
         onClose={() => {
           setFresh(null);
@@ -332,6 +419,12 @@ export function SopsBrowser() {
             <div className="space-y-4">
               {editing ? (
                 <>
+                  {pulled?.id === open.id && (
+                    <Banner tone="info">
+                      Pulled from Google Doc — review changes and click Save to update.
+                      {pulled.ai && " The Doc was free-form text, so it was tidied with AI. Check the steps carefully."}
+                    </Banner>
+                  )}
                   <Input
                     value={draft.title}
                     onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
@@ -541,6 +634,13 @@ export function SopsBrowser() {
                         Open in Drive ↗
                       </a>
                     )}
+                    {open.googleDocId && canSync && (
+                      <Button size="xs" variant="secondary" disabled={pulling} onClick={() => pull(open.id)}>
+                        {pulling ? "Reading the Doc…" : "Pull from Google Doc"}
+                        {edited.includes(open.id) && <span aria-hidden className="ml-1.5 inline-block h-2 w-2 rounded-full bg-accent" />}
+                      </Button>
+                    )}
+                    {edited.includes(open.id) && <Chip tone="warning">Edited in Drive</Chip>}
                     {open.relatedPage && (
                       <Link href={open.relatedPage} className={btn("secondary", "xs")}>
                         Open {pageLabel(open.relatedPage)}

@@ -31,6 +31,8 @@ export interface Sop {
   /** The formatted Google Doc copy in Drive ("0) Operations" → "SOPs"). Left out until the first sync. */
   googleDocId?: string;
   googleDocUrl?: string;
+  /** The Doc's Drive "modified" time (ISO) at the last push or pull. A later time in Drive means it was edited there. */
+  googleDocSyncedAt?: string;
 }
 
 export type SopRole = "admin" | "office" | "lead" | "field";
@@ -75,12 +77,13 @@ const fromText = (t: string): string[] => t.split("\n").map((l) => l.replace(/^\
 function cleanTags(
   x: Record<string, unknown>,
   s: (v: unknown, max: number) => string,
-): Pick<Sop, "category" | "roles" | "relatedPage" | "googleDocId" | "googleDocUrl"> {
+): Pick<Sop, "category" | "roles" | "relatedPage" | "googleDocId" | "googleDocUrl" | "googleDocSyncedAt"> {
   const category = s(x?.category, 60);
   const roles = Array.isArray(x?.roles) ? SOP_ROLES.filter((r) => (x.roles as unknown[]).includes(r)) : [];
   const page = s(x?.relatedPage, 120);
   const docId = s(x?.googleDocId, 120);
   const docUrl = s(x?.googleDocUrl, 300);
+  const syncedAt = s(x?.googleDocSyncedAt, 40);
   return {
     ...(category ? { category } : {}),
     ...(roles.length ? { roles } : {}),
@@ -88,6 +91,7 @@ function cleanTags(
     // Kept only when it looks like a real Google Doc link, so a bad value can never become a button.
     ...(/^[\w-]{10,120}$/.test(docId) ? { googleDocId: docId } : {}),
     ...(docUrl.startsWith("https://docs.google.com/") ? { googleDocUrl: docUrl } : {}),
+    ...(syncedAt && !Number.isNaN(Date.parse(syncedAt)) ? { googleDocSyncedAt: syncedAt } : {}),
   };
 }
 
