@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanSops, isStale, mergeSops, SEED_SOPS, sortSops, type Sop } from "./sops";
+import { appliesTo, cleanSops, groupSops, isStale, mergeSops, modernizeTerms, parsePastedSop, sopCategory, sopText, SEED_SOPS, sortSops, type Sop } from "./sops";
 
 describe("cleanSops", () => {
   it("rejects a non-list", () => {
@@ -37,6 +37,48 @@ describe("cleanSops", () => {
   });
 });
 
+describe("library fields", () => {
+  it("leaves an older SOP's tags out and reads it as Operations for everyone", () => {
+    const [a] = cleanSops([{ title: "x" }])!;
+    expect(a.category).toBeUndefined();
+    expect(sopCategory(a)).toBe("Operations");
+    expect(appliesTo(a, "field")).toBe(true);
+  });
+  it("keeps good tags and drops bad ones", () => {
+    const [a, b] = cleanSops([
+      { title: "x", category: " HR & Safety ", roles: ["field", "boss", "lead"], relatedPage: "/vendors" },
+      { title: "y", roles: ["nobody"], relatedPage: "https://evil.example" },
+    ])!;
+    expect([a.category, a.roles, a.relatedPage]).toEqual(["HR & Safety", ["lead", "field"], "/vendors"]);
+    expect([b.roles, b.relatedPage]).toEqual([undefined, undefined]);
+    expect(appliesTo(a, "office")).toBe(false);
+    expect(appliesTo(a, "field")).toBe(true);
+  });
+  it("groups by shelf in the usual order with Operations for untagged", () => {
+    const l = cleanSops([{ title: "b" }, { title: "a", category: "Client Care" }, { title: "c", category: "Sales & Leads" }])!;
+    expect(groupSops(l).map((g) => [g.category, g.sops.length])).toEqual([["Sales & Leads", 1], ["Client Care", 1], ["Operations", 1]]);
+  });
+  it("searches steps and warnings", () => {
+    const [a] = cleanSops([{ title: "x", sections: [{ title: "s", steps: [{ text: "Call the lien office", warning: "Never skip" }] }] }])!;
+    expect(sopText(a)).toContain("lien office");
+  });
+});
+
+describe("importing", () => {
+  it("updates old names", () => {
+    expect(modernizeTerms("Log it in Smart Contractor and TSheets, then file with CCB.")).toBe(
+      "Log it in JobTread and Time Clock / Labor, then file with WA Contractor Registration.",
+    );
+  });
+  it("reads pasted HTML into sections, steps and warnings", () => {
+    const d = parsePastedSop("<h1>Close a job</h1><p>Steps:</p><ol><li>1. Open Smart Contractor</li><li>Warning: bills must be approved</li><li>Send the final invoice</li></ol>");
+    expect(d.title).toBe("Close a job");
+    expect(d.sections).toEqual([
+      { id: "x-0", title: "Steps", steps: [{ text: "Open JobTread", warning: "" }, { text: "Send the final invoice", warning: "bills must be approved" }] },
+    ]);
+  });
+});
+
 describe("starter SOPs", () => {
   it("keeps saved SOPs and skips a starter that matches by id or title", () => {
     const saved = [
@@ -48,10 +90,10 @@ describe("starter SOPs", () => {
     expect(out.find((s) => s.id === "x")!.body).toBe("edited");
     expect(mergeSops(out, SEED_SOPS)).toEqual(out);
   });
-  it("has 8 clean, freshly reviewed SOPs", () => {
+  it("has 8 clean, freshly reviewed SOPs with real library fields", () => {
     expect(SEED_SOPS.length).toBe(8);
     expect(new Set(SEED_SOPS.map((s) => s.id)).size).toBe(8);
     expect(cleanSops(SEED_SOPS)).toEqual(SEED_SOPS);
-    expect(SEED_SOPS.every((s) => !isStale(s, Date.parse("2026-12-16")))).toBe(true);
+    expect(SEED_SOPS.every((s) => !isStale(s, Date.parse("2026-12-16")) && s.body === "" && s.category && s.roles?.length && s.relatedPage)).toBe(true);
   });
 });

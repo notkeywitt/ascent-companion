@@ -1,5 +1,17 @@
 [
  {
+  "sha": "2a55418b",
+  "date": "2026-12-16T19:05:20Z",
+  "title": "docs: bring the codebase map up to date",
+  "plain": "No change to the app; the developer file map now lists every file and page, including the new SOP import helper."
+ },
+ {
+  "sha": "3b3d30d9",
+  "date": "2026-12-16T19:00:02Z",
+  "title": "sops: library categories, role tags, import helper",
+  "plain": "The SOPs page on a computer or iPad now sorts procedures into categories with role tags, search, a Needs review flag, a Mark reviewed today button, a link to the related page, and an Import SOP helper that tidies pasted text."
+ },
+ {
   "sha": "b34bb39e",
   "date": "2026-12-15T23:06:45Z",
   "title": "remove page subtitles",

@@ -22,7 +22,41 @@ export interface Sop {
   /** Last day someone checked it against the real process, YYYY-MM-DD. Empty if never. */
   reviewed: string;
   sections: SopSection[];
+  /** Library shelf. Left out on an SOP saved before categories existed: it reads as "Operations". */
+  category?: string;
+  /** Who it applies to. Left out (or empty) means every role. */
+  roles?: SopRole[];
+  /** An app page this SOP is about, like "/vendors". Shown as a button that opens it. */
+  relatedPage?: string;
 }
+
+export type SopRole = "admin" | "office" | "lead" | "field";
+export const SOP_ROLES: SopRole[] = ["admin", "office", "lead", "field"];
+export const SOP_ROLE_LABEL: Record<SopRole, string> = { admin: "Admin", office: "Office", lead: "Lead", field: "Field" };
+
+export const SOP_CATEGORIES = [
+  "Sales & Leads",
+  "Pre-Construction",
+  "Production — Admin",
+  "Production — Crew",
+  "Post-Production & Warranty",
+  "Client Care",
+  "HR & Safety",
+  "Bookkeeping & Close",
+  "Operations",
+] as const;
+export const DEFAULT_CATEGORY = "Operations";
+
+/** App pages an SOP can point at, for the "Opens in the app" picker. */
+export const SOP_PAGES: { path: string; label: string }[] = [
+  { path: "/invoicing-summary", label: "Invoicing" },
+  { path: "/jobs-hub", label: "Jobs" },
+  { path: "/vendors", label: "Vendors" },
+  { path: "/employees", label: "Employees" },
+  { path: "/labor", label: "Labor" },
+  { path: "/tools", label: "Tools" },
+  { path: "/leads", label: "Leads" },
+];
 
 const DAY = 864e5;
 /** True when the SOP has a review date older than a year, or none at all. */
@@ -32,7 +66,19 @@ export const isStale = (s: Sop, now = Date.now()): boolean => {
 };
 
 /** An older section kept its steps as one block of text. One step per line; drop a typed "1." / "2)" / "-" lead. */
-const fromText = (t: string): string[] => t.split("\n").map((l) => l.replace(/^\s*(\d+[.)]|[-*•])\s*/, "").trim()).filter(Boolean);
+const fromText = (t: string): string[] => t.split("\n").map((l) => l.replace(/^\s*(?:(?:\d+[.)]|[-*•])\s*)+/, "").trim()).filter(Boolean);
+
+/** The optional library fields. Only the ones that are set are kept, so an older SOP saves exactly as before. */
+function cleanTags(x: Record<string, unknown>, s: (v: unknown, max: number) => string): Pick<Sop, "category" | "roles" | "relatedPage"> {
+  const category = s(x?.category, 60);
+  const roles = Array.isArray(x?.roles) ? SOP_ROLES.filter((r) => (x.roles as unknown[]).includes(r)) : [];
+  const page = s(x?.relatedPage, 120);
+  return {
+    ...(category ? { category } : {}),
+    ...(roles.length ? { roles } : {}),
+    ...(/^\/(?!\/)[\w\-/?=&#.]*$/.test(page) ? { relatedPage: page } : {}),
+  };
+}
 
 /** Clean a saved list from the browser. Returns null when it is not a list. */
 export function cleanSops(input: unknown): Sop[] | null {
@@ -43,13 +89,14 @@ export function cleanSops(input: unknown): Sop[] | null {
     typeof v === "string"
       ? { text: s(v, 2000), warning: "" }
       : { text: s((v as SopStep)?.text, 2000), warning: s((v as SopStep)?.warning, 500) };
-  return input.map((x: Record<string, unknown>, i) => ({
+  return input.map((x: Record<string, unknown>, i): Sop => ({
     id: s(x?.id, 40) || `s-${i}`,
     title: s(x?.title, 120) || "Untitled",
     body: s(x?.body, 20000),
     before: s(x?.before, 2000),
     owner: s(x?.owner, 120),
     reviewed: /^\d{4}-\d{2}-\d{2}$/.test(s(x?.reviewed, 10)) ? s(x?.reviewed, 10) : "",
+    ...cleanTags(x, s),
     sections: (Array.isArray(x?.sections) ? x.sections.slice(0, 30) : []).map(
       (y: Record<string, unknown>, j: number) => ({
         id: s(y?.id, 40) || `s-${i}-${j}`,
@@ -65,6 +112,104 @@ export function cleanSops(input: unknown): Sop[] | null {
 /** A to Z by title. */
 export const sortSops = (list: Sop[]): Sop[] => [...list].sort((a, b) => a.title.localeCompare(b.title));
 
+/** The shelf an SOP sits on. */
+export const sopCategory = (s: Pick<Sop, "category">): string => s.category || DEFAULT_CATEGORY;
+/** Roles an SOP is tagged for; empty means everyone. */
+export const sopRoles = (s: Pick<Sop, "roles">): SopRole[] => s.roles ?? [];
+/** True when the SOP applies to this role (an SOP with no tags applies to all). */
+export const appliesTo = (s: Pick<Sop, "roles">, role: SopRole | "all"): boolean =>
+  role === "all" || sopRoles(s).length === 0 || sopRoles(s).includes(role);
+
+/** Everything searchable in an SOP, lower-cased: title, intro, before-you-start, section titles, steps and warnings. */
+export const sopText = (s: Sop): string =>
+  [s.title, s.body, s.before, s.owner, ...s.sections.flatMap((x) => [x.title, ...x.steps.flatMap((st) => [st.text, st.warning])])]
+    .join("\n")
+    .toLowerCase();
+
+/** The list grouped by category: the standard shelves first in their usual order, then any other. Empty shelves are left out. */
+export function groupSops(list: Sop[]): { category: string; sops: Sop[] }[] {
+  const by = new Map<string, Sop[]>();
+  for (const s of sortSops(list)) by.set(sopCategory(s), [...(by.get(sopCategory(s)) ?? []), s]);
+  const known: string[] = [...SOP_CATEGORIES];
+  const order = [...known.filter((c) => by.has(c)), ...[...by.keys()].filter((c) => !known.includes(c)).sort()];
+  return order.map((category) => ({ category, sops: by.get(category)! }));
+}
+
+/** Old names that still show up in pasted SOPs, and what we call them now. */
+const LEGACY_TERMS: [RegExp, string][] = [
+  [/\bSmart\s*Contractor\b/gi, "JobTread"],
+  [/\bTSheets\b/gi, "Time Clock / Labor"],
+  [/\bCCB\b/g, "WA Contractor Registration"],
+];
+export const modernizeTerms = (t: string): string => LEGACY_TERMS.reduce((acc, [re, to]) => acc.replace(re, to), t);
+
+/** Paste from a web page or Basecamp may be HTML: turn it into plain lines. */
+export function htmlToText(raw: string): string {
+  if (!/<\/?[a-z][\s\S]*>/i.test(raw)) return raw;
+  return raw
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<li[^>]*>/gi, "\n- ")
+    .replace(/<\/(p|div|h[1-6]|li|tr|ul|ol)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
+export type SopDraft = Omit<Sop, "id">;
+
+/**
+ * A plain read of pasted text, no AI: the first line is the title; a short line
+ * ending in ":" (or in capitals) starts a section; every other line is a step,
+ * and a line starting "Warning" / "Note" / "Careful" becomes the warning on the next step.
+ */
+export function parsePastedSop(raw: string): SopDraft {
+  const lines = modernizeTerms(htmlToText(raw))
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const title = (lines.shift() ?? "").replace(/^#+\s*/, "").slice(0, 120) || "Imported SOP";
+  const sections: SopSection[] = [];
+  let warning = "";
+  for (const line of lines) {
+    const head = line.replace(/^#+\s*/, "");
+    const isHead = (/^#+\s/.test(line) || /:$/.test(line) || (head === head.toUpperCase() && /[A-Z]{3}/.test(head))) && head.length <= 80;
+    if (isHead) {
+      sections.push({ id: `x-${sections.length}`, title: head.replace(/:$/, ""), steps: [] });
+      continue;
+    }
+    const warn = /^(warning|watch out|careful|note|important)\s*[:\-–]\s*(.+)$/i.exec(fromText(line)[0] ?? "");
+    if (warn) {
+      warning = warn[2];
+      continue;
+    }
+    if (!sections.length) sections.push({ id: "x-0", title: "Steps", steps: [] });
+    const [text] = fromText(line);
+    if (text) sections[sections.length - 1].steps.push({ text, warning });
+    warning = "";
+  }
+  return { title, body: "", before: "", owner: "", reviewed: "", sections: sections.filter((x) => x.steps.length) };
+}
+
+/** Turn what Claude sent back into a draft the editor can show: cleaned, with old names updated. */
+export function draftFromAi(raw: unknown): SopDraft | null {
+  const [clean] = cleanSops([raw]) ?? [];
+  if (!clean) return null;
+  const fix = (t: string) => modernizeTerms(t);
+  const { id: _id, ...rest } = clean;
+  return {
+    ...rest,
+    title: fix(rest.title),
+    body: fix(rest.body),
+    before: fix(rest.before),
+    reviewed: "",
+    sections: rest.sections.map((x) => ({ ...x, title: fix(x.title), steps: x.steps.map((st) => ({ text: fix(st.text), warning: fix(st.warning) })) })),
+  };
+}
 /** Merge starter SOPs into a saved list. Matches by id, then by title; a match is left exactly as saved so edits survive. */
 export function mergeSops(saved: Sop[], seeds: Sop[]): Sop[] {
   const has = (s: Sop) => saved.some((x) => x.id === s.id || x.title.toLowerCase() === s.title.toLowerCase());
@@ -72,12 +217,12 @@ export function mergeSops(saved: Sop[], seeds: Sop[]): Sop[] {
 }
 
 type SeedStep = string | [text: string, warning: string];
-/** A starter SOP. The category, who it is for and the page it lives on go at the top of the intro, since an SOP has no fields for them. */
+/** A starter SOP, with its shelf, roles and app page in the real library fields. */
 const seed = (
   id: string,
   title: string,
   category: string,
-  roles: string,
+  roles: SopRole[],
   page: string,
   owner: string,
   before: string,
@@ -85,10 +230,13 @@ const seed = (
 ): Sop => ({
   id,
   title,
-  body: `Category: ${category}\nApplies to: ${roles}\nRelated page: ${page}`,
+  body: "",
   before,
   owner,
   reviewed: "2026-12-16",
+  category,
+  roles,
+  relatedPage: page,
   sections: sections.map(([t, steps], i) => ({
     id: `${id}-${i + 1}`,
     title: t,
@@ -98,7 +246,7 @@ const seed = (
 
 /** Washington-adapted starter SOPs. Added once, by id, to the saved list (see /api/sops). */
 export const SEED_SOPS: Sop[] = [
-  seed("sop-4501", "SOP-4501 — How We Write & Maintain SOPs", "Operations", "Admin, Office", "/sops", "Office / Admin",
+  seed("sop-4501", "SOP-4501 — How We Write & Maintain SOPs", "Operations", ["admin", "office"], "/sops", "Office / Admin",
     "All company SOPs live in Ascent Assistant (/sops) so the team always works from one current version. Do not keep separate Word docs, Basecamp drafts, or printed binders.",
     [
       ["Creating or Updating an SOP", [
@@ -112,7 +260,7 @@ export const SEED_SOPS: Sop[] = [
           "Never leave outdated software names or dead spreadsheet links in an SOP. If a step moves into Ascent Assistant, delete the old manual step right away."],
       ]],
     ]),
-  seed("sop-4301", "SOP-4301 — Monthly Billing & Admin Close Checklist", "Bookkeeping & Close", "Admin, Office", "/invoicing-summary", "Office / Admin",
+  seed("sop-4301", "SOP-4301 — Monthly Billing & Admin Close Checklist", "Bookkeeping & Close", ["admin", "office"], "/invoicing-summary", "Office / Admin",
     "Ascent bills cost-plus monthly using the 10th-of-the-month arrival cutoff (vendor bills arriving on or before the 10th count toward the prior billing month). Complete Sections 1 and 2 in order before sending client invoices on the 15th.",
     [
       ["Capture & Reconcile All Monthly Costs (1st–10th)", [
@@ -135,7 +283,7 @@ export const SEED_SOPS: Sop[] = [
         "Confirm with Sara (Bookkeeper) that QuickBooks Online bank and credit card accounts are reconciled, payroll tax allocations (SOP-4302) are complete, and monthly P&L / Balance Sheet reports are filed.",
       ]],
     ]),
-  seed("sop-4303", "SOP-4303 — Tracking Down Missing Credit Card Charges", "Bookkeeping & Close", "Admin, Office", "/vendors", "Office",
+  seed("sop-4303", "SOP-4303 — Tracking Down Missing Credit Card Charges", "Bookkeeping & Close", ["admin", "office"], "/vendors", "Office",
     "Use this checklist whenever a charge appears on a Capital One or bank statement without a receipt or job name.",
     [
       ["Check Existing Bills, Mail & Vendor Portals", [
@@ -150,7 +298,7 @@ export const SEED_SOPS: Sop[] = [
           "Never stall month-end bank reconciliation waiting on one mystery receipt. If a charge is still unsolved at statement close, have the bookkeeper park it in QuickBooks Suspense / Ask My Accountant temporarily and re-classify it as soon as the receipt is confirmed."],
       ]],
     ]),
-  seed("sop-4305", "SOP-4305 — End-of-Job Financial Closeout", "Bookkeeping & Close", "Admin, Office, Lead", "/jobs-hub", "Office / Admin",
+  seed("sop-4305", "SOP-4305 — End-of-Job Financial Closeout", "Bookkeeping & Close", ["admin", "office", "lead"], "/jobs-hub", "Office / Admin",
     "Begin financial closeout only after the Lead Carpenter / PM confirms the project has reached Substantial Completion and the final punch list is signed off.",
     [
       ["Final Cost, Change Order & Deposit Sweep", [
@@ -169,7 +317,7 @@ export const SEED_SOPS: Sop[] = [
           "Never code billable expenses to a job after final closeout. Any warranty repairs or callbacks after the Warranty Start Date must be coded to Warranty (88 90 00) so Ascent tracks the true warranty cost without billing the client."],
       ]],
     ]),
-  seed("sop-4302", "SOP-4302 — Monthly QBO Payroll Tax Allocation (COGS vs. Overhead)", "Bookkeeping & Close", "Admin, Office", "/bookkeeper", "Bookkeeper / Admin",
+  seed("sop-4302", "SOP-4302 — Monthly QBO Payroll Tax Allocation (COGS vs. Overhead)", "Bookkeeping & Close", ["admin", "office"], "/bookkeeper", "Bookkeeper / Admin",
     "Completed monthly in QuickBooks Online by the bookkeeper after all pay runs and client invoices for the month are posted.",
     [
       ["Reclassify Direct vs. Overhead Payroll Taxes", [
@@ -180,7 +328,7 @@ export const SEED_SOPS: Sop[] = [
           "Do not modify historical closed months in QuickBooks Online without notifying Admin. Changing prior-month job costs will cause QBO and closed Tracking Sheets to disagree."],
       ]],
     ]),
-  seed("sop-4304", "SOP-4304 — Semi-Monthly Payroll & Tax Deposit Verification", "Bookkeeping & Close", "Admin, Office", "/payroll", "Bookkeeper / Office",
+  seed("sop-4304", "SOP-4304 — Semi-Monthly Payroll & Tax Deposit Verification", "Bookkeeping & Close", ["admin", "office"], "/payroll", "Bookkeeper / Office",
     "Ascent closes time semi-monthly in /payroll and runs payroll in QuickBooks Online. Federal tax deposits must settle on schedule (no later than the Wednesday / IRS deposit window following payday).",
     [
       ["Close Pay Period & Export Time", [
@@ -195,7 +343,7 @@ export const SEED_SOPS: Sop[] = [
           "Washington has no state personal income tax withholding. State payroll obligations (WA L&I, Paid Family & Medical Leave, WA Cares, and WA Unemployment) are reconciled and filed quarterly under SOP-4320."],
       ]],
     ]),
-  seed("sop-4320", "SOP-4320 — Quarterly WA State Taxes & L&I Filing", "Bookkeeping & Close", "Admin, Office", "/labor", "Bookkeeper / Admin",
+  seed("sop-4320", "SOP-4320 — Quarterly WA State Taxes & L&I Filing", "Bookkeeping & Close", ["admin", "office"], "/labor", "Bookkeeper / Admin",
     "Washington quarterly payroll and excise filings are due by the last day of the month following quarter-end (April 30, July 31, October 31, and January 31). Unlike wage-based states, WA L&I Workers' Comp is calculated strictly on actual hours worked per risk class (excluding PTO, sick, and holiday pay).",
     [
       ["Washington L&I Quarterly Report (My L&I)", [
@@ -211,7 +359,7 @@ export const SEED_SOPS: Sop[] = [
         "Reconcile collected WA Retail Sales Tax (8.35% San Juan County / destination-based project rates) and Retailing B&O Tax against QuickBooks Online revenue, file at dor.wa.gov, and save confirmation PDFs to Drive.",
       ]],
     ]),
-  seed("sop-4306-4325", "SOP-4306 & 4325 — Labor Burden Review & Year-End Tax Prep", "Bookkeeping & Close", "Admin, Office", "/labor", "Admin / Bookkeeper",
+  seed("sop-4306-4325", "SOP-4306 & 4325 — Labor Burden Review & Year-End Tax Prep", "Bookkeeping & Close", ["admin", "office"], "/labor", "Admin / Bookkeeper",
     "Combines our quarterly/annual labor cost-rate check with our December–January year-end W-2 and 1099-NEC checklist.",
     [
       ["Quarterly & Annual Labor Burden Rate Check", [
