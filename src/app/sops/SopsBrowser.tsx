@@ -1,24 +1,57 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import {
   Banner,
+  btn,
   Button,
+  Chip,
   EmptyState,
+  FilterChip,
   Input,
   ListCard,
   ListRow,
+  Label,
   Loading,
   MetaLine,
   PageHeader,
   SectionHeading,
+  Segmented,
+  Select,
   SplitView,
   Textarea,
 } from "@/components/ui";
-import { isStale, sortSops, type Sop, type SopSection, type SopStep } from "@/lib/sops";
+import { Sheet } from "@/components/Sheet";
+import {
+  appliesTo,
+  groupSops,
+  isStale,
+  SOP_CATEGORIES,
+  SOP_PAGES,
+  SOP_ROLE_LABEL,
+  SOP_ROLES,
+  sopCategory,
+  sopRoles,
+  sopText,
+  type Sop,
+  type SopDraft,
+  type SopRole,
+  type SopSection,
+  type SopStep,
+} from "@/lib/sops";
 
-type Draft = Omit<Sop, "id">;
+type Draft = SopDraft;
+const BLANK: Draft = { title: "", body: "", before: "", owner: "", reviewed: "", sections: [] };
+/** The role filter on a wide screen. */
+const ROLE_FILTER = [
+  { value: "all", label: "All" },
+  { value: "office", label: "Office" },
+  { value: "lead", label: "Lead" },
+  { value: "field", label: "Field" },
+] as const;
+const pageLabel = (path: string) => SOP_PAGES.find((x) => x.path === path)?.label ?? path;
 
 /** Today as YYYY-MM-DD in local time. */
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -33,7 +66,16 @@ export function SopsBrowser() {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<Draft>({ title: "", body: "", before: "", owner: "", reviewed: "", sections: [] });
+  const [draft, setDraft] = useState<Draft>(BLANK);
+  const [category, setCategory] = useState("");
+  const [role, setRole] = useState<"all" | SopRole>("all");
+  const [reviewOnly, setReviewOnly] = useState(false);
+  /** An imported SOP the office is still checking: it is in the editor but not in the list until Save. */
+  const [fresh, setFresh] = useState<Sop | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [importMsg, setImportMsg] = useState("");
 
   useEffect(() => {
     fetch("/api/sops")
@@ -61,19 +103,65 @@ export function SopsBrowser() {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return sortSops(list ?? []).filter((s) => !q || `${s.title} ${s.body}`.toLowerCase().includes(q));
-  }, [list, query]);
+    return (list ?? []).filter(
+      (s) =>
+        (!q || sopText(s).includes(q)) &&
+        (!category || sopCategory(s) === category) &&
+        appliesTo(s, role) &&
+        (!reviewOnly || isStale(s)),
+    );
+  }, [list, query, category, role, reviewOnly]);
+  const groups = useMemo(() => groupSops(shown), [shown]);
+  const filtered = !!(query || category || role !== "all" || reviewOnly);
 
   if (!list) return error ? <Banner tone="error">{error}</Banner> : <Loading />;
-  const open = list.find((s) => s.id === openId) ?? null;
+  const open = (fresh && fresh.id === openId ? fresh : list.find((s) => s.id === openId)) ?? null;
+  const tagged = (d: Draft) => ({ ...d, category: d.category || undefined, roles: d.roles?.length ? d.roles : undefined, relatedPage: d.relatedPage || undefined });
 
   function pick(s: Sop) {
+    setFresh(null);
     setOpenId(s.id);
     setEditing(false);
   }
   function startEdit(s: Sop) {
-    setDraft({ title: s.title, body: s.body, before: s.before, owner: s.owner, reviewed: s.reviewed, sections: s.sections });
+    setDraft({
+      title: s.title,
+      body: s.body,
+      before: s.before,
+      owner: s.owner,
+      reviewed: s.reviewed,
+      sections: s.sections,
+      category: s.category,
+      roles: s.roles,
+      relatedPage: s.relatedPage,
+    });
     setEditing(true);
+  }
+  async function markReviewed(s: Sop) {
+    await save(list!.map((x) => (x.id === s.id ? { ...x, reviewed: today() } : x)));
+  }
+  async function runImport(useAi: boolean) {
+    setBusy(true);
+    setImportMsg("");
+    try {
+      const r = await fetch("/api/sops/format", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: pasted, plain: !useAi }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.draft) throw new Error(j.error || "Could not read that.");
+      const s: Sop = { id: `s-${Date.now()}`, ...BLANK, ...j.draft, reviewed: "" };
+      setFresh(s);
+      setOpenId(s.id);
+      startEdit(s);
+      setImporting(false);
+      setPasted("");
+    } catch (e) {
+      setImportMsg(e instanceof Error ? e.message : "Could not read that.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function add() {
     const s: Sop = { id: `s-${Date.now()}`, title: "New SOP", body: "", before: "", owner: "", reviewed: "", sections: [] };
@@ -83,7 +171,20 @@ export function SopsBrowser() {
     }
   }
   async function saveEdit() {
-    if (open && (await save(list!.map((s) => (s.id === open.id ? { ...s, ...draft } : s))))) setEditing(false);
+    if (!open) return;
+    const next = { ...open, ...tagged(draft) };
+    const ok = await save(fresh ? [...list!, next] : list!.map((s) => (s.id === open.id ? next : s)));
+    if (ok) {
+      setFresh(null);
+      setEditing(false);
+    }
+  }
+  function cancelEdit() {
+    if (fresh) {
+      setFresh(null);
+      setOpenId(null);
+    }
+    setEditing(false);
   }
   const patchSection = (id: string, p: Partial<SopSection>) =>
     setDraft((d) => ({ ...d, sections: d.sections.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
@@ -107,12 +208,66 @@ export function SopsBrowser() {
     if (await save(list!.filter((x) => x.id !== s.id))) setOpenId(null);
   }
 
+  const row = (s: Sop) => (
+    <ListRow
+      key={s.id}
+      label={s.title}
+      desc={s.sections.length ? s.sections.map((x) => x.title).join(" · ") : undefined}
+      badge={isStale(s) ? <Chip tone="warning">Needs review</Chip> : undefined}
+      selected={s.id === openId}
+      onClick={() => pick(s)}
+    />
+  );
+
   return (
     <>
-      <PageHeader title="SOPs" actions={<Button size="sm" onClick={add}>Add SOP</Button>} />
+      <Sheet
+        open={importing}
+        onClose={() => setImporting(false)}
+        title="Import an SOP"
+        footer={
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || !pasted.trim()} onClick={() => runImport(true)}>
+              {busy ? "Formatting…" : "Format with AI"}
+            </Button>
+            <Button variant="secondary" disabled={busy || !pasted.trim()} onClick={() => runImport(false)}>
+              Use as pasted
+            </Button>
+            <Button variant="ghost" onClick={() => setImporting(false)}>
+              Cancel
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            Paste the text of an SOP from Basecamp or anywhere else. Old names are updated as it comes in: Smart Contractor becomes JobTread, TSheets becomes
+            Time Clock / Labor, and CCB becomes WA Contractor Registration. You check it in the editor before anything is saved.
+          </p>
+          <Textarea rows={14} value={pasted} onChange={(e) => setPasted(e.target.value)} aria-label="Pasted SOP" placeholder="Paste the SOP here" />
+          {importMsg && <Banner tone="error">{importMsg}</Banner>}
+        </div>
+      </Sheet>
+      <PageHeader
+        title="SOPs"
+        actions={
+          <>
+            <span className="hidden pad:inline-flex">
+              <Button size="sm" variant="secondary" onClick={() => setImporting(true)}>
+                Import SOP
+              </Button>
+            </span>
+            <Button size="sm" onClick={add}>Add SOP</Button>
+          </>
+        }
+      />
       {error && <Banner tone="error">{error}</Banner>}
       <SplitView
-        onClose={() => setOpenId(null)}
+        onClose={() => {
+          setFresh(null);
+          setEditing(false);
+          setOpenId(null);
+        }}
         backLabel="Back to the list"
         cols="lg:grid-cols-[22rem_minmax(0,1fr)]"
         empty="Pick an SOP to read it here."
@@ -158,6 +313,54 @@ export function SopsBrowser() {
                     <Button size="xs" variant="secondary" onClick={() => setDraft((d) => ({ ...d, reviewed: today() }))}>
                       Reviewed today
                     </Button>
+                  </div>
+                  <div className="grid gap-3 pad:grid-cols-2">
+                    <div>
+                      <Label>Category</Label>
+                      <Select
+                        value={draft.category ?? ""}
+                        onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value }))}
+                        aria-label="Category"
+                      >
+                        <option value="">Operations (default)</option>
+                        {SOP_CATEGORIES.filter((c) => c !== "Operations").map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                        {draft.category && !(SOP_CATEGORIES as readonly string[]).includes(draft.category) && <option>{draft.category}</option>}
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Opens in the app</Label>
+                      <Select
+                        value={draft.relatedPage ?? ""}
+                        onChange={(e) => setDraft((d) => ({ ...d, relatedPage: e.target.value }))}
+                        aria-label="Related page"
+                      >
+                        <option value="">No page</option>
+                        {SOP_PAGES.map((x) => (
+                          <option key={x.path} value={x.path}>
+                            {x.label}
+                          </option>
+                        ))}
+                        {draft.relatedPage && !SOP_PAGES.some((x) => x.path === draft.relatedPage) && <option>{draft.relatedPage}</option>}
+                      </Select>
+                    </div>
+                  </div>
+                  <div>
+                    <Label>Applies to (none picked means everyone)</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {SOP_ROLES.map((r) => (
+                        <FilterChip
+                          key={r}
+                          on={!!draft.roles?.includes(r)}
+                          onClick={() =>
+                            setDraft((d) => ({ ...d, roles: d.roles?.includes(r) ? d.roles.filter((x) => x !== r) : [...(d.roles ?? []), r] }))
+                          }
+                        >
+                          {SOP_ROLE_LABEL[r]}
+                        </FilterChip>
+                      ))}
+                    </div>
                   </div>
                   {draft.sections.map((sec, i) => (
                     <div key={sec.id} className="space-y-2 rounded-card border border-line p-3">
@@ -238,7 +441,7 @@ export function SopsBrowser() {
                   </Button>
                   <div className="flex gap-2">
                     <Button onClick={saveEdit}>Save</Button>
-                    <Button variant="secondary" onClick={() => setEditing(false)}>
+                    <Button variant="secondary" onClick={cancelEdit}>
                       Cancel
                     </Button>
                   </div>
@@ -247,7 +450,10 @@ export function SopsBrowser() {
                 <>
                   <SectionHeading
                     trailing={
-                      <span className="flex gap-2">
+                      <span className="flex gap-2 print:hidden">
+                        <Button size="xs" variant="secondary" className="hidden pad:inline-flex" onClick={() => window.print()}>
+                          Print
+                        </Button>
                         <Button size="xs" variant="secondary" onClick={() => startEdit(open)}>
                           Edit
                         </Button>
@@ -265,7 +471,22 @@ export function SopsBrowser() {
                       open.reviewed ? `Last reviewed ${open.reviewed}` : "Never reviewed",
                     ]}
                   />
-                  {isStale(open) && <Banner tone="warning">Not checked in over a year. Make sure the steps still match how we work, then tap Edit and Reviewed today.</Banner>}
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="text-neutral-500 dark:text-neutral-400">{sopCategory(open)}</span>
+                    <span className="text-neutral-500 dark:text-neutral-400">· Applies to</span>
+                    {sopRoles(open).length ? sopRoles(open).map((r) => <Chip key={r}>{SOP_ROLE_LABEL[r]}</Chip>) : <Chip>All roles</Chip>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 print:hidden">
+                    <Button size="xs" variant="secondary" onClick={() => markReviewed(open)} disabled={open.reviewed === today()}>
+                      {open.reviewed === today() ? "Reviewed today ✓" : "Mark reviewed today"}
+                    </Button>
+                    {open.relatedPage && (
+                      <Link href={open.relatedPage} className={btn("secondary", "xs")}>
+                        Open {pageLabel(open.relatedPage)}
+                      </Link>
+                    )}
+                  </div>
+                  {isStale(open) && <Banner tone="warning">Not checked in over a year. Make sure the steps still match how we work, then tap Mark reviewed today.</Banner>}
                   {open.before && (
                     <div className="space-y-1 rounded-card border border-line p-3">
                       <h3 className="text-sm font-semibold tracking-tight">Before you start</h3>
@@ -281,7 +502,7 @@ export function SopsBrowser() {
                           <li key={k} className="whitespace-pre-wrap break-words">
                             {step.warning && (
                               <Banner tone="warning" className="mb-1">
-                                <strong>Warning:</strong> {step.warning}
+                                <strong>Watch out:</strong> {step.warning}
                               </Banner>
                             )}
                             {step.text}
@@ -304,21 +525,41 @@ export function SopsBrowser() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={`Filter ${list.length} SOPs`}
-              aria-label="Filter SOPs"
+              placeholder={`Search ${list.length} SOPs (titles and steps)`}
+              aria-label="Search SOPs"
             />
+            <div className="hidden space-y-2 pad:block">
+              <div className="flex flex-wrap items-center gap-2">
+                <Select className="min-w-0 flex-1" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+                  <option value="">All categories</option>
+                  {SOP_CATEGORIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </Select>
+                <FilterChip on={reviewOnly} onClick={() => setReviewOnly((v) => !v)}>
+                  Needs review
+                </FilterChip>
+              </div>
+              <Segmented fill label="Applies to" size="sm" value={role} onChange={setRole} options={ROLE_FILTER} />
+            </div>
             {shown.length === 0 ? (
-              <EmptyState>{query ? "Nothing matches." : "No SOPs yet. Tap Add SOP."}</EmptyState>
+              <EmptyState>{filtered ? "Nothing matches." : "No SOPs yet. Tap Add SOP."}</EmptyState>
             ) : (
-              <ListCard>
-                {shown.map((s) => (
-                  <ListRow
-                    key={s.id}
-                    label={s.title}
-                    desc={s.sections.length ? s.sections.map((x) => x.title).join(" · ") : undefined}
-                    selected={s.id === openId} onClick={() => pick(s)} />
-                ))}
-              </ListCard>
+              <>
+                <ListCard className="pad:hidden">
+                  {shown.map((s) => row(s))}
+                </ListCard>
+                <div className="hidden space-y-4 pad:block">
+                  {groups.map((g) => (
+                    <div key={g.category} className="space-y-2">
+                      <SectionHeading trailing={<span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{g.sops.length}</span>}>
+                        {g.category}
+                      </SectionHeading>
+                      <ListCard>{g.sops.map((s) => row(s))}</ListCard>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         }

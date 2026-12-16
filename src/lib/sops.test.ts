@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanSops, isStale, sortSops, type Sop } from "./sops";
+import { appliesTo, cleanSops, groupSops, isStale, modernizeTerms, parsePastedSop, sopCategory, sopText, sortSops, type Sop } from "./sops";
 
 describe("cleanSops", () => {
   it("rejects a non-list", () => {
@@ -34,5 +34,47 @@ describe("cleanSops", () => {
   it("sorts by title", () => {
     const l = sortSops([{ id: "1", title: "b" }, { id: "2", title: "a" }] as Sop[]);
     expect(l.map((x) => x.id)).toEqual(["2", "1"]);
+  });
+});
+
+describe("library fields", () => {
+  it("leaves an older SOP's tags out and reads it as Operations for everyone", () => {
+    const [a] = cleanSops([{ title: "x" }])!;
+    expect(a.category).toBeUndefined();
+    expect(sopCategory(a)).toBe("Operations");
+    expect(appliesTo(a, "field")).toBe(true);
+  });
+  it("keeps good tags and drops bad ones", () => {
+    const [a, b] = cleanSops([
+      { title: "x", category: " HR & Safety ", roles: ["field", "boss", "lead"], relatedPage: "/vendors" },
+      { title: "y", roles: ["nobody"], relatedPage: "https://evil.example" },
+    ])!;
+    expect([a.category, a.roles, a.relatedPage]).toEqual(["HR & Safety", ["lead", "field"], "/vendors"]);
+    expect([b.roles, b.relatedPage]).toEqual([undefined, undefined]);
+    expect(appliesTo(a, "office")).toBe(false);
+    expect(appliesTo(a, "field")).toBe(true);
+  });
+  it("groups by shelf in the usual order with Operations for untagged", () => {
+    const l = cleanSops([{ title: "b" }, { title: "a", category: "Client Care" }, { title: "c", category: "Sales & Leads" }])!;
+    expect(groupSops(l).map((g) => [g.category, g.sops.length])).toEqual([["Sales & Leads", 1], ["Client Care", 1], ["Operations", 1]]);
+  });
+  it("searches steps and warnings", () => {
+    const [a] = cleanSops([{ title: "x", sections: [{ title: "s", steps: [{ text: "Call the lien office", warning: "Never skip" }] }] }])!;
+    expect(sopText(a)).toContain("lien office");
+  });
+});
+
+describe("importing", () => {
+  it("updates old names", () => {
+    expect(modernizeTerms("Log it in Smart Contractor and TSheets, then file with CCB.")).toBe(
+      "Log it in JobTread and Time Clock / Labor, then file with WA Contractor Registration.",
+    );
+  });
+  it("reads pasted HTML into sections, steps and warnings", () => {
+    const d = parsePastedSop("<h1>Close a job</h1><p>Steps:</p><ol><li>1. Open Smart Contractor</li><li>Warning: bills must be approved</li><li>Send the final invoice</li></ol>");
+    expect(d.title).toBe("Close a job");
+    expect(d.sections).toEqual([
+      { id: "x-0", title: "Steps", steps: [{ text: "Open JobTread", warning: "" }, { text: "Send the final invoice", warning: "bills must be approved" }] },
+    ]);
   });
 });
