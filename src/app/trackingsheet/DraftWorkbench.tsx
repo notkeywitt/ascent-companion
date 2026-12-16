@@ -1404,9 +1404,6 @@ export function DraftCodingPanel({
     filingMsg,
   };
 
-  const stepBtn =
-    "inline-flex min-h-8 items-center rounded-control border border-line px-2 text-xs font-semibold transition hover:border-accent hover:text-accent disabled:opacity-40 disabled:hover:border-line disabled:hover:text-inherit";
-
   return (
     <>
       {/* The queue's own header sits ABOVE the shared card, which carries its
@@ -1414,15 +1411,15 @@ export function DraftCodingPanel({
           stepping down a list that spans every job. */}
       {count > 1 && sel && (
         <div className="mb-2 flex items-center justify-end gap-1.5">
-          <button type="button" className={stepBtn} onClick={onPrev} disabled={position <= 1}>
+          <Button variant="secondary" size="xs" onClick={onPrev} disabled={position <= 1}>
             ‹ Prev
-          </button>
+          </Button>
           <span className="text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
             {position} / {count}
           </span>
-          <button type="button" className={stepBtn} onClick={onNext} disabled={position >= count}>
+          <Button variant="secondary" size="xs" onClick={onNext} disabled={position >= count}>
             Next ›
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1477,13 +1474,9 @@ export function DraftCodingPanel({
                   {draftSavedAtLabel(restored.savedAt)}
                   {restored.dropped > 0 && <> · {restored.dropped} no longer applied</>}.
                 </span>
-                <button
-                  type="button"
-                  onClick={dismissRestored}
-                  className="shrink-0 underline underline-offset-2 opacity-80 hover:opacity-100"
-                >
+                <Button variant="ghost" size="xs" onClick={dismissRestored} className="-my-1 shrink-0">
                   Dismiss
-                </button>
+                </Button>
               </div>
             </Banner>
           )}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Dialog } from "@/components/ui";
+import { Button, Dialog } from "@/components/ui";
 import { useBillReview } from "./useBillReview";
 import { DraftCodingPanel, useBillEditor, type Selection } from "./DraftWorkbench";
 
@@ -85,13 +85,9 @@ export function BillPopup({
               Full page
             </Link>
           )}
-          <button
-            type="button"
-            onClick={close}
-            className="inline-flex min-h-9 shrink-0 items-center text-xs font-semibold text-accent transition hover:underline"
-          >
+          <Button variant="ghost" size="xs" onClick={close} className="shrink-0 !text-accent">
             Close
-          </button>
+          </Button>
         </div>
         {approveMsg && <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">{approveMsg}</p>}
         <DraftCodingPanel
