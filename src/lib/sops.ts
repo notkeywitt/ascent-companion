@@ -56,6 +56,8 @@ export const SOP_PAGES: { path: string; label: string }[] = [
   { path: "/labor", label: "Labor" },
   { path: "/tools", label: "Tools" },
   { path: "/leads", label: "Leads" },
+  { path: "/email", label: "Email" },
+  { path: "/onboarding", label: "Onboarding" },
 ];
 
 const DAY = 864e5;
