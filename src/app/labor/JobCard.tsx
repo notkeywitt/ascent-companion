@@ -66,6 +66,21 @@ export const dayLabel = (day: string) =>
     day: "numeric",
   });
 
+/**
+ * A cost code's name for a row: "1000 Office Admin". When the code and the name are the
+ * same words (or the name already starts with the code), say it once.
+ */
+export function codeLabel(code: string, name: string): string {
+  const c = (code || "").trim();
+  const n = (name || "").trim();
+  if (!c) return n && n.toLowerCase() !== "uncoded" ? `Uncoded ${n}` : "Uncoded";
+  if (!n) return c;
+  const [lc, ln] = [c.toLowerCase(), n.toLowerCase()];
+  if (lc === ln || ln.startsWith(`${lc} `)) return n;
+  if (lc.startsWith(`${ln} `)) return c;
+  return `${c} ${n}`;
+}
+
 export function spanLabel(e: Entry): string {
   const s = orgParts(e.startedAt).time;
   const t = orgParts(e.endedAt).time;
@@ -278,16 +293,16 @@ export function JobCard({
               <span className="flex min-w-0 flex-1 items-center gap-2 md:col-span-2">
                 <Fold
                   open={!shut.has(fk)}
-                  label={`${codeRows[0].code || "Uncoded"} ${codeRows[0].codeName}`}
+                  label={codeLabel(codeRows[0].code, codeRows[0].codeName)}
                   onClick={() => fold(fk)}
                 />
                 <span className="min-w-0 truncate font-semibold">
-                  {codeRows[0].code || "Uncoded"} {codeRows[0].codeName}
+                  {codeLabel(codeRows[0].code, codeRows[0].codeName)}
                 </span>
               </span>
               <span className="shrink-0 font-semibold tabular-nums md:hidden">{money(sum(codeRows, "cost"))}</span>
               <span className="-mt-1 basis-full truncate pl-7 text-xs tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
-                {rate.label} · {hoursLabel(sum(codeRows, "hours"))}
+                {codeSub(codeRows, rate.label)}
                 {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
               </span>
               <span className={`hidden md:block ${SUM_CLS}`}>{rate.label}</span>
@@ -365,9 +380,16 @@ export function JobCard({
           )}
         </span>
         {tools}
-        <span className={`text-sm font-semibold tabular-nums ${slim ? "shrink-0" : "hidden pad:inline"}`}>
-          {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
-        </span>
+        {slim ? (
+          <span className="shrink-0 text-sm font-semibold tabular-nums">
+            {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
+          </span>
+        ) : (
+          <span className="hidden items-baseline justify-end gap-3 text-sm font-semibold tabular-nums pad:flex">
+            <span className="w-[4.5rem] text-right">{hoursLabel(sum(list, "hours"))}</span>
+            <span className="w-[5.5rem] text-right">{money(sum(list, "cost"))}</span>
+          </span>
+        )}
         {jobId && !readOnly && (
           <Button
             size="xs"
@@ -444,7 +466,7 @@ export function JobCard({
                   return (
                     <tr key={code} className={tableCls.tr}>
                       <td className={tableCls.td}>
-                        {code} {rows[0].codeName}
+                        {codeLabel(code === "—" ? "" : code, rows[0].codeName)}
                       </td>
                       <td className={tableCls.tdNum}>{money(sum(rows, "cost"))}</td>
                       <td className={tableCls.tdNum}>{c ? money(c.labor) : "…"}</td>
@@ -487,7 +509,18 @@ function Left({ head }: { head: { remaining: number } | null }) {
 function groupRate(rows: Entry[]): { label: string; mixed: boolean } {
   const rates = [...new Set(rows.filter((e) => e.hourlyRate).map((e) => Math.round(e.hourlyRate * 100)))];
   if (rates.length > 1) return { label: "Mixed", mixed: true };
-  return { label: rates.length ? `${money(rates[0] / 100)}/h` : "—", mixed: false };
+  return { label: rates.length ? `${money(rates[0] / 100)}/h` : "", mixed: false };
+}
+
+/**
+ * The line under a cost code's name: "$75.00/h · 2.2 hrs". With no rate to show, the pay
+ * type stands in for it ("4.7 hrs · paid sick"), so no row is left with a lone dash.
+ */
+function codeSub(rows: Entry[], rate: string): string {
+  const hours = hoursLabel(sum(rows, "hours"));
+  if (rate) return `${rate} · ${hours}`;
+  const types = [...new Set(rows.map((e) => e.type).filter(Boolean))];
+  return types.length ? `${hours} · ${types.join(" / ")}` : hours;
 }
 
 /** The small green check an approved entry carries beside its total. */
@@ -638,7 +671,7 @@ function EntryRow({
         <span className="order-1 text-xs text-neutral-500 md:order-2 dark:text-neutral-400">
           <span className="md:hidden">{spanLabel(e)} · </span>
           {show.person && <>{e.employee} · </>}
-          {show.code && <>{e.code || "Uncoded"} {e.codeName} · </>}
+          {show.code && <>{codeLabel(e.code, e.codeName)} · </>}
           {e.type || "No pay type"}
           {showRate && e.hourlyRate ? <span className="md:hidden"> @ {money(e.hourlyRate)}/h</span> : null}
           {change && (

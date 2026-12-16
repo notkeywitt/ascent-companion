@@ -809,7 +809,7 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
     <Segmented
       label="Review period"
       fill={fill}
-      className={fill ? "" : "lg:ml-auto"}
+      className=""
       value={kind === "day" && anchor === todayOrg() ? "today" : kind}
       onChange={(k) => {
         if (k === "today") {
@@ -891,9 +891,9 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_30rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_36rem]">
       <div className="min-w-0">
       {/* ---- the toolbar: WHAT (job) and WHEN (period) on one line, then the filters ---- */}
-      <Card pad={false} className="mb-4">
+      <div className="mb-4 space-y-3 pad:mb-5">
         {/* A phone: job, Filters and Tools on one line; the period and List / Calendar on the next. */}
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 pad:gap-x-3 pad:gap-y-3 pad:px-4 pad:py-3 lg:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 pad:gap-x-3 lg:flex-nowrap">
           <div className="min-w-0 flex-1 pad:w-64 pad:flex-initial lg:shrink-0">
             <JobPicker
               value={jobId}
@@ -945,11 +945,13 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
           </div>
           <div className="hidden pad:contents">{periodSwitch()}</div>
           {viewToggle && <div className="ml-auto pad:ml-0">{viewToggle}</div>}
+          <div className="ml-auto hidden shrink-0 items-center gap-3 pad:flex">
+            <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
+            {toolsMenu}
+          </div>
         </div>
-        {entries && (
-          <TimeFilterRow filters={filters} groupWithJob className="hidden border-t border-line-soft px-4 py-2.5 pad:block" />
-        )}
-      </Card>
+        {entries && <TimeFilterRow filters={filters} groupWithJob className="hidden pad:block" />}
+      </div>
 
       <Sheet
         open={filtersOpen}
@@ -1096,11 +1098,9 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
       {/* ---- the right column: a small utility menu over the entry's details ---- */}
       <aside className="sticky-below-header order-first space-y-3 xl:sticky xl:order-none">
         {/* A phone keeps Budget and Tools up top (the Filters sheet, the toolbar), so this card shows only for Cancel or Close period. */}
-        <Card className={`!py-2 ${changes || kind === "half" ? "" : "hidden pad:block"}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="hidden pad:inline-flex">
-              <Toggle checked={showBudget} onChange={setShowBudget} label="Budget" />
-            </span>
+        {(changes || kind === "half") && (
+        <Card className="!py-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <div className="flex flex-wrap items-center gap-2">
               {changes && (
                 <Button
@@ -1126,10 +1126,10 @@ export function LaborClient({ calendar = null }: { calendar?: LaborCalendarData 
                   {closing || "Close period"}
                 </Button>
               )}
-<div className="hidden pad:block">{toolsMenu}</div>
-            </div>
+</div>
           </div>
         </Card>
+        )}
         {closed.length > 0 && (
           <Card>
             <p className="text-sm font-semibold">Closed periods</p>

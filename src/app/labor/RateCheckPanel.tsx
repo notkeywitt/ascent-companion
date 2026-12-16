@@ -6,6 +6,7 @@ import { CostCodeSelect, type Option } from "@/components/CostCodeSelect";
 import { Button, Card, Input, Label, ListRow, MetaLine, SectionLabel, Select } from "@/components/ui";
 import { money } from "@/lib/money";
 import type { RateChange } from "@/lib/laborRateMatch";
+import { codeLabel } from "./JobCard";
 
 /**
  * Check pay rates: the summary card (every flagged job + code) and the card over
@@ -28,7 +29,7 @@ export interface CheckEntry {
   jobName: string;
 }
 
-const where = (e: CheckEntry) => `${e.jobName} · ${e.code}${e.codeName ? ` ${e.codeName}` : ""}`;
+const where = (e: CheckEntry) => `${e.jobName} · ${codeLabel(e.code, e.codeName)}`;
 const delta = (e: CheckEntry, c: RateChange) => (c.type ? (c.rate - e.hourlyRate) * e.hours : 0);
 const signed = (n: number) => `${n < 0 ? "−" : "+"}${money(Math.abs(n))}`;
 
@@ -173,7 +174,7 @@ export function RateEntryFix({
         <dt className="text-neutral-500">This entry</dt>
         <dd>
           {c.moveTo
-            ? `${e.type} · ${e.code} ${e.codeName}`
+            ? `${e.type} · ${codeLabel(e.code, e.codeName)}`
             : `${e.type || "No pay type"} · ${money(e.hourlyRate)}/h`}
         </dd>
         <dt className="text-neutral-500">{c.moveTo ? "Should be" : c.rule ? `${firstName}'s rule` : "Map"}</dt>
