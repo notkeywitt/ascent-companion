@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appliesTo, cleanSops, groupSops, isStale, modernizeTerms, parsePastedSop, sopCategory, sopText, sortSops, type Sop } from "./sops";
+import { appliesTo, cleanSops, groupSops, isStale, mergeSops, modernizeTerms, parsePastedSop, sopCategory, sopText, SEED_SOPS, sortSops, type Sop } from "./sops";
 
 describe("cleanSops", () => {
   it("rejects a non-list", () => {
@@ -76,5 +76,24 @@ describe("importing", () => {
     expect(d.sections).toEqual([
       { id: "x-0", title: "Steps", steps: [{ text: "Open JobTread", warning: "" }, { text: "Send the final invoice", warning: "bills must be approved" }] },
     ]);
+  });
+});
+
+describe("starter SOPs", () => {
+  it("keeps saved SOPs and skips a starter that matches by id or title", () => {
+    const saved = [
+      { id: "mine", title: "My own", body: "", before: "", owner: "", reviewed: "", sections: [] },
+      { id: "x", title: "sop-4501 — how we write & maintain sops", body: "edited", before: "", owner: "", reviewed: "", sections: [] },
+    ] as Sop[];
+    const out = mergeSops(saved, SEED_SOPS);
+    expect(out.length).toBe(2 + SEED_SOPS.length - 1);
+    expect(out.find((s) => s.id === "x")!.body).toBe("edited");
+    expect(mergeSops(out, SEED_SOPS)).toEqual(out);
+  });
+  it("has 8 clean, freshly reviewed SOPs with real library fields", () => {
+    expect(SEED_SOPS.length).toBe(8);
+    expect(new Set(SEED_SOPS.map((s) => s.id)).size).toBe(8);
+    expect(cleanSops(SEED_SOPS)).toEqual(SEED_SOPS);
+    expect(SEED_SOPS.every((s) => !isStale(s, Date.parse("2026-12-16")) && s.body === "" && s.category && s.roles?.length && s.relatedPage)).toBe(true);
   });
 });
