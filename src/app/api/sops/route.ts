@@ -5,27 +5,39 @@ import { auth } from "@/auth";
 import { db, ensureDb } from "@/db";
 import { companyDetails } from "@/db/schema";
 import { mergeSeedSops, SOP_SEEDS_BATCH_2 } from "@/lib/sopSeeds";
-import { cleanSops, type Sop } from "@/lib/sops";
+import { cleanSops, mergeSops, SEED_SOPS, type Sop } from "@/lib/sops";
 
 /**
  * Company SOPs — one JSON row under key "sops" in company_details.
  * Companion DB only; nothing here touches JobTread. Gated by the "sops" view.
  *
- * GET → { sops }   (first adds any starter SOPs not yet added: lib/sopSeeds.ts; the ids added are kept
- *                    under key "sops_seeded", so a starter SOP the office deletes stays deleted)
+ * The first load adds the starter SOPs (matched by id or title, so saved ones are never overwritten),
+ * then records that in "sops_seeded_2026_12" so a starter SOP you delete stays deleted.
+ * Batch 2 (lib/sopSeeds.ts) is added the same way, one id at a time, tracked under "sops_seeded".
+ *
+ * GET → { sops }
  * PUT { sops } → { sops }   (replaces the whole list)
  */
 export const dynamic = "force-dynamic";
 
+const SEEDED_KEY = "sops_seeded_2026_12";
+
 async function read(): Promise<Sop[]> {
   await ensureDb();
   const [row] = await db.select().from(companyDetails).where(eq(companyDetails.key, "sops"));
-  if (!row) return [];
+  let saved: Sop[] = [];
   try {
-    return cleanSops(JSON.parse(row.value)) ?? [];
+    saved = row ? (cleanSops(JSON.parse(row.value)) ?? []) : [];
   } catch {
     return [];
   }
+  const [done] = await db.select().from(companyDetails).where(eq(companyDetails.key, SEEDED_KEY));
+  if (done) return saved;
+  const merged = mergeSops(saved, SEED_SOPS);
+  const stamp = { updatedAt: new Date().toISOString(), updatedBy: "starter SOPs" };
+  await db.insert(companyDetails).values({ key: "sops", value: JSON.stringify(merged), ...stamp }).onConflictDoUpdate({ target: companyDetails.key, set: { value: JSON.stringify(merged), ...stamp } });
+  await db.insert(companyDetails).values({ key: SEEDED_KEY, value: "1", ...stamp }).onConflictDoNothing();
+  return merged;
 }
 
 async function save(list: Sop[], email: string, key = "sops", value = JSON.stringify(list)) {
