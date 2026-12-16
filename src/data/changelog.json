@@ -1,5 +1,17 @@
 [
  {
+  "sha": "0a6a9a20",
+  "date": "2026-12-16T20:14:44Z",
+  "title": "sops: two-way sync with Google Docs, with Pull from Google Doc",
+  "plain": "SOPs can now be pulled back from their Google Doc, and the app warns before overwriting a Doc that was edited in Drive."
+ },
+ {
+  "sha": "84d51273",
+  "date": "2026-12-16T20:10:15Z",
+  "title": "sops: keep a formatted Google Doc in Drive for each SOP",
+  "plain": "Each SOP now keeps a formatted Google Doc in Drive, with an Open in Drive button and a Sync all to Drive button."
+ },
+ {
   "sha": "c5cfc42b",
   "date": "2026-12-16T20:27:21Z",
   "title": "wip sops page facelift (preview only, not queued)",
