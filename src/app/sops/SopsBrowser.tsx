@@ -23,6 +23,7 @@ import {
   SplitView,
   Textarea,
 } from "@/components/ui";
+import { useAccess } from "@/components/AccessProvider";
 import { Sheet } from "@/components/Sheet";
 import {
   appliesTo,
@@ -76,6 +77,13 @@ export function SopsBrowser() {
   const [pasted, setPasted] = useState("");
   const [busy, setBusy] = useState(false);
   const [importMsg, setImportMsg] = useState("");
+  /** Plain-English note when the Google Doc could not be updated. The SOP itself is always saved first. */
+  const [notice, setNotice] = useState("");
+  /** What the Drive sync is doing right now, like "Updating Google Docs: 3 of 40". Empty when idle. */
+  const [syncing, setSyncing] = useState("");
+  const [synced, setSynced] = useState("");
+  const { role: myRole } = useAccess();
+  const canSync = myRole === "admin" || myRole === "office";
 
   useEffect(() => {
     fetch("/api/sops")
@@ -99,6 +107,42 @@ export function SopsBrowser() {
       return false;
     }
     return true;
+  }
+
+  /** Update one SOP's Google Doc and keep the link it comes back with. Never throws; false means it did not work (the notice says why). */
+  async function syncDoc(id: string): Promise<boolean> {
+    if (!canSync) return true;
+    try {
+      const r = await fetch("/api/sops/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) {
+        setList((cur) => cur && cur.map((x) => (x.id === id ? { ...x, googleDocId: j.googleDocId, googleDocUrl: j.googleDocUrl } : x)));
+        return true;
+      }
+      setNotice(j.notice || j.error || "Saved, but the Google Doc could not be updated. Your edits are safe in the app.");
+    } catch {
+      setNotice("Saved, but the Google Doc could not be updated. Your edits are safe in the app.");
+    }
+    return false;
+  }
+  async function syncAll() {
+    setNotice("");
+    setSynced("");
+    const all = list ?? [];
+    for (let i = 0; i < all.length; i++) {
+      setSyncing(`Updating Google Docs: ${i + 1} of ${all.length}`);
+      if (!(await syncDoc(all[i].id))) {
+        setSyncing("");
+        setNotice((n) => `Stopped after ${i} of ${all.length} SOPs. ${n}`);
+        return;
+      }
+    }
+    setSyncing("");
+    setSynced(`All ${all.length} SOPs are in Drive, in "0) Operations" → "SOPs".`);
   }
 
   const shown = useMemo(() => {
@@ -138,7 +182,8 @@ export function SopsBrowser() {
     setEditing(true);
   }
   async function markReviewed(s: Sop) {
-    await save(list!.map((x) => (x.id === s.id ? { ...x, reviewed: today() } : x)));
+    setNotice("");
+    if (await save(list!.map((x) => (x.id === s.id ? { ...x, reviewed: today() } : x)))) await syncDoc(s.id);
   }
   async function runImport(useAi: boolean) {
     setBusy(true);
@@ -177,6 +222,8 @@ export function SopsBrowser() {
     if (ok) {
       setFresh(null);
       setEditing(false);
+      setNotice("");
+      await syncDoc(next.id);
     }
   }
   function cancelEdit() {
@@ -252,6 +299,13 @@ export function SopsBrowser() {
         title="SOPs"
         actions={
           <>
+            {canSync && (
+              <span className="hidden pad:inline-flex">
+                <Button size="sm" variant="secondary" disabled={!!syncing || list.length === 0} onClick={syncAll}>
+                  {syncing || "Sync all to Drive"}
+                </Button>
+              </span>
+            )}
             <span className="hidden pad:inline-flex">
               <Button size="sm" variant="secondary" onClick={() => setImporting(true)}>
                 Import SOP
@@ -262,6 +316,8 @@ export function SopsBrowser() {
         }
       />
       {error && <Banner tone="error">{error}</Banner>}
+      {notice && <Banner tone="warning">{notice}</Banner>}
+      {synced && <Banner tone="success">{synced}</Banner>}
       <SplitView
         onClose={() => {
           setFresh(null);
@@ -480,6 +536,11 @@ export function SopsBrowser() {
                     <Button size="xs" variant="secondary" onClick={() => markReviewed(open)} disabled={open.reviewed === today()}>
                       {open.reviewed === today() ? "Reviewed today ✓" : "Mark reviewed today"}
                     </Button>
+                    {open.googleDocUrl && (
+                      <a href={open.googleDocUrl} target="_blank" rel="noopener noreferrer" className={btn("secondary", "xs")}>
+                        Open in Drive ↗
+                      </a>
+                    )}
                     {open.relatedPage && (
                       <Link href={open.relatedPage} className={btn("secondary", "xs")}>
                         Open {pageLabel(open.relatedPage)}

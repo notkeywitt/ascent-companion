@@ -28,6 +28,9 @@ export interface Sop {
   roles?: SopRole[];
   /** An app page this SOP is about, like "/vendors". Shown as a button that opens it. */
   relatedPage?: string;
+  /** The formatted Google Doc copy in Drive ("0) Operations" → "SOPs"). Left out until the first sync. */
+  googleDocId?: string;
+  googleDocUrl?: string;
 }
 
 export type SopRole = "admin" | "office" | "lead" | "field";
@@ -69,14 +72,22 @@ export const isStale = (s: Sop, now = Date.now()): boolean => {
 const fromText = (t: string): string[] => t.split("\n").map((l) => l.replace(/^\s*(?:(?:\d+[.)]|[-*•])\s*)+/, "").trim()).filter(Boolean);
 
 /** The optional library fields. Only the ones that are set are kept, so an older SOP saves exactly as before. */
-function cleanTags(x: Record<string, unknown>, s: (v: unknown, max: number) => string): Pick<Sop, "category" | "roles" | "relatedPage"> {
+function cleanTags(
+  x: Record<string, unknown>,
+  s: (v: unknown, max: number) => string,
+): Pick<Sop, "category" | "roles" | "relatedPage" | "googleDocId" | "googleDocUrl"> {
   const category = s(x?.category, 60);
   const roles = Array.isArray(x?.roles) ? SOP_ROLES.filter((r) => (x.roles as unknown[]).includes(r)) : [];
   const page = s(x?.relatedPage, 120);
+  const docId = s(x?.googleDocId, 120);
+  const docUrl = s(x?.googleDocUrl, 300);
   return {
     ...(category ? { category } : {}),
     ...(roles.length ? { roles } : {}),
     ...(/^\/(?!\/)[\w\-/?=&#.]*$/.test(page) ? { relatedPage: page } : {}),
+    // Kept only when it looks like a real Google Doc link, so a bad value can never become a button.
+    ...(/^[\w-]{10,120}$/.test(docId) ? { googleDocId: docId } : {}),
+    ...(docUrl.startsWith("https://docs.google.com/") ? { googleDocUrl: docUrl } : {}),
   };
 }
 
@@ -161,6 +172,22 @@ export function htmlToText(raw: string): string {
 }
 
 export type SopDraft = Omit<Sop, "id">;
+
+/** What the Drive sync needs from one SOP: plain text only, with the shelf and role names spelled out. */
+export function sopDocPayload(s: Sop) {
+  return {
+    title: s.title,
+    body: s.body,
+    before: s.before,
+    owner: s.owner,
+    reviewed: s.reviewed,
+    category: sopCategory(s),
+    roles: sopRoles(s).map((r) => SOP_ROLE_LABEL[r]),
+    relatedPage: s.relatedPage ?? "",
+    relatedPageLabel: SOP_PAGES.find((x) => x.path === s.relatedPage)?.label ?? "",
+    sections: s.sections.map((sec) => ({ title: sec.title, steps: sec.steps.map((st) => ({ text: st.text, warning: st.warning })) })),
+  };
+}
 
 /**
  * A plain read of pasted text, no AI: the first line is the title; a short line

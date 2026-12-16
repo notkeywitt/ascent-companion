@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appliesTo, cleanSops, groupSops, isStale, mergeSops, modernizeTerms, parsePastedSop, sopCategory, sopText, SEED_SOPS, sortSops, type Sop } from "./sops";
+import { appliesTo, cleanSops, groupSops, isStale, mergeSops, modernizeTerms, parsePastedSop, sopCategory, sopDocPayload, sopText, SEED_SOPS, sortSops, type Sop } from "./sops";
 
 describe("cleanSops", () => {
   it("rejects a non-list", () => {
@@ -95,5 +95,32 @@ describe("starter SOPs", () => {
     expect(new Set(SEED_SOPS.map((s) => s.id)).size).toBe(8);
     expect(cleanSops(SEED_SOPS)).toEqual(SEED_SOPS);
     expect(SEED_SOPS.every((s) => !isStale(s, Date.parse("2026-12-16")) && s.body === "" && s.category && s.roles?.length && s.relatedPage)).toBe(true);
+  });
+});
+
+describe("Google Doc copy", () => {
+  it("keeps a real Doc id and link, and drops bad ones", () => {
+    const [a, b, c] = cleanSops([
+      { title: "a", googleDocId: "1AbCdEfGhIjKlMnOp", googleDocUrl: "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit" },
+      { title: "b", googleDocId: "x y", googleDocUrl: "https://evil.example.com/doc" },
+      { title: "c" },
+    ])!;
+    expect(a.googleDocId).toBe("1AbCdEfGhIjKlMnOp");
+    expect(a.googleDocUrl).toBe("https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit");
+    expect(b).not.toHaveProperty("googleDocId");
+    expect(b).not.toHaveProperty("googleDocUrl");
+    expect(c).not.toHaveProperty("googleDocId");
+  });
+  it("sends the Drive sync plain text with names spelled out", () => {
+    const [s] = cleanSops([{ title: "T", category: "HR & Safety", roles: ["office"], relatedPage: "/vendors", sections: [{ title: "S", steps: [{ text: "Do it", warning: "Careful" }] }] }])!;
+    expect(sopDocPayload(s)).toMatchObject({
+      title: "T",
+      category: "HR & Safety",
+      roles: ["Office"],
+      relatedPage: "/vendors",
+      relatedPageLabel: "Vendors",
+      sections: [{ title: "S", steps: [{ text: "Do it", warning: "Careful" }] }],
+    });
+    expect(sopDocPayload(cleanSops([{ title: "U" }])![0])).toMatchObject({ category: "Operations", roles: [] });
   });
 });
