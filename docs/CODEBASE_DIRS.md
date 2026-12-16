@@ -167,6 +167,49 @@ including edge middleware.
 | `leaveLast.ts` ⟂ | Puts PTO and Sick Time at the bottom of a job's Work list on the time clock. |
 | `safetyTopics.ts` ⟂ | The safety meeting topic catalog — a year-plus of weekly talks picked for a small residential crew, each with its own talking points so it works with no signal. |
 
+### More shared modules (added to the map 2026-12-16)
+
+| File | Purpose |
+|---|---|
+| `approveCopy.ts` | What every bill "Approve" button says: approving a draft bill sends it to QuickBooks, and the screens now say so. |
+| `ascentJobs.ts` ⟂ | Ascent's own jobs (Ascent Office, Ascent Shop…) sit below client jobs in every job list. |
+| `attentionTriage.ts` | Needs attention, sorted by how soon each item matters: a tier per warning item, and a row sits in the tier of its most pressing item. |
+| `billHandwriting.ts` | Which bills carry a handwritten invoice (the ✍ chip on the bill lists). Claude looks at each bill's scan once; the answer is kept in `bill_handwriting`. |
+| `bookkeeperLinks.ts` | The links in the month's bookkeeper email, job by job, for the Bookkeeper page. |
+| `externalId.ts` ⟂ | A JobTread bill number holds at most 32 characters; a suffix like "-CR" is kept whole and the base is cut to make room. |
+| `invoicePreview.ts` ⟂ | Rolls a job's bills and time up into one row per cost code for the invoice preview. |
+| `invoiceReady.ts` ⟂ | Which jobs are ready for their month's client invoice ("Create all invoices" on All Jobs). |
+| `invoicingEmailBuild.ts` | Builds the month's Invoicing Package email from live data. Shared by the route's POST (drafts it) and GET (is the draft out of date). |
+| `kloi.ts` | KLOI 88.1 FM Lopez Island: the stream address behind the radio player. |
+| `knownPlacePoints.ts` | The crew's regular stops as map points for the Miles map. |
+| `laborRateMap.ts` | The job labor-rate map's table, server side. The matching rules are in `laborRateMatch`. |
+| `laborReport.ts` | The monthly Labor Report: one Google Sheet per month in the Drive Labor folder, built from JobTread. |
+| `manualStart.ts` ⟂ | Where a hand-logged time entry starts by default: where the last one stopped. |
+| `mileageDriver.ts` ⟂ | The driver written on a new trip. Office and admin may name anyone; everyone else is the signed-in person. |
+| `ocrImageRules.ts` ⟂ | What the serial-number photo reader accepts: a real image, under 8 MB. |
+| `photoLimit.ts` ⟂ | The photo cap on the time routes. |
+| `renewals.ts` ⟂ | Company renewals: due dates and status. Stored as JSON under the `renewals` key of `company_details`. |
+| `reorder.ts` ⟂ | Move one item up or down among the items a person can see, keeping the full list intact. |
+| `roleBarService.ts` | Server read of the per-role bottom-bar edits (one `role_bars` row in `company_details`). |
+| `scanCountdown.ts` ⟂ | The tagged-email scan's "next scan" estimate: last run plus 15 minutes. |
+| `splitCheck.ts` ⟂ | Do a split bill's pieces still add up to the original? |
+| `splitLine.ts` ⟂ | Split one bill line into two joined lines whose quantities add up to the original. |
+| `splitTime.ts` ⟂ | Split one time entry into two back-to-back halves that add up to the original minutes. |
+| `sunsetFindings.ts` | The Sunset statement reconcile, read from Apps Script, and its rows in the warnings inbox. |
+| `sunsetJobCredits.ts` ⟂ | Sunset statement credits placed on jobs. |
+| `sunsetReconcile.ts` ⟂ | Whether a Sunset statement reconciles (the green state on Payments). |
+| `timeAgo.ts` ⟂ | "just now", "3 minutes ago", "4 days ago". |
+| `toolsApiRules.ts` ⟂ | The only fields the Tools route passes on to Apps Script. |
+| `invoiceReview/current.ts` | A month's review findings as they stand now: the last filed run with today's rulings and Claude's verdicts on top. |
+| `invoiceReview/lens.ts` ⟂ | Which list a review finding is on. One rule shared by the Checks page, Needs attention and the warnings page. |
+| `invoiceReview/sheetEvidence.ts` | The legacy clients' Google Tracking Sheets, read and compared in code. |
+| `invoiceReview/checks/duplicateInvoice.ts` | Check: two live invoices on one job billing the same lines. |
+| `invoiceReview/checks/linePricing.ts` | Check: P&O applied as a margin instead of a markup. |
+| `invoiceReview/checks/monthInvoices.ts` | Check: do the month's invoices, together, add up to the month. |
+| `invoiceReview/checks/trackingSheet.ts` | Check: a legacy client's Google Tracking Sheet disagrees with JobTread. |
+| `jobtread/lswddBills.ts` | One job's bills from an LSWDD statement, as the LSWDD page lists them. |
+| `onboarding/open.ts` | Does this person still owe new-hire paperwork? Server only. |
+
 ### `src/lib/findings.ts` — the warnings (`/attention`)
 
 **Three kinds, one rule each** (owner, 2026-12-09; the LSWDD pay pop-up is the
@@ -441,6 +484,9 @@ Each page is a server component (`page.tsx`) that hands non-secret context to a
 - **Root:** `page.tsx` (home launcher — the primary nav), `layout.tsx`,
   `manifest.ts`, `global-error.tsx`.
 
+- **Added to the map 2026-12-16:** `renewals` (Renewals: licences, insurance and
+  other things with a due date; office + admin; `Renewals.tsx` → `/api/renewals`).
+
 ## `src/app/api/` — server routes (the only place the grant key is used)
 
 Grouped by domain; each folder is `…/route.ts`.
@@ -534,6 +580,12 @@ Grouped by domain; each folder is `…/route.ts`.
 > Gateway rule of thumb: reads are open to any signed-in role; writes are
 > triple-gated (see `CLAUDE.md` → "The Pave gateway"). New pages are read-first.
 
+- **Added to the map 2026-12-16:** `bill-handwriting` (which bills carry a
+  handwritten invoice; reads and fills `bill_handwriting`), `change-vendor`
+  (change a draft bill's vendor through Apps Script), `check-mailed` (Accounts
+  Payable "check mailed" marks; companion DB only, not a JobTread write),
+  `renewals` (the Renewals list, one JSON row in `company_details`).
+
 ## `src/components/` — UI
 
 - **Design system:** `ui.tsx` — build EVERY UI on these primitives (see the list
@@ -622,13 +674,25 @@ Grouped by domain; each folder is `…/route.ts`.
   — `isGroup` tasks only, ~15 bars instead of ~110; geometry from `barPct` /
   `axisTicks` in `lib/jobBoard.ts`, data from `/api/home/gantt`).
 
+- **Added to the map 2026-12-16:** `ApproveAllBills` (admin: approve every draft
+  bill in the month, from All Jobs), `ChangeVendor` (change a draft bill's
+  vendor), `CreateAllInvoices` (create every ready job's invoice), `FilterSortButtons`
+  (the Bills list's Filter and Sort icons), `HeaderTitle` (puts a page's title in
+  the phone header), `KloiCast` (the radio player's Cast button), `LastRun` ("Synced
+  12 minutes ago"), `NavIcons` (the line icons for the bar, rail and menu),
+  `RailWidgetButton` (opens the Mac desktop widget), `ReorderArrows` (Up / Down for
+  one card), `SaveFileLink` (a link that saves a stored file by name),
+  `StatementShell` (the shared header of the Sunset, LSWDD and Amazon tabs),
+  `SunsetJobCredits` (statement credits placed on jobs), `ToolsTabs` (the tab strip
+  across the Tools pages).
+
 ## `src/db/` — companion DB (Drizzle + libSQL; companion-only data, NOT JobTread)
 
 **Retiring a table:** `applySchema` uses `copyThenDrop` — copy the rows to
 their new home while the table exists, then drop it. A database that never ran
 the copy keeps its rows. Never drop without the copy step.
 
-`schema.ts` tables: `allowed_users`, `role_access`, `role_menu`, `usage_events`,
+`schema.ts` tables: `check_mailed` (Accounts Payable check-mailed marks), `bill_handwriting` (which bills carry a handwritten invoice), `bill_splits` (every Split bill, to prove the pieces still add up), `roadmap_votes` (staff votes on the Roadmap), `allowed_users`, `role_access`, `role_menu`, `usage_events`,
 `saved_bills`, `feature_requests`, `flagged_time_entries`,
 `labor_rate_catalog`, `labor_rate_groups` (both retired 2026-12-02: rows kept, nothing reads them), `leads`, `lead_activities`,
 `lead_settings` (ONE row — the org's amber/red quiet thresholds; no row means
