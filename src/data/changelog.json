@@ -1,5 +1,17 @@
 [
  {
+  "sha": "c5cfc42b",
+  "date": "2026-12-16T20:27:21Z",
+  "title": "wip sops page facelift (preview only, not queued)",
+  "plain": "The SOPs page is getting a cleaner layout (work in progress, not live yet)."
+ },
+ {
+  "sha": "1fb7640c",
+  "date": "2026-12-16T19:54:14Z",
+  "title": "sops batch 2 starter SOPs (preview only, not queued)",
+  "plain": "Seven new Ascent SOPs are being added to the SOPs page for review."
+ },
+ {
   "sha": "3434d32c",
   "date": "2026-12-16T19:08:26Z",
   "title": "wip starter SOPs for preview",

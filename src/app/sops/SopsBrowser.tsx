@@ -8,6 +8,7 @@ import {
   btn,
   Button,
   Chip,
+  ChipScroller,
   EmptyState,
   FilterChip,
   Input,
@@ -15,9 +16,9 @@ import {
   ListRow,
   Label,
   Loading,
-  MetaLine,
   PageHeader,
   SectionHeading,
+  SectionLabel,
   Segmented,
   Select,
   SplitView,
@@ -28,6 +29,7 @@ import { Sheet } from "@/components/Sheet";
 import {
   appliesTo,
   groupSops,
+  isBlankSop,
   isStale,
   SOP_CATEGORIES,
   SOP_PAGES,
@@ -35,7 +37,9 @@ import {
   SOP_ROLES,
   sopCategory,
   sopRoles,
+  sopStepCount,
   sopText,
+  splitSopTitle,
   type Sop,
   type SopDraft,
   type SopRole,
@@ -56,6 +60,12 @@ const pageLabel = (path: string) => SOP_PAGES.find((x) => x.path === path)?.labe
 
 /** Today as YYYY-MM-DD in local time. */
 const today = () => new Date().toLocaleDateString("en-CA");
+/** "Dec 16, 2026" from a YYYY-MM-DD day. */
+const niceDate = (d: string) => {
+  const [y, m, day] = d.split("-").map(Number);
+  return y ? new Date(y, m - 1, day).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+};
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /**
  * SOPs — the list on the left, the open SOP on the right (the Vendors layout).
@@ -92,10 +102,19 @@ export function SopsBrowser() {
   const { role: myRole } = useAccess();
   const canSync = myRole === "admin" || myRole === "office";
 
+
   useEffect(() => {
     fetch("/api/sops")
       .then((r) => r.json())
-      .then((j) => setList(j.sops))
+      .then((j) => {
+        const all: Sop[] = j.sops ?? [];
+        const kept = all.filter((s) => !isBlankSop(s));
+        setList(kept);
+        // Clear out old empty "New SOP" rows for good.
+        if (kept.length !== all.length) {
+          fetch("/api/sops", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sops: kept }) }).catch(() => {});
+        }
+      })
       .catch(() => setError("Could not load SOPs."));
   }, []);
 
@@ -109,7 +128,8 @@ export function SopsBrowser() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSync, list === null]);
 
-  async function save(next: Sop[]) {
+  async function save(all: Sop[]) {
+    const next = all.filter((s) => !isBlankSop(s));
     const before = list;
     setList(next);
     setError("");
@@ -212,16 +232,21 @@ export function SopsBrowser() {
     }
   }
 
-  const shown = useMemo(() => {
+  /** Matches the search and role, before the shelf and review filters: the chip counts come from this. */
+  const base = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (list ?? []).filter(
-      (s) =>
-        (!q || sopText(s).includes(q)) &&
-        (!category || sopCategory(s) === category) &&
-        appliesTo(s, role) &&
-        (!reviewOnly || isStale(s)),
-    );
-  }, [list, query, category, role, reviewOnly]);
+    return (list ?? []).filter((s) => (!q || sopText(s).includes(q)) && appliesTo(s, role));
+  }, [list, query, role]);
+  const shown = useMemo(
+    () => base.filter((s) => (!category || sopCategory(s) === category) && (!reviewOnly || isStale(s))),
+    [base, category, reviewOnly],
+  );
+  const shelfCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of base) m.set(sopCategory(s), (m.get(sopCategory(s)) ?? 0) + 1);
+    return m;
+  }, [base]);
+  const staleCount = useMemo(() => base.filter((s) => isStale(s)).length, [base]);
   const groups = useMemo(() => groupSops(shown), [shown]);
   const filtered = !!(query || category || role !== "all" || reviewOnly);
 
@@ -277,14 +302,14 @@ export function SopsBrowser() {
     }
   }
   async function add() {
-    const s: Sop = { id: `s-${Date.now()}`, title: "New SOP", body: "", before: "", owner: "", reviewed: "", sections: [] };
-    if (await save([...list!, s])) {
-      setOpenId(s.id);
-      startEdit(s);
-    }
+    // A clean draft: it joins the saved list only when it has a title and Save is tapped.
+    const s: Sop = { id: `s-${Date.now()}`, ...BLANK };
+    setFresh(s);
+    setOpenId(s.id);
+    startEdit(s);
   }
   async function saveEdit() {
-    if (!open) return;
+    if (!open || !draft.title.trim()) return;
     const next = { ...open, ...tagged(draft) };
     const ok = await save(fresh ? [...list!, next] : list!.map((s) => (s.id === open.id ? next : s)));
     if (ok) {
@@ -326,15 +351,47 @@ export function SopsBrowser() {
     if (await save(list!.filter((x) => x.id !== s.id))) setOpenId(null);
   }
 
-  const row = (s: Sop) => (
-    <ListRow
-      key={s.id}
-      label={s.title}
-      desc={s.sections.length ? s.sections.map((x) => x.title).join(" · ") : undefined}
-      badge={isStale(s) ? <Chip tone="warning">Needs review</Chip> : undefined}
-      selected={s.id === openId}
-      onClick={() => pick(s)}
-    />
+  const row = (s: Sop) => {
+    const { code, name } = splitSopTitle(s.title);
+    const roles = sopRoles(s).map((r) => SOP_ROLE_LABEL[r]).join(", ");
+    return (
+      <ListRow
+        key={s.id}
+        wrap
+        label={
+          <>
+            {code && <span className="block font-mono text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{code}</span>}
+            <span className="line-clamp-2 break-words">{name}</span>
+          </>
+        }
+        desc={[s.owner || "No owner yet", sopStepCount(s) ? plural(sopStepCount(s), "step") : "No steps yet", roles].filter(Boolean).join(" · ")}
+        badge={isStale(s) ? <Chip tone="warning">Needs review</Chip> : undefined}
+        selected={s.id === openId}
+        onClick={() => pick(s)}
+      />
+    );
+  };
+  const chips = (bleed: string) => (
+    <ChipScroller bleed={bleed}>
+      <FilterChip on={!category && !reviewOnly} onClick={() => { setCategory(""); setReviewOnly(false); }}>
+        All <span className="tabular-nums opacity-80">{base.length}</span>
+      </FilterChip>
+      {SOP_CATEGORIES.filter((c) => shelfCounts.has(c) || c === category).map((c) => (
+        <FilterChip key={c} on={category === c} onClick={() => setCategory(category === c ? "" : c)}>
+          {c} <span className="tabular-nums opacity-80">{shelfCounts.get(c) ?? 0}</span>
+        </FilterChip>
+      ))}
+      {[...shelfCounts.keys()].filter((c) => !(SOP_CATEGORIES as readonly string[]).includes(c)).sort().map((c) => (
+        <FilterChip key={c} on={category === c} onClick={() => setCategory(category === c ? "" : c)}>
+          {c} <span className="tabular-nums opacity-80">{shelfCounts.get(c)}</span>
+        </FilterChip>
+      ))}
+      {(staleCount > 0 || reviewOnly) && (
+        <FilterChip on={reviewOnly} onClick={() => setReviewOnly((v) => !v)}>
+          Needs review <span className="tabular-nums opacity-80">{staleCount}</span>
+        </FilterChip>
+      )}
+    </ChipScroller>
   );
 
   return (
@@ -366,26 +423,38 @@ export function SopsBrowser() {
           {importMsg && <Banner tone="error">{importMsg}</Banner>}
         </div>
       </Sheet>
-      <PageHeader
-        title="SOPs"
-        actions={
-          <>
-            {canSync && (
-              <span className="hidden pad:inline-flex">
-                <Button size="sm" variant="secondary" disabled={!!syncing || list.length === 0} onClick={syncAll}>
-                  {syncing || "Sync all to Drive"}
-                </Button>
-              </span>
-            )}
-            <span className="hidden pad:inline-flex">
-              <Button size="sm" variant="secondary" onClick={() => setImporting(true)}>
-                Import SOP
-              </Button>
-            </span>
-            <Button size="sm" onClick={add}>Add SOP</Button>
-          </>
-        }
-      />
+      <PageHeader title="SOPs" />
+      {/* One toolbar: search on the left, actions on the right. On a phone it hides while an SOP is open. */}
+      <div className={`mb-3 space-y-2 ${openId ? "hidden lg:block" : ""}`}>
+        <div className="flex items-center gap-2">
+          <Input
+            type="search"
+            className="min-w-0 flex-1 lg:max-w-md"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${list.length} SOPs`}
+            aria-label="Search SOPs"
+          />
+          {canSync && (
+            <Button size="sm" variant="secondary" className="hidden shrink-0 pad:inline-flex" disabled={!!syncing || list.length === 0} onClick={syncAll}>
+              {syncing || "Sync all to Drive"}
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" className="hidden shrink-0 pad:inline-flex" onClick={() => setImporting(true)}>
+            Import
+          </Button>
+          <Button size="sm" className="shrink-0" onClick={add}>
+            + Add SOP
+          </Button>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1 pad:hidden">{chips("1rem")}</div>
+          <div className="hidden min-w-0 flex-1 pad:block">{chips("0px")}</div>
+          <div className="hidden shrink-0 pad:block">
+            <Segmented label="Applies to" size="sm" value={role} onChange={setRole} options={ROLE_FILTER} />
+          </div>
+        </div>
+      </div>
       {error && <Banner tone="error">{error}</Banner>}
       {notice && <Banner tone="warning">{notice}</Banner>}
       {synced && <Banner tone="success">{synced}</Banner>}
@@ -425,10 +494,12 @@ export function SopsBrowser() {
                       {pulled.ai && " The Doc was free-form text, so it was tidied with AI. Check the steps carefully."}
                     </Banner>
                   )}
+                  {fresh && fresh.id === open.id && <SectionLabel>New SOP · not saved yet</SectionLabel>}
                   <Input
                     value={draft.title}
                     onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
                     aria-label="Title"
+                    placeholder="Title (required)"
                   />
                   <Textarea
                     rows={4}
@@ -589,7 +660,9 @@ export function SopsBrowser() {
                     Add section
                   </Button>
                   <div className="flex gap-2">
-                    <Button onClick={saveEdit}>Save</Button>
+                    <Button onClick={saveEdit} disabled={!draft.title.trim()}>
+                      Save
+                    </Button>
                     <Button variant="secondary" onClick={cancelEdit}>
                       Cancel
                     </Button>
@@ -597,79 +670,100 @@ export function SopsBrowser() {
                 </>
               ) : (
                 <>
-                  <SectionHeading
-                    trailing={
-                      <span className="flex gap-2 print:hidden">
-                        <Button size="xs" variant="secondary" className="hidden pad:inline-flex" onClick={() => window.print()}>
-                          Print
+                  <header className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-semibold uppercase tracking-[var(--caption-tracking)] text-neutral-500 dark:text-neutral-400">
+                      {splitSopTitle(open.title).code && <span className="font-mono tabular-nums">{splitSopTitle(open.title).code}</span>}
+                      <span>{sopCategory(open)}</span>
+                    </div>
+                    <h2 className="break-words text-xl font-bold leading-snug tracking-tight">{splitSopTitle(open.title).name}</h2>
+                    <div className="space-y-2.5 rounded-card border border-line-soft bg-neutral-50 p-3 dark:bg-ink-raised">
+                      <dl className="grid gap-x-6 gap-y-2 text-sm pad:grid-cols-3">
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-[var(--caption-tracking)] text-neutral-500 dark:text-neutral-400">Owner</dt>
+                          <dd>{open.owner || "No owner yet"}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-[var(--caption-tracking)] text-neutral-500 dark:text-neutral-400">Applies to</dt>
+                          <dd className="mt-0.5 flex flex-wrap gap-1">
+                            {sopRoles(open).length ? sopRoles(open).map((r) => <Chip key={r}>{SOP_ROLE_LABEL[r]}</Chip>) : <Chip>Everyone</Chip>}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-[var(--caption-tracking)] text-neutral-500 dark:text-neutral-400">Reviewed</dt>
+                          <dd className="tabular-nums">{open.reviewed ? niceDate(open.reviewed) : "Never"}</dd>
+                        </div>
+                      </dl>
+                      <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-2.5 print:hidden">
+                        <Button size="xs" variant="secondary" onClick={() => markReviewed(open)} disabled={open.reviewed === today()}>
+                          {open.reviewed === today() ? "Reviewed today ✓" : "Mark reviewed"}
                         </Button>
-                        <Button size="xs" variant="secondary" onClick={() => startEdit(open)}>
-                          Edit
-                        </Button>
-                        <Button size="xs" variant="ghost" onClick={() => remove(open)}>
-                          Delete
-                        </Button>
-                      </span>
-                    }
-                  >
-                    {open.title}
-                  </SectionHeading>
-                  <MetaLine
-                    items={[
-                      open.owner ? `Owner: ${open.owner}` : "No owner yet",
-                      open.reviewed ? `Last reviewed ${open.reviewed}` : "Never reviewed",
-                    ]}
-                  />
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="text-neutral-500 dark:text-neutral-400">{sopCategory(open)}</span>
-                    <span className="text-neutral-500 dark:text-neutral-400">· Applies to</span>
-                    {sopRoles(open).length ? sopRoles(open).map((r) => <Chip key={r}>{SOP_ROLE_LABEL[r]}</Chip>) : <Chip>All roles</Chip>}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 print:hidden">
-                    <Button size="xs" variant="secondary" onClick={() => markReviewed(open)} disabled={open.reviewed === today()}>
-                      {open.reviewed === today() ? "Reviewed today ✓" : "Mark reviewed today"}
-                    </Button>
-                    {open.googleDocUrl && (
-                      <a href={open.googleDocUrl} target="_blank" rel="noopener noreferrer" className={btn("secondary", "xs")}>
-                        Open in Drive ↗
-                      </a>
-                    )}
-                    {open.googleDocId && canSync && (
-                      <Button size="xs" variant="secondary" disabled={pulling} onClick={() => pull(open.id)}>
-                        {pulling ? "Reading the Doc…" : "Pull from Google Doc"}
-                        {edited.includes(open.id) && <span aria-hidden className="ml-1.5 inline-block h-2 w-2 rounded-full bg-accent" />}
-                      </Button>
-                    )}
-                    {edited.includes(open.id) && <Chip tone="warning">Edited in Drive</Chip>}
-                    {open.relatedPage && (
-                      <Link href={open.relatedPage} className={btn("secondary", "xs")}>
-                        Open {pageLabel(open.relatedPage)}
-                      </Link>
-                    )}
-                  </div>
-                  {isStale(open) && <Banner tone="warning">Not checked in over a year. Make sure the steps still match how we work, then tap Mark reviewed today.</Banner>}
+                        {open.relatedPage && (
+                          <Link href={open.relatedPage} className={btn("secondary", "xs")}>
+                            Open {pageLabel(open.relatedPage)} ↗
+                          </Link>
+                        )}
+                        {open.googleDocUrl && (
+                          <a href={open.googleDocUrl} target="_blank" rel="noopener noreferrer" className={btn("secondary", "xs")}>
+                            Open in Drive ↗
+                          </a>
+                        )}
+                        {open.googleDocId && canSync && (
+                          <Button size="xs" variant="secondary" disabled={pulling} onClick={() => pull(open.id)}>
+                            {pulling ? "Reading the Doc…" : "Pull from Google Doc"}
+                            {edited.includes(open.id) && <span aria-hidden className="ml-1.5 inline-block h-2 w-2 rounded-full bg-accent" />}
+                          </Button>
+                        )}
+                        {edited.includes(open.id) && <Chip tone="warning">Edited in Drive</Chip>}
+                        <span className="ml-auto flex gap-2">
+                          <Button size="xs" variant="secondary" className="hidden pad:inline-flex" onClick={() => window.print()}>
+                            Print
+                          </Button>
+                          <Button size="xs" variant="secondary" onClick={() => startEdit(open)}>
+                            Edit
+                          </Button>
+                          <Button size="xs" variant="ghost" onClick={() => remove(open)}>
+                            Delete
+                          </Button>
+                        </span>
+                      </div>
+                    </div>
+                  </header>
+                  {isStale(open) && <Banner tone="warning">Not checked in over a year. Make sure the steps still match how we work, then tap Mark reviewed.</Banner>}
                   {open.before && (
-                    <div className="space-y-1 rounded-card border border-line p-3">
-                      <h3 className="text-sm font-semibold tracking-tight">Before you start</h3>
+                    <div className="space-y-1.5 rounded-card border border-line-soft bg-neutral-50 p-3.5 dark:bg-ink-raised">
+                      <SectionLabel>Before you start</SectionLabel>
                       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{open.before}</p>
                     </div>
                   )}
                   {open.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{open.body}</p>}
                   {open.sections.map((sec) => (
                     <section key={sec.id} className="space-y-2">
-                      <h3 className="text-sm font-semibold tracking-tight">{sec.title}</h3>
-                      <ol className="list-decimal space-y-1 pl-6 text-sm leading-relaxed">
-                        {sec.steps.map((step, k) => (
-                          <li key={k} className="whitespace-pre-wrap break-words">
-                            {step.warning && (
-                              <Banner tone="warning" className="mb-1">
-                                <strong>Watch out:</strong> {step.warning}
-                              </Banner>
-                            )}
-                            {step.text}
-                          </li>
-                        ))}
-                      </ol>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <h3 className="text-base font-semibold tracking-tight">{sec.title}</h3>
+                        <span className="shrink-0 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{plural(sec.steps.length, "step")}</span>
+                      </div>
+                      <ListCard>
+                        <ol>
+                          {sec.steps.map((step, k) => (
+                            <li key={k} className="flex gap-3 border-b border-line-soft px-3 py-3 last:border-b-0">
+                              <span
+                                aria-hidden
+                                className="mt-0.5 flex h-6 min-w-6 shrink-0 items-center justify-center rounded-pill bg-accent/10 px-1 text-xs font-semibold tabular-nums text-accent"
+                              >
+                                {k + 1}
+                              </span>
+                              <div className="min-w-0 flex-1 space-y-2">
+                                {step.warning && (
+                                  <p className="rounded-r-inner border-l-2 border-warn bg-warn/10 px-2.5 py-1.5 text-sm leading-snug break-words">
+                                    <strong className="font-semibold text-warn">Watch out:</strong> {step.warning}
+                                  </p>
+                                )}
+                                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{step.text}</p>
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      </ListCard>
                     </section>
                   ))}
                   {!open.body && open.sections.length === 0 && (
@@ -681,48 +775,22 @@ export function SopsBrowser() {
           )
         }
         list={
-          <div className="space-y-4">
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={`Search ${list.length} SOPs (titles and steps)`}
-              aria-label="Search SOPs"
-            />
-            <div className="hidden space-y-2 pad:block">
-              <div className="flex flex-wrap items-center gap-2">
-                <Select className="min-w-0 flex-1" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
-                  <option value="">All categories</option>
-                  {SOP_CATEGORIES.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </Select>
-                <FilterChip on={reviewOnly} onClick={() => setReviewOnly((v) => !v)}>
-                  Needs review
-                </FilterChip>
-              </div>
-              <Segmented fill label="Applies to" size="sm" value={role} onChange={setRole} options={ROLE_FILTER} />
-            </div>
-            {shown.length === 0 ? (
-              <EmptyState>{filtered ? "Nothing matches." : "No SOPs yet. Tap Add SOP."}</EmptyState>
-            ) : (
-              <>
-                <ListCard className="pad:hidden">
-                  {shown.map((s) => row(s))}
-                </ListCard>
-                <div className="hidden space-y-4 pad:block">
-                  {groups.map((g) => (
-                    <div key={g.category} className="space-y-2">
-                      <SectionHeading trailing={<span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{g.sops.length}</span>}>
-                        {g.category}
-                      </SectionHeading>
-                      <ListCard>{g.sops.map((s) => row(s))}</ListCard>
-                    </div>
-                  ))}
+          shown.length === 0 ? (
+            <EmptyState>{filtered ? "Nothing matches." : "No SOPs yet. Tap + Add SOP."}</EmptyState>
+          ) : category ? (
+            <ListCard>{shown.map((s) => row(s))}</ListCard>
+          ) : (
+            <div className="space-y-5">
+              {groups.map((g) => (
+                <div key={g.category} className="space-y-2">
+                  <SectionHeading trailing={<span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{g.sops.length}</span>}>
+                    {g.category}
+                  </SectionHeading>
+                  <ListCard>{g.sops.map((s) => row(s))}</ListCard>
                 </div>
-              </>
-            )}
-          </div>
+              ))}
+            </div>
+          )
         }
       />
     </>

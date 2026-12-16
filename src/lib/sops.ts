@@ -61,6 +61,8 @@ export const SOP_PAGES: { path: string; label: string }[] = [
   { path: "/labor", label: "Labor" },
   { path: "/tools", label: "Tools" },
   { path: "/leads", label: "Leads" },
+  { path: "/email", label: "Email" },
+  { path: "/onboarding", label: "Onboarding" },
 ];
 
 const DAY = 864e5;
@@ -126,6 +128,19 @@ export function cleanSops(input: unknown): Sop[] | null {
 
 /** A to Z by title. */
 export const sortSops = (list: Sop[]): Sop[] => [...list].sort((a, b) => a.title.localeCompare(b.title));
+
+/** Splits a leading "SOP-4301" (or "SOP-4301 & 4302") number off a title, so a list can show the plain name. */
+export function splitSopTitle(title: string): { code: string; name: string } {
+  const m = title.match(/^\s*(SOP[-\s]?\d+(?:\s*(?:&|and|,|\/)\s*(?:SOP[-\s]?)?\d+)*)\s*[—–:-]+\s*(\S[\s\S]*)$/i);
+  return m ? { code: m[1].replace(/\s+/g, " ").trim().toUpperCase(), name: m[2].trim() } : { code: "", name: title.trim() };
+}
+
+/** Total steps across every section. */
+export const sopStepCount = (s: Pick<Sop, "sections">): number => s.sections.reduce((n, x) => n + x.steps.length, 0);
+
+/** An SOP that was added but never filled in: the old "New SOP" placeholder. Never worth keeping. */
+export const isBlankSop = (s: Sop): boolean =>
+  /^(new sop|untitled)?$/i.test(s.title.trim()) && !s.body && !s.before && !s.owner && s.sections.every((x) => x.steps.every((st) => !st.text && !st.warning));
 
 /** The shelf an SOP sits on. */
 export const sopCategory = (s: Pick<Sop, "category">): string => s.category || DEFAULT_CATEGORY;

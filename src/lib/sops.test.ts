@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appliesTo, cleanSops, groupSops, isStale, mergeSops, modernizeTerms, parsePastedSop, sopCategory, sopDocPayload, sopText, SEED_SOPS, sortSops, type Sop } from "./sops";
+import { isBlankSop, splitSopTitle, sopStepCount, appliesTo, cleanSops, groupSops, isStale, mergeSops, modernizeTerms, parsePastedSop, sopCategory, sopDocPayload, sopText, SEED_SOPS, sortSops, type Sop } from "./sops";
 
 describe("cleanSops", () => {
   it("rejects a non-list", () => {
@@ -122,5 +122,20 @@ describe("Google Doc copy", () => {
       sections: [{ title: "S", steps: [{ text: "Do it", warning: "Careful" }] }],
     });
     expect(sopDocPayload(cleanSops([{ title: "U" }])![0])).toMatchObject({ category: "Operations", roles: [] });
+  });
+});
+
+describe("list display helpers", () => {
+  it("splits the SOP number off a title", () => {
+    expect(splitSopTitle("SOP-4301 — Monthly Billing & Admin Close Checklist")).toEqual({ code: "SOP-4301", name: "Monthly Billing & Admin Close Checklist" });
+    expect(splitSopTitle("SOP-4301 & 4302 — Close")).toEqual({ code: "SOP-4301 & 4302", name: "Close" });
+    expect(splitSopTitle("Plain title")).toEqual({ code: "", name: "Plain title" });
+  });
+  it("counts steps and spots an untouched placeholder", () => {
+    const blank = { id: "a", title: "New SOP", body: "", before: "", owner: "", reviewed: "", sections: [] } as Sop;
+    expect(isBlankSop(blank)).toBe(true);
+    expect(isBlankSop({ ...blank, title: "Real" })).toBe(false);
+    expect(isBlankSop({ ...blank, body: "text" })).toBe(false);
+    expect(sopStepCount({ sections: [{ id: "x", title: "t", steps: [{ text: "a", warning: "" }, { text: "b", warning: "" }] }] })).toBe(2);
   });
 });
