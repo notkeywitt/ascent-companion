@@ -382,6 +382,7 @@ export function UncapturedBills({ jobId }: { jobId?: string } = {}) {
                           <LinkVendor
                             expId={it.expId}
                             endpoint="/api/uncaptured"
+                            suggestedName={it.vendor}
                             onLinked={(l) =>
                               setItems((prev) =>
                                 (prev ?? []).map((i) =>
