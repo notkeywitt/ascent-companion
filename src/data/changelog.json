@@ -1,5 +1,11 @@
 [
  {
+  "sha": "1be33476",
+  "date": "2026-12-16T23:51:39Z",
+  "title": "new vendor button on not-in-jobtread bills",
+  "plain": "On a Not in JobTread bill whose vendor JobTread doesn't know, a New vendor button now creates the vendor in JobTread and attaches the bill to it in one step."
+ },
+ {
   "sha": "19f60009",
   "date": "2026-12-16T23:15:31Z",
   "title": "bill detail polish: due chip, header rows, wrapping lines, one-row save bar, desktop side-by-side",
