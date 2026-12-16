@@ -1,5 +1,11 @@
 [
  {
+  "sha": "3434d32c",
+  "date": "2026-12-16T19:08:26Z",
+  "title": "wip starter SOPs for preview",
+  "plain": "Added eight starter SOPs to the SOPs library (preview only, not yet released)."
+ },
+ {
   "sha": "2a55418b",
   "date": "2026-12-16T19:05:20Z",
   "title": "docs: bring the codebase map up to date",
