@@ -17,6 +17,7 @@ import {
   Loading,
   MetaLine,
   SectionHeading,
+  Segmented,
   StatementBlock,
 } from "@/components/ui";
 import { TrackingSheetSyncFor } from "@/components/TrackingSheetSync";
@@ -1511,7 +1512,7 @@ export function BillView({
           ? inset
             ? "w-full px-3 pt-2"
             : "w-full"
-          : "w-full max-w-2xl px-4 pad:px-7 lg:max-w-6xl pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5"
+          : "w-full max-w-2xl px-4 pad:max-w-3xl pad:px-7 lg:max-w-6xl 2xl:max-w-7xl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5"
       }
     >
       {/* Back owns the top row at a 44px hit height (Apple HIG / WCAG 2.5.5
@@ -1645,37 +1646,28 @@ export function BillView({
             />
             {/* Type: one tap sets the name AND QuickBooks' Push as Bill/Expense, and makes
                it this vendor's default (/api/bill-fields). */}
-            <div className="pb-1">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] uppercase tracking-wide text-neutral-400">Type</span>
-                <div className="inline-flex overflow-hidden rounded-control border border-line-strong">
-                  {(["Bill", "Expense"] as const).map((t) => {
+            <div className="flex items-center gap-2 pb-1">
+              <span className="text-[10px] uppercase tracking-wide text-neutral-400">Type</span>
+              {canManage ? (
+                <Segmented
+                  label="Bill or expense"
+                  value={isExpense ? "Expense" : "Bill"}
+                  options={[
+                    { value: "Bill", label: "Bill" },
+                    { value: "Expense", label: "Expense" },
+                  ]}
+                  onChange={(t) => {
                     const on = (isExpense ? "Expense" : "Bill") === t;
                     const qbo = t === "Expense" ? "purchase" : "bill";
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        disabled={!canManage}
-                        onClick={() => {
-                          // "On" trusts either field, so a tap on it still writes when the two disagree.
-                          if (!on || header?.name !== t || (header?.qboDocumentType ?? "bill") !== qbo) {
-                            patchBill({ name: t, qboDocumentType: qbo });
-                          }
-                        }}
-                        className={
-                          "px-3 py-1 text-sm " +
-                          (on
-                            ? "bg-accent font-semibold text-accent-fg"
-                            : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200")
-                        }
-                      >
-                        {t}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                    // "On" trusts either field, so a tap on it still writes when the two disagree.
+                    if (!on || header?.name !== t || (header?.qboDocumentType ?? "bill") !== qbo) {
+                      patchBill({ name: t, qboDocumentType: qbo });
+                    }
+                  }}
+                />
+              ) : (
+                <span className="text-sm font-semibold">{isExpense ? "Expense" : "Bill"}</span>
+              )}
             </div>
           </div>
         )}
@@ -1709,13 +1701,9 @@ export function BillView({
                 {restored.dropped > 0 && <> · {restored.dropped} no longer applied</>}. Nothing is
                 in JobTread until you Save.
               </span>
-              <button
-                type="button"
-                onClick={() => setRestored(null)}
-                className="shrink-0 underline underline-offset-2 opacity-80 hover:opacity-100"
-              >
+              <Button variant="ghost" size="xs" onClick={() => setRestored(null)} className="-my-1 shrink-0">
                 Dismiss
-              </button>
+              </Button>
             </div>
           </Banner>
         )}
@@ -1730,64 +1718,13 @@ export function BillView({
           />
         )}
 
-        {/* Push-to-QB toggle hidden 2026-07-18 per request. Kept commented (with its
-            patchBill/pushToQb handlers) for easy restore. Restored, a Yes on a bill
-            that has left draft opens the admin confirm above. */}
-        {/*
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] uppercase tracking-wide text-neutral-400">Push to QB</span>
-            <div className="inline-flex overflow-hidden rounded-control border border-line-strong">
-              {([["Yes", false], ["No", true]] as const).map(([lbl, ignored]) => {
-                const on = pushToQb === (lbl === "Yes");
-                return (
-                  <button
-                    key={lbl}
-                    type="button"
-                    onClick={() => patchBill({ qboIsIgnored: ignored })}
-                    className={
-                      "px-3 py-1 text-sm " +
-                      (on
-                        ? "bg-accent font-semibold text-accent-fg"
-                        : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200")
-                    }
-                  >
-                    {lbl}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-        */}
-
-        {/* Approve-for-payment / Record-payment action hidden 2026-07-18 per request.
-            Status is still shown via the BillStatusBadge above. approveBill kept for restore. */}
-        {/*
-        <div className="mt-4">
-          {header?.status === "approved" ? (
-            <div className="inline-flex items-center gap-2 rounded-control bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-ok dark:bg-emerald-950/40">
-              ✓ Payment recorded
-            </div>
-          ) : header?.status === "pending" ? (
-            <div className="inline-flex items-center gap-2 rounded-control bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-ok dark:bg-emerald-950/40">
-              ✓ Approved for payment
-            </div>
-          ) : header?.status === "denied" ? (
-            <div className="inline-flex items-center gap-2 rounded-control bg-red-50 px-3 py-1.5 text-sm font-semibold text-danger dark:bg-red-950/40">
-              ✕ Denied
-            </div>
-          ) : (
-            <button
-              onClick={approveBill}
-              disabled={approving || !header}
-              className="w-full rounded-card bg-accent px-4 py-3 text-sm font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
-            >
-              {approving ? "Saving…" : isExpense ? "Record payment" : "Approve for payment"}
-            </button>
-          )}
-        </div>
-        */}
+        {/* Push-to-QB toggle and the Approve-for-payment / Record-payment
+            action were hidden 2026-07-18 per request. Their handlers
+            (patchBill/pushToQb, approveBill) stay for an easy restore; git holds
+            the old markup. Restored, the toggle is a `Segmented` and the action
+            a full-width primary `Button`, and a Yes on a bill that has left
+            draft opens the admin confirm above. Status still shows via the
+            BillStatusBadge above. */}
       </header>
 
       {loading && <Loading label="Loading bill from JobTread…" />}
@@ -1845,37 +1782,16 @@ export function BillView({
               : "border-t border-line-strong bg-page shadow-[0_-4px_12px_rgba(0,0,0,0.06)] dark:border-white/10 dark:bg-ink"
           }`}
         >
-          <div className={embedded ? "px-3" : "max-w-2xl px-4 pad:px-7 lg:max-w-6xl"}>
-            {/* Drawer handle. The bill's secondary actions — open in JobTread,
-                mark reviewed, push to the tracking sheet — live behind it, so
-                they're one tap away from the thumb wherever you are in a long
-                bill, instead of scrolled off the top of the page. */}
-            <button
-              type="button"
-              onClick={() => setDrawerOpen((v) => !v)}
-              aria-expanded={drawerOpen}
-              aria-controls="bill-actions"
-              className="flex min-h-7 w-full items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-500 transition hover:text-accent dark:text-neutral-400"
-            >
-              <span
-                aria-hidden
-                className={`inline-block text-[9px] transition-transform ${
-                  drawerOpen ? "rotate-180" : ""
-                }`}
-              >
-                ▲
-              </span>
-              {drawerOpen ? "Hide actions" : "Actions"}
-            </button>
-
+          <div className={embedded ? "px-3" : "max-w-2xl px-4 pad:max-w-3xl pad:px-7 lg:max-w-6xl 2xl:max-w-7xl"}>
             {/* `hidden` rather than a conditional render: TrackingSheetSyncFor
                 owns its own sync state, and unmounting it on collapse would
                 throw away the result of a sync the office kicked off and
-                scrolled away from. */}
+                scrolled away from. Open, the list sits ABOVE the bar's one row,
+                so Save never moves under the thumb. */}
             <div
               id="bill-actions"
               hidden={!drawerOpen}
-              className="max-h-[70dvh] overflow-y-auto border-t border-line py-3 dark:border-white/10"
+              className="max-h-[70dvh] overflow-y-auto border-b border-line py-3 dark:border-white/10"
             >
               {/* The bill's actions — the coding card renders them here
                   (`actionsSlot`), the same list the Tracking Sheets column
@@ -1884,27 +1800,47 @@ export function BillView({
               <div ref={setActionsSlot} />
             </div>
 
-            <div
-              className={`flex items-center justify-between gap-3 ${
-                drawerOpen ? "border-t border-line py-2.5 dark:border-white/10" : "pb-2"
-              }`}
-            >
+            {/* ONE row, always: the actions toggle, where the bill stands, and
+                Save. It used to be two (a handle over a status-and-buttons
+                row), and on a phone the status wrapped onto a second line
+                between them. Discard shows only when there is something to
+                discard, and Save stays a quiet outline until there are
+                changes — it still works with none, to re-send the bill (JT's
+                stored costs can drift on their own). */}
+            <div className="flex min-h-14 items-center gap-2 py-1.5">
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => setDrawerOpen((v) => !v)}
+                aria-expanded={drawerOpen}
+                aria-controls="bill-actions"
+                className="-ml-2 shrink-0"
+              >
+                <span
+                  aria-hidden
+                  className={`inline-block text-[9px] transition-transform ${drawerOpen ? "rotate-180" : ""}`}
+                >
+                  ▲
+                </span>
+                {drawerOpen ? "Hide actions" : "Actions"}
+              </Button>
               {/* Unsaved work is stated in amber — the same "something is
                   pending" colour the rest of the app uses — so the bar reads
                   differently at a glance depending on whether it matters. */}
-              <span className="min-w-0 text-sm">
+              <span className="min-w-0 flex-1 truncate whitespace-nowrap text-right text-xs">
                 {changeCount === 0 ? (
                   <span className="text-neutral-500 dark:text-neutral-400">No unsaved changes</span>
                 ) : (
                   <span className="font-semibold text-warn">
-                    {changeCount} unsaved change{changeCount === 1 ? "" : "s"}
+                    {changeCount} unsaved
                   </span>
                 )}
               </span>
-              <div className="flex shrink-0 items-center gap-2">
+              {changeCount > 0 && (
                 <Button
                   variant="ghost"
-                  className="min-h-11"
+                  size="sm"
+                  className="shrink-0"
                   onClick={() => {
                     setPicked({});
                     setEdits({});
@@ -1918,14 +1854,20 @@ export function BillView({
                     // the saved draft goes with it, on every device.
                     discardDraft(billDraftKey(docId));
                   }}
-                  disabled={saving || changeCount === 0}
+                  disabled={saving}
                 >
                   Discard
                 </Button>
-                <Button className="min-h-11" onClick={saveCoding} disabled={saving}>
-                  {saving ? "Saving…" : changeCount === 0 ? "Save" : `Save (${changeCount})`}
-                </Button>
-              </div>
+              )}
+              <Button
+                variant={changeCount === 0 ? "secondary" : "primary"}
+                size="sm"
+                className="shrink-0"
+                onClick={saveCoding}
+                disabled={saving}
+              >
+                {saving ? "Saving…" : changeCount === 0 ? "Save" : `Save (${changeCount})`}
+              </Button>
             </div>
           </div>
         </div>

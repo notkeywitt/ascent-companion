@@ -1,7 +1,7 @@
 "use client";
 
 import { APPROVE_SEND } from "@/lib/approveCopy";
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { CostCodeSelect, type Option } from "@/components/CostCodeSelect";
@@ -25,6 +25,7 @@ import {
   ListCard,
   ListRow,
   SectionLabel,
+  Segmented,
   Select,
   Spinner,
   Textarea,
@@ -110,21 +111,24 @@ function DraftLineFields(f: {
   const of = f.label ? ` (${f.label})` : "";
   return (
     <>
-      <div className="min-w-[10rem] flex-1">
-        <input
+      {/* The description has the whole first row and wraps, so a long
+          vendor description reads in full instead of being cut off mid-word
+          ("LEVELOR FLOOR SELF LE"). The figures take the row under it. */}
+      <div className="min-w-0 basis-full">
+        <WrapField
           value={f.name}
-          onChange={(e) => f.onName(e.target.value)}
+          onChange={f.onName}
           onBlur={f.onNameBlur}
           placeholder="Description"
           aria-label={`Description${of}`}
           disabled={f.disabled}
           title={f.lockTitle}
-          className={`${quietLine} -ml-1.5 w-[calc(100%+0.375rem)] text-sm font-medium disabled:opacity-60`}
+          className={`${quietLine} -ml-1.5 w-[calc(100%+0.375rem)] text-sm font-medium leading-snug disabled:opacity-60`}
         />
       </div>
       {/* Qty × pre-tax unit cost. The office types what JobTread SHOWS
           (de-taxed); the save grosses every line back up together. */}
-      <div className="flex shrink-0 items-center gap-1 text-neutral-500 dark:text-neutral-400">
+      <div className="flex shrink-0 items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
         <input
           inputMode="decimal"
           value={f.qty}
@@ -145,10 +149,46 @@ function DraftLineFields(f: {
           className={`${quietLine} w-24 text-sm tabular-nums disabled:opacity-60`}
         />
       </div>
-      <span className="min-w-[6.5rem] shrink-0 text-right text-[19px] font-medium leading-none tracking-tight tabular-nums">
+      <span className="ml-auto min-w-[6.5rem] shrink-0 text-right text-[19px] font-medium leading-none tracking-tight tabular-nums">
         {money(f.amount)}
       </span>
     </>
+  );
+}
+
+/**
+ * A one-line text field that grows to show everything typed in it. A line
+ * description is one line of text to JobTread, so Enter and pasted line breaks
+ * become spaces; the field only WRAPS, it never holds a second paragraph.
+ */
+function WrapField({
+  value,
+  onChange,
+  className = "",
+  ...props
+}: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.preventDefault();
+      }}
+      className={`block resize-none overflow-hidden break-words ${className}`}
+      {...props}
+    />
   );
 }
 
@@ -1179,62 +1219,55 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   const [footerOpen, setFooterOpen] = useState(false);
   /** The Bill / Expense pills, in the card's header or in the wide layout's bar. */
   const typeToggle = bill && setBillType ? (
-<span className={actionsBar ? "inline-flex gap-0.5 rounded-control bg-neutral-100 p-0.5 text-[10px] dark:bg-white/[0.07]" : "inline-flex gap-0.5 rounded-inner bg-neutral-100 p-0.5 dark:bg-white/[0.07]"}>
-                        {(["Bill", "Expense"] as const).map((t) => {
-                          const on = (isExpense ? "Expense" : "Bill") === t;
-                          const qbo = t === "Expense" ? "purchase" : "bill";
-                          return (
-                            <button
-                              key={t}
-                              type="button"
-                              disabled={!manage}
-                              onClick={() => {
-                                // "On" trusts either field, so a tap on it still writes when the two disagree.
-                                if (!on || bill.name !== t || (bill.qboDocumentType ?? "bill") !== qbo) setBillType(t);
-                              }}
-                              title={
-                                t === "Expense"
-                                  ? "Already paid — QuickBooks records it as an Expense"
-                                  : "Paid later, on terms — QuickBooks records it as a Bill"
-                              }
-                              className={
-                                actionsBar
-                                  ? "rounded-inner px-2 py-0.5 font-semibold transition disabled:opacity-60 " +
-                                    (on
-                                      ? "bg-white text-neutral-900 shadow-sm dark:bg-ink-raised dark:text-neutral-100"
-                                      : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200")
-                                  : "rounded-chip px-2 py-0.5 transition disabled:opacity-60 " +
-                                    (on
-                                      ? "bg-white font-medium text-neutral-900 shadow-sm dark:bg-ink-raised dark:text-neutral-100"
-                                      : "hover:text-neutral-800 dark:hover:text-neutral-200")
-                              }
-                            >
-                              {t}
-                            </button>
-                          );
-                        })}
-                      </span>
+    manage ? (
+      <span
+        className="inline-flex"
+        title="Bill: paid later, on terms. Expense: already paid. QuickBooks records it the same way."
+      >
+        <Segmented
+          label="Bill or expense"
+          value={isExpense ? "Expense" : "Bill"}
+          options={[
+            { value: "Bill", label: "Bill" },
+            { value: "Expense", label: "Expense" },
+          ]}
+          onChange={(t) => {
+            const on = (isExpense ? "Expense" : "Bill") === t;
+            const qbo = t === "Expense" ? "purchase" : "bill";
+            // "On" trusts either field, so a tap on it still writes when the two disagree.
+            if (!on || bill.name !== t || (bill.qboDocumentType ?? "bill") !== qbo) setBillType(t);
+          }}
+        />
+      </span>
+    ) : (
+      <span className="font-semibold text-neutral-700 dark:text-neutral-300">{isExpense ? "Expense" : "Bill"}</span>
+    )
   ) : null;
+  // Due date as ONE chip: the word and the date never part, and the date field
+  // is wide enough that a phone draws "Dec 16, 2026" on one line instead of
+  // stacking it three high in a squeezed column.
   const dueBox = bill ? (
-    <>
-                  <label className="inline-flex items-center gap-1">
-                    <span>due</span>
-                    <input
-                      type="date"
-                      value={(bill.dueDate ?? "").slice(0, 10)}
-                      min={(bill.issueDate ?? "").slice(0, 10) || undefined}
-                      disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
-                      onChange={(e) => setDueDate?.(e.target.value)}
-                      title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
-                      className={`${quietSm} min-w-[7.5rem] !border-line-strong !bg-white tabular-nums disabled:opacity-60 dark:!bg-ink-raised`}
-                    />
-                  </label>
-                  {/* A bill with no due date is not undated — it is on net
-                terms, and saying which is the difference between "nobody
-                filled this in" and "30 days from the bill date". */}
-                  {!bill.dueDate && bill.dueDays ? <span>net-{bill.dueDays}</span> : null}
-                  {dueDateSaving && <Spinner />}
-    </>
+    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+      <label className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page py-0.5 pl-2.5 pr-1 text-xs dark:bg-ink-raised text-neutral-500 dark:text-neutral-400">
+        <span className="font-semibold">Due</span>
+        <input
+          type="date"
+          value={(bill.dueDate ?? "").slice(0, 10)}
+          min={(bill.issueDate ?? "").slice(0, 10) || undefined}
+          disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
+          onChange={(e) => setDueDate?.(e.target.value)}
+          title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
+          className={`${quietSm} w-[9.5rem] min-w-[9.5rem] whitespace-nowrap !rounded-pill text-neutral-800 tabular-nums disabled:opacity-60 dark:text-neutral-100`}
+        />
+      </label>
+      {/* A bill with no due date is not undated — it is on net terms, and
+          saying which is the difference between "nobody filled this in" and
+          "30 days from the bill date". */}
+      {!bill.dueDate && bill.dueDays ? (
+        <span className="text-xs text-neutral-500 dark:text-neutral-400">net-{bill.dueDays}</span>
+      ) : null}
+      {dueDateSaving && <Spinner />}
+    </span>
   ) : null;
   const actionsDialog = bill ? (
     <Dialog
@@ -1355,26 +1388,38 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
           // padding — the header's has to reach the card edge for its hairline.
           <Card
             pad={false}
-            className={standalone ? "p-3" : boxed ? "flex min-h-0 flex-1 flex-col" : ""}
+            className={
+              // Standalone on a desktop the card is a two-column grid: the
+              // scan pinned on the left for its full height, and on the right
+              // the bill's summary over its lines, so the invoice and the
+              // coding read side by side. The body below steps aside
+              // (`lg:contents`) so its two parts are the grid's own cells.
+              standalone
+                ? "p-3 pad:p-5 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8"
+                : boxed
+                  ? "flex min-h-0 flex-1 flex-col"
+                  : ""
+            }
           >
             {/* THE HEADER STAYS PUT. Vendor and total are what you check every
-            line against, so they must not scroll away with the bill. */}
+            line against, so they must not scroll away with the bill.
+            Three rows, each with one job: who and how much; what state the
+            bill is in (lines, status, type, due date); what to do next. They
+            used to share two crowded rows, which wrapped the due date into a
+            sliver and pushed the buttons onto lines of their own at random.
+            Standalone on a desktop it is the right-hand column's top, beside
+            the scan (the Card's grid below). */}
             <div
               className={
                 standalone
-                  ? ""
+                  ? "mb-4 border-b border-line-soft pb-4 lg:col-start-2 lg:row-start-1"
                   : "shrink-0 border-b border-line-soft px-4 pb-3 pt-4"
               }
             >
-              <div className="flex items-baseline justify-between gap-2">
-                {/* The host's page header already names the bill when the card is its
-              whole content; the JT link still belongs to the bill, so the row
-              stays and just loses its label. */}
-                {standalone ? (
-                  <span className="flex min-w-0 flex-1 items-center">
-                    <BillTaskLink docId={bill.id} jobId={jobId} voided={bill.status === "denied"} />
-                  </span>
-                ) : (
+              {/* The host's page header already names the bill and its total
+              when the card is its whole content, so standalone drops this row. */}
+              {!standalone && (
+              <div className="flex items-baseline justify-between gap-3">
                   <p className="min-w-0 truncate text-[15px] font-semibold tracking-tight">
                     {bill.vendor && bill.label.startsWith(bill.vendor) ? (
                       <>
@@ -1391,7 +1436,6 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                       bill.label
                     )}
                   </p>
-                )}
                 {/* Same size and weight as the vendor: the two together ARE the
               bill's identity, so neither is the quiet half. */}
                 {actionsBar ? (
@@ -1399,7 +1443,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                     <p className="text-2xl font-semibold tracking-tight tabular-nums">
                       {money(math.isDraft ? shownTotal : bill.cost)}
                     </p>
-                    <p className="flex items-center gap-1.5 text-xs text-neutral-500">{dueBox}</p>
+                    {dueBox}
                   </div>
                 ) : (
                   <p className="shrink-0 text-[15px] font-semibold tracking-tight tabular-nums">
@@ -1407,53 +1451,47 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                   </p>
                 )}
               </div>
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-                {/* Line count, status and the payment due date: all three answer
-              "what state is this bill in", so they read as one quiet line
-              rather than three labelled fields. The due date is the only one
-              you can change, which is why it alone looks like a control — a
-              field with no border until you touch it (quietSm), the same
-              treatment the line rows below get. */}
-                <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-neutral-500">
-                  <span>
-                    {lines.length} line{lines.length === 1 ? "" : "s"}
-                    {bill.status ? ` · ${bill.status}` : ""}
-                  </span>
-                  {!actionsBar && (
-                    <>
-                      <span aria-hidden>·</span>
-                      {dueBox}
-                    </>
-                  )}
-                  {/* The schedule task this bill sits on (JobTread's own link). */}
-                  {!standalone && !actionsBar && <BillTaskLink docId={bill.id} jobId={jobId} voided={bill.status === "denied"} />}
-                  {/* Type: the name AND QuickBooks' Push as Bill/Expense. The host's
-                Save writes it, and makes it this vendor's default. */}
-                  {setBillType && !actionsBar && (
-                    <>
-                      <span aria-hidden>·</span>
-                      {typeToggle}
-                    </>
-                  )}
-                </p>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {!actionsBar && (
-                    <Button
-                      variant={bill.reviewed ? "primary" : "secondary"}
-                      size="xs"
-                      onClick={() => toggleReviewed(bill.id, !bill.reviewed)}
-                    >
-                      {bill.reviewed ? "✓ Reviewed" : "Mark reviewed"}
-                    </Button>
-                  )}
+              )}
+              {/* What state the bill is in: line count and status as one quiet
+              phrase, then the type and the due date — the two you can change,
+              so they alone look like controls. */}
+              <div
+                className={`${standalone ? "" : "mt-2"} flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400`}
+              >
+                <span className="whitespace-nowrap">
+                  {lines.length} line{lines.length === 1 ? "" : "s"}
+                  {bill.status ? ` · ${bill.status}` : ""}
+                </span>
+                {/* Type: the name AND QuickBooks' Push as Bill/Expense. The host's
+              Save writes it, and makes it this vendor's default. */}
+                {setBillType && !actionsBar && typeToggle}
+                {!actionsBar && dueBox}
+              </div>
+              {/* What to do next. The schedule task on the left; review and
+              approve on the right, approve the one filled button once the bill
+              is reviewed. On a phone approve takes the full width under the
+              others rather than squeezing beside them. */}
+              {!actionsBar && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <BillTaskLink docId={bill.id} jobId={jobId} voided={bill.status === "denied"} />
+                  <Button
+                    variant={bill.reviewed ? "ghost" : "secondary"}
+                    size="xs"
+                    className="ml-auto"
+                    onClick={() => toggleReviewed(bill.id, !bill.reviewed)}
+                    title={bill.reviewed ? "Tap to mark it not reviewed" : undefined}
+                  >
+                    {bill.reviewed ? "✓ Reviewed" : "Mark reviewed"}
+                  </Button>
                   {/* Approve this ONE bill — the single-bill case of the closing
                 row's "Approve & send to QuickBooks", same write, same gate and
                 the same words (src/lib/approveCopy.ts): approving is what sends a
                 bill to QuickBooks. Only a draft has a status to leave. */}
-                  {approveBill && bill.status === "draft" && !actionsBar && (
+                  {approveBill && bill.status === "draft" && (
                     <Button
-                      variant="secondary"
+                      variant={bill.reviewed ? "primary" : "secondary"}
                       size="xs"
+                      className="w-full sm:w-auto"
                       onClick={() => approveBill(bill.id)}
                       disabled={Boolean(approvingBill) || Boolean(approveBlocked)}
                       title={approveBlocked ?? undefined}
@@ -1462,7 +1500,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                     </Button>
                   )}
                 </div>
-              </div>
+              )}
             </div>
 
             {/* pb-8, not pb-3: the card now ENDS above the commit bar, so this is
@@ -1476,7 +1514,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                 // lines scrolling on the right. Standalone by screen width;
                 // docked by the card's own width (`wide`). A phone keeps one column.
                 (standalone
-                  ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-6"
+                  ? "lg:contents"
                   : boxed
                     ? "min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-4"
                     : "px-4 pb-4 pt-4") + (wide ? " grid grid-cols-2 items-start gap-4" : "")
@@ -1497,7 +1535,9 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               <div
                 className={
                   "mb-4 border-b border-line-soft pb-4" +
-                  (standalone ? " sticky-below-header lg:sticky lg:mb-0 lg:border-0 lg:pb-0" : "") +
+                  (standalone
+                    ? " sticky-below-header lg:sticky lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:border-0 lg:pb-0"
+                    : "") +
                   // Docked, the scroller is the card body, so pin to its top.
                   // Scrolling with the page, pin under the app header instead —
                   // top-0 parks the scan's top behind it.
@@ -1551,7 +1591,10 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
 
               {/* Everything under the scan, as ONE grid cell — the right-hand
                   column when standalone on a desktop, a plain block otherwise. */}
-              <div ref={linesRef} className="min-w-0">
+              <div
+                ref={linesRef}
+                className={`min-w-0${standalone ? " lg:col-start-2 lg:row-start-2" : ""}`}
+              >
               {bill.invoiced && (
                 <Banner tone="info" className="mb-3 !py-1.5 !text-[11px]">
                   Already on a customer invoice — coding is read-only here so recoding can&apos;t
@@ -1750,7 +1793,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                       {/* Description. JobTread locks it (with qty/amount) once a
                     bill leaves draft, so those inputs only appear on
                     drafts; re-coding still works in any status. */}
-                      <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         {combineOpen && !bill.invoiced && writes && isCombinable(l) && (
                           <Checkbox
                             checked={combineSelected.includes(l.id)}
@@ -1790,18 +1833,21 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             label={partner ? "first line" : undefined}
                           />
                         ) : (
-                          <div className="min-w-[10rem] flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="min-w-0 truncate text-sm font-medium">
-                                {l.name || "(unnamed line)"}
-                              </span>
-                              {/* Locked once approved, but still worth reading. */}
-                              {l.quantity != null && l.unitCost != null && (
-                                <span className="ml-auto shrink-0 text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
+                          <div className="min-w-0 basis-full">
+                            {/* Locked once approved, but still worth reading —
+                            in full, so it wraps rather than cutting off. */}
+                            <p className="break-words text-sm font-medium leading-snug">
+                              {l.name || "(unnamed line)"}
+                            </p>
+                            <div className="mt-1.5 flex items-baseline justify-between gap-3">
+                              {l.quantity != null && l.unitCost != null ? (
+                                <span className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
                                   {roundQty(l.quantity)} × {money(l.unitCost)}
                                 </span>
+                              ) : (
+                                <span />
                               )}
-                              <span className="min-w-[6.5rem] shrink-0 text-right text-[19px] font-medium leading-none tracking-tight tabular-nums">
+                              <span className="shrink-0 text-right text-[19px] font-medium leading-none tracking-tight tabular-nums">
                                 {money(l.cost)}
                               </span>
                             </div>
@@ -1810,41 +1856,51 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                         {/* Split: one line into two joined lines, half the
                       quantity each. STAGED — Save writes the edit and the add. */}
                         {math.isDraft && manage && lineOps && t && !partner && !mergeLocked && !gone && !bought && extended > 0.01 && evenSplit(t.qty) && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="ghost"
+                            size="xs"
                             onClick={() => splitLine(l, t.qty, t.preTaxUnit)}
                             title="Split this line into two lines, half each, to put part of it on another cost code"
-                            className="shrink-0 rounded-chip px-1.5 py-1 text-[11px] font-semibold text-neutral-400 transition hover:bg-accent/10 hover:text-accent"
+                            className="-mx-1 shrink-0"
                           >
                             Split
-                          </button>
+                          </Button>
                         )}
                         {/* Delete: removes this line from the bill entirely —
                       ported from the bill page. Draft-only + writes-gated,
                       like Buyback/Combine/Add line. */}
-                        {math.isDraft && manage && !mergeLocked && !partner && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              deleteLineById(l.id, edits[l.id]?.name ?? l.name ?? "Line item")
-                            }
-                            disabled={deletingLineId === l.id}
-                            aria-label={gone ? "Undo delete" : "Delete line"}
-                            title={gone ? "Keep this line" : stageVoid ? "Delete this line when you save" : "Delete this line"}
-                            className="shrink-0 rounded-chip p-1 text-neutral-400 transition hover:bg-red-50 hover:text-danger disabled:opacity-40 dark:hover:bg-red-950/40"
-                          >
-                            {gone ? (
-                              <span className="block text-[11px] font-semibold leading-[14px] no-underline">Undo</span>
-                            ) : deletingLineId === l.id ? (
-                              <span className="block h-3.5 w-3.5 text-center text-[10px] leading-[14px]">
-                                …
-                              </span>
-                            ) : (
+                        {math.isDraft && manage && !mergeLocked && !partner && (gone ? (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() =>
+                                deleteLineById(l.id, edits[l.id]?.name ?? l.name ?? "Line item")
+                              }
+                              disabled={deletingLineId === l.id}
+                              title="Keep this line"
+                              className="-mx-1 shrink-0 no-underline"
+                            >
+                              Undo
+                            </Button>
+                          ) : (
+                            <IconButton
+                              tone="danger"
+                              onClick={() =>
+                                deleteLineById(l.id, edits[l.id]?.name ?? l.name ?? "Line item")
+                              }
+                              disabled={deletingLineId === l.id}
+                              label="Delete line"
+                              title={stageVoid ? "Delete this line when you save" : "Delete this line"}
+                              className="-my-2 -mr-2.5"
+                            >
+                              {deletingLineId === l.id ? (
+                                <Spinner />
+                              ) : (
                               <svg
                                 viewBox="0 0 24 24"
                                 fill="currentColor"
                                 aria-hidden="true"
-                                className="h-3.5 w-3.5"
+                                className="h-4 w-4"
                               >
                                 <path
                                   fillRule="evenodd"
@@ -1852,8 +1908,9 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                                   d="M16.5 4.478v.227a48.816 48.816 0 0 1 3.878.512.75.75 0 1 1-.256 1.478l-.209-.035-1.005 13.07a3 3 0 0 1-2.991 2.77H8.084a3 3 0 0 1-2.991-2.77L4.087 6.66l-.209.035a.75.75 0 0 1-.256-1.478A48.567 48.567 0 0 1 7.5 4.705v-.227c0-1.564 1.213-2.9 2.816-2.951a52.662 52.662 0 0 1 3.369 0c1.603.051 2.815 1.387 2.815 2.951Zm-6.136-1.452a51.196 51.196 0 0 1 3.273 0C14.39 3.05 15 3.684 15 4.478v.113a49.488 49.488 0 0 0-6 0v-.113c0-.794.609-1.428 1.364-1.452Zm-.355 5.945a.75.75 0 1 0-1.5.058l.347 9a.75.75 0 1 0 1.499-.058l-.346-9Zm5.48.058a.75.75 0 1 0-1.498-.058l-.347 9a.75.75 0 0 0 1.5.058l.345-9Z"
                                 />
                               </svg>
-                            )}
-                          </button>
+                              )}
+                            </IconButton>
+                          )
                         )}
                       </div>
                       {bill.invoiced || mergeLocked ? (
@@ -1984,13 +2041,14 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             {a.quantity} × {money(a.preTaxUnit)} · added when you save
                           </span>
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="xs"
                           onClick={() => lineOps.unstageAdd(a.key)}
-                          className="shrink-0 text-[11px] font-semibold text-accent underline"
+                          className="-mr-1 shrink-0"
                         >
                           Undo
-                        </button>
+                        </Button>
                       </li>
                     ))}
                 </ul>
@@ -2010,12 +2068,12 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             on. The bill-level tools that used to follow it are above the
             list now. */}
               {math.isDraft && manage && !bill.invoiced && (
-                <div className="mt-3 flex items-center justify-end gap-1.5">
-                  <span className="text-xs text-neutral-500">
+                <label className="mt-4 flex items-center justify-end gap-3">
+                  <span className="text-sm text-neutral-500 dark:text-neutral-400">
                     {SALES_TAX_LINE_NAME}
                   </span>
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-xs text-neutral-400">
+                    <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm text-neutral-400">
                       $
                     </span>
                     <input
@@ -2026,10 +2084,10 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                       value={taxEdit ?? String(storedTax)}
                       onChange={(e) => setTax(e.target.value)}
                       aria-label="Sales tax"
-                      className={`${quietSm} w-24 py-1 pl-4 pr-1.5 text-right tabular-nums`}
+                      className={`${quietLine} w-28 !border-line py-1.5 pl-5 pr-2 text-right text-sm tabular-nums`}
                     />
                   </div>
-                </div>
+                </label>
               )}
               {taxView > 0 && (
                 <p className="mt-1 text-right text-[11px] text-neutral-400">
@@ -2043,16 +2101,17 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               {math.isDraft && manage && (
                 <div className="mt-3">
                   {!addingLine ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="xs"
                       onClick={() => {
                         setAddLineMsg("");
                         setAddingLine(true);
                       }}
-                      className="w-full rounded-control border border-dashed border-line-strong px-3 py-2 text-xs font-medium text-neutral-500 transition hover:border-accent hover:text-ink dark:text-neutral-400 dark:hover:text-neutral-100"
+                      className="w-full border-dashed"
                     >
                       + Add line
-                    </button>
+                    </Button>
                   ) : (
                     <div className="rounded-control border border-line-soft p-2.5">
                       <input
@@ -2145,14 +2204,15 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                 unmounted, so an open client-access list survives a collapse. */}
             {actionsSlot === undefined && !actionsBar && (
               <div className="shrink-0 border-t border-line-soft">
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="xs"
                   onClick={() => setFooterOpen(true)}
                   aria-haspopup="dialog"
-                  className="flex min-h-10 w-full items-center justify-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-ink dark:text-neutral-400 dark:hover:text-neutral-100"
+                  className="min-h-10 w-full !rounded-none"
                 >
                   Bill actions
-                </button>
+                </Button>
                 {footerOpen && actionsDialog}
               </div>
             )}
@@ -2210,21 +2270,22 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               delete+recreate on Shop, PDF and all, re-filed in Drive. So it is the
               reassign path, and it runs in the background like any other move. */}
             {shopJobId && shopJobId !== jobId && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="xs"
                 disabled={buybackRunning || reassigning}
                 onClick={() => {
                   setBuybackOpen(false);
                   reassignJob({ id: shopJobId, name: "Shop", customer: "Ascent" });
                 }}
-                className="mb-2 w-full rounded-control border border-line-strong px-2.5 py-2 text-left transition hover:bg-accent/5 disabled:opacity-50 dark:hover:bg-accent/10"
+                className="mb-2 w-full !flex-col !items-start !whitespace-normal !py-2 text-left"
               >
                 <span className="block text-xs font-semibold">Buy back the entire bill</span>
-                <span className="mt-0.5 block text-[11px] text-neutral-500">
+                <span className="mt-0.5 block text-[11px] font-normal text-neutral-500">
                   Moves the whole bill — every line and its PDF — onto Ascent - Shop, instead of
                   copying lines across. {money(math.isDraft ? math.total : (bill?.cost ?? 0))}
                 </span>
-              </button>
+              </Button>
             )}
 
             <ul className="-mx-1 px-1">
