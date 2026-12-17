@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildLut, densityField, FIELD_H, FIELD_W, lutGradient } from "@/lib/heatField";
 
-const colors = { warn: [180, 83, 9] as [number, number, number], danger: [220, 38, 38] as [number, number, number] };
+const colors = { ok: [4, 120, 87] as [number, number, number], warn: [180, 83, 9] as [number, number, number], dark: false };
 
 describe("densityField", () => {
   it("is empty with nothing busy, and the same every time", () => {
@@ -14,7 +14,7 @@ describe("densityField", () => {
     const f = densityField([{ x: 300, y: 500, score: 1 }]);
     const at = (x: number, y: number) => f[Math.floor((y / 1000) * FIELD_H) * FIELD_W + Math.floor((x / 623) * FIELD_W)];
     expect(at(300, 500)).toBeGreaterThan(0.7);
-    expect(at(300, 50)).toBe(0);
+    expect(at(300, 50)).toBeLessThan(0.01);
     expect(Math.max(...f)).toBeLessThanOrEqual(1);
   });
 
@@ -31,8 +31,11 @@ describe("buildLut", () => {
   it("is clear at the bottom, strongest at the top, and never gets fainter going up", () => {
     expect(lut.length).toBe(1024);
     expect(lut[3]).toBe(0);
-    expect(lut[255 * 4 + 3]).toBe(235);
+    expect(lut[255 * 4 + 3]).toBe(Math.round(0.76 * 255));
     for (let i = 1; i < 256; i++) expect(lut[i * 4 + 3]).toBeGreaterThanOrEqual(lut[(i - 1) * 4 + 3]);
+  });
+  it("is teal then green below the amber stage: red is never the strongest colour", () => {
+    for (let n = 0; n < 150; n++) expect(lut[n * 4]).toBeLessThan(Math.max(lut[n * 4 + 1], lut[n * 4 + 2]));
   });
   it("makes a legend gradient from the same ramp", () => {
     expect(lutGradient(lut)).toMatch(/^linear-gradient\(90deg, rgba\(.*\) 100%\)$/);

@@ -28,7 +28,7 @@ const CH = Math.round((CW * VB_H) / VB_W);
 /**
  * The island with its busy jobs warmed into one continuous heat layer: a soft
  * field is built from every job, painted through the theme's colour ramp, and
- * softened, so the warmth pools in the land and bleeds a little past the shore. Dots mark the
+ * softened, so the glow floats over the land and feathers out past the shore. Dots mark the
  * busiest jobs (tap one to pick it) and Shop / Office has its own square.
  */
 export function IslandHeatCanvas({
@@ -63,8 +63,7 @@ export function IslandHeatCanvas({
     for (let p = 0; p < field.length; p++) {
       const t = field[p];
       const k = Math.round(t * 255) * 4;
-      let r = lut[k], g = lut[k + 1], b = lut[k + 2];
-      img.data.set([r, g, b, lut[k + 3]], p * 4);
+      img.data.set([lut[k], lut[k + 1], lut[k + 2], lut[k + 3]], p * 4);
     }
     octx.putImageData(img, 0, 0);
 
@@ -74,20 +73,11 @@ export function IslandHeatCanvas({
     ctx.setTransform(s, 0, 0, s, PAD * s, PAD * s);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    const land = new Path2D(LOPEZ_COAST);
-    // Soft layer: a velvety blur that bleeds a little past the shoreline.
-    ctx.save();
-    ctx.filter = "blur(5px)";
-    ctx.globalAlpha = 0.22;
+    // One soft, velvety layer, not clipped to the island: the glow feathers
+    // out past the shoreline. Dark mode screens it in so the land stays readable.
+    ctx.filter = "blur(4px)";
+    ctx.globalCompositeOperation = theme.dark ? "screen" : "source-over";
     ctx.drawImage(off, 0, 0, MAP_W, MAP_H);
-    ctx.restore();
-    // Stronger layer inside the island, feathered at the edge by the same blur.
-    ctx.save();
-    ctx.clip(land);
-    ctx.filter = "blur(5px)";
-    ctx.globalAlpha = 0.9;
-    ctx.drawImage(off, 0, 0, MAP_W, MAP_H);
-    ctx.restore();
   }, [field, theme]);
 
   const byId = new Map(spots.map((s) => [s.id, s]));
@@ -100,7 +90,8 @@ export function IslandHeatCanvas({
     <div className="relative mx-auto w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}`, maxWidth: `calc(60svh * ${VB_W / VB_H})` }}>
       <svg viewBox={`${-PAD} ${-PAD} ${VB_W} ${VB_H}`} className="absolute inset-0 h-full w-full" aria-hidden>
         <path d={LOPEZ_COAST} className="fill-[rgb(var(--map-land))]" />
-        <path d={LOPEZ_COAST} className="fill-ink-overlay opacity-30" />
+        <path d={LOPEZ_COAST} className="fill-ink-overlay opacity-60" />
+        <path d={LOPEZ_COAST} fill="none" className="stroke-line" strokeWidth={2} strokeLinejoin="round" />
       </svg>
       <canvas ref={ref} width={CW} height={CH} className="absolute inset-0 h-full w-full" aria-hidden />
       <svg
@@ -109,7 +100,7 @@ export function IslandHeatCanvas({
         role="group"
         aria-label="Map of Lopez Island, warmer where more time was logged or more money was spent in the last 30 days"
       >
-        <path d={LOPEZ_COAST} fill="none" className="stroke-line" strokeWidth={2} strokeLinejoin="round" />
+        <path d={LOPEZ_COAST} fill="none" className="stroke-line opacity-30" strokeWidth={1.5} strokeLinejoin="round" />
         {shop && (
           <g transform={`translate(${shop.x},${shop.y})`} className="cursor-pointer" onClick={() => onSelect(shop.id)}>
             <title>{shop.name}</title>
@@ -153,6 +144,11 @@ export function IslandHeatCanvas({
           );
         })}
       </svg>
+      <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-pill border border-line bg-ink-raised px-2.5 py-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+        Low
+        <span aria-hidden className="h-2 w-20 rounded-pill" style={{ background: theme ? theme.gradient : undefined }} />
+        High
+      </span>
     </div>
   );
 }
