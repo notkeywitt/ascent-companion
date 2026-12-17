@@ -97,6 +97,7 @@ export function NotesPanel({
   hideHeading = false,
   hideAdd = false,
   phoneCompactEmpty = false,
+  inlineEmpty = false,
   onOpenBill,
   onNotes,
   request,
@@ -116,6 +117,8 @@ export function NotesPanel({
   /** Phone only (the Jobs page's job card): with no notes, the panel is one
    *  row — Notes, the month switch and Add note — not a tall empty box. */
   phoneCompactEmpty?: boolean;
+  /** Empty, the whole panel is one line of text (the Jobs page's all-jobs view); it grows once there are notes. */
+  inlineEmpty?: boolean;
   /** The picked job, or null for the all-jobs view. */
   jobId: string | null;
   jobLabel?: string;
@@ -209,16 +212,22 @@ export function NotesPanel({
   const heading = jobId ? (jobLabel ?? "This job") : monthLabel(ym);
   /** Empty, and the page asked for one row on a phone: the classes below are `max-pad:` only. */
   const oneRow = phoneCompactEmpty && notes !== null && notes.length === 0 && !adding && !error;
+  const inline = inlineEmpty && notes !== null && notes.length === 0 && !adding && !error;
   const openAdd = () => {
     setAddBills([]);
     setAdding(true);
   };
 
   return (
-    <div className={`relative flex min-h-0 min-w-0 flex-col gap-2 ${className} ${oneRow ? "max-pad:!min-h-0" : ""}`}>
+    <div className={`relative flex min-h-0 min-w-0 flex-col gap-2 ${className} ${oneRow ? "max-pad:!min-h-0" : ""} ${inline ? "!min-h-0" : ""}`}>
       <div ref={headRef} className="flex shrink-0 items-center gap-3">
         <div className="min-w-0 truncate">
           <span className={caption}>Notes</span>
+          {inline && (
+            <span className="ml-2 text-[13px] text-neutral-500 dark:text-neutral-400">
+              No notes in this billing month yet.
+            </span>
+          )}
           {!hideHeading && (
             <span className="ml-2 text-[12px] text-neutral-500 dark:text-neutral-400">{heading}</span>
           )}
@@ -262,7 +271,7 @@ export function NotesPanel({
         )}
       </div>
 
-      <div className={`no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pb-10 ${oneRow ? "max-pad:hidden" : ""}`}>
+      <div className={`no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pb-10 ${oneRow ? "max-pad:hidden" : ""} ${inline ? "hidden" : ""}`}>
         {error && <Banner tone="error">{error}</Banner>}
 
         {adding && (
