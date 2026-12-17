@@ -1,5 +1,17 @@
 [
  {
+  "sha": "b8214bb5",
+  "date": "2026-12-17T05:28:59Z",
+  "title": "jobs: all-jobs view is compact with a heat map and busiest-jobs list",
+  "plain": "On the Jobs page with no job picked, the top is one tight card with the total, hours and active jobs, the island map glows by the last 30 days (Combined, Hours or Bills), the busiest jobs are listed under it, empty notes are one line, and Month actions, Add note, Filter and Sort share one row."
+ },
+ {
+  "sha": "5b27aa6d",
+  "date": "2026-12-17T05:28:05Z",
+  "title": "jobs: all-jobs view is compact with a heat map and busiest-jobs list",
+  "plain": "On the Jobs page with no job picked, the top is one tight card with the total, hours and active jobs, the island map glows by the last 30 days (Combined, Hours or Bills), the busiest jobs are listed under it, empty notes are one line, and Month actions, Add note, Filter and Sort share one row."
+ },
+ {
   "sha": "5d204284",
   "date": "2026-12-17T04:57:34Z",
   "title": "jobs: heat map shows bills and hours per job, no switch",
