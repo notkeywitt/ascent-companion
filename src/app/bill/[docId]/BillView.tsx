@@ -208,6 +208,8 @@ export function BillView({
 }) {
   const search = useSearchParams();
   const router = useRouter();
+  // A phone, bill open beside the list: the page's top is one row (see below).
+  const phoneRow = embedded && Boolean(onBack);
   // Heavy bill writes (views.ts "bill-manage"); a lead codes lines only.
   const canManage = useAccess().can("bill-manage");
   // Bill moves run in the background, owned by the root layout — see BillMove.tsx.
@@ -1554,8 +1556,75 @@ export function BillView({
           queue and its two arrows on the right. Embedded on a phone this row is
           the only navigation above the bill (the section tabs and the list's own
           Back row step aside). */}
+      {/* PHONE, embedded: ONE row replaces this one and the total/type block below.
+          ‹ back, the total, ‹ 13/99 ›, then Bill | Expense. */}
+      {phoneRow && (
+        <div className="flex min-h-11 items-center gap-1 pad:hidden">
+          <Button variant="ghost" size="md" aria-label={backLabel} onClick={onBack} className="-ml-2 !h-11 !w-9 !px-0 text-xl !text-accent">
+            ‹
+          </Button>
+          <p className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight tabular-nums">
+            {lines ? money(total) : ""}
+          </p>
+          {qIdx >= 0 && queue.length > 1 && (
+            <span className="flex shrink-0 items-center">
+              {prevId ? (
+                <Link
+                  href={billLink(prevId)}
+                  onClick={() => driveMainWindowToDoc(jobId, prevId)}
+                  aria-label="Previous bill"
+                  className="inline-flex h-11 w-8 items-center justify-center rounded-control text-xl leading-none text-accent dark:text-accent-soft"
+                >
+                  ‹
+                </Link>
+              ) : (
+                <span aria-hidden className="inline-flex h-11 w-8 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700">
+                  ‹
+                </span>
+              )}
+              <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                {qIdx + 1}/{queue.length}
+              </span>
+              {nextId ? (
+                <Link
+                  href={billLink(nextId)}
+                  onClick={() => driveMainWindowToDoc(jobId, nextId)}
+                  aria-label="Next bill"
+                  className="inline-flex h-11 w-8 items-center justify-center rounded-control text-xl leading-none text-accent dark:text-accent-soft"
+                >
+                  ›
+                </Link>
+              ) : (
+                <span aria-hidden className="inline-flex h-11 w-8 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700">
+                  ›
+                </span>
+              )}
+            </span>
+          )}
+          {lines &&
+            (canManage ? (
+              <Segmented
+                label="Bill or expense"
+                value={isExpense ? "Expense" : "Bill"}
+                options={[
+                  { value: "Bill", label: "Bill" },
+                  { value: "Expense", label: "Expense" },
+                ]}
+                onChange={(t) => {
+                  const on = (isExpense ? "Expense" : "Bill") === t;
+                  const qbo = t === "Expense" ? "purchase" : "bill";
+                  if (!on || header?.name !== t || (header?.qboDocumentType ?? "bill") !== qbo) {
+                    patchBill({ name: t, qboDocumentType: qbo });
+                  }
+                }}
+              />
+            ) : (
+              <span className="text-sm font-semibold">{isExpense ? "Expense" : "Bill"}</span>
+            ))}
+        </div>
+      )}
       {(embedded && onBack) || (qIdx >= 0 && queue.length > 1) ? (
-        <nav aria-label="Coding queue" className="flex min-h-11 items-center gap-0.5">
+        <nav aria-label="Coding queue" className={`flex min-h-11 items-center gap-0.5 ${phoneRow ? "max-pad:hidden" : ""}`}>
           {embedded && onBack && (
             <Button variant="ghost" size="md" onClick={onBack} className="-ml-3 !text-accent lg:hidden">
               ‹ {backLabel}
@@ -1616,7 +1685,7 @@ export function BillView({
             only thing that keeps a coloured chip is the flag, which is the one
             thing here that means act on it. */}
         <MetaLine
-          className="mt-1 !flex-nowrap overflow-hidden whitespace-nowrap pad:mt-2 pad:!flex-wrap"
+          className={`${phoneRow ? "max-pad:!hidden " : ""}mt-1 !flex-nowrap overflow-hidden whitespace-nowrap pad:mt-2 pad:!flex-wrap`}
           items={[
             needsReview && (
               <Chip
@@ -1653,7 +1722,7 @@ export function BillView({
             here — it sits in the totals block under the line items, where a
             paper invoice puts it. */}
         {lines && (
-          <div className="mt-2 flex items-end justify-between gap-x-8 gap-y-3 pad:mt-4 pad:flex-wrap pad:justify-start">
+          <div className={`${phoneRow ? "max-pad:hidden " : ""}mt-2 flex items-end justify-between gap-x-8 gap-y-3 pad:mt-4 pad:flex-wrap pad:justify-start`}>
             {/* The line count is the coding card's (it leaves out the tax line),
                 so it is said once, there. */}
             <StatementBlock label="Bill total" value={money(total)} rule={false} className="pad:border-t-[3px] pad:border-accent pad:pt-3" />

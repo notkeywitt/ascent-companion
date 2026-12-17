@@ -19,17 +19,27 @@ export function BillTaskLink({
   jobId,
   voided = false,
   className = "",
+  startOpen = false,
+  onClosed,
 }: {
   docId: string;
   jobId: string;
   /** A voided bill goes on no task. */
   voided?: boolean;
   className?: string;
+  /** Mounted from a menu item: open the window at once, draw no button, and say
+   *  when it closes so the menu can unmount this. */
+  startOpen?: boolean;
+  onClosed?: () => void;
 }) {
   const allowed = useAccess().can("schedule-links") && !voided && !!docId && !!jobId;
   // undefined = still reading; null = on no task.
   const [task, setTask] = useState<{ id: string; name: string } | null | undefined>(undefined);
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(startOpen);
+  const setOpen = (v: boolean) => {
+    setOpenState(v);
+    if (!v) onClosed?.();
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -68,7 +78,7 @@ export function BillTaskLink({
 
   return (
     <>
-      <Button
+      {!startOpen && <Button
         variant="secondary"
         size="xs"
         onClick={() => {
@@ -79,7 +89,7 @@ export function BillTaskLink({
         className={`min-h-9 max-w-full ${className}`}
       >
         <span className="truncate">{task ? `Task: ${task.name}` : "Link to Task"}</span>
-      </Button>
+      </Button>}
 
       {open && (
         <Dialog
