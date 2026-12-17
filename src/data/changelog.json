@@ -1,5 +1,11 @@
 [
  {
+  "sha": "22afade7",
+  "date": "2026-12-17T03:21:32Z",
+  "title": "bills: download saves the pdf instead of opening the viewer",
+  "plain": "On a phone, the bill's Download button now saves the PDF under its filed name instead of opening the PDF viewer."
+ },
+ {
   "sha": "15de4270",
   "date": "2026-12-17T03:02:38Z",
   "title": "lander: clear stuck branches whose work is live",
