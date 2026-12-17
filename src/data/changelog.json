@@ -1,5 +1,11 @@
 [
  {
+  "sha": "5d204284",
+  "date": "2026-12-17T04:57:34Z",
+  "title": "jobs: heat map shows bills and hours per job, no switch",
+  "plain": "The heat map no longer has a Combined/Time/Spend switch; it shows each job's last-30-day bills and hours in two color shades, and fits a phone."
+ },
+ {
   "sha": "0ef0cbdd",
   "date": "2026-12-17T04:47:31Z",
   "title": "bills: tighter bill lines and one tools menu",
