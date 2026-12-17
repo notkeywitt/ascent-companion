@@ -1,5 +1,11 @@
 [
  {
+  "sha": "38b443bf",
+  "date": "2026-12-17T15:16:16Z",
+  "title": "jobs: softer heat map",
+  "plain": "The all-jobs heat map is now a smoother, deeper glow with no dotted rings, no top label or switch, and a softer shoreline."
+ },
+ {
   "sha": "21046eb2",
   "date": "2026-12-17T15:09:52Z",
   "title": "bills: tighter phone bill view",
