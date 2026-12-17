@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@/components/ui";
+import { btn } from "@/components/ui";
+import { SaveFileLink } from "@/components/SaveFileLink";
 import { billPdfName, namedPdfHref } from "@/lib/billPdfUrl";
 
 /**
@@ -42,6 +43,9 @@ export interface InvoiceFile {
   /** `imageUrl` renders page 1 only and ignores `?page=` (a Drive thumbnail), so
    *  do not probe for more pages — every probe would answer page 1 again. */
   singlePage?: boolean;
+  /** The name Download saves under, when the host knows a better one than
+   *  JobTread's (the bill's filed Drive name). */
+  saveName?: string;
 }
 
 export const isImageFile = (f: InvoiceFile) =>
@@ -184,22 +188,24 @@ ${imgs}
 }
 
 /**
- * Saves the PDF under its stored file name (see namedPdfHref). A link with the
- * `download` attribute is clicked, instead of sending the page to the file: a
- * phone shows a page-navigation PDF in its own viewer ("1 of 1") rather than
- * saving it. The app's answer also carries the name in its download header.
+ * The Download button for a PDF: saves it under its filed name. A phone, and
+ * above all the app on an iPhone home screen, opens a download in a bare viewer
+ * with no way out, so there SaveFileLink opens the share sheet (Save to Files)
+ * instead. The bytes are JobTread's; only the name is the Drive one.
  */
-export function downloadPdf(file: InvoiceFile) {
-  const href = namedPdfHref(file, true);
-  if (!href) return;
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = billPdfName(file.name, file.url ?? "");
-  a.rel = "noopener";
-  a.style.display = "none";
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => a.remove(), 1000);
+function PdfDownload({ file }: { file: InvoiceFile }) {
+  const named = { url: file.url, name: file.saveName || file.name };
+  const href = namedPdfHref(named, true);
+  if (!href) return null;
+  return (
+    <SaveFileLink
+      href={href}
+      name={billPdfName(named.name, file.url ?? "")}
+      className={`${btn("secondary", "sm")} shrink-0`}
+    >
+      Download
+    </SaveFileLink>
+  );
 }
 
 /* ------------------------------------------------------------------ lightbox */
@@ -331,9 +337,7 @@ export function InvoiceLightbox({
           </a>
         )}
         {file.url && isPdf && (
-          <Button variant="secondary" size="sm" onClick={() => downloadPdf(file)} title="Save the PDF under its filed name">
-            Download
-          </Button>
+          <PdfDownload file={file} />
         )}
         {(src || file.url) && (
           <button
@@ -485,9 +489,7 @@ export function InvoiceAttachment({
           >
             Open {file.name || "the PDF"} ↗
           </a>
-          <Button variant="secondary" size="sm" onClick={() => downloadPdf(file)} title="Save the PDF under its filed name">
-            Download
-          </Button>
+          <PdfDownload file={file} />
         </div>
       )}
       {open > 0 && <InvoiceLightbox file={file} page={open} onClose={close} dockLeftOf={dockLeftOf} />}
