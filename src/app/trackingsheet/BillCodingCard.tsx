@@ -264,17 +264,6 @@ function useDriveBackup(docId: string | undefined): DriveBackup | null {
   return drive;
 }
 
-/**
- * Drive's direct-download link for a filed file, so the PDF saves under its
- * Drive name (the re-filed "code - amount - vendor" name). The viewer's own
- * Google sign-in grants it; the app still needs no Drive grant. "" when the
- * link carries no file id.
- */
-function driveDownloadUrl(fileUrl: string): string {
-  const id = fileUrl.match(/\/d\/([\w-]{10,})/)?.[1] ?? fileUrl.match(/[?&]id=([\w-]{10,})/)?.[1];
-  return id ? `https://drive.google.com/uc?export=download&id=${id}` : "";
-}
-
 /** The bill the card is coding, as both callers can describe it. */
 export interface CodingBill {
   id: string;
@@ -1006,46 +995,32 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             />
           ))}
           {/* A PDF saved from JobTread's own link keeps its long code as the
-              name, so the save goes through the app, under the filed name. */}
+              name, so the save goes through the app, under the Drive name
+              when the filed backup has one (else JobTread's). */}
           {actionFiles
             .filter((f) => !isImageFile(f))
-            .map((f) => (
-              <ListRow
-                key={`${f.id}-save`}
-                href={namedPdfHref(f, true)}
-                download={billPdfName(f.name, f.url ?? "")}
-                label="Download invoice"
-                desc={billPdfName(f.name, f.url ?? "")}
-              />
-            ))}
+            .map((f) => {
+              const named = { url: f.url, name: drive?.fileName || f.name };
+              return (
+                <ListRow
+                  key={`${f.id}-save`}
+                  href={namedPdfHref(named, true)}
+                  download={billPdfName(named.name, f.url ?? "")}
+                  label="Download invoice"
+                  desc={billPdfName(named.name, f.url ?? "")}
+                />
+              );
+            })}
           {/* The Drive backup the hourly mirror keeps. Its filename is the one
               the re-file pipeline rewrites from this bill's coding, so it is
               where you check that a recode reached the filed backup. */}
           {drive?.fileUrl && (
-            <div className="flex items-center border-b border-line-soft last:border-b-0">
-              <div className="min-w-0 flex-1">
-                <ListRow
-                  className="!border-b-0"
-                  href={drive.fileUrl}
-                  external
-                  label="Drive backup"
-                  desc={drive.fileName || "The filed PDF"}
-                />
-              </div>
-              {driveDownloadUrl(drive.fileUrl) && (
-                <a
-                  href={driveDownloadUrl(drive.fileUrl)}
-                  download={drive.fileName || undefined}
-                  aria-label="Download the filed PDF"
-                  title="Download the filed PDF"
-                  className="mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-neutral-500 transition hover:bg-accent/10 hover:text-accent active:scale-95 dark:text-neutral-400 dark:hover:bg-accent/20 dark:hover:text-accent-soft"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
-                  </svg>
-                </a>
-              )}
-            </div>
+            <ListRow
+              href={drive.fileUrl}
+              external
+              label="Drive backup"
+              desc={drive.fileName || "The filed PDF"}
+            />
           )}
           {drive?.folderUrl && (
             <ListRow
@@ -1597,7 +1572,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                   {shownFiles.map((f) => (
                     <InvoiceAttachment
                       key={f.id}
-                      file={f}
+                      file={drive?.fileName ? { ...f, saveName: drive.fileName } : f}
                       maxHClass={scanMaxHClass}
                       // Docked beside the card only in the Tracking Sheets column.
                       // Standalone (the bill page, /bills) the space to the left is
