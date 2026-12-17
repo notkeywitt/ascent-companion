@@ -31,12 +31,36 @@ export interface BillGroup<T> {
   bills: T[];
 }
 
-export const isSunset = (b: ListBill) => /sunset/i.test(b.fromName ?? "");
+/**
+ * A field as text, whatever JobTread sent. JobTread's document `number` is a
+ * whole number, not text, so `.toLowerCase()` on it threw and the Bills search
+ * crashed the page on the first letter typed (2026-12-17). Null and
+ * undefined read as "".
+ */
+export const asText = (v: unknown): string =>
+  v == null ? "" : typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+
+/**
+ * Whether a bill matches the search box: vendor, job, vendor invoice # or
+ * JobTread bill #, any part, any case. A blank search matches every bill.
+ */
+export function billMatches(
+  b: { fromName?: unknown; jobName?: unknown; externalId?: unknown; number?: unknown },
+  query: string,
+): boolean {
+  const q = asText(query).trim().toLowerCase();
+  if (!q) return true;
+  return [b.fromName, b.jobName, b.externalId, b.number].some((s) =>
+    asText(s).toLowerCase().includes(q),
+  );
+}
+
+export const isSunset = (b: ListBill) => /sunset/i.test(asText(b.fromName));
 
 const SUNSET = "Sunset";
-const byName = (a: ListBill, b: ListBill) => (a.fromName ?? "").localeCompare(b.fromName ?? "");
-const byJob = (a: ListBill, b: ListBill) => (a.jobName ?? "").localeCompare(b.jobName ?? "");
-const byDateDesc = (a: ListBill, b: ListBill) => (b.issueDate ?? "").localeCompare(a.issueDate ?? "");
+const byName = (a: ListBill, b: ListBill) => asText(a.fromName).localeCompare(asText(b.fromName));
+const byJob = (a: ListBill, b: ListBill) => asText(a.jobName).localeCompare(asText(b.jobName));
+const byDateDesc = (a: ListBill, b: ListBill) => asText(b.issueDate).localeCompare(asText(a.issueDate));
 const byCostDesc = (a: ListBill, b: ListBill) => (b.cost ?? 0) - (a.cost ?? 0);
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
