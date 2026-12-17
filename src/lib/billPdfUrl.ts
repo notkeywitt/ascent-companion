@@ -1,4 +1,3 @@
-import { isJobTreadFileUrl } from "@/lib/fileReader";
 import { resolvePdfFileName } from "@/lib/pdfFileName";
 
 /**
@@ -43,4 +42,11 @@ export function billPdfName(name: string | null | undefined, url: string): strin
 }
 
 /** Only JobTread's own file host may be fetched for a bill PDF. */
-export const isBillPdfUrl = isJobTreadFileUrl;
+export const isBillPdfUrl = (url: string) => {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "cdn.jobtread.com";
+  } catch {
+    return false;
+  }
+};
