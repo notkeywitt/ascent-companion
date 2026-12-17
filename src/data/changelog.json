@@ -1,5 +1,11 @@
 [
  {
+  "sha": "2f3eebed",
+  "date": "2026-12-17T02:54:17Z",
+  "title": "labor: show exact hours and add in cents",
+  "plain": "Labor totals now add up to exactly their rows, hours show as exact hours and minutes, and an entry whose cost doesn't match its pay rate is marked."
+ },
+ {
   "sha": "094f6897",
   "date": "2026-12-17T02:17:13Z",
   "title": "widget: iphone home screen summary",
