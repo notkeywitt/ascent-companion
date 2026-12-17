@@ -26,6 +26,7 @@ export type {
   PaveConfig,
   PageWalk,
 } from "./jobtread/core";
+export { getRecentActivityByJob } from "./jobtread/recentActivity";
 export {
   getDraftBills,
   getAllDraftBills,

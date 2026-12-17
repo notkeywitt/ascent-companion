@@ -5,11 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { IslandHeatMap, type HeatSet } from "@/components/IslandHeatMap";
 import { Card, EmptyState, Loading, PageHeader } from "@/components/ui";
 import type { MapJob } from "@/lib/lopezMap";
-
-const WORKING = ["Active", "PreCon", "PreCon Budget"];
+import { recentHeatSets, type RecentActivity } from "@/lib/recentActivity";
 
 export function HeatMapClient() {
   const [jobs, setJobs] = useState<MapJob[] | null>(null);
+  const [recent, setRecent] = useState<RecentActivity | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -18,37 +18,31 @@ export function HeatMapClient() {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: { jobs?: MapJob[] } | MapJob[]) => alive && setJobs(Array.isArray(d) ? d : (d.jobs ?? [])))
       .catch(() => alive && setFailed(true));
+    fetch("/api/jobs-hub/recent-activity")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: RecentActivity) => alive && setRecent(d))
+      .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
   }, []);
 
-  const sets = useMemo<HeatSet[]>(() => {
-    const point = (j: MapJob) => ({ id: j.id, name: j.name, lat: j.lat, lng: j.lng, weight: 1 });
-    const all = jobs ?? [];
-    return [
-      { key: "working", label: "Jobs in progress", points: all.filter((j) => WORKING.includes(j.phase ?? "")).map(point) },
-      { key: "all", label: "Every job", points: all.map(point) },
-    ];
-  }, [jobs]);
+  const sets = useMemo(() => (jobs && recent ? recentHeatSets(jobs, recent) : []), [jobs, recent]);
 
   return (
     <main className="w-full px-4 pad:px-7 pb-24 pt-6">
       <PageHeader
         title="Island Heat Map"
-        description="Lopez Island, warmer where more jobs are. Hover a warm square to see which jobs are in it."
+        description="Lopez Island, warmer where more time was logged or more money was spent in the last 30 days. Tap a warm square to see its jobs."
         className="!mb-3"
       />
       {failed ? (
         <EmptyState>The jobs could not be loaded. Refresh the page to try again.</EmptyState>
-      ) : !jobs ? (
+      ) : !jobs || !recent ? (
         <Loading />
       ) : (
         <Card className="mx-auto max-w-2xl">
-          <IslandHeatMap
-            sets={sets}
-            format={(_, v) => `${v} ${v === 1 ? "job" : "jobs"}`}
-          />
+          <IslandHeatMap sets={sets} money={recent.money} />
         </Card>
       )}
     </main>

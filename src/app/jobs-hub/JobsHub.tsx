@@ -12,7 +12,8 @@ import { JobOverview } from "@/components/HomeJobBoard";
 import type { NoteRequest } from "@/components/NotesPanel";
 import type { Note, NoteBill } from "@/lib/notes";
 import { WORKING_PHASES } from "@/components/JobPicker";
-import { IslandHeatMap, type HeatSet } from "@/components/IslandHeatMap";
+import { IslandHeatMap } from "@/components/IslandHeatMap";
+import { recentHeatSets, type RecentActivity } from "@/lib/recentActivity";
 import { HeaderTitle } from "@/components/HeaderTitle";
 import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton, Tabs } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
@@ -182,6 +183,20 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   // Jobs whose precon checklist someone has started: their Precon tab stays
   // after the job leaves the PreCon phases.
   const [preconStarted, setPreconStarted] = useState<Set<string>>(new Set());
+
+  // The last 30 days of hours and dollars per job, for the island heat map.
+  const [recent, setRecent] = useState<RecentActivity | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/jobs-hub/recent-activity")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: RecentActivity) => alive && setRecent(d))
+      // No answer: an empty map that says so, not a spinner that never ends.
+      .catch(() => alive && setRecent({ since: "", until: "", days: 30, money: false, jobs: [] }));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -767,7 +782,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                     // The rings, then the month's notes in the space beside
                     // them (owner, 2026-11-06). The notes scroll on their own.
                     <div className={`flex min-h-full flex-col gap-4 pad:h-full pad:flex-row pad:gap-6 ${wide ? "2xl:h-auto 2xl:flex-col 2xl:gap-4" : ""}`}>
-                      <MonthRings items={ringItems} jobs={jobs ?? []} />
+                      <MonthRings items={ringItems} jobs={jobs ?? []} recent={recent} />
                       <NotesPanel
                         jobId={null}
                         ym={ym}
@@ -977,20 +992,16 @@ function twoFamilies<T extends { color: string }>(rows: T[]): (T & { laborColor:
 function MonthRings({
   items,
   jobs,
+  recent,
 }: {
   items: { key: string; label: string; bills: number; labor: number }[];
   jobs: HubJob[];
+  /** The last 30 days of hours and dollars per job; null while loading or if it failed. */
+  recent: RecentActivity | null;
 }) {
   const bills = items.reduce((n, r) => n + r.bills, 0);
   const labor = items.reduce((n, r) => n + r.labor, 0);
-  const sets = useMemo<HeatSet[]>(() => {
-    const spent = new Map(items.map((r) => [r.key, r.bills + r.labor]));
-    const point = (j: HubJob, weight: number) => ({ id: j.id, name: j.name, lat: j.lat, lng: j.lng, weight });
-    return [
-      { key: "money", label: "Money", points: jobs.map((j) => point(j, spent.get(j.id) ?? 0)) },
-      { key: "jobs", label: "Jobs", points: jobs.filter((j) => spent.has(j.id)).map((j) => point(j, 1)) },
-    ];
-  }, [items, jobs]);
+  const sets = useMemo(() => (recent ? recentHeatSets(jobs, recent) : []), [jobs, recent]);
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-4 pad:self-start">
       <div className="tabular-nums">
@@ -1002,12 +1013,11 @@ function MonthRings({
           Bills {money0(bills)} · Labor {money0(labor)}
         </div>
       </div>
-      <IslandHeatMap
-        sets={sets}
-        compact
-        format={(k, v) => (k === "money" ? money0(v) : `${v} ${v === 1 ? "job" : "jobs"}`)}
-        className="w-44"
-      />
+      {recent ? (
+        <IslandHeatMap sets={sets} money={recent.money} compact className="w-44" />
+      ) : (
+        <Skeleton className="h-40 w-44 rounded-card" />
+      )}
     </div>
   );
 }
