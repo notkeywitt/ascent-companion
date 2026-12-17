@@ -13,12 +13,20 @@ import { UnsyncedDrafts } from "@/app/trackingsheet/UnsyncedDrafts";
  * under them — bills that never reached JobTread, coding left unsaved, every
  * bill and time entry of the month, and the two company-wide sync controls.
  */
-export function MonthWork({ ym }: { ym: string }) {
+export function MonthWork({
+  ym,
+  toolsLead,
+  toolsExtra,
+}: {
+  ym: string;
+  toolsLead?: React.ReactNode;
+  toolsExtra?: React.ReactNode;
+}) {
   const { can } = useAccess();
   return (
     <div>
       <UnsyncedDrafts />
-      <AllBills ym={ym} />
+      <AllBills ym={ym} toolsLead={toolsLead} toolsExtra={toolsExtra} />
       {can("sync") && (
         <section className="mt-6">
           <SectionHeading className="mb-2">Company tools</SectionHeading>

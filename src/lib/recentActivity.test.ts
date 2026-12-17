@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildHeat, heatCaption } from "./heatMap";
 import {
   aggregateRecent,
+  heatScores,
   inWindow,
   recentHeatSets,
   recentText,
@@ -156,5 +157,22 @@ describe("recentText", () => {
   it("reads hours and dollars, or hours alone", () => {
     expect(recentText(42.04, 3100.4, true)).toBe("42 h · $3,100");
     expect(recentText(7.5, 900, false)).toBe("7.5 h");
+  });
+});
+
+describe("heatScores", () => {
+  const rows = [
+    { jobId: "big", hours: 400, spend: 80000 },
+    { jobId: "small", hours: 4, spend: 800 },
+  ];
+  it("keeps a small job visible next to a big one", () => {
+    const w = heatScores(rows, "combined", true);
+    expect(w.get("big")).toBeCloseTo(1);
+    expect(w.get("small")).toBeCloseTo(0.1);
+  });
+  it("scores hours or bills alone, and hours only without money", () => {
+    expect(heatScores(rows, "time", true).get("small")).toBeCloseTo(0.1);
+    expect(heatScores([{ jobId: "a", hours: 0, spend: 5 }], "time", true).size).toBe(0);
+    expect(heatScores([{ jobId: "a", hours: 9, spend: 5 }], "combined", false).get("a")).toBeCloseTo(1);
   });
 });

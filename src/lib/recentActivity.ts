@@ -165,3 +165,26 @@ export function recentText(hours: number, spend: number, money: boolean): string
   if (!money) return h;
   return `${h} · $${Math.round(spend).toLocaleString("en-US")}`;
 }
+
+/**
+ * A 0-to-1 heat score per job for the Jobs page map. Each of hours and dollars
+ * is scaled against the busiest job with a square root, so one very big job
+ * cannot flatten the smaller active ones to nothing. Combined is half hours
+ * and half dollars (just the hours when dollars are hidden).
+ */
+export function heatScores(
+  rows: RecentJob[],
+  mode: RecentMode,
+  money: boolean = true,
+): Map<string, number> {
+  const maxH = Math.max(0, ...rows.map((r) => r.hours));
+  const maxS = money ? Math.max(0, ...rows.map((r) => r.spend)) : 0;
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    const h = maxH > 0 ? Math.sqrt(r.hours / maxH) : 0;
+    const s = maxS > 0 ? Math.sqrt(r.spend / maxS) : 0;
+    const w = mode === "time" ? h : mode === "spend" ? s : money ? 0.5 * h + 0.5 * s : h;
+    if (w > 0) out.set(r.jobId, w);
+  }
+  return out;
+}

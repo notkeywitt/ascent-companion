@@ -15,6 +15,7 @@ import {
   Select,
 } from "@/components/ui";
 import { FilterIconButton, SortIconButton } from "@/components/FilterSortButtons";
+import { Sheet } from "@/components/Sheet";
 import { SplitGrid } from "@/components/SplitGrid";
 import { BillPopup } from "./BillPopup";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
@@ -154,7 +155,21 @@ export interface BillScope {
 }
 
 /** The month's bills, all jobs. The billing month picker is the page's (AllJobs). */
-export function AllBills({ ym, pick, scope }: { ym: string; pick?: BillPick; scope?: BillScope }) {
+export function AllBills({
+  ym,
+  pick,
+  scope,
+  toolsLead,
+  toolsExtra,
+}: {
+  ym: string;
+  pick?: BillPick;
+  scope?: BillScope;
+  /** The Jobs page's all-jobs actions (Month actions, Add note), at the left of the tools row. */
+  toolsLead?: React.ReactNode;
+  /** Whatever opens under that row (the month actions' buttons). */
+  toolsExtra?: React.ReactNode;
+}) {
   const [bills, setBills] = useState<AllBill[] | null>(null);
   // The ✍ chip: bills whose invoice is handwritten — ./useHandwriting
   const handwritten = useHandwriting((bills ?? []).map((b) => b.id));
@@ -598,80 +613,81 @@ export function AllBills({ ym, pick, scope }: { ym: string; pick?: BillPick; sco
                 {`${shown.length} bill${shown.length === 1 ? "" : "s"}`} · {money(toBeInvoiced)} to
                 invoice
               </SectionLabel>
-              <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-400">
-                {monthLabel} · {pick?.jobId || scope?.jobId ? "this job" : "all jobs"}
-              </span>
+              {!toolsLead && (
+                <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-400">
+                  {monthLabel} · {pick?.jobId || scope?.jobId ? "this job" : "all jobs"}
+                </span>
+              )}
             </div>
 
             {/* THE TOOLS CARD, the same as a picked job's (owner, 2026-12-13): a
                 Filter icon (Show, Paid) and a Group icon over the labor and
                 bills, each opening its panel under the row. */}
-            {(bills ?? []).length > 0 && !scope && (
+            {((bills ?? []).length > 0 || toolsLead) && !scope && (
               <Card pad={false} className="mb-2 overflow-hidden">
-                <div className="flex min-h-11 items-center gap-1.5 px-3 py-2">
+                <div className="flex min-h-11 flex-wrap items-center gap-1.5 px-3 py-2">
+                  {toolsLead}
                   <span className="mr-auto" aria-hidden />
-                  <FilterIconButton
-                    open={filterOpen}
-                    onClick={() => setFilterOpen((o) => !o)}
-                    label="Filter bills and labor"
-                    count={(kindFilter !== "all" ? 1 : 0) + (paidFilter !== "all" ? 1 : 0)}
-                  />
-                  <SortIconButton
-                    open={sortOpen}
-                    onClick={() => setSortOpen((o) => !o)}
-                    label="Group bills and labor"
-                  />
+                  {(bills ?? []).length > 0 && (
+                    <>
+                      <FilterIconButton
+                        open={filterOpen}
+                        onClick={() => setFilterOpen(true)}
+                        label="Filter bills and labor"
+                        count={(kindFilter !== "all" ? 1 : 0) + (paidFilter !== "all" ? 1 : 0)}
+                      />
+                      <SortIconButton
+                        open={sortOpen}
+                        onClick={() => setSortOpen(true)}
+                        label="Group bills and labor"
+                      />
+                    </>
+                  )}
                 </div>
-                {filterOpen && (
-                  <div className="border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
-                    <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                      Show
-                    </div>
-                    <Select
-                      aria-label="Show"
-                      value={kindFilter}
-                      onChange={(e) => setKindFilter(e.target.value as KindFilter)}
-                      className="!py-1 !text-xs"
-                    >
-                      <option value="all">All</option>
-                      <option value="bill">Bills (money still owed the vendor)</option>
-                      <option value="expense">Expenses (already paid)</option>
-                      {!pick && <option value="labor">Labor</option>}
-                    </Select>
-                    <div className="mb-1 mt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                      Paid
-                    </div>
-                    <Select
-                      aria-label="Paid"
-                      value={paidFilter}
-                      onChange={(e) => setPaidFilter(e.target.value as PaidFilter)}
-                      className="!py-1 !text-xs"
-                    >
-                      <option value="all">All</option>
-                      <option value="paid">Paid in full</option>
-                      <option value="unpaid">Unpaid (part-paid included)</option>
-                    </Select>
-                  </div>
-                )}
-                {sortOpen && (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                      Group by
-                    </span>
-                    <Segmented
-                      label="Group by"
-                      value={groupBy}
-                      onChange={pickGroupBy}
-                      options={[
-                        { value: "none", label: "None" },
-                        { value: "vendor", label: "Vendor" },
-                        { value: "job", label: "Job" },
-                      ]}
-                    />
-                  </div>
-                )}
+                {toolsExtra}
               </Card>
             )}
+            <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filters" expandable={false}>
+              <div className="space-y-3 p-4">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                    Show
+                  </span>
+                  <Select aria-label="Show" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as KindFilter)}>
+                    <option value="all">All</option>
+                    <option value="bill">Bills (money still owed the vendor)</option>
+                    <option value="expense">Expenses (already paid)</option>
+                    {!pick && <option value="labor">Labor</option>}
+                  </Select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                    Paid
+                  </span>
+                  <Select aria-label="Paid" value={paidFilter} onChange={(e) => setPaidFilter(e.target.value as PaidFilter)}>
+                    <option value="all">All</option>
+                    <option value="paid">Paid in full</option>
+                    <option value="unpaid">Unpaid (part-paid included)</option>
+                  </Select>
+                </label>
+              </div>
+            </Sheet>
+            <Sheet open={sortOpen} onClose={() => setSortOpen(false)} title="Group by" expandable={false}>
+              <div className="p-4">
+                <Segmented
+                  label="Group by"
+                  size="md"
+                  fill
+                  value={groupBy}
+                  onChange={pickGroupBy}
+                  options={[
+                    { value: "none", label: "None" },
+                    { value: "vendor", label: "Vendor" },
+                    { value: "job", label: "Job" },
+                  ]}
+                />
+              </div>
+            </Sheet>
 
             {/* The month's labor, every job — above the bills, as on a job's
                 board. Hidden when Show picks bills or expenses only. */}

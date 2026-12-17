@@ -12,8 +12,8 @@ import { JobOverview } from "@/components/HomeJobBoard";
 import type { NoteRequest } from "@/components/NotesPanel";
 import type { Note, NoteBill } from "@/lib/notes";
 import { WORKING_PHASES } from "@/components/JobPicker";
-import { IslandHeatMap } from "@/components/IslandHeatMap";
-import { recentHeatSets, type RecentActivity } from "@/lib/recentActivity";
+import { JobsHeatPanel } from "@/components/JobsHeatPanel";
+import { heatScores, type RecentActivity } from "@/lib/recentActivity";
 import { HeaderTitle } from "@/components/HeaderTitle";
 import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton, Tabs } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
@@ -169,7 +169,6 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
    *  job card, beside the map (owner, 2026-11-01). */
   const [summarySlot, setSummarySlot] = useState<HTMLElement | null>(null);
   // The month card's foot: the sheet sync's result lines land here, under the buttons.
-  const [syncResultSlot, setSyncResultSlot] = useState<HTMLElement | null>(null);
   /** …and the rings' month / job-to-date switch, under the month picker. */
   const [scopeSlot, setScopeSlot] = useState<HTMLElement | null>(null);
   /** …and the rings alone, in the card's own column (owner, 2026-11-06). */
@@ -467,8 +466,16 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
     // The Month tab belongs to "no job"; a picked job opens on its sheet.
     setTab((t) => (t === "month" ? (canTrackingSheet ? "sheet" : "schedule") : t));
   };
-  /** Phone only: the month card's three buttons, unfolded. */
+  /** The month's three buttons (invoice email, create invoices, approve bills), unfolded. */
   const [monthActionsOpen, setMonthActionsOpen] = useState(false);
+  /** Client jobs as the heat map wants them: a label and a spot on the island. */
+  const heatJobs = useMemo(
+    () =>
+      (jobs ?? [])
+        .filter((j) => !isAscentOwn(j.customer))
+        .map((j) => ({ id: j.id, name: jobLabel(j), lat: j.lat, lng: j.lng })),
+    [jobs],
+  );
   const files = useJobFiles(selected && (tab === "plans" || tab === "photos") ? selected.id : null);
 
   // Switching tabs swaps a tall view for one still loading, so the page would
@@ -720,7 +727,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
           {/* The second card, with the month picker in its top right corner. */}
           {/* A phone puts the month controls in a row above the card: laid
               over its corner they covered the rings (owner, 2026-11-03). */}
-          <div className={`relative flex min-h-0 min-w-0 flex-col gap-3 pad:block ${wide ? "2xl:flex 2xl:flex-1" : ""} max-2xl:landscape:col-span-2 max-2xl:landscape:row-start-2`}>
+          <div className={`relative flex min-h-0 min-w-0 flex-col gap-3 ${selected ? "pad:block" : "pad:flex"} ${wide ? "2xl:flex 2xl:flex-1" : ""} max-2xl:landscape:col-span-2 max-2xl:landscape:row-start-2`}>
             {selected ? (
               details?.get(selected.id) ? (
                 <JobCard
@@ -775,56 +782,37 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               // No money: the month card's rings and actions are all figures.
               <EmptyState className="h-full">Pick a job to see its schedule, plans, photos, notes and punch list.</EmptyState>
             ) : (
-              // The list's height, with the tabs on their own row at the foot.
-              <Card className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
-                <div className="no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto">
-                  {ringItems ? (
-                    // The rings, then the month's notes in the space beside
-                    // them (owner, 2026-11-06). The notes scroll on their own.
-                    <div className={`flex min-h-full flex-col gap-4 pad:h-full pad:flex-row pad:gap-6 ${wide ? "2xl:h-auto 2xl:flex-col 2xl:gap-4" : ""}`}>
-                      <MonthRings items={ringItems} jobs={jobs ?? []} recent={recent} />
-                      <NotesPanel
-                        jobId={null}
-                        ym={ym}
-                        jobs={noteJobs}
-                        onOpenBill={openBill}
-                        className={`min-h-72 pad:h-full pad:min-h-0 pad:min-w-[320px] pad:flex-1 ${wide ? "2xl:h-auto 2xl:min-h-72 2xl:min-w-0" : ""}`}
-                      />
-                    </div>
-                  ) : (
-                    <Skeleton className="h-48 w-full rounded-card" />
-                  )}
-                </div>
-                {/* The month's actions, for the month picked above: the status
-                    lines, one row of buttons, then a sync's result lines full
-                    width at the foot (owner, 2026-11-14). Check All Jobs and
-                    Sheet sync settings left this card: the Checks tab and the
-                    Month tab's Company tools hold them (owner, 2026-11-14). */}
-                <div className="flex shrink-0 flex-col items-center gap-2 border-t border-line-soft pt-3">
-                  {/* A phone folds the three buttons under one (DESIGN.md:
-                      no stack of full-width buttons over a list). Folded, not
-                      a drop-down menu: each button opens its own confirm,
-                      which a menu would close along with itself. */}
-                  <Button
-                    variant="secondary"
-                    onClick={() => setMonthActionsOpen((o) => !o)}
-                    aria-expanded={monthActionsOpen}
-                    className="min-h-11 pad:hidden"
-                  >
-                    Month actions <span aria-hidden className="text-[9px]">{monthActionsOpen ? "▲" : "▼"}</span>
-                  </Button>
-                  <div className={`flex-wrap items-start justify-center gap-2 ${monthActionsOpen ? "flex" : "hidden pad:flex"}`}>
-                    <DraftInvoicingEmail ym={ym} />
-                    <CreateAllInvoices ym={ym} />
-                    <ApproveAllBills ym={ym} />
-                  </div>
-                  <div ref={setSyncResultSlot} className="w-full text-center empty:hidden" />
-                </div>
-              </Card>
+              // All jobs: the totals, the last 30 days on the island, the busiest
+              // jobs, and the month's notes as one line until there are some.
+              <div className="no-scrollbar flex min-w-0 flex-col gap-3 pad:h-full pad:overflow-y-auto">
+                {ringItems ? (
+                  <MonthSummary items={ringItems} jobs={heatJobs} recent={recent} />
+                ) : (
+                  <Skeleton className="h-24 w-full rounded-card" />
+                )}
+                {recent ? (
+                  <JobsHeatPanel jobs={heatJobs} recent={recent} onPick={pick} />
+                ) : (
+                  <Skeleton className="h-64 w-full rounded-card" />
+                )}
+                <Card pad={false} className="px-3 py-2">
+                  <NotesPanel
+                    jobId={null}
+                    ym={ym}
+                    jobs={noteJobs}
+                    onOpenBill={openBill}
+                    hideHeading
+                    hideAdd
+                    inlineEmpty
+                    request={noteRequest}
+                    className="max-h-96"
+                  />
+                </Card>
+              </div>
             )}
             {/* A picked job's card carries these in its head row (owner, 2026-11-06). */}
             {!selected && seesMoney && (
-              <div className={`order-first flex items-center justify-end gap-4 max-pad:portrait:hidden pad:absolute pad:right-4 pad:top-3 pad:z-10 ${wide ? "2xl:static" : ""}`}>
+              <div className="order-first flex items-center justify-end gap-4 max-pad:portrait:hidden">
                 {monthControls}
               </div>
             )}
@@ -895,7 +883,37 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
         ) : shown === "status" && canStatus ? (
           ym && <InvoicingSummary key={ym} embedYm={ym} focusJobId={selected?.id} />
         ) : !selected ? (
-          canTrackingSheet && ym ? <MonthWork ym={ym} /> : null
+          canTrackingSheet && ym ? (
+            <MonthWork
+              ym={ym}
+              toolsLead={
+                seesMoney ? (
+                  <>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setMonthActionsOpen((o) => !o)}
+                      aria-expanded={monthActionsOpen}
+                      className="min-h-11 rounded-control"
+                    >
+                      Month actions <span aria-hidden className="text-[9px]">{monthActionsOpen ? "▲" : "▼"}</span>
+                    </Button>
+                    <Button variant="secondary" onClick={onAddNote} className="min-h-11 rounded-control">
+                      + Add note
+                    </Button>
+                  </>
+                ) : undefined
+              }
+              toolsExtra={
+                seesMoney && monthActionsOpen ? (
+                  <div className="flex flex-wrap items-start gap-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+                    <DraftInvoicingEmail ym={ym} />
+                    <CreateAllInvoices ym={ym} />
+                    <ApproveAllBills ym={ym} />
+                  </div>
+                ) : undefined
+              }
+            />
+          ) : null
         ) : onBoard && canTrackingSheet ? (
           /* The job's Tracking Sheet, as /trackingsheet draws it, less its
              tabs and header. Keyed by job and month: a new pick is a fresh
@@ -985,39 +1003,48 @@ function twoFamilies<T extends { color: string }>(rows: T[]): (T & { laborColor:
 }
 
 /**
- * No job picked: the month's Total and then Bills · Labor, with the island heat
- * map beside them (it took the two rings' place): warmer where more of the
- * month's money went, or switched to where the jobs are.
+ * No job picked: one tight card. The month's total (bills and labor) on the
+ * left; the last 30 days' hours and active job count on the right; one line
+ * under it for the split and the busiest job.
  */
-function MonthRings({
+function MonthSummary({
   items,
   jobs,
   recent,
 }: {
   items: { key: string; label: string; bills: number; labor: number }[];
-  jobs: HubJob[];
+  jobs: { id: string; name: string }[];
   /** The last 30 days of hours and dollars per job; null while loading or if it failed. */
   recent: RecentActivity | null;
 }) {
   const bills = items.reduce((n, r) => n + r.bills, 0);
   const labor = items.reduce((n, r) => n + r.labor, 0);
-  const sets = useMemo(() => (recent ? recentHeatSets(jobs, recent) : []), [jobs, recent]);
+  const names = new Map(jobs.map((j) => [j.id, j.name]));
+  const active = (recent?.jobs ?? []).filter((r) => names.has(r.jobId));
+  const hours = active.reduce((n, r) => n + r.hours, 0);
+  const topId = recent
+    ? [...heatScores(active, "combined", recent.money)].sort((a, b) => b[1] - a[1])[0]?.[0]
+    : undefined;
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-4 pad:self-start">
-      <div className="tabular-nums">
-        <div className={caption}>All jobs · month</div>
-        <div className="mt-1 text-[28px] font-bold leading-tight tracking-tight">
-          {money0(bills + labor)}
+    <Card className="space-y-1 tabular-nums">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className={caption}>All jobs · billing month</div>
+          <div className="text-[28px] font-bold leading-tight tracking-tight">{money0(bills + labor)}</div>
         </div>
-        <div className="text-[13px] text-neutral-500 dark:text-neutral-400">
-          Bills {money0(bills)} · Labor {money0(labor)}
-        </div>
+        {recent && (
+          <div className="shrink-0 text-right">
+            <div className="text-xl font-bold leading-tight">{Math.round(hours).toLocaleString("en-US")} h</div>
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">
+              {active.length} active {active.length === 1 ? "job" : "jobs"} · last 30 days
+            </div>
+          </div>
+        )}
       </div>
-      {recent ? (
-        <IslandHeatMap points={sets[0]?.points ?? []} money={recent.money} compact className="w-44" />
-      ) : (
-        <Skeleton className="h-40 w-44 rounded-card" />
-      )}
-    </div>
+      <div className="truncate text-[13px] text-neutral-500 dark:text-neutral-400">
+        Bills {money0(bills)} · Labor {money0(labor)}
+        {topId && ` · Busiest: ${names.get(topId)}`}
+      </div>
+    </Card>
   );
 }
