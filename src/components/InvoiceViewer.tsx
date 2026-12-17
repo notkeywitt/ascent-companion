@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { Button } from "@/components/ui";
+import { namedPdfHref } from "@/lib/billPdfUrl";
 
 /**
  * THE INVOICE VIEWER — how a bill's attached scan is shown, everywhere.
@@ -181,6 +183,12 @@ ${imgs}
   win.document.close();
 }
 
+/** Saves the PDF under its stored file name (see namedPdfHref). */
+export function downloadPdf(file: InvoiceFile) {
+  const href = namedPdfHref(file, true);
+  if (href) window.location.assign(href);
+}
+
 /* ------------------------------------------------------------------ lightbox */
 
 /**
@@ -301,13 +309,18 @@ export function InvoiceLightbox({
         )}
         {file.url && (
           <a
-            href={file.url}
+            href={isPdf ? namedPdfHref(file, false) : file.url}
             target="_blank"
             rel="noreferrer"
             className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-white/90 underline underline-offset-2 hover:text-white"
           >
             {isPdf ? "Open the full PDF ↗" : "Open the original ↗"}
           </a>
+        )}
+        {file.url && isPdf && (
+          <Button variant="secondary" size="sm" onClick={() => downloadPdf(file)} title="Save the PDF under its filed name">
+            Download
+          </Button>
         )}
         {(src || file.url) && (
           <button
@@ -450,14 +463,19 @@ export function InvoiceAttachment({
         </>
       ) : null}
       {isPdf && !hideLink && (
-        <a
-          href={file.url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-1 inline-block text-xs font-semibold text-accent dark:text-accent-soft"
-        >
-          Open {file.name || "the PDF"} ↗
-        </a>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <a
+            href={namedPdfHref(file, false)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-block text-xs font-semibold text-accent dark:text-accent-soft"
+          >
+            Open {file.name || "the PDF"} ↗
+          </a>
+          <Button variant="secondary" size="sm" onClick={() => downloadPdf(file)} title="Save the PDF under its filed name">
+            Download
+          </Button>
+        </div>
       )}
       {open > 0 && <InvoiceLightbox file={file} page={open} onClose={close} dockLeftOf={dockLeftOf} />}
     </div>
