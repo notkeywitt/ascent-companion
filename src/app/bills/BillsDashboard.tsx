@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAccess } from "@/components/AccessProvider";
 import { Tabs } from "@/components/ui";
 
@@ -25,22 +27,33 @@ const SECTIONS = [
 
 export type BillsSection = (typeof SECTIONS)[number]["id"];
 
-export function BillsDashboard({ section, children }: { section: BillsSection; children: React.ReactNode }) {
+/** The section tabs. On a phone, an open bill drops them: the bill's own top row
+ *  (Back, position, arrows) is all the navigation a single bill needs. */
+function SectionTabs({ section }: { section: BillsSection }) {
   const { can } = useAccess();
+  const billOpen = Boolean(useSearchParams().get("docId"));
+  return (
+    <Tabs
+      label="Bills sections"
+      className={`mb-4 ${section === "bills" && billOpen ? "hidden lg:block" : ""}`}
+      items={SECTIONS.filter((x) => x.id === section || can(x.view)).map((x) => ({
+        key: x.id,
+        label: x.label,
+        href: x.href,
+        active: x.id === section,
+      }))}
+    />
+  );
+}
+
+export function BillsDashboard({ section, children }: { section: BillsSection; children: React.ReactNode }) {
   const wide = section === "bills" || section === "inbox" || section === "sunset" || section === "clones";
   return (
     <main className="w-full max-w-2xl px-4 pad:px-7 lg:max-w-[96rem] pb-24 pt-6">
       <h1 className="sr-only">Bills</h1>
-      <Tabs
-        label="Bills sections"
-        className="mb-4"
-        items={SECTIONS.filter((x) => x.id === section || can(x.view)).map((x) => ({
-          key: x.id,
-          label: x.label,
-          href: x.href,
-          active: x.id === section,
-        }))}
-      />
+      <Suspense fallback={null}>
+        <SectionTabs section={section} />
+      </Suspense>
       <div className={wide ? "" : "max-w-5xl"}>{children}</div>
     </main>
   );
