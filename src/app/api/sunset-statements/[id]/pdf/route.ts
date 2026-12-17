@@ -4,6 +4,7 @@ import { db, ensureDb } from "@/db";
 import { sunsetStatements } from "@/db/schema";
 import { callAppsScriptOrThrow } from "@/lib/appsScript";
 import { driveIdFromLink } from "@/lib/houseManual";
+import { contentDisposition, resolvePdfFileName } from "@/lib/pdfFileName";
 
 /**
  * GET /api/sunset-statements/:expId/pdf — the statement's Drive PDF, served
@@ -40,7 +41,10 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     return new NextResponse(Buffer.from(file.data, "base64"), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${(file.name || "statement.pdf").replace(/["\\\r\n]/g, "")}"`,
+        "Content-Disposition": contentDisposition(
+          resolvePdfFileName([file.name], "Sunset statement"),
+          _req.nextUrl.searchParams.get("download") === "1",
+        ),
         // A statement PDF does not change once filed.
         "Cache-Control": "private, max-age=3600",
       },

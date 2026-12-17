@@ -4,6 +4,7 @@ import { db, ensureDb } from "@/db";
 import { houseManuals } from "@/db/schema";
 import { callAppsScriptOrThrow } from "@/lib/appsScript";
 import { PUBLIC_TOKEN, pdfPath } from "@/lib/houseManual";
+import { contentDisposition, resolvePdfFileName } from "@/lib/pdfFileName";
 
 /**
  * A PDF a published house manual links to (owner, 2026-11-02).
@@ -58,12 +59,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   if (bytes.length > MAX_BYTES) {
     return text("This document is too large to open here. Please ask Ascent Building Co. for a copy.", 413);
   }
-  const name = (pdf.name || "document").replace(/\.pdf$/i, "").replace(/[^\w .()-]+/g, "_").slice(0, 120);
+  const name = resolvePdfFileName([pdf.name], "Ascent document");
   return new NextResponse(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "application/pdf",
-      // Opens in the browser's own PDF viewer; Save there downloads it.
-      "Content-Disposition": `inline; filename="${name}.pdf"`,
+      // Opens in the browser's own PDF viewer; Save there downloads it under the Drive name.
+      "Content-Disposition": contentDisposition(name, _req.nextUrl.searchParams.get("download") === "1"),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "public, max-age=3600, s-maxage=3600",
     },

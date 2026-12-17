@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/appsScript";
+import { contentDisposition, resolvePdfFileName } from "@/lib/pdfFileName";
 
 /**
  * ONE EMAIL PDF for Home's Inbox widget — read-only. Appscript
@@ -26,11 +27,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: r.data?.error || "Could not open the PDF." }, { status: 502 });
   }
   const bytes = Buffer.from(r.data.data, "base64");
-  const name = (r.data.name || "invoice.pdf").replace(/[^\w.\- ]+/g, "_");
   return new NextResponse(new Uint8Array(bytes), {
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `inline; filename="${name}"`,
+      "content-disposition": contentDisposition(resolvePdfFileName([r.data.name], "Invoice"), req.nextUrl.searchParams.get("download") === "1"),
       "cache-control": "no-store",
     },
   });
