@@ -13,6 +13,9 @@ export interface HeatPoint {
   lat?: number | null;
   lng?: number | null;
   weight: number;
+  /** Recent hours and dollars behind the weight, when there are any to show. */
+  hours?: number;
+  spend?: number;
 }
 
 /** One square of the grid that has activity in it. */
@@ -25,6 +28,9 @@ export interface HeatCell {
   y: number;
   /** The sum of the weights inside it. */
   total: number;
+  /** The hours and dollars of what sits in it. */
+  hours: number;
+  spend: number;
   /** 0 to 1 against the busiest square, eased so a quiet corner still shows. */
   intensity: number;
   /** The names of what sits in it, busiest first. */
@@ -64,7 +70,7 @@ function usable(w: number): boolean {
  */
 export function buildHeat(points: HeatPoint[], cols: number = HEAT_COLS): Heat {
   const cellSize = MAP_W / cols;
-  const squares = new Map<string, { col: number; row: number; total: number; by: Map<string, number> }>();
+  const squares = new Map<string, { col: number; row: number; total: number; hours: number; spend: number; by: Map<string, number> }>();
   let placed = 0;
   let offMap = 0;
   let active = 0;
@@ -81,8 +87,10 @@ export function buildHeat(points: HeatPoint[], cols: number = HEAT_COLS): Heat {
     const col = Math.min(cols - 1, Math.floor(pt.x / cellSize));
     const row = Math.min(Math.ceil(MAP_H / cellSize) - 1, Math.floor(pt.y / cellSize));
     const key = `${col},${row}`;
-    const sq = squares.get(key) ?? { col, row, total: 0, by: new Map<string, number>() };
+    const sq = squares.get(key) ?? { col, row, total: 0, hours: 0, spend: 0, by: new Map<string, number>() };
     sq.total += p.weight;
+    sq.hours += p.hours ?? 0;
+    sq.spend += p.spend ?? 0;
     sq.by.set(p.name, (sq.by.get(p.name) ?? 0) + p.weight);
     squares.set(key, sq);
   }
@@ -98,6 +106,8 @@ export function buildHeat(points: HeatPoint[], cols: number = HEAT_COLS): Heat {
       x: (s.col + 0.5) * cellSize,
       y: (s.row + 0.5) * cellSize,
       total: s.total,
+      hours: s.hours,
+      spend: s.spend,
       // Square root: a square with a tenth of the busiest still reads as warm.
       intensity: Math.sqrt(s.total / max),
       names: [...s.by.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n),
@@ -109,8 +119,9 @@ export function buildHeat(points: HeatPoint[], cols: number = HEAT_COLS): Heat {
 }
 
 /** Plain-English line for each state the map can be in, for the caption. */
-export function heatCaption(heat: Heat, unit: "money" | "jobs"): string {
+export function heatCaption(heat: Heat, unit: "money" | "jobs" | "recent"): string {
   if (heat.status === "nothing") {
+    if (unit === "recent") return "No time or spending in the last 30 days.";
     return unit === "money" ? "No bills or labor to show yet this month." : "No jobs to show yet.";
   }
   if (heat.status === "noPlaces") {
