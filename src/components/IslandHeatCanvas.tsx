@@ -25,13 +25,10 @@ const VB_H = MAP_H + PAD * 2;
 const CW = 476;
 const CH = Math.round((CW * VB_H) / VB_W);
 
-/** A faint line where the heat crosses these levels, like contours on a topo map. */
-const ISOLINES = [0.35, 0.65];
-
 /**
  * The island with its busy jobs warmed into one continuous heat layer: a soft
  * field is built from every job, painted through the theme's colour ramp, and
- * clipped to the coastline so the warmth pools inside the land. Dots mark the
+ * softened, so the warmth pools in the land and bleeds a little past the shore. Dots mark the
  * busiest jobs (tap one to pick it) and Shop / Office has its own square.
  */
 export function IslandHeatCanvas({
@@ -67,12 +64,7 @@ export function IslandHeatCanvas({
       const t = field[p];
       const k = Math.round(t * 255) * 4;
       let r = lut[k], g = lut[k + 1], b = lut[k + 2];
-      let a = lut[k + 3];
-      if (a > 0 && ISOLINES.some((l) => Math.abs(t - l) < 0.01)) {
-        r += (255 - r) * 0.3; g += (255 - g) * 0.3; b += (255 - b) * 0.3;
-        a = Math.min(255, a + 30);
-      }
-      img.data.set([r, g, b, a], p * 4);
+      img.data.set([r, g, b, lut[k + 3]], p * 4);
     }
     octx.putImageData(img, 0, 0);
 
@@ -80,10 +72,20 @@ export function IslandHeatCanvas({
     ctx.clearRect(0, 0, CW, CH);
     const s = CW / VB_W;
     ctx.setTransform(s, 0, 0, s, PAD * s, PAD * s);
-    ctx.save();
-    ctx.clip(new Path2D(LOPEZ_COAST));
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
+    const land = new Path2D(LOPEZ_COAST);
+    // Soft layer: a velvety blur that bleeds a little past the shoreline.
+    ctx.save();
+    ctx.filter = "blur(5px)";
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(off, 0, 0, MAP_W, MAP_H);
+    ctx.restore();
+    // Stronger layer inside the island, feathered at the edge by the same blur.
+    ctx.save();
+    ctx.clip(land);
+    ctx.filter = "blur(5px)";
+    ctx.globalAlpha = 0.9;
     ctx.drawImage(off, 0, 0, MAP_W, MAP_H);
     ctx.restore();
   }, [field, theme]);
@@ -98,6 +100,7 @@ export function IslandHeatCanvas({
     <div className="relative mx-auto w-full" style={{ aspectRatio: `${VB_W} / ${VB_H}`, maxWidth: `calc(60svh * ${VB_W / VB_H})` }}>
       <svg viewBox={`${-PAD} ${-PAD} ${VB_W} ${VB_H}`} className="absolute inset-0 h-full w-full" aria-hidden>
         <path d={LOPEZ_COAST} className="fill-[rgb(var(--map-land))]" />
+        <path d={LOPEZ_COAST} className="fill-ink-overlay opacity-30" />
       </svg>
       <canvas ref={ref} width={CW} height={CH} className="absolute inset-0 h-full w-full" aria-hidden />
       <svg
