@@ -1,5 +1,17 @@
 [
  {
+  "sha": "cae81cf8",
+  "date": "2026-12-17T00:45:50Z",
+  "title": "bills: fix search crash on phone",
+  "plain": "Typing in the Bills search box no longer crashes the page and sends you back to the start; searching by bill number now works too."
+ },
+ {
+  "sha": "9c886820",
+  "date": "2026-12-17T00:45:20Z",
+  "title": "bills: fix search crash on phone",
+  "plain": "Typing in the Bills search box no longer crashes the page and sends you back to the start; searching by bill number now works too."
+ },
+ {
   "sha": "2d7c48e5",
   "date": "2026-12-17T00:37:23Z",
   "title": "lien waivers: fix 413 error",
