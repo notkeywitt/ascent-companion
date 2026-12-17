@@ -755,6 +755,9 @@ export const VIEWS: ViewDef[] = [
     group: "Office",
     paths: ["/jobs-hub", "/api/jobs-hub", "/api/jobs/files", "/api/notes", "/api/home/gantt"],
   },
+  // The island heat map page (2026-12-17). It reads only /api/jobs (open, no
+  // money), so every role holds it, like the Jobs page.
+  { id: "heat-map", label: "Island Heat Map", group: "Office", paths: ["/heat-map"] },
 ];
 
 export const ALL_VIEW_IDS: string[] = VIEWS.map((v) => v.id);
@@ -792,6 +795,7 @@ const FIELD_VIEWS: string[] = [
   // job's details, map, Schedule, Plans, Photos, Notes and Punch List. Its
   // money reads ride "recode" and "job-board", which field does not hold.
   "jobs-hub",
+  "heat-map",
   // Anyone on site can report an injury or a near miss (2026-12-13).
   "incident-report",
 ];

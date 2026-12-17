@@ -206,6 +206,10 @@
    "file": "src/app/handbook/page.tsx"
   },
   {
+   "route": "/heat-map",
+   "file": "src/app/heat-map/page.tsx"
+  },
+  {
    "route": "/help",
    "file": "src/app/help/page.tsx"
   },

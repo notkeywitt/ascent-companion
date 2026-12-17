@@ -12,7 +12,7 @@ import { JobOverview } from "@/components/HomeJobBoard";
 import type { NoteRequest } from "@/components/NotesPanel";
 import type { Note, NoteBill } from "@/lib/notes";
 import { WORKING_PHASES } from "@/components/JobPicker";
-import { Donut } from "@/components/Donut";
+import { IslandHeatMap, type HeatSet } from "@/components/IslandHeatMap";
 import { HeaderTitle } from "@/components/HeaderTitle";
 import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton, Tabs } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
@@ -767,11 +767,7 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
                     // The rings, then the month's notes in the space beside
                     // them (owner, 2026-11-06). The notes scroll on their own.
                     <div className={`flex min-h-full flex-col gap-4 pad:h-full pad:flex-row pad:gap-6 ${wide ? "2xl:h-auto 2xl:flex-col 2xl:gap-4" : ""}`}>
-                      <MonthRings
-                        items={ringItems}
-                        onSelect={(id) => id !== WARRANTY_SLICE_KEY && pick(id)}
-                        onHover={(id) => setHoverId(id === WARRANTY_SLICE_KEY ? null : id)}
-                      />
+                      <MonthRings items={ringItems} jobs={jobs ?? []} />
                       <NotesPanel
                         jobId={null}
                         ym={ym}
@@ -974,47 +970,27 @@ function twoFamilies<T extends { color: string }>(rows: T[]): (T & { laborColor:
 }
 
 /**
- * No job picked: the month's Bills ring and Labor ring, a slice per job, with
- * the Total and then Bills · Labor beside them. A slice names its job with its
- * bills and labor on hover, and opens it on a click.
+ * No job picked: the month's Total and then Bills · Labor, with the island heat
+ * map beside them (it took the two rings' place): warmer where more of the
+ * month's money went, or switched to where the jobs are.
  */
 function MonthRings({
   items,
-  onSelect,
-  onHover,
+  jobs,
 }: {
-  items: {
-    key: string;
-    label: string;
-    bills: number;
-    labor: number;
-    color: string;
-    laborColor: string;
-  }[];
-  onSelect: (key: string) => void;
-  /** The lifted slice's job, lit in the list and on the map meanwhile. */
-  onHover: (key: string | null) => void;
+  items: { key: string; label: string; bills: number; labor: number }[];
+  jobs: HubJob[];
 }) {
-  const detail = (key: string) => {
-    const r = items.find((x) => x.key === key);
-    return r
-      ? [
-          { key: "bills", label: "Bills", value: r.bills },
-          { key: "labor", label: "Labor", value: r.labor },
-        ]
-      : [];
-  };
   const bills = items.reduce((n, r) => n + r.bills, 0);
   const labor = items.reduce((n, r) => n + r.labor, 0);
-  const slices = (field: "bills" | "labor") =>
-    items
-      .filter((r) => r[field] > 0)
-      .map((r) => ({
-        key: r.key,
-        label: r.label,
-        value: r[field],
-        color: field === "labor" ? r.laborColor : r.color,
-      }));
+  const sets = useMemo<HeatSet[]>(() => {
+    const spent = new Map(items.map((r) => [r.key, r.bills + r.labor]));
+    const point = (j: HubJob, weight: number) => ({ id: j.id, name: j.name, lat: j.lat, lng: j.lng, weight });
+    return [
+      { key: "money", label: "Money", points: jobs.map((j) => point(j, spent.get(j.id) ?? 0)) },
+      { key: "jobs", label: "Jobs", points: jobs.filter((j) => spent.has(j.id)).map((j) => point(j, 1)) },
+    ];
+  }, [items, jobs]);
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-4 pad:self-start">
       <div className="tabular-nums">
@@ -1026,28 +1002,12 @@ function MonthRings({
           Bills {money0(bills)} · Labor {money0(labor)}
         </div>
       </div>
-      <div className="flex gap-4">
-        <Donut
-          title="Bills"
-          slices={slices("bills")}
-          emptyLabel="No bills"
-          size={104}
-          legend={false}
-          onSelect={onSelect}
-          detail={detail}
-          onHover={onHover}
-        />
-        <Donut
-          title="Labor"
-          slices={slices("labor")}
-          emptyLabel="No labor"
-          size={104}
-          legend={false}
-          onSelect={onSelect}
-          detail={detail}
-          onHover={onHover}
-        />
-      </div>
+      <IslandHeatMap
+        sets={sets}
+        compact
+        format={(k, v) => (k === "money" ? money0(v) : `${v} ${v === 1 ? "job" : "jobs"}`)}
+        className="w-44"
+      />
     </div>
   );
 }
