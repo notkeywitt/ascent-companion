@@ -1284,14 +1284,14 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
     >
       <span className="font-semibold">Due</span>
       <span>{bill.dueDate ? bill.dueDate.slice(5, 10) : "—"}</span>
-      <input
+      <Input
         type="date"
         aria-label="Payment due date"
         value={(bill.dueDate ?? "").slice(0, 10)}
         min={(bill.issueDate ?? "").slice(0, 10) || undefined}
         disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
         onChange={(e) => setDueDate?.(e.target.value)}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+        className="absolute inset-0 !h-full !min-h-0 w-full cursor-pointer !border-0 !bg-transparent !p-0 opacity-0 disabled:cursor-default"
       />
     </label>
   ) : null;
