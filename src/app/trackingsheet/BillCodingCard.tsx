@@ -1342,52 +1342,40 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   // Due date as ONE chip: the word and the date never part, and the date field
   // is wide enough that a phone draws "Dec 16, 2026" on one line instead of
   // stacking it three high in a squeezed column.
-  const dueEditable = Boolean(setDueDate) && manage && !dueDateSaving;
-  const dueBox = bill && !bill.dueDate ? (
-    /* No date yet: "Due —" with the net terms beside it. The date field is an
-       invisible layer over the chip, so a tap still opens the picker without an
-       empty "mm/dd/yyyy" box sitting in the row. */
+  // No date yet: the chip reads "Due —" with the net terms beside it, and the
+  // one date field becomes an invisible layer over the chip, so a tap still
+  // opens the picker without an empty "mm/dd/yyyy" box in the row.
+  const dueEmpty = !bill?.dueDate;
+  const dueBox = bill ? (
     <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-      <label className="relative inline-flex min-h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page px-2.5 text-xs text-neutral-500 dark:bg-ink-raised dark:text-neutral-400">
+      <label
+        className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page py-0.5 text-xs text-neutral-500 dark:bg-ink-raised dark:text-neutral-400 ${
+          dueEmpty ? "min-h-7 px-2.5" : "pl-2.5 pr-1"
+        }`}
+      >
         <span className="font-semibold">Due</span>
-        <span className="tabular-nums">—</span>
-        {dueEditable && (
-          <input
-            type="date"
-            value=""
-            min={(bill.issueDate ?? "").slice(0, 10) || undefined}
-            onChange={(e) => setDueDate?.(e.target.value)}
-            onClick={(e) => e.currentTarget.showPicker?.()}
-            aria-label="Payment due date"
-            title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          />
-        )}
-      </label>
-      {bill.dueDays ? (
-        <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">net-{bill.dueDays}</span>
-      ) : null}
-      {dueDateSaving && <Spinner />}
-    </span>
-  ) : bill ? (
-    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-      <label className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page py-0.5 pl-2.5 pr-1 text-xs dark:bg-ink-raised text-neutral-500 dark:text-neutral-400">
-        <span className="font-semibold">Due</span>
+        {dueEmpty && <span className="tabular-nums">—</span>}
         <input
           type="date"
           value={(bill.dueDate ?? "").slice(0, 10)}
           min={(bill.issueDate ?? "").slice(0, 10) || undefined}
           disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
           onChange={(e) => setDueDate?.(e.target.value)}
+          onClick={dueEmpty ? (e) => e.currentTarget.showPicker?.() : undefined}
+          aria-label="Payment due date"
           title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
-          className={`${quietSm} w-[9.5rem] min-w-[9.5rem] whitespace-nowrap !rounded-pill text-neutral-800 tabular-nums disabled:opacity-60 dark:text-neutral-100`}
+          className={
+            dueEmpty
+              ? "absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+              : `${quietSm} w-[9.5rem] min-w-[9.5rem] whitespace-nowrap !rounded-pill text-neutral-800 tabular-nums disabled:opacity-60 dark:text-neutral-100`
+          }
         />
       </label>
       {/* A bill with no due date is not undated — it is on net terms, and
           saying which is the difference between "nobody filled this in" and
           "30 days from the bill date". */}
-      {!bill.dueDate && bill.dueDays ? (
-        <span className="text-xs text-neutral-500 dark:text-neutral-400">net-{bill.dueDays}</span>
+      {dueEmpty && bill.dueDays ? (
+        <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">net-{bill.dueDays}</span>
       ) : null}
       {dueDateSaving && <Spinner />}
     </span>
