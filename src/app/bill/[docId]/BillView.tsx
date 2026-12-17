@@ -1557,13 +1557,9 @@ export function BillView({
       {(embedded && onBack) || (qIdx >= 0 && queue.length > 1) ? (
         <nav aria-label="Coding queue" className="flex min-h-11 items-center gap-0.5">
           {embedded && onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 dark:text-accent-soft lg:hidden"
-            >
+            <Button variant="ghost" size="md" onClick={onBack} className="-ml-3 !text-accent lg:hidden">
               ‹ {backLabel}
-            </button>
+            </Button>
           )}
           {qIdx >= 0 && queue.length > 1 && (
             <>
