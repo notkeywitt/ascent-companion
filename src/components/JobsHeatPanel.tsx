@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 
 import { IslandHeatCanvas, type HeatSpot } from "@/components/IslandHeatCanvas";
 import { useHeatTheme } from "@/components/useHeatTheme";
-import { Button, Card, EmptyState, FilterChip, ListRow, Segmented } from "@/components/ui";
+import { Button, Card, EmptyState, FilterChip, ListRow } from "@/components/ui";
 import { project } from "@/lib/lopezMap";
-import { heatScores, recentText, SHOP_OFFICE_ID, type RecentActivity, type RecentMode } from "@/lib/recentActivity";
+import { heatScores, recentText, SHOP_OFFICE_ID, type RecentActivity } from "@/lib/recentActivity";
 
 /** How many jobs get a row in the list, and how many get a dot on the map. */
 const TOP = 8;
@@ -29,8 +29,7 @@ interface Row {
 
 /**
  * The Jobs page's all-jobs picture: two cards. The first is the island with
- * each active job warmed in by its last 30 days (hours and bills, blended or
- * one at a time); the second ranks the busiest jobs, one hairline row each.
+ * each active job warmed in by its last 30 days (hours and bills blended); the second ranks the busiest jobs, one hairline row each.
  */
 export function JobsHeatPanel({
   jobs,
@@ -41,13 +40,12 @@ export function JobsHeatPanel({
   recent: RecentActivity;
   onPick: (jobId: string) => void;
 }) {
-  const [mode, setMode] = useState<RecentMode>("combined");
   const [picked, setPicked] = useState<string | null>(null);
   const theme = useHeatTheme();
   const money = recent.money;
 
   const rows = useMemo<Row[]>(() => {
-    const scores = heatScores(recent.jobs, mode, money);
+    const scores = heatScores(recent.jobs, "combined", money);
     const byId = new Map(recent.jobs.map((r) => [r.jobId, r]));
     return jobs
       .filter((j) => scores.has(j.id))
@@ -66,7 +64,7 @@ export function JobsHeatPanel({
         };
       })
       .sort((a, b) => b.score - a.score);
-  }, [jobs, recent, mode, money]);
+  }, [jobs, recent, money]);
 
   const placed = rows.filter((r) => r.x != null);
   const top = rows.slice(0, TOP);
@@ -79,21 +77,10 @@ export function JobsHeatPanel({
   );
   // The dot tapped, else the busiest: so the top job is always the one shown.
   const shown = placed.find((r) => r.id === picked) ?? placed[0];
-  const modes = [
-    { value: "combined" as const, label: "Combined" },
-    { value: "time" as const, label: "Hours" },
-    ...(money ? [{ value: "spend" as const, label: "Bills" }] : []),
-  ];
 
   return (
     <>
       <Card className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            Busy lately · last 30 days
-          </div>
-          <Segmented label="What the map shows" value={mode} onChange={setMode} options={modes} />
-        </div>
         {rows.length === 0 ? (
           <EmptyState>No time or spending in the last 30 days.</EmptyState>
         ) : placed.length === 0 ? (
@@ -126,7 +113,7 @@ export function JobsHeatPanel({
           <ol className="flex flex-wrap gap-x-1 gap-y-1 text-xs">
             {marked.map((r, i) => (
               <li key={r.id} className="min-w-0 max-w-full">
-                <FilterChip on={r.id === shown?.id} onClick={() => setPicked(r.id)} className="max-w-full">
+                <FilterChip on={r.id === shown?.id} onClick={() => setPicked(r.id)} className={`max-w-full ${r.id === shown?.id ? "" : "!border-line !bg-ink-overlay"}`}>
                   <span className="tabular-nums">{i + 1}</span>
                   <span className="truncate">{r.name}</span>
                 </FilterChip>

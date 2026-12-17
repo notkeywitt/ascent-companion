@@ -85,22 +85,25 @@ export interface HeatColors {
 }
 
 const WHITE: Rgb = [255, 255, 255];
+const BLACK: Rgb = [0, 0, 0];
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t) as Rgb;
 
 /**
- * 256 colours as red, green, blue, alpha (1024 numbers): clear below 4%, then
- * a faint warm halo, amber, deep coral, red, and a bright core above 92%.
+ * 256 colours as red, green, blue, alpha (1024 numbers): clear below 8%, then
+ * a faint amber glow, burnt orange, a deepened crimson, and a warm core that is
+ * never flat white. The middle stops stay see-through so the heat glows out of
+ * the island instead of sitting on it like paint.
  */
 export function buildLut(c: HeatColors): Uint8ClampedArray {
+  const burnt = mix(mix(c.warn, c.danger, 0.5), BLACK, 0.1);
+  const crimson = mix(c.danger, BLACK, 0.18);
   const stops: [number, Rgb, number][] = [
     [0, c.warn, 0],
-    [0.04, c.warn, 0],
-    [0.2, c.warn, 0.28],
-    [0.42, c.warn, 0.72],
-    [0.64, mix(c.warn, c.danger, 0.5), 0.85],
-    [0.84, c.danger, 0.92],
-    [0.92, mix(c.danger, WHITE, 0.1), 0.96],
-    [1, mix(c.danger, WHITE, 0.55), 1],
+    [0.08, c.warn, 0],
+    [0.25, c.warn, 0.3],
+    [0.55, burnt, 0.6],
+    [0.85, crimson, 0.82],
+    [1, mix(c.warn, WHITE, 0.3), 0.92],
   ];
   const lut = new Uint8ClampedArray(256 * 4);
   for (let i = 0; i < 256; i++) {

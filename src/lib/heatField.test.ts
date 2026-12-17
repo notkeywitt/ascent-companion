@@ -28,10 +28,10 @@ describe("densityField", () => {
 
 describe("buildLut", () => {
   const lut = buildLut(colors);
-  it("is clear at the bottom, solid at the top, and never gets fainter going up", () => {
+  it("is clear at the bottom, strongest at the top, and never gets fainter going up", () => {
     expect(lut.length).toBe(1024);
     expect(lut[3]).toBe(0);
-    expect(lut[255 * 4 + 3]).toBe(255);
+    expect(lut[255 * 4 + 3]).toBe(235);
     for (let i = 1; i < 256; i++) expect(lut[i * 4 + 3]).toBeGreaterThanOrEqual(lut[(i - 1) * 4 + 3]);
   });
   it("makes a legend gradient from the same ramp", () => {
