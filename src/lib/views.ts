@@ -922,6 +922,10 @@ export function viewIdForPath(pathname: string): string | null {
  * - `/api/google-chat`: Google Chat for the bot's spaces. Verifies a
  *   Google-signed token before reading the event, then answers only the emails
  *   on its pilot list.
+ * - `/api/widget-summary`: the iPhone Home Screen widget (Scriptable), which
+ *   cannot hold a Google sign-in. Checks its own bearer token, WIDGET_TOKEN
+ *   (503 if unset), and returns counts only: no names, amounts or ids.
+ *   Read-only. No role or view changes for anyone.
  *
  * This list does NOT skip the cross-site check, which runs first. The scheduler
  * sends no Origin header, so it passes that check on its own.
@@ -934,6 +938,7 @@ export const PUBLIC_PATHS = [
   "/api/invoice-review/run",
   "/api/invoice-review/agent",
   "/api/google-chat",
+  "/api/widget-summary",
   "/m",
 ];
 

@@ -93,6 +93,14 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
   },
 
   // Data and security
+  {
+    id: "widget-token",
+    title: "Set up the iPhone widget: add WIDGET_TOKEN in Vercel, then paste the widget script into Scriptable",
+    group: "Data and security",
+    note: "Make up a long random password, save it in Vercel as WIDGET_TOKEN, and put the same one in the script's TOKEN line.",
+    added: "2026-12-17",
+    source: "Claude session, iPhone widget",
+  },
   { id: "bookkeeper-email", title: "Give the bookkeeper a company email address", group: "Data and security", added: ADDED, source: OTHER },
   {
     id: "bookkeeper-role",

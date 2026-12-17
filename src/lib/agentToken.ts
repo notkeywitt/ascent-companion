@@ -15,13 +15,18 @@ function secretMatches(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** null when the request carries the token; otherwise the response to send. */
-export function authorizeAgent(req: NextRequest): NextResponse | null {
-  const expected = (process.env.REVIEW_AGENT_TOKEN ?? "").trim();
+/** null when the request carries the bearer token held in env var `name`; otherwise the response to send. Unset = 503. */
+export function authorizeBearer(req: NextRequest, name: string): NextResponse | null {
+  const expected = (process.env[name] ?? "").trim();
   if (!expected) {
-    return NextResponse.json({ error: "REVIEW_AGENT_TOKEN is not set on this deployment." }, { status: 503 });
+    return NextResponse.json({ error: `${name} is not set on this deployment.` }, { status: 503 });
   }
   const header = req.headers.get("authorization") ?? "";
   const bearer = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   return secretMatches(bearer, expected) ? null : NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+/** null when the request carries the token; otherwise the response to send. */
+export function authorizeAgent(req: NextRequest): NextResponse | null {
+  return authorizeBearer(req, "REVIEW_AGENT_TOKEN");
 }
