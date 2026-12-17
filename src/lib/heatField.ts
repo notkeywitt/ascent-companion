@@ -6,9 +6,19 @@
  */
 import { MAP_H, MAP_W } from "@/lib/lopezMap";
 
-/** The field's size in cells, in the map's own proportions (623 x 1000). */
+/** The field's size in cells, in the map's own proportions (the island plus its margin). */
 export const FIELD_W = 240;
-export const FIELD_H = 385;
+export const FIELD_H = 350;
+
+/** Margin around the island the glow may spread into, so its tail is never cut off. */
+export const HEAT_PAD = Math.round(MAP_W * 0.16);
+export const HEAT_W = MAP_W + HEAT_PAD * 2;
+export const HEAT_H = MAP_H + HEAT_PAD * 2;
+
+const smooth = (t: number) => {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+};
 
 export interface HeatNode {
   /** Map units. */
@@ -53,7 +63,7 @@ export function reachOf(score: number): number {
  * A FIELD_W x FIELD_H grid of 0-to-1 heat. Each job adds a wide soft Gaussian
  * weighted by the square root of its score; the distance to it is bent by a
  * slow, fixed wobble (about 12%) so even one job makes an uneven, natural
- * plume. The sum is eased so overlapping clouds fuse instead of clipping flat.
+ * plume. The grid covers the island plus its margin. The sum is eased so overlapping clouds fuse instead of clipping flat.
  */
 export function densityField(nodes: HeatNode[]): Float32Array {
   const out = new Float32Array(FIELD_W * FIELD_H);
@@ -61,9 +71,11 @@ export function densityField(nodes: HeatNode[]): Float32Array {
   if (!live.length) return out;
   const norm = 1 - Math.exp(-1.6);
   for (let j = 0; j < FIELD_H; j++) {
-    const my = ((j + 0.5) / FIELD_H) * MAP_H;
+    const my = -HEAT_PAD + ((j + 0.5) / FIELD_H) * HEAT_H;
+    const fy = smooth(Math.min(j + 0.5, FIELD_H - j - 0.5) / (FIELD_H * 0.1));
     for (let i = 0; i < FIELD_W; i++) {
-      const mx = ((i + 0.5) / FIELD_W) * MAP_W;
+      const mx = -HEAT_PAD + ((i + 0.5) / FIELD_W) * HEAT_W;
+      const fx = smooth(Math.min(i + 0.5, FIELD_W - i - 0.5) / (FIELD_W * 0.1));
       const wobble = 0.65 * noise(mx / 90, my / 90) + 0.35 * noise(mx / 40 + 17, my / 40 + 9);
       const warp = 1 + 0.12 * (2 * wobble - 1);
       let f = 0;
@@ -72,7 +84,8 @@ export function densityField(nodes: HeatNode[]): Float32Array {
         const sigma = reachOf(n.score);
         f += Math.sqrt(n.score) * Math.exp(-(d * d) / (2 * sigma * sigma));
       }
-      out[j * FIELD_W + i] = Math.min(1, (1 - Math.exp(-1.6 * f)) / norm);
+      // The edge mask brings the glow to nothing before the picture ends.
+      out[j * FIELD_W + i] = Math.min(1, (1 - Math.exp(-1.6 * f)) / norm) * fx * fy;
     }
   }
   return out;
@@ -90,22 +103,29 @@ const WHITE: Rgb = [255, 255, 255];
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t) as Rgb;
 /** Nudges a green toward teal: less red, a little more blue. */
 const coolShift = (c: Rgb): Rgb => [c[0] * 0.6, c[1] * 0.96, Math.min(255, c[2] + (255 - c[2]) * 0.28)];
+/** Brightens a text-strength colour into a glowing one. */
+const lift = (c: Rgb, amount: number): Rgb => mix(c, WHITE, amount);
 
 /**
- * 256 colours as red, green, blue, alpha (1024 numbers): clear below 6%, then
- * a muted teal, a calm seafoam green, a warm amber and a soft gold core. No red
- * anywhere, and each step is stronger than the last so there are no rings. The
- * glow stays see-through so it floats over the island instead of sitting on it.
+ * 256 colours as red, green, blue, alpha (1024 numbers): clear below 5%, then
+ * a fresh teal, a bright emerald, a warm amber and a luminous gold core. The
+ * theme's green and amber are made for reading text on, so they are lifted
+ * toward white to become glow colours. No red anywhere, and each step is
+ * stronger than the last so there are no rings.
  */
 export function buildLut(c: HeatColors): Uint8ClampedArray {
-  const a = c.dark ? [0.24, 0.48, 0.74, 0.9] : [0.18, 0.38, 0.62, 0.76];
+  const d = c.dark;
+  const teal = coolShift(lift(c.ok, d ? 0.12 : 0.28));
+  const emerald = lift(c.ok, d ? 0.18 : 0.34);
+  const amber = lift(c.warn, d ? 0.22 : 0.38);
+  const gold = mix(amber, WHITE, d ? 0.35 : 0.45);
   const stops: [number, Rgb, number][] = [
-    [0, coolShift(c.ok), 0],
-    [0.06, coolShift(c.ok), 0],
-    [0.2, coolShift(c.ok), a[0]],
-    [0.48, c.ok, a[1]],
-    [0.78, c.warn, a[2]],
-    [1, mix(c.warn, WHITE, 0.3), a[3]],
+    [0, teal, 0],
+    [0.05, teal, 0],
+    [0.22, teal, d ? 0.26 : 0.3],
+    [0.5, emerald, d ? 0.5 : 0.52],
+    [0.78, amber, d ? 0.78 : 0.76],
+    [1, gold, d ? 0.92 : 0.88],
   ];
   const lut = new Uint8ClampedArray(256 * 4);
   for (let i = 0; i < 256; i++) {
@@ -121,11 +141,11 @@ export function buildLut(c: HeatColors): Uint8ClampedArray {
   return lut;
 }
 
-/** A left-to-right CSS gradient that matches the ramp exactly (the legend bar). */
+/** A left-to-right CSS gradient in the ramp's colours (the legend bar), drawn solid so it reads clearly. */
 export function lutGradient(lut: Uint8ClampedArray, steps = 12): string {
   const stops = Array.from({ length: steps + 1 }, (_, s) => {
     const i = Math.round((s / steps) * 255) * 4;
-    return `rgba(${Math.round(lut[i])},${Math.round(lut[i + 1])},${Math.round(lut[i + 2])},${(lut[i + 3] / 255).toFixed(3)}) ${Math.round((s / steps) * 100)}%`;
+    return `rgb(${Math.round(lut[i])},${Math.round(lut[i + 1])},${Math.round(lut[i + 2])}) ${Math.round((s / steps) * 100)}%`;
   });
   return `linear-gradient(90deg, ${stops.join(", ")})`;
 }
