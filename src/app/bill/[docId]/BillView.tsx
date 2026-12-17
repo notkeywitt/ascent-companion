@@ -1626,8 +1626,12 @@ export function BillView({
                 ✓ Saved
               </span>
             ),
-            header?.issueDate,
-            <span key="id" className="font-mono">
+            header?.issueDate && (
+              <span key="date" className="tabular-nums">
+                {header.issueDate}
+              </span>
+            ),
+            <span key="id" className="font-mono text-neutral-400 dark:text-neutral-500">
               {docId}
             </span>,
           ]}
@@ -1861,8 +1865,8 @@ export function BillView({
               )}
               <Button
                 variant={changeCount === 0 ? "secondary" : "primary"}
-                size="sm"
-                className="shrink-0"
+                size={changeCount === 0 ? "sm" : "lg"}
+                className={changeCount === 0 ? "shrink-0" : "min-w-28 flex-1 pad:flex-none"}
                 onClick={saveCoding}
                 disabled={saving}
               >

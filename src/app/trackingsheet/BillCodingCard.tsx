@@ -4,6 +4,7 @@ import { APPROVE_SEND } from "@/lib/approveCopy";
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
+import { Menu, MenuItem, MenuSeparator } from "@/components/Menu";
 import { CostCodeSelect, type Option } from "@/components/CostCodeSelect";
 import { DocumentAccess } from "@/components/DocumentAccess";
 import { JobPicker, type JobRef } from "@/components/JobPicker";
@@ -108,28 +109,43 @@ function DraftLineFields(f: {
   lockTitle?: string;
   unitTitle?: string;
   label?: string;
+  /** The line's number, sequential from 1: sits left of the description. */
+  index?: number;
+  /** Beside the description at the top right (the trash button). */
+  trailing?: React.ReactNode;
+  /** Beside the line total (the Split button). */
+  extra?: React.ReactNode;
 }) {
   const of = f.label ? ` (${f.label})` : "";
   return (
     <>
-      {/* The description has the whole first row and wraps, so a long
+      {/* Row 1: number, description, trash. The description wraps, so a long
           vendor description reads in full instead of being cut off mid-word
-          ("LEVELOR FLOOR SELF LE"). The figures take the row under it. */}
-      <div className="min-w-0 basis-full">
-        <WrapField
-          value={f.name}
-          onChange={f.onName}
-          onBlur={f.onNameBlur}
-          placeholder="Description"
-          aria-label={`Description${of}`}
-          disabled={f.disabled}
-          title={f.lockTitle}
-          className={`${quietLine} -ml-1.5 w-[calc(100%+0.375rem)] text-sm font-medium leading-snug disabled:opacity-60`}
-        />
+          ("LEVELOR FLOOR SELF LE"). */}
+      <div className="flex min-w-0 basis-full items-start gap-2">
+        {f.index !== undefined && (
+          <span className="flex min-h-11 w-5 shrink-0 items-center font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+            {f.index}
+          </span>
+        )}
+        <div className="min-w-0 flex-1 pt-1">
+          <WrapField
+            value={f.name}
+            onChange={f.onName}
+            onBlur={f.onNameBlur}
+            placeholder="Description"
+            aria-label={`Description${of}`}
+            disabled={f.disabled}
+            title={f.lockTitle}
+            className={`${quietLine} -ml-1.5 min-h-9 w-[calc(100%+0.375rem)] text-base font-medium leading-snug disabled:opacity-60 pad:text-sm`}
+          />
+        </div>
+        {f.trailing}
       </div>
-      {/* Qty × pre-tax unit cost. The office types what JobTread SHOWS
-          (de-taxed); the save grosses every line back up together. */}
-      <div className="flex shrink-0 items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
+      {/* Row 2: qty × pre-tax unit cost, then Split and the line total at the
+          right. The office types what JobTread SHOWS (de-taxed); the save
+          grosses every line back up together. */}
+      <div className="flex min-w-0 basis-full items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
         <input
           inputMode="decimal"
           value={f.qty}
@@ -137,22 +153,30 @@ function DraftLineFields(f: {
           onBlur={f.onQtyBlur}
           aria-label={`Quantity${of}`}
           disabled={f.disabled}
-          className={`${quietLine} w-14 text-right text-sm tabular-nums disabled:opacity-60`}
+          className={`${quietLine} min-h-11 w-16 border-line text-right font-mono text-base tabular-nums disabled:opacity-60 pad:min-h-9 pad:text-sm`}
         />
         <span className="text-xs text-neutral-400">×</span>
-        <input
-          inputMode="decimal"
-          value={f.unit}
-          onChange={(e) => f.onUnit?.(e.target.value)}
-          aria-label={`Unit cost (pre-tax)${of}`}
-          disabled={f.disabled || !f.onUnit}
-          title={f.unitTitle}
-          className={`${quietLine} w-24 text-sm tabular-nums disabled:opacity-60`}
-        />
+        <div className="relative min-w-0">
+          <span aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-mono text-base text-neutral-400 pad:text-sm">
+            $
+          </span>
+          <input
+            inputMode="decimal"
+            value={f.unit}
+            onChange={(e) => f.onUnit?.(e.target.value)}
+            aria-label={`Unit cost (pre-tax)${of}`}
+            disabled={f.disabled || !f.onUnit}
+            title={f.unitTitle}
+            className={`${quietLine} min-h-11 w-28 min-w-0 border-line !pl-5 font-mono text-base tabular-nums disabled:opacity-60 pad:min-h-9 pad:text-sm`}
+          />
+        </div>
+        <span className="ml-auto flex shrink-0 items-center gap-1">
+          {f.extra}
+          <span className="min-w-[5.5rem] text-right font-mono text-[17px] font-medium leading-none tracking-tight tabular-nums text-neutral-900 dark:text-neutral-100">
+            {money(f.amount)}
+          </span>
+        </span>
       </div>
-      <span className="ml-auto min-w-[6.5rem] shrink-0 text-right text-[19px] font-medium leading-none tracking-tight tabular-nums">
-        {money(f.amount)}
-      </span>
     </>
   );
 }
@@ -886,27 +910,17 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
    *  Batch it server-side if the office starts moving whole bills. */
   /** The button itself, so the review row and the fallback row render the SAME
    *  control rather than two that drift apart. */
-  const buybackButton = showBuyback ? (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={buybackRunning || Boolean(buybackId)}
-      onClick={() => {
-        setBuybackSel([]);
-        setBuybackOpen(true);
-        if (!shopJobId) {
-          void fetch("/api/shop-job")
-            .then((r) => r.json())
-            .then((j) => setShopJobId(String(j?.id ?? "")))
-            .catch(() => setShopJobId("")); // no id → the whole-bill row stays hidden
-        }
-      }}
-      title="Move lines off this bill onto a draft bill on Ascent - Shop"
-    >
-      {buybackRunning ? <Spinner className="mr-1.5" /> : null}
-      {buybackRunning ? "Buying back…" : "→ Buy back"}
-    </Button>
-  ) : null;
+  const openBuyback = () => {
+    setBuybackSel([]);
+    setBuybackOpen(true);
+    if (!shopJobId) {
+      void fetch("/api/shop-job")
+        .then((r) => r.json())
+        .then((j) => setShopJobId(String(j?.id ?? "")))
+        .catch(() => setShopJobId("")); // no id → the whole-bill row stays hidden
+    }
+  };
+  const buybackBusy = buybackRunning || Boolean(buybackId);
 
   // SPLIT (owner, 2026-11-02): same gates as buyback — draft, writes on — and a
   // second line, since a split needs one to stay and one to go.
@@ -928,24 +942,10 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
           : splitUnsaved.length > 0
             ? "Save the coding on the ticked lines first — the split copies what JobTread holds."
             : "";
-  const splitButton = showSplit ? (
-    // Beside Recode All and Combine, in their style: all three reshape the
-    // lines below (owner, 2026-11-02).
-    <Button
-      variant="secondary"
-      size="xs"
-      className="shrink-0"
-      disabled={splitRunning}
-      onClick={() => {
-        setSplitSel([]);
-        setSplitOpen(true);
-      }}
-      title="Move some lines onto a new draft bill on this job"
-    >
-      {splitRunning ? <Spinner className="mr-1.5" /> : null}
-      {splitRunning ? "Splitting…" : "Split Bill"}
-    </Button>
-  ) : null;
+  const openSplit = () => {
+    setSplitSel([]);
+    setSplitOpen(true);
+  };
   const runSplit = async () => {
     if (!bill || !splitBill || splitBlocked || splitRunning) return;
     setSplitRunning(true);
@@ -1633,38 +1633,45 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             not a trial-and-error choice; a recode only stages. The hairline is
             BELOW the row here, so the tools read as a header over the list
             instead of a footer under the tax. */}
-              {(showRecodeAll || showCombine || showSplit) && (
+              {(showRecodeAll || showCombine || showSplit || showBuyback || (review && !actionsBar)) && (
                 <div className="mb-2 pb-1">
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
-                    {showRecodeAll && (
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        className="shrink-0"
-                        onClick={() => setRecodeAllOpen(true)}
-                        title={`Apply one code to all ${lines.length} lines`}
+                    {/* The reshaping tools live in one menu, so the top of the
+                        list carries one button instead of a row of them. */}
+                    {!combineOpen && !combinePending && (
+                      <Menu
+                        trigger={
+                          <Button variant="secondary" size="xs" className="shrink-0">
+                            Tools ▾
+                          </Button>
+                        }
                       >
-                        Recode All Lines
-                      </Button>
+                        {showRecodeAll && (
+                          <MenuItem onClick={() => setRecodeAllOpen(true)}>Recode All Lines</MenuItem>
+                        )}
+                        {showCombine && (
+                          <MenuItem onClick={() => setCombineOpen(true)}>Combine lines</MenuItem>
+                        )}
+                        {showSplit && (
+                          <MenuItem disabled={splitRunning} onClick={openSplit}>
+                            {splitRunning ? "Splitting…" : "Split Bill"}
+                          </MenuItem>
+                        )}
+                        {showBuyback && (
+                          <MenuItem disabled={buybackBusy} onClick={openBuyback}>
+                            {buybackRunning ? "Buying back…" : "Buy back lines"}
+                          </MenuItem>
+                        )}
+                        {review && !actionsBar && (
+                          <>
+                            <MenuSeparator />
+                            <MenuItem disabled={review.saving} onClick={() => review.save(!review.flagged)}>
+                              {review.flagged ? "Clear review flag" : "Flag for review"}
+                            </MenuItem>
+                          </>
+                        )}
+                      </Menu>
                     )}
-                    {/* COMBINE IS TWO STEPS. The first opens the tick boxes on the
-                  lines that can merge; the second stages the merge. Nothing
-                  reaches JobTread from either — Save does that, like every
-                  other edit in this card. */}
-                    {showCombine && !combineOpen && !combinePending && (
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        className="shrink-0"
-                        onClick={() => setCombineOpen(true)}
-                        title="Merge lines that share a cost code"
-                      >
-                        Combine
-                      </Button>
-                    )}
-                    {/* Hidden mid-combine: a split then would move lines a
-                        staged merge still points at. */}
-                    {!combineOpen && !combinePending && splitButton}
                     {showCombine && combineOpen && !combinePending && (
                       <>
                         <Button
@@ -1734,7 +1741,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               )}
 
               <ul className="divide-y divide-line-strong/70 border-y border-line-strong/70">
-                {savedSplits.flat().map((i) => {
+                {savedSplits.flat().map((i, n) => {
                   const l = lines[i];
                   // A saved split: where this line sits in its joined group.
                   const group = savedSplits.find((g) => g.includes(i)) ?? [i];
@@ -1763,21 +1770,74 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                   // The second half of a split, staged under this line.
                   const partner = partnerOf(l.id);
                   const pairQty = partner?.splitQty ?? 0;
+                  const usesFields = math.isDraft && Boolean(t);
+                  // Split: one line into two joined lines, half the quantity
+                  // each. STAGED, so Save writes the edit and the add.
+                  const splitBtn = math.isDraft && manage && lineOps && t && !partner && !mergeLocked && !gone && !bought && extended > 0.01 && evenSplit(t.qty) && (
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => splitLine(l, t.qty, t.preTaxUnit)}
+                            title="Split this line into two lines, half each, to put part of it on another cost code"
+                            className="shrink-0"
+                          >
+                            Split
+                          </Button>
+                        );
+                  // Delete: removes this line from the bill entirely. Draft-only
+                  // and writes-gated, like Buyback, Combine and Add line.
+                  const deleteBtn = math.isDraft && manage && !mergeLocked && !partner && (gone ? (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() =>
+                                deleteLineById(l.id, edits[l.id]?.name ?? l.name ?? "Line item")
+                              }
+                              disabled={deletingLineId === l.id}
+                              title="Keep this line"
+                              className="shrink-0 no-underline"
+                            >
+                              Undo
+                            </Button>
+                          ) : (
+                            <IconButton
+                              tone="danger"
+                              onClick={() =>
+                                deleteLineById(l.id, edits[l.id]?.name ?? l.name ?? "Line item")
+                              }
+                              disabled={deletingLineId === l.id}
+                              label="Delete line"
+                              title={stageVoid ? "Delete this line when you save" : "Delete this line"}
+                              className="-mr-2"
+                            >
+                              {deletingLineId === l.id ? (
+                                <Spinner />
+                              ) : (
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                aria-hidden="true"
+                                className="h-4 w-4"
+                              >
+                                <path
+                                  fillRule="evenodd"
+                                  clipRule="evenodd"
+                                  d="M16.5 4.478v.227a48.816 48.816 0 0 1 3.878.512.75.75 0 1 1-.256 1.478l-.209-.035-1.005 13.07a3 3 0 0 1-2.991 2.77H8.084a3 3 0 0 1-2.991-2.77L4.087 6.66l-.209.035a.75.75 0 0 1-.256-1.478A48.567 48.567 0 0 1 7.5 4.705v-.227c0-1.564 1.213-2.9 2.816-2.951a52.662 52.662 0 0 1 3.369 0c1.603.051 2.815 1.387 2.815 2.951Zm-6.136-1.452a51.196 51.196 0 0 1 3.273 0C14.39 3.05 15 3.684 15 4.478v.113a49.488 49.488 0 0 0-6 0v-.113c0-.794.609-1.428 1.364-1.452Zm-.355 5.945a.75.75 0 1 0-1.5.058l.347 9a.75.75 0 1 0 1.499-.058l-.346-9Zm5.48.058a.75.75 0 1 0-1.498-.058l-.347 9a.75.75 0 0 0 1.5.058l.345-9Z"
+                                />
+                              </svg>
+                              )}
+                            </IconButton>
+                          )
+                        );
                   return (
                     <li
                       key={l.id}
-                      className={`relative py-4 ${partner || joined ? "pl-3.5" : ""} ${
+                      className={`relative py-3 ${partner || joined ? "pl-3.5" : ""} ${
                         joined && !joinFirst ? "!border-t-0" : ""
                       } ${
                         mergeInto || gone || bought ? "opacity-50" : ""
                       } ${gone ? "line-through" : ""}`}
                     >
-                      <span
-                        aria-hidden
-                        className="absolute left-0 top-1 text-[10px] leading-none tabular-nums text-neutral-400"
-                      >
-                        {i + 1}
-                      </span>
                       {/* The bracket that joins a split pair down the left edge. */}
                       {partner && (
                         <span
@@ -1851,17 +1911,23 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             disabled={mergeLocked || !holdsManage}
                             lockTitle={mergeLocked ? "Locked until the staged merge is saved or undone" : undefined}
                             label={partner ? "first line" : undefined}
+                            index={n + 1}
+                            trailing={deleteBtn}
+                            extra={splitBtn}
                           />
                         ) : (
                           <div className="min-w-0 basis-full">
                             {/* Locked once approved, but still worth reading —
                             in full, so it wraps rather than cutting off. */}
-                            <p className="break-words text-sm font-medium leading-snug">
-                              {l.name || "(unnamed line)"}
+                            <p className="flex gap-2 break-words text-sm font-medium leading-snug">
+                              <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                                {n + 1}
+                              </span>
+                              <span className="min-w-0">{l.name || "(unnamed line)"}</span>
                             </p>
                             <div className="mt-1.5 flex items-baseline justify-between gap-3">
                               {l.quantity != null && l.unitCost != null ? (
-                                <span className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
+                                <span className="pl-7 font-mono text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
                                   {roundQty(l.quantity)} × {money(l.unitCost)}
                                 </span>
                               ) : (
@@ -1873,65 +1939,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             </div>
                           </div>
                         )}
-                        {/* Split: one line into two joined lines, half the
-                      quantity each. STAGED — Save writes the edit and the add. */}
-                        {math.isDraft && manage && lineOps && t && !partner && !mergeLocked && !gone && !bought && extended > 0.01 && evenSplit(t.qty) && (
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            onClick={() => splitLine(l, t.qty, t.preTaxUnit)}
-                            title="Split this line into two lines, half each, to put part of it on another cost code"
-                            className="-mx-1 shrink-0"
-                          >
-                            Split
-                          </Button>
-                        )}
-                        {/* Delete: removes this line from the bill entirely —
-                      ported from the bill page. Draft-only + writes-gated,
-                      like Buyback/Combine/Add line. */}
-                        {math.isDraft && manage && !mergeLocked && !partner && (gone ? (
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              onClick={() =>
-                                deleteLineById(l.id, edits[l.id]?.name ?? l.name ?? "Line item")
-                              }
-                              disabled={deletingLineId === l.id}
-                              title="Keep this line"
-                              className="-mx-1 shrink-0 no-underline"
-                            >
-                              Undo
-                            </Button>
-                          ) : (
-                            <IconButton
-                              tone="danger"
-                              onClick={() =>
-                                deleteLineById(l.id, edits[l.id]?.name ?? l.name ?? "Line item")
-                              }
-                              disabled={deletingLineId === l.id}
-                              label="Delete line"
-                              title={stageVoid ? "Delete this line when you save" : "Delete this line"}
-                              className="-my-2 -mr-2.5"
-                            >
-                              {deletingLineId === l.id ? (
-                                <Spinner />
-                              ) : (
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                                aria-hidden="true"
-                                className="h-4 w-4"
-                              >
-                                <path
-                                  fillRule="evenodd"
-                                  clipRule="evenodd"
-                                  d="M16.5 4.478v.227a48.816 48.816 0 0 1 3.878.512.75.75 0 1 1-.256 1.478l-.209-.035-1.005 13.07a3 3 0 0 1-2.991 2.77H8.084a3 3 0 0 1-2.991-2.77L4.087 6.66l-.209.035a.75.75 0 0 1-.256-1.478A48.567 48.567 0 0 1 7.5 4.705v-.227c0-1.564 1.213-2.9 2.816-2.951a52.662 52.662 0 0 1 3.369 0c1.603.051 2.815 1.387 2.815 2.951Zm-6.136-1.452a51.196 51.196 0 0 1 3.273 0C14.39 3.05 15 3.684 15 4.478v.113a49.488 49.488 0 0 0-6 0v-.113c0-.794.609-1.428 1.364-1.452Zm-.355 5.945a.75.75 0 1 0-1.5.058l.347 9a.75.75 0 1 0 1.499-.058l-.346-9Zm5.48.058a.75.75 0 1 0-1.498-.058l-.347 9a.75.75 0 0 0 1.5.058l.345-9Z"
-                                />
-                              </svg>
-                              )}
-                            </IconButton>
-                          )
-                        )}
+                        {!usesFields && (<>{splitBtn}{deleteBtn}</>)}
                       </div>
                       {bill.invoiced || mergeLocked ? (
                         <p className="rounded-control border border-line-soft px-2.5 py-2 text-sm text-neutral-500">
@@ -1939,7 +1947,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                         </p>
                       ) : (
                         <CostCodeSelect
-                          textCls="text-sm"
+                          textCls="min-h-11 text-base pad:min-h-10 pad:text-sm"
                           // The budget list leaves out Labor leaves and JobTread's
                           // "Uncategorized" items, but JT still codes bill lines to
                           // them. Add the line's own leaf back so the box names it.
@@ -2022,7 +2030,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             />
                           </div>
                           <CostCodeSelect
-                            textCls="text-sm"
+                            textCls="min-h-11 text-base pad:min-h-10 pad:text-sm"
                             // As on the line above: name a leaf the budget list leaves out.
                             options={
                               l.jobCostItemId && !codeOptions.some((o) => o.id === l.jobCostItemId)
@@ -2110,8 +2118,8 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                 </label>
               )}
               {taxView > 0 && (
-                <p className="mt-1 text-right text-[11px] text-neutral-400">
-                  subtotal {money(splitAdds.length ? shownSubtotal : math.subtotal)} + {money(taxView)} tax ·{" "}
+                <p className="mb-1 mt-2 text-right font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                  Subtotal {money(splitAdds.length ? shownSubtotal : math.subtotal)} + {money(taxView)} tax ·{" "}
                   {isTaxRecoverable(bill.jobPhase) ? "recoverable" : "not recoverable"}
                 </p>
               )}
@@ -2119,7 +2127,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               {/* Add a new line (createCostItem) — ported from the bill page.
             Draft-only + writes-gated, like Delete/Combine/Buyback. */}
               {math.isDraft && manage && (
-                <div className="mt-3">
+                <div className="mt-4">
                   {!addingLine ? (
                     <Button
                       variant="secondary"
@@ -2128,7 +2136,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                         setAddLineMsg("");
                         setAddingLine(true);
                       }}
-                      className="w-full border-dashed"
+                      className="min-h-12 w-full border-dashed"
                     >
                       + Add line
                     </Button>
@@ -2193,26 +2201,6 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                       {addLineMsg}
                     </Banner>
                   )}
-                </div>
-              )}
-
-              {/* Flag and Buy back stay on the bill: they are what you do to it.
-            The needs-review note, Drive, client access and Delete are in the
-            bill's actions (`billActions` below). */}
-              {((review && !actionsBar) || buybackButton) && (
-                <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line-soft pt-4">
-                  {review && !actionsBar && (
-                    <Button
-                      variant={review.flagged ? "primary" : "secondary"}
-                      size="xs"
-                      disabled={review.saving}
-                      onClick={() => review.save(!review.flagged)}
-                    >
-                      {review.saving ? <Spinner className="mr-1.5" /> : null}
-                      {review.flagged ? "Clear flag" : "⚑ Flag for review"}
-                    </Button>
-                  )}
-                  {buybackButton}
                 </div>
               )}
 
