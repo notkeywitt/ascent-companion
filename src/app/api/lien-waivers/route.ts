@@ -44,7 +44,8 @@ export async function GET(req: NextRequest) {
     ]);
     return NextResponse.json({ today, since, rows, forms });
   } catch (e) {
-    return fail(e instanceof Error ? e.message : String(e), 502);
+    console.error("lien-waivers read failed:", e);
+    return fail("JobTread didn't answer in time, so the lien waivers couldn't be loaded. Try again in a moment.", 502);
   }
 }
 

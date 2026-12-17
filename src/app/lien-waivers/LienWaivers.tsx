@@ -59,10 +59,11 @@ export function LienWaivers() {
   const [open, setOpen] = useState<{ row: WaiverRow; kind: WaiverKind } | null>(null);
 
   const load = useCallback(() => {
+    setError("");
     fetch("/api/lien-waivers")
       .then((r) => r.json())
       .then((d) => (d.error ? setError(String(d.error)) : setData(d)))
-      .catch(() => setError("Could not load the lien waivers."));
+      .catch(() => setError("Couldn't reach the app. Check your connection and try again."));
   }, []);
   useEffect(load, [load]);
 
@@ -71,7 +72,17 @@ export function LienWaivers() {
     return groupWaivers(rows);
   }, [data, jobId, missingOnly]);
 
-  if (!data) return error ? <Banner tone="error">{error}</Banner> : <Loading />;
+  if (!data)
+    return error ? (
+      <div className="space-y-3">
+        <Banner tone="error">{error}</Banner>
+        <Button variant="secondary" onClick={load}>
+          Try again
+        </Button>
+      </div>
+    ) : (
+      <Loading />
+    );
   const jobName = jobId ? data.rows.find((r) => r.jobId === jobId)?.jobName : "";
 
   return (
