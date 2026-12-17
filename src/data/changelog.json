@@ -1,5 +1,11 @@
 [
  {
+  "sha": "f76b0fbc",
+  "date": "2026-12-17T17:46:44Z",
+  "title": "jobs: heat map edges and light colours",
+  "plain": "The all-jobs island map glow no longer gets cut off at the edges, shows fresher teal, green and gold in light mode, and the island stays light with a clearer legend."
+ },
+ {
   "sha": "c5c8123e",
   "date": "2026-12-17T16:00:18Z",
   "title": "jobs: calm teal-to-gold heat map",
