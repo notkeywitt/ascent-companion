@@ -1,5 +1,11 @@
 [
  {
+  "sha": "0ef0cbdd",
+  "date": "2026-12-17T04:47:31Z",
+  "title": "bills: tighter bill lines and one tools menu",
+  "plain": "Bill lines are shorter on a phone, with the number, description and delete button on one row and the quantity, price and total on the next; Recode, Combine, Split, Buy back and Flag now sit in one Tools menu."
+ },
+ {
   "sha": "f1082598",
   "date": "2026-12-17T04:06:11Z",
   "title": "jobs: heat map shows recent time and spend",
