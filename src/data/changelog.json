@@ -1,5 +1,11 @@
 [
  {
+  "sha": "95740079",
+  "date": "2026-12-17T07:14:07Z",
+  "title": "bills: download saves under the drive name, share sheet on phones",
+  "plain": "A bill's Download button now saves the PDF under its Drive name, and on a phone it opens the Share menu so you can Save to Files."
+ },
+ {
   "sha": "b8214bb5",
   "date": "2026-12-17T05:28:59Z",
   "title": "jobs: all-jobs view is compact with a heat map and busiest-jobs list",
