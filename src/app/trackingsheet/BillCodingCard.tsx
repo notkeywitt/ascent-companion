@@ -11,6 +11,7 @@ import { JobPicker, type JobRef } from "@/components/JobPicker";
 import { ChangeVendor, type VendorRef } from "@/components/ChangeVendor";
 import { useAccess } from "@/components/AccessProvider";
 import { BillTaskLink } from "@/app/schedule/BillTaskLink";
+import { BillStatusBadge } from "@/components/BillStatusBadge";
 import { BillDeleteSection } from "./BillDeleteSection";
 import {
   Banner,
@@ -1269,6 +1270,31 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
       {dueDateSaving && <Spinner />}
     </span>
   ) : null;
+  const [linkTaskOpen, setLinkTaskOpen] = useState(false);
+  const canLinkTask = useAccess().can("schedule-links") && bill?.status !== "denied" && !!jobId;
+  // The phone's Tools menu also carries what the one-row header has no room for.
+  const phoneTools = Boolean(bill && standalone && !actionsBar);
+  // Phone: the same due date as a compact chip. The date field lies invisibly over
+  // it, so a tap still opens the picker; no date reads "Due —".
+  const dueChipPhone = bill ? (
+    <label
+      className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page px-2 py-0.5 text-xs tabular-nums dark:bg-ink-raised ${
+        setDueDate && manage ? "cursor-pointer" : ""
+      }`}
+    >
+      <span className="font-semibold">Due</span>
+      <span>{bill.dueDate ? bill.dueDate.slice(5, 10) : "—"}</span>
+      <Input
+        type="date"
+        aria-label="Payment due date"
+        value={(bill.dueDate ?? "").slice(0, 10)}
+        min={(bill.issueDate ?? "").slice(0, 10) || undefined}
+        disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
+        onChange={(e) => setDueDate?.(e.target.value)}
+        className="absolute inset-0 !h-full !min-h-0 w-full cursor-pointer !border-0 !bg-transparent !p-0 opacity-0 disabled:cursor-default"
+      />
+    </label>
+  ) : null;
   const actionsDialog = bill ? (
     <Dialog
                     size="md"
@@ -1395,7 +1421,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               // coding read side by side. The body below steps aside
               // (`lg:contents`) so its two parts are the grid's own cells.
               standalone
-                ? "p-3 pad:p-5 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8"
+                ? "p-2 pad:p-5 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8"
                 : boxed
                   ? "flex min-h-0 flex-1 flex-col"
                   : ""
@@ -1412,7 +1438,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             <div
               className={
                 standalone
-                  ? "mb-4 border-b border-line-soft pb-4 lg:col-start-2 lg:row-start-1"
+                  ? "mb-2 pad:mb-4 pad:border-b pad:border-line-soft pad:pb-4 lg:col-start-2 lg:row-start-1"
                   : "shrink-0 border-b border-line-soft px-4 pb-3 pt-4"
               }
             >
@@ -1455,8 +1481,42 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               {/* What state the bill is in: line count and status as one quiet
               phrase, then the type and the due date — the two you can change,
               so they alone look like controls. */}
+              {/* PHONE: one row above the invoice. Left, what the bill is (status, date,
+                  line count, due, terms); right, the ONE next step: Mark reviewed, then
+                  Approve in the same spot. Type and the total are in the page's top row. */}
+              {!actionsBar && standalone && (
+                <div className="flex min-h-11 items-center gap-2 pad:hidden">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                    {bill.status && <BillStatusBadge status={bill.status} />}
+                    {bill.issueDate && <span>{bill.issueDate.slice(0, 10)}</span>}
+                    <span className="whitespace-nowrap">
+                      · {lines.length} line{lines.length === 1 ? "" : "s"}
+                    </span>
+                    {dueChipPhone}
+                    {!bill.dueDate && bill.dueDays ? <span>net-{bill.dueDays}</span> : null}
+                    {dueDateSaving && <Spinner />}
+                  </div>
+                  {!bill.reviewed ? (
+                    <Button variant="secondary" size="md" className="min-h-11 shrink-0 !rounded-control" onClick={() => toggleReviewed(bill.id, true)}>
+                      Mark reviewed
+                    </Button>
+                  ) : approveBill && bill.status === "draft" ? (
+                    <Button
+                      size="md"
+                      className="min-h-11 shrink-0 !rounded-control"
+                      onClick={() => approveBill(bill.id)}
+                      disabled={Boolean(approvingBill) || Boolean(approveBlocked)}
+                      title={approveBlocked ?? undefined}
+                    >
+                      {approvingBill ? "Approving…" : "Approve"}
+                    </Button>
+                  ) : (
+                    <span className="shrink-0 px-1 text-xs font-semibold text-accent">✓ Reviewed</span>
+                  )}
+                </div>
+              )}
               <div
-                className={`${standalone ? "" : "mt-2"} flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400`}
+                className={`${standalone ? "max-pad:hidden" : "mt-2"} flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400`}
               >
                 <span className="whitespace-nowrap">
                   {lines.length} line{lines.length === 1 ? "" : "s"}
@@ -1472,7 +1532,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               is reviewed. On a phone approve takes the full width under the
               others rather than squeezing beside them. */}
               {!actionsBar && (
-                <div className="mt-3 flex flex-col gap-2 pad:flex-row pad:flex-wrap pad:items-center">
+                <div className={`mt-3 flex flex-col gap-2 pad:flex-row pad:flex-wrap pad:items-center ${standalone ? "max-pad:hidden" : ""}`}>
                   <div className="grid grid-cols-2 gap-2 pad:contents [&>*:only-child]:col-span-2">
                   <BillTaskLink
                     docId={bill.id}
@@ -1620,7 +1680,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             not a trial-and-error choice; a recode only stages. The hairline is
             BELOW the row here, so the tools read as a header over the list
             instead of a footer under the tax. */}
-              {(showRecodeAll || showCombine || showSplit || showBuyback || (review && !actionsBar)) && (
+              {(showRecodeAll || showCombine || showSplit || showBuyback || (review && !actionsBar) || phoneTools) && (
                 <div className="mb-2 pb-1">
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {/* The reshaping tools live in one menu, so the top of the
@@ -1649,6 +1709,16 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                             {buybackRunning ? "Buying back…" : "Buy back lines"}
                           </MenuItem>
                         )}
+                        {phoneTools && canLinkTask && (
+                          <MenuItem className="pad:hidden" onClick={() => setLinkTaskOpen(true)}>
+                            Link to Task
+                          </MenuItem>
+                        )}
+                        {phoneTools && bill.reviewed && (
+                          <MenuItem className="pad:hidden" onClick={() => toggleReviewed(bill.id, false)}>
+                            Mark not reviewed
+                          </MenuItem>
+                        )}
                         {review && !actionsBar && (
                           <>
                             <MenuSeparator />
@@ -1658,6 +1728,15 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                           </>
                         )}
                       </Menu>
+                    )}
+                    {linkTaskOpen && bill && (
+                      <BillTaskLink
+                        docId={bill.id}
+                        jobId={jobId}
+                        voided={bill.status === "denied"}
+                        startOpen
+                        onClosed={() => setLinkTaskOpen(false)}
+                      />
                     )}
                     {showCombine && combineOpen && !combinePending && (
                       <>

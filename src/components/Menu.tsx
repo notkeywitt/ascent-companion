@@ -63,9 +63,11 @@ export function MenuItem({
   tone = "default",
   disabled,
   closeOnClick,
+  className = "",
   children,
 }: {
   onClick?: () => void;
+  className?: string;
   tone?: "default" | "danger";
   disabled?: boolean;
   /** False keeps the menu open (a toggle inside it). */
@@ -77,7 +79,7 @@ export function MenuItem({
       onClick={onClick}
       disabled={disabled}
       closeOnClick={closeOnClick}
-      className={`${ITEM} ${tone === "danger" ? "text-danger" : ""}`}
+      className={`${ITEM} ${tone === "danger" ? "text-danger" : ""} ${className}`}
     >
       {children}
     </M.Item>
