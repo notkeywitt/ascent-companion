@@ -1,5 +1,17 @@
 [
  {
+  "sha": "21046eb2",
+  "date": "2026-12-17T15:09:52Z",
+  "title": "bills: tighter phone bill view",
+  "plain": "On a phone, an open bill now starts with one Back row, shows the line count once, hides an empty Due box, and has balanced buttons with a clear Approve button."
+ },
+ {
+  "sha": "c671a000",
+  "date": "2026-12-17T15:09:12Z",
+  "title": "bills: tighter phone bill view",
+  "plain": "On a phone, an open bill now starts with one Back row, shows the line count once, hides an empty Due box, and has balanced buttons with a clear Approve button."
+ },
+ {
   "sha": "141a843a",
   "date": "2026-12-17T07:22:34Z",
   "title": "jobs: smooth 30-day heat map with shop and office",
