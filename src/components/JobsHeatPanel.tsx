@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { IslandHeatCanvas, type HeatSpot } from "@/components/IslandHeatCanvas";
 import { useHeatTheme } from "@/components/useHeatTheme";
-import { Button, Card, EmptyState, FilterChip, ListRow } from "@/components/ui";
+import { Button, Card, EmptyState, ListRow } from "@/components/ui";
 import { project } from "@/lib/lopezMap";
 import { heatScores, recentText, SHOP_OFFICE_ID, type RecentActivity } from "@/lib/recentActivity";
 
@@ -15,6 +15,9 @@ const MARKED = 3;
 type Band = "low" | "mid" | "high";
 const band = (s: number): Band => (s >= 0.66 ? "high" : s >= 0.33 ? "mid" : "low");
 const DOT: Record<Band, string> = { low: "bg-accent", mid: "bg-warn", high: "bg-danger" };
+
+/** "Moon Spring Farm LLC - Pole Barn" becomes "Pole Barn" for a small chip. */
+const shortName = (n: string) => n.split(/\s[-\u2013]\s/).pop()?.trim() || n;
 
 interface Row {
   id: string;
@@ -110,29 +113,29 @@ export function JobsHeatPanel({
           </div>
         )}
         {marked.length > 1 && (
-          <ol className="flex flex-wrap gap-x-1 gap-y-1 text-xs">
-            {marked.map((r, i) => (
-              <li key={r.id} className="min-w-0 max-w-full">
-                <FilterChip on={r.id === shown?.id} onClick={() => setPicked(r.id)} className={`max-w-full ${r.id === shown?.id ? "" : "!border-line !bg-ink-overlay"}`}>
-                  <span className="tabular-nums">{i + 1}</span>
-                  <span className="truncate">{r.name}</span>
-                </FilterChip>
-              </li>
-            ))}
+          <ol className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {marked.map((r, i) => {
+              const on = r.id === shown?.id;
+              return (
+                <li key={r.id} className="shrink-0">
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setPicked(r.id)}
+                    className={`flex min-h-11 items-center gap-2 rounded-pill border px-3.5 text-sm text-neutral-900 dark:text-neutral-100 ${
+                      on ? "border-warn/60 bg-ink-overlay" : "border-line bg-ink-raised"
+                    }`}
+                  >
+                    {on && <span aria-hidden className="h-2 w-2 rounded-full bg-warn shadow-[0_0_6px_rgb(var(--warn))]" />}
+                    <span className="tabular-nums text-neutral-500 dark:text-neutral-400">{i + 1}</span>
+                    <span className="whitespace-nowrap">{shortName(r.name)}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400">
-          <span className="inline-flex items-center gap-1.5 tabular-nums">
-            Low
-            <span
-              aria-hidden
-              className="h-2.5 w-32 rounded-pill border border-line-soft"
-              style={{ background: theme ? `${theme.gradient}, rgb(var(--map-land))` : "rgb(var(--map-land))" }}
-            />
-            High
-          </span>
-          {offMap > 0 && <span>{offMap} not on the map (no island address)</span>}
-        </div>
+        {offMap > 0 && <div className="text-xs text-neutral-500 dark:text-neutral-400">{offMap} not on the map (no island address)</div>}
       </Card>
 
       {top.length > 0 && (

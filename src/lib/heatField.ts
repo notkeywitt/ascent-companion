@@ -7,8 +7,8 @@
 import { MAP_H, MAP_W } from "@/lib/lopezMap";
 
 /** The field's size in cells, in the map's own proportions (623 x 1000). */
-export const FIELD_W = 200;
-export const FIELD_H = 321;
+export const FIELD_W = 240;
+export const FIELD_H = 385;
 
 export interface HeatNode {
   /** Map units. */
@@ -41,18 +41,19 @@ function noise(x: number, y: number): number {
 }
 
 /**
- * How far each job's warmth reaches: 14% to 22% of the island's width, more for
- * a busier job, so neighbours overlap into one connected ridge.
+ * How wide each job's glow is (the Gaussian spread): 10% to 14% of the
+ * island's width, a little wider for a busier job, so neighbours fuse into one
+ * cloud.
  */
 export function reachOf(score: number): number {
-  return MAP_W * (0.14 + 0.08 * Math.min(1, Math.max(0, score)));
+  return MAP_W * (0.1 + 0.04 * Math.min(1, Math.max(0, score)));
 }
 
 /**
- * A FIELD_W x FIELD_H grid of 0-to-1 heat. Each job adds a soft round hill
+ * A FIELD_W x FIELD_H grid of 0-to-1 heat. Each job adds a wide soft Gaussian
  * weighted by the square root of its score; the distance to it is bent by a
- * slow, fixed wobble (about 18%) so even one job makes an uneven, natural
- * shape. The sum is eased so overlapping hills fuse instead of clipping flat.
+ * slow, fixed wobble (about 12%) so even one job makes an uneven, natural
+ * plume. The sum is eased so overlapping clouds fuse instead of clipping flat.
  */
 export function densityField(nodes: HeatNode[]): Float32Array {
   const out = new Float32Array(FIELD_W * FIELD_H);
@@ -64,13 +65,12 @@ export function densityField(nodes: HeatNode[]): Float32Array {
     for (let i = 0; i < FIELD_W; i++) {
       const mx = ((i + 0.5) / FIELD_W) * MAP_W;
       const wobble = 0.65 * noise(mx / 90, my / 90) + 0.35 * noise(mx / 40 + 17, my / 40 + 9);
-      const warp = 1 + 0.18 * (2 * wobble - 1);
+      const warp = 1 + 0.12 * (2 * wobble - 1);
       let f = 0;
       for (const n of live) {
         const d = Math.hypot(mx - n.x, my - n.y) / warp;
-        const u = 1 - d / reachOf(n.score);
-        if (u <= 0) continue;
-        f += Math.sqrt(n.score) * u * u * (3 - 2 * u);
+        const sigma = reachOf(n.score);
+        f += Math.sqrt(n.score) * Math.exp(-(d * d) / (2 * sigma * sigma));
       }
       out[j * FIELD_W + i] = Math.min(1, (1 - Math.exp(-1.6 * f)) / norm);
     }
@@ -80,30 +80,32 @@ export function densityField(nodes: HeatNode[]): Float32Array {
 
 /** The theme colours the ramp is built from, each as red, green, blue. */
 export interface HeatColors {
+  ok: Rgb;
   warn: Rgb;
-  danger: Rgb;
+  /** True in dark mode: the glow is a little stronger there. */
+  dark: boolean;
 }
 
 const WHITE: Rgb = [255, 255, 255];
-const BLACK: Rgb = [0, 0, 0];
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t) as Rgb;
+/** Nudges a green toward teal: less red, a little more blue. */
+const coolShift = (c: Rgb): Rgb => [c[0] * 0.6, c[1] * 0.96, Math.min(255, c[2] + (255 - c[2]) * 0.28)];
 
 /**
- * 256 colours as red, green, blue, alpha (1024 numbers): clear below 8%, then
- * a faint amber glow, burnt orange, a deepened crimson, and a warm core that is
- * never flat white. The middle stops stay see-through so the heat glows out of
- * the island instead of sitting on it like paint.
+ * 256 colours as red, green, blue, alpha (1024 numbers): clear below 6%, then
+ * a muted teal, a calm seafoam green, a warm amber and a soft gold core. No red
+ * anywhere, and each step is stronger than the last so there are no rings. The
+ * glow stays see-through so it floats over the island instead of sitting on it.
  */
 export function buildLut(c: HeatColors): Uint8ClampedArray {
-  const burnt = mix(mix(c.warn, c.danger, 0.5), BLACK, 0.1);
-  const crimson = mix(c.danger, BLACK, 0.18);
+  const a = c.dark ? [0.24, 0.48, 0.74, 0.9] : [0.18, 0.38, 0.62, 0.76];
   const stops: [number, Rgb, number][] = [
-    [0, c.warn, 0],
-    [0.08, c.warn, 0],
-    [0.25, c.warn, 0.3],
-    [0.55, burnt, 0.6],
-    [0.85, crimson, 0.82],
-    [1, mix(c.warn, WHITE, 0.3), 0.92],
+    [0, coolShift(c.ok), 0],
+    [0.06, coolShift(c.ok), 0],
+    [0.2, coolShift(c.ok), a[0]],
+    [0.48, c.ok, a[1]],
+    [0.78, c.warn, a[2]],
+    [1, mix(c.warn, WHITE, 0.3), a[3]],
   ];
   const lut = new Uint8ClampedArray(256 * 4);
   for (let i = 0; i < 256; i++) {

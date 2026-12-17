@@ -6,6 +6,8 @@ import { buildLut, lutGradient, type HeatColors } from "@/lib/heatField";
 
 export interface HeatTheme {
   lut: Uint8ClampedArray;
+  /** Dark mode is on. */
+  dark: boolean;
   /** CSS for the legend bar: the same ramp the map is painted with. */
   gradient: string;
 }
@@ -26,9 +28,13 @@ export function useHeatTheme(): HeatTheme | null {
     const root = document.documentElement;
     const read = () => {
       const s = getComputedStyle(root);
-      const colors: HeatColors = { warn: rgb(s, "--warn", [180, 83, 9]), danger: rgb(s, "--danger", [220, 38, 38]) };
+      const colors: HeatColors = {
+        ok: rgb(s, "--ok", [4, 120, 87]),
+        warn: rgb(s, "--warn", [180, 83, 9]),
+        dark: root.classList.contains("dark"),
+      };
       const lut = buildLut(colors);
-      setTheme({ lut, gradient: lutGradient(lut) });
+      setTheme({ lut, dark: colors.dark, gradient: lutGradient(lut) });
     };
     read();
     const mo = new MutationObserver(read);
