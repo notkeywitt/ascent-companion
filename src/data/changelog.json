@@ -1,5 +1,11 @@
 [
  {
+  "sha": "2d7c48e5",
+  "date": "2026-12-17T00:37:23Z",
+  "title": "lien waivers: fix 413 error",
+  "plain": "The Lien Waivers tab now loads without the 'Request Entity Too Large' error, and if JobTread is slow it shows a plain message with a Try again button."
+ },
+ {
   "sha": "1be33476",
   "date": "2026-12-16T23:51:39Z",
   "title": "new vendor button on not-in-jobtread bills",
