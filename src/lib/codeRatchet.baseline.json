@@ -60,7 +60,6 @@
     "src/app/ascentbot/AscentBotAccess.tsx": 1,
     "src/app/ascentbot/SignalChats.tsx": 1,
     "src/app/bill-search/BillSearch.tsx": 2,
-    "src/app/bills/BillsBrowser.tsx": 3,
     "src/app/clients/ClientsBrowser.tsx": 1,
     "src/app/email/EmailInvoices.tsx": 1,
     "src/app/employee-time/EmployeeTimeClient.tsx": 19,
