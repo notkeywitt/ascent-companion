@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { IslandHeatCanvas, type HeatSpot } from "@/components/IslandHeatCanvas";
 import { useHeatTheme } from "@/components/useHeatTheme";
-import { Button, Card, EmptyState, ListRow, Segmented } from "@/components/ui";
+import { Button, Card, EmptyState, FilterChip, ListRow, Segmented } from "@/components/ui";
 import { project } from "@/lib/lopezMap";
 import { heatScores, recentText, SHOP_OFFICE_ID, type RecentActivity, type RecentMode } from "@/lib/recentActivity";
 
@@ -126,15 +126,10 @@ export function JobsHeatPanel({
           <ol className="flex flex-wrap gap-x-1 gap-y-1 text-xs">
             {marked.map((r, i) => (
               <li key={r.id} className="min-w-0 max-w-full">
-                <button
-                  type="button"
-                  onClick={() => setPicked(r.id)}
-                  aria-pressed={r.id === shown?.id}
-                  className={`flex min-h-11 max-w-full items-center gap-1.5 rounded-control px-2 ${r.id === shown?.id ? "bg-neutral-100 dark:bg-ink-overlay" : ""}`}
-                >
-                  <span className="font-bold tabular-nums">{i + 1}</span>
-                  <span className="truncate font-medium">{r.name}</span>
-                </button>
+                <FilterChip on={r.id === shown?.id} onClick={() => setPicked(r.id)} className="max-w-full">
+                  <span className="tabular-nums">{i + 1}</span>
+                  <span className="truncate">{r.name}</span>
+                </FilterChip>
               </li>
             ))}
           </ol>
