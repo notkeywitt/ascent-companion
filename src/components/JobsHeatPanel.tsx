@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { IslandHeatCanvas, type HeatSpot } from "@/components/IslandHeatCanvas";
 import { useHeatTheme } from "@/components/useHeatTheme";
-import { Button, Card, EmptyState, ListRow } from "@/components/ui";
+import { Button, Card, EmptyState, FilterChip, ListRow } from "@/components/ui";
 import { project } from "@/lib/lopezMap";
 import { heatScores, recentText, SHOP_OFFICE_ID, type RecentActivity } from "@/lib/recentActivity";
 
@@ -118,18 +118,17 @@ export function JobsHeatPanel({
               const on = r.id === shown?.id;
               return (
                 <li key={r.id} className="shrink-0">
-                  <button
-                    type="button"
-                    aria-pressed={on}
+                  <FilterChip
+                    on={on}
                     onClick={() => setPicked(r.id)}
-                    className={`flex min-h-11 items-center gap-2 rounded-pill border px-3.5 text-sm text-neutral-900 dark:text-neutral-100 ${
-                      on ? "border-warn/60 bg-ink-overlay" : "border-line bg-ink-raised"
+                    className={`!text-sm !font-normal !text-neutral-900 dark:!text-neutral-100 ${
+                      on ? "!border-warn/60 !bg-ink-overlay" : "!border-line !bg-ink-raised"
                     }`}
                   >
                     {on && <span aria-hidden className="h-2 w-2 rounded-full bg-warn shadow-[0_0_6px_rgb(var(--warn))]" />}
                     <span className="tabular-nums text-neutral-500 dark:text-neutral-400">{i + 1}</span>
-                    <span className="whitespace-nowrap">{shortName(r.name)}</span>
-                  </button>
+                    <span>{shortName(r.name)}</span>
+                  </FilterChip>
                 </li>
               );
             })}
