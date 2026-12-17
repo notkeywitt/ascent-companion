@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { buildLut, densityField, FIELD_H, FIELD_W, lutGradient } from "@/lib/heatField";
+
+const colors = { warn: [180, 83, 9] as [number, number, number], danger: [220, 38, 38] as [number, number, number] };
+
+describe("densityField", () => {
+  it("is empty with nothing busy, and the same every time", () => {
+    expect(Math.max(...densityField([]))).toBe(0);
+    const nodes = [{ x: 200, y: 500, score: 1 }, { x: 260, y: 560, score: 0.5 }];
+    expect(densityField(nodes)).toEqual(densityField(nodes));
+  });
+
+  it("peaks near the busiest job and fades to nothing far away", () => {
+    const f = densityField([{ x: 300, y: 500, score: 1 }]);
+    const at = (x: number, y: number) => f[Math.floor((y / 1000) * FIELD_H) * FIELD_W + Math.floor((x / 623) * FIELD_W)];
+    expect(at(300, 500)).toBeGreaterThan(0.7);
+    expect(at(300, 50)).toBe(0);
+    expect(Math.max(...f)).toBeLessThanOrEqual(1);
+  });
+
+  it("joins two close jobs into one ridge warmer between them than a lone job would be", () => {
+    const one = densityField([{ x: 200, y: 500, score: 0.6 }]);
+    const two = densityField([{ x: 200, y: 500, score: 0.6 }, { x: 280, y: 500, score: 0.6 }]);
+    const mid = Math.floor(0.5 * FIELD_H) * FIELD_W + Math.floor((240 / 623) * FIELD_W);
+    expect(two[mid]).toBeGreaterThan(one[mid]);
+  });
+});
+
+describe("buildLut", () => {
+  const lut = buildLut(colors);
+  it("is clear at the bottom, solid at the top, and never gets fainter going up", () => {
+    expect(lut.length).toBe(1024);
+    expect(lut[3]).toBe(0);
+    expect(lut[255 * 4 + 3]).toBe(255);
+    for (let i = 1; i < 256; i++) expect(lut[i * 4 + 3]).toBeGreaterThanOrEqual(lut[(i - 1) * 4 + 3]);
+  });
+  it("makes a legend gradient from the same ramp", () => {
+    expect(lutGradient(lut)).toMatch(/^linear-gradient\(90deg, rgba\(.*\) 100%\)$/);
+  });
+});

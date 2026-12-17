@@ -176,3 +176,17 @@ describe("heatScores", () => {
     expect(heatScores([{ jobId: "a", hours: 9, spend: 5 }], "combined", false).get("a")).toBeCloseTo(1);
   });
 });
+
+describe("mergeInternalActivity", () => {
+  it("counts Ascent's own jobs once, as Shop / Office", async () => {
+    const { mergeInternalActivity, SHOP_OFFICE_ID } = await import("@/lib/recentActivity");
+    const rows = [
+      { jobId: "a", hours: 10, spend: 100 },
+      { jobId: "shop", hours: 4, spend: 50 },
+      { jobId: "office", hours: 1, spend: 25 },
+    ];
+    const out = mergeInternalActivity(rows, new Set(["shop", "office"]));
+    expect(out).toEqual([rows[0], { jobId: SHOP_OFFICE_ID, hours: 5, spend: 75 }]);
+    expect(mergeInternalActivity(rows.slice(0, 1), new Set(["shop"]))).toEqual(rows.slice(0, 1));
+  });
+});
