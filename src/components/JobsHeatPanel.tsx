@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 
-import { Card, EmptyState, Segmented } from "@/components/ui";
+import { Card, EmptyState, ListRow, Segmented } from "@/components/ui";
 import { LOPEZ_COAST, MAP_H, MAP_W, project } from "@/lib/lopezMap";
 import { heatScores, recentText, type RecentActivity, type RecentMode } from "@/lib/recentActivity";
 
@@ -176,32 +176,30 @@ export function JobsHeatPanel({
           <ul className="divide-y divide-line-soft">
             {top.map((r) => (
               <li key={r.id}>
-                <button
-                  type="button"
+                <ListRow
                   onClick={() => onPick(r.id)}
-                  className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left hover:bg-line-soft"
-                >
-                  <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[band(r.score)]}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline gap-2">
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.name}</span>
-                      <span className="shrink-0 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                        {Math.round(r.hours * 10) / 10} h
-                      </span>
-                      {money && (
-                        <span className="w-20 shrink-0 text-right text-sm font-semibold tabular-nums">
-                          ${Math.round(r.spend).toLocaleString("en-US")}
-                        </span>
-                      )}
-                    </span>
+                  chevron={false}
+                  icon={<span aria-hidden className={`block h-2.5 w-2.5 rounded-full ${DOT[band(r.score)]}`} />}
+                  label={r.name}
+                  desc={
                     <span aria-hidden className="mt-1 block h-1 overflow-hidden rounded-pill bg-line-soft">
                       <span
                         className={`block h-full rounded-pill ${DOT[band(r.score)]}`}
                         style={{ width: `${Math.max(4, Math.round(r.score * 100))}%` }}
                       />
                     </span>
-                  </span>
-                </button>
+                  }
+                  trailing={
+                    <span className="text-right text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                      {money && (
+                        <span className="block text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                          ${Math.round(r.spend).toLocaleString("en-US")}
+                        </span>
+                      )}
+                      {Math.round(r.hours * 10) / 10} h
+                    </span>
+                  }
+                />
               </li>
             ))}
           </ul>
