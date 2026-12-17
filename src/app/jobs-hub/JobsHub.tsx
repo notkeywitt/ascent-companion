@@ -1014,7 +1014,7 @@ function MonthRings({
         </div>
       </div>
       {recent ? (
-        <IslandHeatMap sets={sets} money={recent.money} compact className="w-44" />
+        <IslandHeatMap points={sets[0]?.points ?? []} money={recent.money} compact className="w-44" />
       ) : (
         <Skeleton className="h-40 w-44 rounded-card" />
       )}
