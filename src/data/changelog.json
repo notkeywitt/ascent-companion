@@ -1,5 +1,17 @@
 [
  {
+  "sha": "b1bf7db8",
+  "date": "2026-12-17T15:44:07Z",
+  "title": "bills: two-row phone bill header",
+  "plain": "On a phone, an open bill now has just two rows above the invoice: the total with the arrows and Bill/Expense, then the status with one button (Mark reviewed, then Approve). Link to Task moved into Tools."
+ },
+ {
+  "sha": "4d02dd1b",
+  "date": "2026-12-17T15:43:22Z",
+  "title": "bills: two-row phone bill header",
+  "plain": "On a phone, an open bill now has just two rows above the invoice: the total with the arrows and Bill/Expense, then the status with one button (Mark reviewed, then Approve). Link to Task moved into Tools."
+ },
+ {
   "sha": "38b443bf",
   "date": "2026-12-17T15:16:16Z",
   "title": "jobs: softer heat map",
