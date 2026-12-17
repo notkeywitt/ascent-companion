@@ -1,5 +1,11 @@
 [
  {
+  "sha": "094f6897",
+  "date": "2026-12-17T02:17:13Z",
+  "title": "widget: iphone home screen summary",
+  "plain": "Added a small read-only summary the new iPhone Home Screen widget reads: bills to review and approve, bills missing from JobTread, SOPs needing review or edited in Drive, and days to the 10th and 15th."
+ },
+ {
   "sha": "324c7de8",
   "date": "2026-12-17T02:00:53Z",
   "title": "bills: pdf opens and saves under its filed name",
