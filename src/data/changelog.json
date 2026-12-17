@@ -1,5 +1,17 @@
 [
  {
+  "sha": "141a843a",
+  "date": "2026-12-17T07:22:34Z",
+  "title": "jobs: smooth 30-day heat map with shop and office",
+  "plain": "The All jobs heat map is now a smooth, connected glow that stays inside the island, with a gradient legend, a clear dot on the busiest job, and Shop / Office hours and bills included in the map, totals and list."
+ },
+ {
+  "sha": "a2762475",
+  "date": "2026-12-17T07:21:53Z",
+  "title": "jobs: smooth 30-day heat map with shop and office",
+  "plain": "The All jobs heat map is now a smooth, connected glow that stays inside the island, with a gradient legend, a clear dot on the busiest job, and Shop / Office hours and bills included in the map, totals and list."
+ },
+ {
   "sha": "95740079",
   "date": "2026-12-17T07:14:07Z",
   "title": "bills: download saves under the drive name, share sheet on phones",
