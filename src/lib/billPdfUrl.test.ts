@@ -56,3 +56,19 @@ describe("isBillPdfUrl", () => {
     expect(isBillPdfUrl("http://cdn.jobtread.com/a.pdf")).toBe(false);
   });
 });
+
+describe("bill download header", () => {
+  it("saves under the Drive name, not the token", () => {
+    const name = billPdfName(NAME, CDN);
+    const h = contentDisposition(name, true);
+    expect(h.startsWith("attachment;")).toBe(true);
+    expect(h).toContain(`filename*=UTF-8''${encodeURIComponent(NAME).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`);
+    expect(h).not.toContain("izqAey");
+  });
+  it("opens inline when not a download", () => {
+    expect(contentDisposition(billPdfName(NAME, CDN), false).startsWith("inline;")).toBe(true);
+  });
+  it("strips only unsafe characters from the stored name", () => {
+    expect(billPdfName('A/B "x" $5 & Co', CDN)).toBe("A-B x $5 & Co.pdf");
+  });
+});

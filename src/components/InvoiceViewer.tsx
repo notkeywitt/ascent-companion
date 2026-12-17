@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui";
-import { namedPdfHref } from "@/lib/billPdfUrl";
+import { billPdfName, namedPdfHref } from "@/lib/billPdfUrl";
 
 /**
  * THE INVOICE VIEWER — how a bill's attached scan is shown, everywhere.
@@ -183,10 +183,23 @@ ${imgs}
   win.document.close();
 }
 
-/** Saves the PDF under its stored file name (see namedPdfHref). */
+/**
+ * Saves the PDF under its stored file name (see namedPdfHref). A link with the
+ * `download` attribute is clicked, instead of sending the page to the file: a
+ * phone shows a page-navigation PDF in its own viewer ("1 of 1") rather than
+ * saving it. The app's answer also carries the name in its download header.
+ */
 export function downloadPdf(file: InvoiceFile) {
   const href = namedPdfHref(file, true);
-  if (href) window.location.assign(href);
+  if (!href) return;
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = billPdfName(file.name, file.url ?? "");
+  a.rel = "noopener";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => a.remove(), 1000);
 }
 
 /* ------------------------------------------------------------------ lightbox */
