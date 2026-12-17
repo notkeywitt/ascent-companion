@@ -1,5 +1,11 @@
 [
  {
+  "sha": "f1082598",
+  "date": "2026-12-17T04:06:11Z",
+  "title": "jobs: heat map shows recent time and spend",
+  "plain": "The island heat map now warms up where hours were logged and money was spent in the last 30 days, with Combined, Time and Spend choices and a short hours and dollars line for the busiest or tapped spot; people who cannot see dollars see hours only."
+ },
+ {
   "sha": "972329f7",
   "date": "2026-12-17T03:53:04Z",
   "title": "jobs: island heat map replaces the all-jobs donuts",
