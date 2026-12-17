@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAccess } from "@/components/AccessProvider";
 import { Tabs } from "@/components/ui";
 
@@ -25,12 +27,13 @@ const SECTIONS = [
 
 export type BillsSection = (typeof SECTIONS)[number]["id"];
 
-export function BillsDashboard({ section, children }: { section: BillsSection; children: React.ReactNode }) {
+/** The tab row. On a phone it steps aside while one bill is open: a single
+ *  bill is a detail page, and ten tabs above it only push the bill down. */
+function SectionTabs({ section }: { section: BillsSection }) {
   const { can } = useAccess();
-  const wide = section === "bills" || section === "inbox" || section === "sunset" || section === "clones";
+  const billOpen = section === "bills" && Boolean(useSearchParams().get("docId"));
   return (
-    <main className="w-full max-w-2xl px-4 pad:px-7 lg:max-w-[96rem] pb-24 pt-6">
-      <h1 className="sr-only">Bills</h1>
+    <div className={billOpen ? "hidden pad:block" : ""}>
       <Tabs
         label="Bills sections"
         className="mb-4"
@@ -41,6 +44,18 @@ export function BillsDashboard({ section, children }: { section: BillsSection; c
           active: x.id === section,
         }))}
       />
+    </div>
+  );
+}
+
+export function BillsDashboard({ section, children }: { section: BillsSection; children: React.ReactNode }) {
+  const wide = section === "bills" || section === "inbox" || section === "sunset" || section === "clones";
+  return (
+    <main className="w-full max-w-2xl px-4 pad:px-7 lg:max-w-[96rem] pb-24 pt-3 pad:pt-6">
+      <h1 className="sr-only">Bills</h1>
+      <Suspense fallback={null}>
+        <SectionTabs section={section} />
+      </Suspense>
       <div className={wide ? "" : "max-w-5xl"}>{children}</div>
     </main>
   );

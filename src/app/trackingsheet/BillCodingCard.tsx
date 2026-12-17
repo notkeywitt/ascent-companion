@@ -90,6 +90,45 @@ const quietSm =
 const quietLine = quietSm.replace(" text-xs", "");
 
 /**
+ * The unit price field. At rest it reads like every other figure on the bill
+ * ("$8,895.00", "-$400.00"); while you type it is the plain number, so the
+ * comma and the sign never fight the cursor.
+ */
+function UnitField({
+  value,
+  onChange,
+  label,
+  disabled,
+  title,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  disabled?: boolean;
+  title?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+  const n = Number(value.replace(/[,$\s]/g, ""));
+  const shown = !focused && value.trim() !== "" && Number.isFinite(n) ? money(n) : value;
+  return (
+    <input
+      inputMode="decimal"
+      value={shown}
+      onChange={(e) => onChange(e.target.value)}
+      onFocus={(e) => {
+        setFocused(true);
+        e.currentTarget.select();
+      }}
+      onBlur={() => setFocused(false)}
+      aria-label={label}
+      disabled={disabled}
+      title={title}
+      className={`${quietLine} min-h-11 w-32 min-w-0 border-line text-right font-mono text-base tabular-nums disabled:opacity-60 pad:min-h-9 pad:text-sm`}
+    />
+  );
+}
+
+/**
  * A draft line's own fields: description, quantity × pre-tax unit price, and
  * the amount. One definition for a bill line and for the second half of a
  * split, so the two halves read as one line in two parts. No `onUnit` = the
@@ -128,7 +167,7 @@ function DraftLineFields(f: {
             {f.index}
           </span>
         )}
-        <div className="min-w-0 flex-1 pt-1">
+        <div className="min-w-0 flex-1 pt-0.5 pad:pt-1">
           <WrapField
             value={f.name}
             onChange={f.onName}
@@ -156,20 +195,13 @@ function DraftLineFields(f: {
           className={`${quietLine} min-h-11 w-16 border-line text-right font-mono text-base tabular-nums disabled:opacity-60 pad:min-h-9 pad:text-sm`}
         />
         <span className="text-xs text-neutral-400">×</span>
-        <div className="relative min-w-0">
-          <span aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-mono text-base text-neutral-400 pad:text-sm">
-            $
-          </span>
-          <input
-            inputMode="decimal"
-            value={f.unit}
-            onChange={(e) => f.onUnit?.(e.target.value)}
-            aria-label={`Unit cost (pre-tax)${of}`}
-            disabled={f.disabled || !f.onUnit}
-            title={f.unitTitle}
-            className={`${quietLine} min-h-11 w-28 min-w-0 border-line !pl-5 font-mono text-base tabular-nums disabled:opacity-60 pad:min-h-9 pad:text-sm`}
-          />
-        </div>
+        <UnitField
+          value={f.unit}
+          onChange={(v) => f.onUnit?.(v)}
+          label={`Unit cost (pre-tax)${of}`}
+          disabled={f.disabled || !f.onUnit}
+          title={f.unitTitle}
+        />
         <span className="ml-auto flex shrink-0 items-center gap-1">
           {f.extra}
           <span className="min-w-[5.5rem] text-right font-mono text-[17px] font-medium leading-none tracking-tight tabular-nums text-neutral-900 dark:text-neutral-100">
@@ -533,6 +565,9 @@ export interface CodingCardCtl {
       way the markup is this card's, so every host shows the same list.
       `null` means the host's menu has not mounted yet — render nothing. */
   actionsSlot?: HTMLElement | null;
+  /** Fold the host's Actions panel away (the bill page's drawer). A tool that
+      needs the lines in view calls it, so the panel is not covering them. */
+  closeActions?: () => void;
   /** The Jobs page's wide layout: the bill's own buttons (Link to Task, Bill/Expense, Flag,
       Bill actions, Mark reviewed) ride in a bar above the card instead of inside it. */
   actionsBar?: boolean;
@@ -624,6 +659,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
     scrollWithPage = false,
     scanMaxHClass = "max-h-[32rem]",
     actionsSlot,
+    closeActions,
     actionsBar = false,
     extraActions,
     billNumberDraft,
@@ -985,8 +1021,48 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   const actionFiles = shownFiles.filter((f) => f.url);
   const actionNote = "mb-2 text-[11px] text-neutral-500 dark:text-neutral-400";
   const actionBtn = "w-full";
+  const hasTools = showRecodeAll || showCombine || showSplit || showBuyback || Boolean(review && !actionsBar);
+  const toolBtn = "w-full min-h-11 justify-start";
+  const runTool = (fn: () => void) => () => {
+    closeActions?.();
+    fn();
+  };
   const billActions = bill ? (
     <div className="divide-y divide-line-soft text-left [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+      {/* PHONE ONLY: the line tools. From `pad` they are the Tools ▾ menu above
+          the lines; a phone has no room for a bar of its own, so they live here. */}
+      {hasTools && (
+        <section className="pad:hidden">
+          <SectionLabel className="mb-2">Line tools</SectionLabel>
+          <div className="space-y-2">
+            {showRecodeAll && (
+              <Button variant="secondary" size="sm" className={toolBtn} onClick={runTool(() => setRecodeAllOpen(true))}>
+                Recode All Lines
+              </Button>
+            )}
+            {showCombine && (
+              <Button variant="secondary" size="sm" className={toolBtn} onClick={runTool(() => setCombineOpen(true))}>
+                Combine lines
+              </Button>
+            )}
+            {showSplit && (
+              <Button variant="secondary" size="sm" className={toolBtn} disabled={splitRunning} onClick={runTool(openSplit)}>
+                {splitRunning ? "Splitting…" : "Split Bill"}
+              </Button>
+            )}
+            {showBuyback && (
+              <Button variant="secondary" size="sm" className={toolBtn} disabled={buybackBusy} onClick={runTool(openBuyback)}>
+                {buybackRunning ? "Buying back…" : "Buy back lines"}
+              </Button>
+            )}
+            {review && !actionsBar && (
+              <Button variant="secondary" size="sm" className={toolBtn} disabled={review.saving} onClick={() => review.save(!review.flagged)}>
+                {review.flagged ? "Clear review flag" : "Flag for review"}
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
       <section>
         <SectionLabel className="mb-2">Open</SectionLabel>
         <ListCard>
@@ -1266,7 +1342,34 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   // Due date as ONE chip: the word and the date never part, and the date field
   // is wide enough that a phone draws "Dec 16, 2026" on one line instead of
   // stacking it three high in a squeezed column.
-  const dueBox = bill ? (
+  const dueEditable = Boolean(setDueDate) && manage && !dueDateSaving;
+  const dueBox = bill && !bill.dueDate ? (
+    /* No date yet: "Due —" with the net terms beside it. The date field is an
+       invisible layer over the chip, so a tap still opens the picker without an
+       empty "mm/dd/yyyy" box sitting in the row. */
+    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+      <label className="relative inline-flex min-h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page px-2.5 text-xs text-neutral-500 dark:bg-ink-raised dark:text-neutral-400">
+        <span className="font-semibold">Due</span>
+        <span className="tabular-nums">—</span>
+        {dueEditable && (
+          <input
+            type="date"
+            value=""
+            min={(bill.issueDate ?? "").slice(0, 10) || undefined}
+            onChange={(e) => setDueDate?.(e.target.value)}
+            onClick={(e) => e.currentTarget.showPicker?.()}
+            aria-label="Payment due date"
+            title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        )}
+      </label>
+      {bill.dueDays ? (
+        <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">net-{bill.dueDays}</span>
+      ) : null}
+      {dueDateSaving && <Spinner />}
+    </span>
+  ) : bill ? (
     <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
       <label className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page py-0.5 pl-2.5 pr-1 text-xs dark:bg-ink-raised text-neutral-500 dark:text-neutral-400">
         <span className="font-semibold">Due</span>
@@ -1492,12 +1595,17 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               is reviewed. On a phone approve takes the full width under the
               others rather than squeezing beside them. */}
               {!actionsBar && (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <BillTaskLink docId={bill.id} jobId={jobId} voided={bill.status === "denied"} />
+                <div className="mt-3 grid grid-cols-2 gap-2 pad:flex pad:flex-wrap pad:items-center">
+                  <BillTaskLink
+                    docId={bill.id}
+                    jobId={jobId}
+                    voided={bill.status === "denied"}
+                    className="!min-h-11 w-full pad:!min-h-9 pad:w-auto"
+                  />
                   <Button
                     variant={bill.reviewed ? "ghost" : "secondary"}
                     size="xs"
-                    className="ml-auto"
+                    className="min-h-11 w-full pad:ml-auto pad:min-h-9 pad:w-auto"
                     onClick={() => toggleReviewed(bill.id, !bill.reviewed)}
                     title={bill.reviewed ? "Tap to mark it not reviewed" : undefined}
                   >
@@ -1506,12 +1614,14 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                   {/* Approve this ONE bill — the single-bill case of the closing
                 row's "Approve & send to QuickBooks", same write, same gate and
                 the same words (src/lib/approveCopy.ts): approving is what sends a
-                bill to QuickBooks. Only a draft has a status to leave. */}
+                bill to QuickBooks. Only a draft has a status to leave. A full-width
+                48px button on a phone; once the bill is reviewed it is the filled
+                one. */}
                   {approveBill && bill.status === "draft" && (
                     <Button
                       variant={bill.reviewed ? "primary" : "secondary"}
-                      size="xs"
-                      className="w-full sm:w-auto"
+                      size="lg"
+                      className="col-span-2 min-h-12 w-full font-semibold pad:col-auto pad:min-h-0 pad:w-auto pad:!py-1.5 pad:!text-xs"
                       onClick={() => approveBill(bill.id)}
                       disabled={Boolean(approvingBill) || Boolean(approveBlocked)}
                       title={approveBlocked ?? undefined}
@@ -1634,7 +1744,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             BELOW the row here, so the tools read as a header over the list
             instead of a footer under the tax. */}
               {(showRecodeAll || showCombine || showSplit || showBuyback || (review && !actionsBar)) && (
-                <div className="mb-2 pb-1">
+                <div className={`mb-2 pb-1 ${combineOpen || combinePending ? "" : "hidden pad:block"}`}>
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {/* The reshaping tools live in one menu, so the top of the
                         list carries one button instead of a row of them. */}
@@ -1832,7 +1942,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                   return (
                     <li
                       key={l.id}
-                      className={`relative py-3 ${partner || joined ? "pl-3.5" : ""} ${
+                      className={`relative py-2 pad:py-3 ${partner || joined ? "pl-3.5" : ""} ${
                         joined && !joinFirst ? "!border-t-0" : ""
                       } ${
                         mergeInto || gone || bought ? "opacity-50" : ""
@@ -1873,7 +1983,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                       {/* Description. JobTread locks it (with qty/amount) once a
                     bill leaves draft, so those inputs only appear on
                     drafts; re-coding still works in any status. */}
-                      <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pad:mb-2.5 pad:gap-y-1.5">
                         {combineOpen && !bill.invoiced && writes && isCombinable(l) && (
                           <Checkbox
                             checked={combineSelected.includes(l.id)}

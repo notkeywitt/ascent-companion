@@ -510,6 +510,9 @@ export function ListRow({
  * <ListRow selected>. The page's <main> needs `lg:max-w-6xl` to give the panel
  * its width. `cols` sets the two column widths from `lg` up.
  */
+/** The right end of a split view's phone back row (see SplitView). */
+export const SPLIT_ASIDE_SLOT = "split-aside-slot";
+
 export function SplitView({
   list,
   detail,
@@ -540,13 +543,19 @@ export function SplitView({
       <section aria-label="Details" className={`${open ? "" : "hidden lg:block"} min-w-0`}>
         {open ? (
           <div className="space-y-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 lg:hidden"
-            >
-              ‹ {backLabel}
-            </button>
+            {/* Phone: the back link, with room at its right for the open
+                record's own controls (a bill's ‹ › pager portals into the
+                slot), so the two share one 44px row. */}
+            <div className="flex min-h-11 items-center gap-2 lg:hidden">
+              <button
+                type="button"
+                onClick={onClose}
+                className="-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10"
+              >
+                ‹ {backLabel}
+              </button>
+              <div id={SPLIT_ASIDE_SLOT} className="ml-auto flex items-center" />
+            </div>
             {detail}
           </div>
         ) : bareEmpty ? (

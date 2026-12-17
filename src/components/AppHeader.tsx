@@ -86,7 +86,7 @@ export function AppHeader() {
        through. The blur keeps the row readable over content scrolled under. */
     <div
       ref={measure}
-      className="sticky top-0 z-20 pt-[env(safe-area-inset-top,0px)] border-b border-black/10 backdrop-blur dark:border-white/10 print:hidden"
+      className="sticky top-0 z-20 pt-[env(safe-area-inset-top,0px)] border-b border-line bg-page backdrop-blur pad:bg-transparent print:hidden"
     >
       <div className="relative flex items-center gap-1.5 px-3 py-2 sm:gap-2 pad:gap-3 pad:px-6">
         {/* No back button: back is a swipe right from the screen's left
