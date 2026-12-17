@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { IslandHeatMap, type HeatSet } from "@/components/IslandHeatMap";
+import { IslandHeatMap } from "@/components/IslandHeatMap";
+import { JobHeatGrid } from "@/components/JobHeatGrid";
 import { Card, EmptyState, Loading, PageHeader } from "@/components/ui";
 import type { MapJob } from "@/lib/lopezMap";
 import { recentHeatSets, type RecentActivity } from "@/lib/recentActivity";
@@ -33,7 +34,7 @@ export function HeatMapClient() {
     <main className="w-full px-4 pad:px-7 pb-24 pt-6">
       <PageHeader
         title="Island Heat Map"
-        description="Lopez Island, warmer where more time was logged or more money was spent in the last 30 days. Tap a warm square to see its jobs."
+        description="Lopez Island, warmer where more time was logged or more money was spent in the last 30 days. The list shows each job's bills and hours."
         className="!mb-3"
       />
       {failed ? (
@@ -41,9 +42,14 @@ export function HeatMapClient() {
       ) : !jobs || !recent ? (
         <Loading />
       ) : (
-        <Card className="mx-auto max-w-2xl">
-          <IslandHeatMap sets={sets} money={recent.money} />
-        </Card>
+        <div className="mx-auto grid max-w-2xl gap-3 2xl:max-w-6xl 2xl:grid-cols-2">
+          <Card>
+            <IslandHeatMap points={sets[0]?.points ?? []} money={recent.money} />
+          </Card>
+          <Card>
+            <JobHeatGrid jobs={jobs} recent={recent} />
+          </Card>
+        </div>
       )}
     </main>
   );

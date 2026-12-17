@@ -2,41 +2,31 @@
 
 import { useMemo, useState } from "react";
 
-import { EmptyState, Segmented } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { buildHeat, heatCaption, type HeatPoint } from "@/lib/heatMap";
 import { LOPEZ_COAST, MAP_H, MAP_W } from "@/lib/lopezMap";
 import { recentText } from "@/lib/recentActivity";
 
-/** One way of weighing the same places (dollars, or just a count of jobs). */
-export interface HeatSet {
-  key: string;
-  label: string;
-  points: HeatPoint[];
-}
-
 /**
  * The island with its busy corners warmed in: the more activity in a spot, the
- * stronger the colour. Pass one set, or two to get a switch between them. A
- * set with nothing to draw says so in plain words instead of a blank island.
+ * stronger the colour (hours and dollars blended; no switch). With nothing to
+ * draw it says so in plain words instead of a blank island.
  */
 export function IslandHeatMap({
-  sets,
+  points,
   money,
   compact = false,
   className = "",
 }: {
-  sets: HeatSet[];
+  points: HeatPoint[];
   /** May the viewer see dollars? Without, a square reads in hours only. */
   money: boolean;
   /** The small version for a card: no frame around the island. */
   compact?: boolean;
   className?: string;
 }) {
-  const [key, setKey] = useState(sets[0]?.key);
   const [picked, setPicked] = useState<string | null>(null);
-  const set = sets.find((s) => s.key === key) ?? sets[0];
-  const heat = useMemo(() => buildHeat(set?.points ?? []), [set]);
-  if (!set) return null;
+  const heat = useMemo(() => buildHeat(points), [points]);
 
   const empty = heat.status !== "ok";
   const caption = heatCaption(heat, "recent");
@@ -47,21 +37,10 @@ export function IslandHeatMap({
 
   return (
     <figure className={`flex min-h-0 min-w-0 flex-col gap-2 ${className}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
           Busy lately
         </div>
-        {sets.length > 1 && (
-          <Segmented
-            label="What the colour shows"
-            value={set.key}
-            onChange={(k) => {
-              setKey(k);
-              setPicked(null);
-            }}
-            options={sets.map((s) => ({ value: s.key, label: s.label }))}
-          />
-        )}
       </div>
       {empty ? (
         <EmptyState>{caption}</EmptyState>
