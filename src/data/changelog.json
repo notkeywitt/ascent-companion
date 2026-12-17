@@ -1,5 +1,11 @@
 [
  {
+  "sha": "972329f7",
+  "date": "2026-12-17T03:53:04Z",
+  "title": "jobs: island heat map replaces the all-jobs donuts",
+  "plain": "On Jobs with All jobs picked, the Bills and Labor donut charts are now an island heat map (warmer where more money or more jobs are), and there is a new Island Heat Map page under Jobs."
+ },
+ {
   "sha": "22afade7",
   "date": "2026-12-17T03:21:32Z",
   "title": "bills: download saves the pdf instead of opening the viewer",
