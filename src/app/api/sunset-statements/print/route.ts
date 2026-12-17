@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { contentDisposition, resolvePdfFileName } from "@/lib/pdfFileName";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { db, ensureDb } from "@/db";
 import { sunsetStatements, type SunsetStatement } from "@/db/schema";
@@ -208,7 +209,7 @@ export async function GET(req: NextRequest) {
   return new NextResponse(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="Sunset Statements ${month}.pdf"`,
+      "Content-Disposition": contentDisposition(resolvePdfFileName([`Sunset Statements ${month}`]), false),
       "Cache-Control": "no-store",
     },
   });

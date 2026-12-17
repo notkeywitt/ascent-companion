@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@/auth";
+import { contentDisposition, resolvePdfFileName } from "@/lib/pdfFileName";
 
 /** The signed-in email, lower-cased, or "" with no session. */
 export async function sessionEmail(): Promise<string> {
@@ -22,11 +23,10 @@ export function clientIp(req: NextRequest): string {
  * number, so nothing may cache them.
  */
 export function pdfResponse(bytes: Uint8Array, fileName: string, download = false): NextResponse {
-  const name = (fileName || "form.pdf").replace(/[^\w .()-]/g, "_");
   return new NextResponse(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${name}"`,
+      "Content-Disposition": contentDisposition(resolvePdfFileName([fileName], "Form"), download),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-store",
     },
