@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ef448090",
+  "date": "2026-12-17T01:05:10Z",
+  "title": "pdf downloads: use the drive file name",
+  "plain": "Downloaded PDFs now keep their clean filed name from Drive, such as the bill number, amount and vendor, instead of a generic name."
+ },
+ {
   "sha": "cae81cf8",
   "date": "2026-12-17T00:45:50Z",
   "title": "bills: fix search crash on phone",
