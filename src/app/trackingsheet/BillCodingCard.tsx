@@ -30,7 +30,8 @@ import {
   Spinner,
   Textarea,
 } from "@/components/ui";
-import { InvoiceAttachment } from "@/components/InvoiceViewer";
+import { InvoiceAttachment, isImageFile } from "@/components/InvoiceViewer";
+import { billPdfName, namedPdfHref } from "@/lib/billPdfUrl";
 import type { LineEdit } from "@/lib/billLineMath";
 import type { LineOpsView } from "./useLineOps";
 import { descriptionForCode, round2 } from "@/lib/billLineMath";
@@ -996,8 +997,27 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
             desc="This bill in JobTread"
           />
           {actionFiles.map((f) => (
-            <ListRow key={f.id} href={f.url} external label="Invoice" desc={f.name || "The attached file"} />
+            <ListRow
+              key={f.id}
+              href={isImageFile(f) ? f.url : namedPdfHref(f, false)}
+              external
+              label="Invoice"
+              desc={f.name || "The attached file"}
+            />
           ))}
+          {/* A PDF saved from JobTread's own link keeps its long code as the
+              name, so the save goes through the app, under the filed name. */}
+          {actionFiles
+            .filter((f) => !isImageFile(f))
+            .map((f) => (
+              <ListRow
+                key={`${f.id}-save`}
+                href={namedPdfHref(f, true)}
+                download={billPdfName(f.name, f.url ?? "")}
+                label="Download invoice"
+                desc={billPdfName(f.name, f.url ?? "")}
+              />
+            ))}
           {/* The Drive backup the hourly mirror keeps. Its filename is the one
               the re-file pipeline rewrites from this bill's coding, so it is
               where you check that a recode reached the filed backup. */}
