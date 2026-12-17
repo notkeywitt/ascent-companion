@@ -7,7 +7,7 @@ import { money } from "@/lib/money";
 import { orgParts, prettyClock } from "@/lib/orgTime";
 import { AddTimeCard } from "@/app/trackingsheet/AddTimeCard";
 import { laborOptions } from "@/app/trackingsheet/TimeCodingCard";
-import { hoursLabel } from "@/app/trackingsheet/boardMath";
+import { laborHours, rateMismatch, sumCost, sumHours } from "./laborMath";
 import type { RateChange } from "@/lib/laborRateMatch";
 import type { RowMark } from "@/lib/invoiceDrift";
 import { InvoiceDriftTag } from "@/components/InvoiceDriftTag";
@@ -88,7 +88,8 @@ export function spanLabel(e: Entry): string {
   return t ? `${prettyClock(s)} – ${prettyClock(t)}` : `${prettyClock(s)} – running`;
 }
 
-export const sum = (xs: Entry[], k: "hours" | "cost") => xs.reduce((a, e) => a + (e[k] || 0), 0);
+/** Hours add as whole minutes and dollars as whole cents (laborMath.ts), so a total is exactly its rows. */
+export const sum = (xs: Entry[], k: "hours" | "cost") => (k === "hours" ? sumHours(xs) : sumCost(xs));
 
 /** Group by a key, keeping first-seen order. */
 export function groupBy<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
@@ -306,7 +307,7 @@ export function JobCard({
                 {headroomFor && <Left head={headroomFor(codeRows[0].code)} />}
               </span>
               <span className={`hidden md:block ${SUM_CLS}`}>{rate.label}</span>
-              <span className={`hidden md:block ${SUM_CLS}`}>{hoursLabel(sum(codeRows, "hours"))}</span>
+              <span className={`hidden md:block ${SUM_CLS}`}>{laborHours(sum(codeRows, "hours"))}</span>
               <span className={`hidden md:block ${SUM_CLS}`}>{money(sum(codeRows, "cost"))}</span>
               {headroomFor && (
                 <span className="hidden text-right text-xs font-semibold tabular-nums text-neutral-500 md:block dark:text-neutral-400">
@@ -334,14 +335,14 @@ export function JobCard({
             {/* Wide screens: the group's totals sit under the Hours and Total headings. */}
             <span className={HEAD_CLS}>
               <span aria-hidden>Hours</span>
-              <span className={`block ${SUM_CLS}`}>{hoursLabel(sum(sub, "hours"))}</span>
+              <span className={`block ${SUM_CLS}`}>{laborHours(sum(sub, "hours"))}</span>
             </span>
             <span className={HEAD_CLS}>
               <span aria-hidden>Total</span>
               <span className={`block ${SUM_CLS}`}>{money(sum(sub, "cost"))}</span>
             </span>
             <span className="text-right text-xs font-semibold tabular-nums text-neutral-500 md:hidden dark:text-neutral-400">
-              {hoursLabel(sum(sub, "hours"))} · {money(sum(sub, "cost"))}
+              {laborHours(sum(sub, "hours"))} · {money(sum(sub, "cost"))}
             </span>
           </div>
           {/* Each level sits in from the one above it. */}
@@ -382,11 +383,11 @@ export function JobCard({
         {tools}
         {slim ? (
           <span className="shrink-0 text-sm font-semibold tabular-nums">
-            {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
+            {laborHours(sum(list, "hours"))} · {money(sum(list, "cost"))}
           </span>
         ) : (
           <span className="hidden items-baseline justify-end gap-3 text-sm font-semibold tabular-nums pad:flex">
-            <span className="w-[4.5rem] text-right">{hoursLabel(sum(list, "hours"))}</span>
+            <span className="w-[4.5rem] text-right">{laborHours(sum(list, "hours"))}</span>
             <span className="w-[5.5rem] text-right">{money(sum(list, "cost"))}</span>
           </span>
         )}
@@ -406,7 +407,7 @@ export function JobCard({
         {!slim && (
           <div className="flex basis-full items-baseline justify-between gap-3 pad:hidden">
             <span className="text-xs font-semibold tabular-nums">
-              {hoursLabel(sum(list, "hours"))} · {money(sum(list, "cost"))}
+              {laborHours(sum(list, "hours"))} · {money(sum(list, "cost"))}
             </span>
             {head && (
               <Link
@@ -517,7 +518,7 @@ function groupRate(rows: Entry[]): { label: string; mixed: boolean } {
  * type stands in for it ("4.7 hrs · paid sick"), so no row is left with a lone dash.
  */
 function codeSub(rows: Entry[], rate: string): string {
-  const hours = hoursLabel(sum(rows, "hours"));
+  const hours = laborHours(sum(rows, "hours"));
   if (rate) return `${rate} · ${hours}`;
   const types = [...new Set(rows.map((e) => e.type).filter(Boolean))];
   return types.length ? `${hours} · ${types.join(" / ")}` : hours;
@@ -656,7 +657,7 @@ function EntryRow({
         </span>
       </span>
       <span className="text-right tabular-nums md:hidden">
-        {hoursLabel(e.hours)} · {money(e.cost)}
+        {laborHours(e.hours)} · {money(e.cost)}
         {e.isApproved && <Approved />}
       </span>
       <span className="col-span-2 flex flex-col gap-0.5 md:col-span-1">
@@ -673,6 +674,7 @@ function EntryRow({
           {show.person && <>{e.employee} · </>}
           {show.code && <>{codeLabel(e.code, e.codeName)} · </>}
           {e.type || "No pay type"}
+          {rateMismatch(e) && <b className="block text-warn">{rateMismatch(e)}</b>}
           {showRate && e.hourlyRate ? <span className="md:hidden"> @ {money(e.hourlyRate)}/h</span> : null}
           {change && (
             <b className="block text-warn">
@@ -707,7 +709,7 @@ function EntryRow({
       <span className="hidden text-right tabular-nums md:block">
         {showRate ? (e.hourlyRate ? `${money(e.hourlyRate)}/h` : "—") : ""}
       </span>
-      <span className="hidden text-right tabular-nums md:block">{hoursLabel(e.hours)}</span>
+      <span className="hidden text-right tabular-nums md:block">{laborHours(e.hours)}</span>
       {/* The approved check hangs just right of the total, so totals still line up. */}
       <span className="relative hidden text-right tabular-nums md:block">
         {money(e.cost)}
