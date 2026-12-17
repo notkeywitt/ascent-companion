@@ -13,7 +13,14 @@ import type { NoteRequest } from "@/components/NotesPanel";
 import type { Note, NoteBill } from "@/lib/notes";
 import { WORKING_PHASES } from "@/components/JobPicker";
 import { JobsHeatPanel } from "@/components/JobsHeatPanel";
-import { heatScores, type RecentActivity } from "@/lib/recentActivity";
+import {
+  heatScores,
+  mergeInternalActivity,
+  SHOP_OFFICE_AT,
+  SHOP_OFFICE_ID,
+  SHOP_OFFICE_NAME,
+  type RecentActivity,
+} from "@/lib/recentActivity";
 import { HeaderTitle } from "@/components/HeaderTitle";
 import { Button, Card, EmptyState, Loading, Segmented, Select, Skeleton, Tabs } from "@/components/ui";
 import { JobCard } from "@/app/job-board/JobBoardPage";
@@ -468,13 +475,33 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
   };
   /** The month's three buttons (invoice email, create invoices, approve bills), unfolded. */
   const [monthActionsOpen, setMonthActionsOpen] = useState(false);
-  /** Client jobs as the heat map wants them: a label and a spot on the island. */
-  const heatJobs = useMemo(
+  /**
+   * Jobs as the heat map wants them: a label and a spot on the island. Ascent's
+   * own jobs (Office, Shop, Electrical) count once, as "Shop / Office", at the
+   * first of them that has an address, else at the shop.
+   */
+  const heatJobs = useMemo(() => {
+    const all = jobs ?? [];
+    const own = all.filter((j) => isAscentOwn(j.customer));
+    const at = own.find((j) => j.lat != null && j.lng != null) ?? SHOP_OFFICE_AT;
+    const client = all
+      .filter((j) => !isAscentOwn(j.customer))
+      .map((j) => ({ id: j.id, name: jobLabel(j), lat: j.lat, lng: j.lng, internal: false }));
+    return [...client, { id: SHOP_OFFICE_ID, name: SHOP_OFFICE_NAME, lat: at.lat, lng: at.lng, internal: true }];
+  }, [jobs]);
+  /** The last 30 days with Ascent's own jobs folded into the one Shop / Office. */
+  const heatRecent = useMemo(
     () =>
-      (jobs ?? [])
-        .filter((j) => !isAscentOwn(j.customer))
-        .map((j) => ({ id: j.id, name: jobLabel(j), lat: j.lat, lng: j.lng })),
-    [jobs],
+      recent
+        ? {
+            ...recent,
+            jobs: mergeInternalActivity(
+              recent.jobs,
+              new Set((jobs ?? []).filter((j) => isAscentOwn(j.customer)).map((j) => j.id)),
+            ),
+          }
+        : null,
+    [recent, jobs],
   );
   const files = useJobFiles(selected && (tab === "plans" || tab === "photos") ? selected.id : null);
 
@@ -786,12 +813,12 @@ export function JobsHub({ billingYm = "" }: { billingYm?: string } = {}) {
               // jobs, and the month's notes as one line until there are some.
               <div className="no-scrollbar flex min-w-0 flex-col gap-3 pad:h-full pad:overflow-y-auto">
                 {ringItems ? (
-                  <MonthSummary items={ringItems} jobs={heatJobs} recent={recent} />
+                  <MonthSummary items={ringItems} jobs={heatJobs} recent={heatRecent} />
                 ) : (
                   <Skeleton className="h-24 w-full rounded-card" />
                 )}
-                {recent ? (
-                  <JobsHeatPanel jobs={heatJobs} recent={recent} onPick={pick} />
+                {heatRecent ? (
+                  <JobsHeatPanel jobs={heatJobs} recent={heatRecent} onPick={pick} />
                 ) : (
                   <Skeleton className="h-64 w-full rounded-card" />
                 )}

@@ -188,3 +188,23 @@ export function heatScores(
   }
   return out;
 }
+
+/** The one stand-in for Ascent's own jobs (Office, Shop, Electrical) on the heat map. */
+export const SHOP_OFFICE_ID = "shop-office";
+export const SHOP_OFFICE_NAME = "Shop / Office";
+/** Where it sits when none of those jobs carries an address: the shop. */
+export const SHOP_OFFICE_AT = { lat: 48.4938623, lng: -122.8980627 };
+
+/**
+ * Fold the hours and bills of Ascent's own jobs into one "Shop / Office" entry,
+ * so the heat map, the totals and the ranked list count them once. Other jobs
+ * pass through unchanged.
+ */
+export function mergeInternalActivity(rows: RecentJob[], internalIds: ReadonlySet<string>): RecentJob[] {
+  const rest = rows.filter((r) => !internalIds.has(r.jobId));
+  const mine = rows.filter((r) => internalIds.has(r.jobId));
+  if (!mine.length) return rest;
+  const hours = mine.reduce((n, r) => n + r.hours, 0);
+  const spend = mine.reduce((n, r) => n + r.spend, 0);
+  return hours > 0 || spend > 0 ? [...rest, { jobId: SHOP_OFFICE_ID, hours, spend }] : rest;
+}

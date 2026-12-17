@@ -1,18 +1,19 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { Card, EmptyState, ListRow, Segmented } from "@/components/ui";
-import { LOPEZ_COAST, MAP_H, MAP_W, project } from "@/lib/lopezMap";
-import { heatScores, recentText, type RecentActivity, type RecentMode } from "@/lib/recentActivity";
+import { IslandHeatCanvas, type HeatSpot } from "@/components/IslandHeatCanvas";
+import { useHeatTheme } from "@/components/useHeatTheme";
+import { Button, Card, EmptyState, FilterChip, ListRow, Segmented } from "@/components/ui";
+import { project } from "@/lib/lopezMap";
+import { heatScores, recentText, SHOP_OFFICE_ID, type RecentActivity, type RecentMode } from "@/lib/recentActivity";
 
-/** How many jobs get a numbered spot on the map and a row in the list. */
+/** How many jobs get a row in the list, and how many get a dot on the map. */
 const TOP = 8;
 const MARKED = 3;
 
 type Band = "low" | "mid" | "high";
 const band = (s: number): Band => (s >= 0.66 ? "high" : s >= 0.33 ? "mid" : "low");
-const COLOR: Record<Band, string> = { low: "--accent", mid: "--warn", high: "--danger" };
 const DOT: Record<Band, string> = { low: "bg-accent", mid: "bg-warn", high: "bg-danger" };
 
 interface Row {
@@ -23,6 +24,7 @@ interface Row {
   score: number;
   x: number | null;
   y: number | null;
+  internal: boolean;
 }
 
 /**
@@ -35,12 +37,13 @@ export function JobsHeatPanel({
   recent,
   onPick,
 }: {
-  jobs: { id: string; name: string; lat?: number | null; lng?: number | null }[];
+  jobs: { id: string; name: string; lat?: number | null; lng?: number | null; internal?: boolean }[];
   recent: RecentActivity;
   onPick: (jobId: string) => void;
 }) {
   const [mode, setMode] = useState<RecentMode>("combined");
-  const uid = useId().replace(/:/g, "");
+  const [picked, setPicked] = useState<string | null>(null);
+  const theme = useHeatTheme();
   const money = recent.money;
 
   const rows = useMemo<Row[]>(() => {
@@ -59,6 +62,7 @@ export function JobsHeatPanel({
           score: scores.get(j.id)!,
           x: pt?.x ?? null,
           y: pt?.y ?? null,
+          internal: !!j.internal,
         };
       })
       .sort((a, b) => b.score - a.score);
@@ -68,6 +72,13 @@ export function JobsHeatPanel({
   const top = rows.slice(0, TOP);
   const marked = placed.slice(0, MARKED);
   const offMap = rows.length - placed.length;
+  const spots = useMemo<HeatSpot[]>(
+    () => placed.map((r) => ({ id: r.id, name: r.name, x: r.x!, y: r.y!, score: r.score, internal: r.internal })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows],
+  );
+  // The dot tapped, else the busiest: so the top job is always the one shown.
+  const shown = placed.find((r) => r.id === picked) ?? placed[0];
   const modes = [
     { value: "combined" as const, label: "Combined" },
     { value: "time" as const, label: "Hours" },
@@ -88,80 +99,49 @@ export function JobsHeatPanel({
         ) : placed.length === 0 ? (
           <EmptyState>None of the busy jobs has an address on the island yet.</EmptyState>
         ) : (
-          <svg
-            viewBox={`-6 -6 ${MAP_W + 12} ${MAP_H + 12}`}
-            className="mx-auto h-auto max-h-[60svh] w-full"
-            role="img"
-            aria-label="Map of Lopez Island, warmer where more time was logged or more money was spent in the last 30 days"
-          >
-            <defs>
-              {(["low", "mid", "high"] as Band[]).map((b) => (
-                <radialGradient key={b} id={`${uid}-${b}`}>
-                  <stop offset="0%" style={{ stopColor: `rgb(var(${COLOR[b]}))`, stopOpacity: 0.95 }} />
-                  <stop offset="45%" style={{ stopColor: `rgb(var(${COLOR[b]}))`, stopOpacity: 0.5 }} />
-                  <stop offset="100%" style={{ stopColor: `rgb(var(${COLOR[b]}))`, stopOpacity: 0 }} />
-                </radialGradient>
-              ))}
-              <filter id={`${uid}-soft`} x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="4" />
-              </filter>
-            </defs>
-            <path
-              d={LOPEZ_COAST}
-              className="fill-[rgb(var(--map-land))] stroke-line-strong"
-              strokeWidth={2}
-              strokeLinejoin="round"
-            />
-            <g filter={`url(#${uid}-soft)`}>
-              {[...placed].reverse().map((r) => (
-                <circle
-                  key={r.id}
-                  cx={r.x!}
-                  cy={r.y!}
-                  r={20 + 46 * r.score}
-                  fill={`url(#${uid}-${band(r.score)})`}
-                  opacity={0.45 + 0.55 * r.score}
-                />
-              ))}
-            </g>
-            {marked.map((r, i) => (
-              <g key={r.id} transform={`translate(${r.x},${r.y})`}>
-                <title>{`${r.name} · ${recentText(r.hours, r.spend, money)}`}</title>
-                <circle r={9} className="fill-[rgb(var(--map-land))] stroke-line-strong" strokeWidth={1.5} />
-                <text
-                  textAnchor="middle"
-                  dy="0.35em"
-                  fontSize={11}
-                  fontWeight={700}
-                  className="fill-neutral-900 dark:fill-neutral-100"
-                >
-                  {i + 1}
-                </text>
-              </g>
-            ))}
-          </svg>
+          <IslandHeatCanvas
+            spots={spots}
+            theme={theme}
+            selectedId={shown?.id ?? null}
+            onSelect={setPicked}
+            markedIds={marked.map((r) => r.id)}
+          />
         )}
-        {marked.length > 0 && (
-          <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        {shown && (
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <div className="min-w-0 text-xs">
+              <div className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">{shown.name}</div>
+              <div className="tabular-nums text-neutral-500 dark:text-neutral-400">
+                #{rows.indexOf(shown) + 1} · {recentText(shown.hours, shown.spend, money)}
+              </div>
+            </div>
+            {!shown.internal && shown.id !== SHOP_OFFICE_ID && (
+              <Button variant="outline" size="sm" onClick={() => onPick(shown.id)}>
+                Open job
+              </Button>
+            )}
+          </div>
+        )}
+        {marked.length > 1 && (
+          <ol className="flex flex-wrap gap-x-1 gap-y-1 text-xs">
             {marked.map((r, i) => (
-              <li key={r.id} className="min-w-0 max-w-full truncate">
-                <span className="font-bold tabular-nums">{i + 1}</span>{" "}
-                <span className="font-medium">{r.name}</span>
-                <span className="tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {" "}· {recentText(r.hours, r.spend, money)}
-                </span>
+              <li key={r.id} className="min-w-0 max-w-full">
+                <FilterChip on={r.id === shown?.id} onClick={() => setPicked(r.id)} className="max-w-full">
+                  <span className="tabular-nums">{i + 1}</span>
+                  <span className="truncate">{r.name}</span>
+                </FilterChip>
               </li>
             ))}
           </ol>
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400">
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
             Low
-            <span aria-hidden className="inline-flex overflow-hidden rounded-pill border border-line-soft">
-              {(["low", "mid", "high"] as Band[]).map((b) => (
-                <span key={b} className={`h-2.5 w-8 ${DOT[b]}`} />
-              ))}
-            </span>
+            <span
+              aria-hidden
+              className="h-2.5 w-32 rounded-pill border border-line-soft"
+              style={{ background: theme ? `${theme.gradient}, rgb(var(--map-land))` : "rgb(var(--map-land))" }}
+            />
             High
           </span>
           {offMap > 0 && <span>{offMap} not on the map (no island address)</span>}
@@ -177,7 +157,7 @@ export function JobsHeatPanel({
             {top.map((r) => (
               <li key={r.id}>
                 <ListRow
-                  onClick={() => onPick(r.id)}
+                  onClick={r.internal ? undefined : () => onPick(r.id)}
                   chevron={false}
                   icon={<span aria-hidden className={`block h-2.5 w-2.5 rounded-full ${DOT[band(r.score)]}`} />}
                   label={r.name}
