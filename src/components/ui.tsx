@@ -543,7 +543,7 @@ export function SplitView({
             <button
               type="button"
               onClick={onClose}
-              className="text-sm font-semibold text-accent hover:underline lg:hidden"
+              className="-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 lg:hidden"
             >
               ‹ {backLabel}
             </button>
