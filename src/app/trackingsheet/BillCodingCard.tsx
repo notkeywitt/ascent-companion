@@ -1243,8 +1243,11 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   // stacking it three high in a squeezed column.
   const dueBox = bill ? (
     <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-      <label className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page py-0.5 pl-2.5 pr-1 text-xs dark:bg-ink-raised text-neutral-500 dark:text-neutral-400">
+      <label className="relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-line bg-page py-0.5 pl-2.5 pr-1 text-xs dark:bg-ink-raised text-neutral-500 dark:text-neutral-400">
         <span className="font-semibold">Due</span>
+        {/* No date yet: a quiet dash, with the date field laid invisibly over the
+            pill so a tap still opens the date picker. */}
+        {!bill.dueDate && <span className="px-1.5 py-1 tabular-nums">—</span>}
         <input
           type="date"
           value={(bill.dueDate ?? "").slice(0, 10)}
@@ -1252,7 +1255,9 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
           disabled={!setDueDate || !manage || Boolean(dueDateSaving)}
           onChange={(e) => setDueDate?.(e.target.value)}
           title="Payment due — the date this vendor invoice has to be paid. JobTread calls it Payment Due."
-          className={`${quietSm} w-[9.5rem] min-w-[9.5rem] whitespace-nowrap !rounded-pill text-neutral-800 tabular-nums disabled:opacity-60 dark:text-neutral-100`}
+          className={`${quietSm} whitespace-nowrap !rounded-pill text-neutral-800 tabular-nums disabled:opacity-60 dark:text-neutral-100 ${
+            bill.dueDate ? "w-[9.5rem] min-w-[9.5rem]" : "absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          }`}
         />
       </label>
       {/* A bill with no due date is not undated — it is on net terms, and
@@ -1467,17 +1472,24 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
               is reviewed. On a phone approve takes the full width under the
               others rather than squeezing beside them. */}
               {!actionsBar && (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <BillTaskLink docId={bill.id} jobId={jobId} voided={bill.status === "denied"} />
+                <div className="mt-3 flex flex-col gap-2 pad:flex-row pad:flex-wrap pad:items-center">
+                  <div className="grid grid-cols-2 gap-2 pad:contents [&>*:only-child]:col-span-2">
+                  <BillTaskLink
+                    docId={bill.id}
+                    jobId={jobId}
+                    voided={bill.status === "denied"}
+                    className="!min-h-11 w-full !rounded-control pad:!min-h-9 pad:w-auto"
+                  />
                   <Button
                     variant={bill.reviewed ? "ghost" : "secondary"}
                     size="xs"
-                    className="ml-auto"
+                    className="min-h-11 w-full !rounded-control pad:ml-auto pad:min-h-9 pad:w-auto"
                     onClick={() => toggleReviewed(bill.id, !bill.reviewed)}
                     title={bill.reviewed ? "Tap to mark it not reviewed" : undefined}
                   >
                     {bill.reviewed ? "✓ Reviewed" : "Mark reviewed"}
                   </Button>
+                  </div>
                   {/* Approve this ONE bill — the single-bill case of the closing
                 row's "Approve & send to QuickBooks", same write, same gate and
                 the same words (src/lib/approveCopy.ts): approving is what sends a
@@ -1485,8 +1497,8 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                   {approveBill && bill.status === "draft" && (
                     <Button
                       variant={bill.reviewed ? "primary" : "secondary"}
-                      size="xs"
-                      className="w-full sm:w-auto"
+                      size="lg"
+                      className="min-h-12 w-full !rounded-control pad:min-h-9 pad:w-auto pad:!py-1.5 pad:!text-xs"
                       onClick={() => approveBill(bill.id)}
                       disabled={Boolean(approvingBill) || Boolean(approveBlocked)}
                       title={approveBlocked ?? undefined}

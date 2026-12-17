@@ -518,6 +518,7 @@ export function SplitView({
   backLabel = "Back",
   cols = "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
   bareEmpty = false,
+  detailOwnsBack = false,
 }: {
   list: React.ReactNode;
   /** The open record's panel, or null when none is open. */
@@ -530,6 +531,8 @@ export function SplitView({
   cols?: string;
   /** Draw `empty` as given, with no dashed box (a map, an illustration). */
   bareEmpty?: boolean;
+  /** The panel draws its own Back (in its top row), so no separate Back row. */
+  detailOwnsBack?: boolean;
 }) {
   const open = detail != null;
   return (
@@ -539,14 +542,16 @@ export function SplitView({
       </div>
       <section aria-label="Details" className={`${open ? "" : "hidden lg:block"} min-w-0`}>
         {open ? (
-          <div className="space-y-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 lg:hidden"
-            >
-              ‹ {backLabel}
-            </button>
+          <div className={detailOwnsBack ? "" : "space-y-4"}>
+            {!detailOwnsBack && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 lg:hidden"
+              >
+                ‹ {backLabel}
+              </button>
+            )}
             {detail}
           </div>
         ) : bareEmpty ? (

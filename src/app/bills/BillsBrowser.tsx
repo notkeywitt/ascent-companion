@@ -347,12 +347,13 @@ export function BillsBrowser() {
       <SplitView
         onClose={() => select("")}
         backLabel="Back to bills"
+        detailOwnsBack
         empty="Pick a bill to see it here."
         cols="lg:grid-cols-[22rem_minmax(0,1fr)]"
         detail={
           openId ? (
             <div id="bill-panel-top" className="scroll-mt-20">
-              <BillView key={openId} docId={openId} embedded />
+              <BillView key={openId} docId={openId} embedded onBack={() => select("")} backLabel="Back to bills" />
             </div>
           ) : null
         }

@@ -195,9 +195,14 @@ export function BillView({
   docId,
   embedded = false,
   inset = false,
+  onBack,
+  backLabel = "Back",
 }: {
   docId: string;
   embedded?: boolean;
+  /** Embedded beside a list: closes the bill (a phone's way back to the list). */
+  onBack?: () => void;
+  backLabel?: string;
   /** Embedded in a Dialog with no padding of its own: pad the bill's edges. */
   inset?: boolean;
 }) {
@@ -1545,56 +1550,66 @@ export function BillView({
         </Banner>
       )}
 
-      {/* Queue pager: a three-up bar, so the arrows are thumb-sized targets and
-          the position reads between them. */}
-      {/* Queue pager. Two 44px arrows and the position between them, rather
-          than two full-width outlined buttons: the pager is a navigation aid,
-          not the page's action, and drawing it as two of the biggest controls
-          on screen made it compete with Save for the eye. Same targets, a
-          fraction of the ink. */}
-      {qIdx >= 0 && queue.length > 1 && (
-        <nav aria-label="Coding queue" className="mt-2 flex items-center justify-end gap-0.5">
-          <span className="mr-auto text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-            Bill {qIdx + 1} of {queue.length}
-          </span>
-          {prevId ? (
-            <Link
-              href={billLink(prevId)}
-              onClick={() => driveMainWindowToDoc(jobId, prevId)}
-              aria-label="Previous bill"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-control text-xl leading-none text-accent transition hover:bg-accent/10 dark:text-accent-soft"
+      {/* One top row, at least 44px tall: Back on the left, the bill's place in the
+          queue and its two arrows on the right. Embedded on a phone this row is
+          the only navigation above the bill (the section tabs and the list's own
+          Back row step aside). */}
+      {(embedded && onBack) || (qIdx >= 0 && queue.length > 1) ? (
+        <nav aria-label="Coding queue" className="flex min-h-11 items-center gap-0.5">
+          {embedded && onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 dark:text-accent-soft lg:hidden"
             >
-              ‹
-            </Link>
-          ) : (
-            <span
-              aria-hidden
-              className="inline-flex h-11 w-11 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700"
-            >
-              ‹
-            </span>
+              ‹ {backLabel}
+            </button>
           )}
-          {nextId ? (
-            <Link
-              href={billLink(nextId)}
-              onClick={() => driveMainWindowToDoc(jobId, nextId)}
-              aria-label="Next bill"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-control text-xl leading-none text-accent transition hover:bg-accent/10 dark:text-accent-soft"
-            >
-              ›
-            </Link>
-          ) : (
-            <span
-              aria-hidden
-              className="inline-flex h-11 w-11 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700"
-            >
-              ›
-            </span>
+          {qIdx >= 0 && queue.length > 1 && (
+            <>
+              <span className="ml-auto mr-1 text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                Bill {qIdx + 1} of {queue.length}
+              </span>
+              {prevId ? (
+                <Link
+                  href={billLink(prevId)}
+                  onClick={() => driveMainWindowToDoc(jobId, prevId)}
+                  aria-label="Previous bill"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-control text-xl leading-none text-accent transition hover:bg-accent/10 dark:text-accent-soft"
+                >
+                  ‹
+                </Link>
+              ) : (
+                <span
+                  aria-hidden
+                  className="inline-flex h-11 w-11 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700"
+                >
+                  ‹
+                </span>
+              )}
+              {nextId ? (
+                <Link
+                  href={billLink(nextId)}
+                  onClick={() => driveMainWindowToDoc(jobId, nextId)}
+                  aria-label="Next bill"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-control text-xl leading-none text-accent transition hover:bg-accent/10 dark:text-accent-soft"
+                >
+                  ›
+                </Link>
+              ) : (
+                <span
+                  aria-hidden
+                  className="inline-flex h-11 w-11 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700"
+                >
+                  ›
+                </span>
+              )}
+            </>
           )}
         </nav>
-      )}
+      ) : null}
 
-      <header className="mb-5 mt-1">
+      <header className="mb-3 mt-1 pad:mb-5">
         <PageTitle>{title}</PageTitle>
         {/* Status, the saved marker and the document's own identifiers are all
             metadata about the same thing, so they share one wrapping strip
@@ -1605,7 +1620,7 @@ export function BillView({
             only thing that keeps a coloured chip is the flag, which is the one
             thing here that means act on it. */}
         <MetaLine
-          className="mt-2"
+          className="mt-1 !flex-nowrap overflow-hidden whitespace-nowrap pad:mt-2 pad:!flex-wrap"
           items={[
             needsReview && (
               <Chip
@@ -1631,7 +1646,7 @@ export function BillView({
                 {header.issueDate}
               </span>
             ),
-            <span key="id" className="font-mono text-neutral-400 dark:text-neutral-500">
+            <span key="id" className="truncate font-mono tabular-nums text-neutral-400 dark:text-neutral-500">
               {docId}
             </span>,
           ]}
@@ -1642,12 +1657,10 @@ export function BillView({
             here — it sits in the totals block under the line items, where a
             paper invoice puts it. */}
         {lines && (
-          <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
-            <StatementBlock
-              label="Bill total"
-              value={money(total)}
-              sub={`${lines.length} ${lines.length === 1 ? "line" : "lines"}`}
-            />
+          <div className="mt-2 flex items-end justify-between gap-x-8 gap-y-3 pad:mt-4 pad:flex-wrap pad:justify-start">
+            {/* The line count is the coding card's (it leaves out the tax line),
+                so it is said once, there. */}
+            <StatementBlock label="Bill total" value={money(total)} rule={false} className="pad:border-t-[3px] pad:border-accent pad:pt-3" />
             {/* Type: one tap sets the name AND QuickBooks' Push as Bill/Expense, and makes
                it this vendor's default (/api/bill-fields). */}
             <div className="flex items-center gap-2 pb-1">
