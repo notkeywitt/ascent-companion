@@ -11,6 +11,7 @@ import {
   Dialog,
   EmptyState,
   FilterChip,
+  IconButton,
   Input,
   ListCard,
   ListRow,
@@ -22,7 +23,7 @@ import {
   SplitView,
   Toggle,
 } from "@/components/ui";
-import { groupBills, type BillGroupBy, type BillSort } from "./billGroups";
+import { billMatches, groupBills, type BillGroupBy, type BillSort } from "./billGroups";
 import { money } from "@/lib/money";
 import { billingMonths } from "@/lib/billingMonths";
 import { clearTouchedBills, touchedBillCount } from "@/lib/billTouch";
@@ -57,7 +58,8 @@ interface Draft {
   /** What Approve sends a draft as. A Sunset draft goes as a Bill even when named Expense. */
   approvesAs?: "Bill" | "Credit" | "Expense";
   fromName?: string;
-  number?: string;
+  /** JobTread sends the document number as a whole number. */
+  number?: string | number;
   externalId?: string;
   cost?: number;
   issueDate?: string;
@@ -183,10 +185,7 @@ export function BillsBrowser() {
           (!day || b.issueDate === day) &&
           (!jobId || b.jobId === jobId) &&
           (kind === "all" || isExpense(b) === (kind === "expense")) &&
-          (!q ||
-            [b.fromName, b.jobName, b.externalId, b.number].some((s) =>
-              (s ?? "").toLowerCase().includes(q),
-            )),
+          billMatches(b, q),
       ),
     [bills, q, showReviewed, showElectrical, jobId, kind, ym, day],
   );
@@ -371,17 +370,11 @@ export function BillsBrowser() {
                   aria-label="Search bills"
                 />
               </div>
-              <button
-                type="button"
+              <IconButton
                 onClick={() => setFiltersOpen((o) => !o)}
                 aria-expanded={filtersOpen}
-                aria-label="Filter bills"
-                title="Filter bills"
-                className={`relative flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control border px-3 ${
-                  filtersOpen
-                    ? "border-neutral-900 dark:border-white"
-                    : "border-neutral-200 dark:border-white/10"
-                }`}
+                label="Filter bills"
+                className={`relative border ${filtersOpen ? "border-line-strong" : "border-line"}`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -396,22 +389,16 @@ export function BillsBrowser() {
                   <path d="M3 5h18l-7 8v6l-4 2v-8z" />
                 </svg>
                 {filterCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1 text-xs font-bold text-white dark:bg-white dark:text-neutral-900">
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-pill bg-accent px-1 text-xs font-bold text-accent-fg">
                     {filterCount}
                   </span>
                 )}
-              </button>
-              <button
-                type="button"
+              </IconButton>
+              <IconButton
                 onClick={() => setSortOpen((o) => !o)}
                 aria-expanded={sortOpen}
-                aria-label="Sort and group bills"
-                title="Sort and group bills"
-                className={`relative flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control border px-3 ${
-                  sortOpen
-                    ? "border-neutral-900 dark:border-white"
-                    : "border-neutral-200 dark:border-white/10"
-                }`}
+                label="Sort and group bills"
+                className={`border ${sortOpen ? "border-line-strong" : "border-line"}`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -425,10 +412,10 @@ export function BillsBrowser() {
                 >
                   <path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />
                 </svg>
-              </button>
+              </IconButton>
             </div>
             {filtersOpen && (
-              <div className="space-y-2 rounded-control border border-neutral-200 p-2 dark:border-white/10">
+              <div className="space-y-2 rounded-control border border-line p-2">
                 <JobPicker
                   value={jobId}
                   onChange={setJobId}
@@ -504,7 +491,7 @@ export function BillsBrowser() {
               </div>
             )}
             {sortOpen && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-neutral-200 p-2 dark:border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line p-2">
                 <Segmented<BillSort>
                   label="Sort bills"
                   value={sort}
@@ -516,15 +503,15 @@ export function BillsBrowser() {
                     { value: "amount", label: "Amount" },
                   ]}
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
                   onClick={() => setReverse((r) => !r)}
                   aria-pressed={reverse}
                   title="Reverse the sort order"
-                  className="min-h-11 rounded-control border border-neutral-200 px-3 text-sm font-semibold dark:border-white/10"
+                  className="min-h-11"
                 >
                   {reverse ? "Reversed ↑" : "Normal ↓"}
-                </button>
+                </Button>
                 <Segmented<BillGroupBy>
                   label="Group bills"
                   value={groupBy}
@@ -702,7 +689,7 @@ export function BillsBrowser() {
             {targets.map((b) => (
               <li
                 key={b.id}
-                className="flex items-baseline justify-between gap-3 rounded-control border border-line px-3 py-2.5 text-sm dark:border-neutral-700"
+                className="flex items-baseline justify-between gap-3 rounded-control border border-line px-3 py-2.5 text-sm"
               >
                 <span className="min-w-0 truncate font-medium">
                   {b.fromName || "Unknown vendor"}
