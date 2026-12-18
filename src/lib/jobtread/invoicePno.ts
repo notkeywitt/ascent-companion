@@ -4,6 +4,20 @@
 import { checkPno, pnoFromFields, type PnoLine, type PnoResult } from "@/lib/invoicePno";
 import { pageEach, pave, type PaveConfig } from "./core";
 
+interface RawLine {
+  name?: string | null;
+  quantity?: number | null;
+  unitCost?: number | null;
+  unitPrice?: number | null;
+  cost?: number | null;
+  price?: number | null;
+  costCode?: { number?: string | null } | null;
+}
+interface RawValue {
+  value?: unknown;
+  customField?: { name?: string | null } | null;
+}
+
 /**
  * READ — each client invoice checked against its job's P&O (src/lib/invoicePno.ts).
  * Two phases per invoice (PAVE_GOTCHAS: no heavy connection inside a paged one):
@@ -21,12 +35,12 @@ export async function getInvoicePno(cfg: PaveConfig, invoiceIds: string[]): Prom
           },
         },
       });
-      const fields = ((h?.document?.job?.customFieldValues?.nodes ?? []) as any[]).map((n) => ({
+      const fields = ((h?.document?.job?.customFieldValues?.nodes ?? []) as RawValue[]).map((n) => ({
         name: String(n?.customField?.name ?? ""),
         value: n?.value,
       }));
       const lines: PnoLine[] = [];
-      await pageEach<any>(
+      await pageEach<RawLine>(
         cfg,
         {
           label: "document.costItems (invoice P&O)",
