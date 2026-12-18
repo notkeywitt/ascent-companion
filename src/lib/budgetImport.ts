@@ -51,6 +51,9 @@ export interface SheetItem {
   costType: string;
   costCode: string;
   codeNumber: string;
+  /** A sheet row with no money: a $0 line so labor and bills can be coded to
+   *  it. Created only when the budget has nothing on its code yet. */
+  placeholder?: boolean;
 }
 
 /** One live budget item (a job cost item with no document). */
@@ -101,6 +104,8 @@ export interface BudgetPlan {
   rows: PlanRow[];
   /** Budget items the sheet does not have. Never written. */
   untouched: BudgetLeaf[];
+  /** $0 sheet lines skipped because the budget already has a line on that code. */
+  alreadyCoded: number;
 }
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
@@ -158,15 +163,20 @@ export function planBudgetImport(
   markupPct: number,
   timeTrackable: Set<string>,
 ): BudgetPlan {
+  // JobTread's auto "Uncategorized <code>" rollups are not budget lines, and
+  // neither are the client's selections.
+  const pool = leaves.filter((l) => !l.selection && !/^uncategorized\b/i.test(l.name));
+  // A $0 sheet line only adds a code the budget lacks. It never renames,
+  // retypes or zeroes a line already on that code (Berger Main House: its $0
+  // lines carry time entries and one holds $50,500).
+  const coded = new Set(pool.map((l) => norm(l.code)));
+  const live = sheet.filter((s) => !(s.placeholder && coded.has(norm(s.codeNumber))));
   const seen = new Map<string, number>();
-  const keyed = sheet.map((s) => {
+  const keyed = live.map((s) => {
     const n = seen.get(s.name) ?? 0;
     seen.set(s.name, n + 1);
     return { key: `${s.name}#${n}`, s };
   });
-  // JobTread's auto "Uncategorized <code>" rollups are not budget lines, and
-  // neither are the client's selections.
-  const pool = leaves.filter((l) => !l.selection && !/^uncategorized\b/i.test(l.name));
 
   const pairs = new Map<string, BudgetLeaf>();
   const choose = new Map<string, BudgetLeaf[]>();
@@ -207,7 +217,7 @@ export function planBudgetImport(
   const untouched = leaves.filter(
     (l) => !paired.has(l.id) && !/^uncategorized\b/i.test(l.name) && (!l.selection || leafCost(l) !== 0),
   );
-  return { rows, untouched };
+  return { rows, untouched, alreadyCoded: sheet.length - live.length };
 }
 
 /**
