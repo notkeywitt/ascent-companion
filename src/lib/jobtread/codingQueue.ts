@@ -31,6 +31,8 @@ export interface DraftBill {
   customerName?: string; // the job's customer (org-wide query only)
   saved?: boolean; // Assistant-side flag: Save has been clicked on this bill
   reviewed?: boolean; // Assistant-side flag: bill explicitly marked reviewed
+  amountPaid?: number; // from QuickBooks via JobTread (org-wide query only); read with billPaidState
+  balance?: number;
 }
 
 /** Draft vendor bills on a job — the review/coding queue. */
@@ -118,6 +120,8 @@ export async function getAllDraftBills(
     nonRecoverableTax: {},
     issueDate: {},
     qboDocumentType: {},
+    amountPaid: {},
+    balance: {},
     account: { id: {}, name: {} },
     job: { id: {}, name: {}, location: { account: { name: {} } } },
   };

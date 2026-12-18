@@ -25,6 +25,7 @@ import {
 } from "@/components/ui";
 import { billMatches, groupBills, type BillGroupBy, type BillSort } from "./billGroups";
 import { money } from "@/lib/money";
+import { billPaidState } from "@/lib/billPaid";
 import { billingMonths } from "@/lib/billingMonths";
 import { clearTouchedBills, touchedBillCount } from "@/lib/billTouch";
 import { confirmLeaveIfDirty } from "@/lib/useUnsavedChanges";
@@ -67,6 +68,9 @@ interface Draft {
   status?: string;
   /** Marked reviewed in the coding card (companion-local, /api/coding-queue). */
   reviewed?: boolean;
+  /** JobTread's paid figures (from QuickBooks); read with billPaidState. */
+  amountPaid?: number;
+  balance?: number;
 }
 
 /** Filed as an Expense; a draft by what Approve will send it as. */
@@ -102,6 +106,8 @@ export function BillsBrowser() {
   // are read-only views of bills that were already approved.
   const [status, setStatus] = useState<"draft" | "pending" | "approved" | "all">("draft");
   const [showReviewed, setShowReviewed] = useState(true);
+  // Paid in full per JobTread, or not (a part-paid bill counts as not paid).
+  const [paid, setPaid] = useState<"all" | "paid" | "unpaid">("all");
   // Bills and Expenses on the Ascent - Electrical job, Sunset and every other vendor.
   const [showElectrical, setShowElectrical] = useState(true);
   // Flips the sort's natural direction (and the order of the groups).
@@ -185,9 +191,10 @@ export function BillsBrowser() {
           (!day || b.issueDate === day) &&
           (!jobId || b.jobId === jobId) &&
           (kind === "all" || isExpense(b) === (kind === "expense")) &&
+          (paid === "all" || (billPaidState(b) === "paid") === (paid === "paid")) &&
           billMatches(b, q),
       ),
-    [bills, q, showReviewed, showElectrical, jobId, kind, ym, day],
+    [bills, q, showReviewed, showElectrical, jobId, kind, ym, day, paid],
   );
   // The dates a bill can be picked by: every issue date on the list inside the month filter.
   const dayOptions = useMemo(
@@ -208,6 +215,7 @@ export function BillsBrowser() {
     (day ? 1 : 0) +
     (status !== "draft" ? 1 : 0) +
     (kind !== "bill" ? 1 : 0) +
+    (paid !== "all" ? 1 : 0) +
     (showReviewed ? 0 : 1) +
     (showElectrical ? 0 : 1);
   const groups = useMemo(
@@ -482,6 +490,25 @@ export function BillsBrowser() {
                   </FilterChip>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <SectionLabel className="shrink-0">Paid</SectionLabel>
+                  {(
+                    [
+                      ["all", "All"],
+                      ["paid", "Paid"],
+                      ["unpaid", "Not paid"],
+                    ] as const
+                  ).map(([v, label]) => (
+                    <FilterChip
+                      key={v}
+                      on={paid === v}
+                      onClick={() => setPaid(v)}
+                      title={v === "all" ? undefined : "As JobTread reports it, from QuickBooks. A part-paid bill counts as not paid."}
+                    >
+                      {label}
+                    </FilterChip>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <Toggle checked={showReviewed} onChange={setShowReviewed} label="Show reviewed" />
                   <Toggle
                     checked={showElectrical}
@@ -634,6 +661,16 @@ export function BillsBrowser() {
                                       {status === "all" && b.status && b.status !== "draft" && (
                                         <span className="block text-[11px] font-semibold capitalize text-neutral-500">
                                           {b.status}
+                                        </span>
+                                      )}
+                                      {billPaidState(b) === "paid" && (
+                                        <span className="block text-[11px] font-semibold text-ok">
+                                          ✓ Paid
+                                        </span>
+                                      )}
+                                      {billPaidState(b) === "partial" && (
+                                        <span className="block text-[11px] font-semibold text-warn">
+                                          Part paid
                                         </span>
                                       )}
                                       {b.reviewed && (
