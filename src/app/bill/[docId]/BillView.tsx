@@ -1460,6 +1460,10 @@ export function BillView({
         reloadJtWindow();
       }
     },
+    reloadBill: async () => {
+      await loadBill();
+      reloadJtWindow();
+    },
 
     deletingLineId: deletingId,
     deleteLineById: (id, label) => void deleteLineById(id, label),

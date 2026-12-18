@@ -13,6 +13,7 @@ import { useAccess } from "@/components/AccessProvider";
 import { BillTaskLink } from "@/app/schedule/BillTaskLink";
 import { BillStatusBadge } from "@/components/BillStatusBadge";
 import { BillDeleteSection } from "./BillDeleteSection";
+import { ReplaceInvoiceDialog } from "./ReplaceInvoiceDialog";
 import {
   Banner,
   Button,
@@ -472,6 +473,9 @@ export interface CodingCardCtl {
       (/api/split-bill). The host reloads and says what happened. Absent on a
       host that has not wired it, and then the button does not show. */
   splitBill?: (docId: string, lineIds: string[]) => Promise<void>;
+  /** Re-read the bill after Replace Invoice wrote its lines and file. Absent
+      on a host that has not wired it, and then the button does not show. */
+  reloadBill?: () => Promise<void>;
 
   deletingLineId: string;
   deleteLineById: (id: string, label: string) => void;
@@ -597,6 +601,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
     buybackId,
     buybackLineById,
     splitBill,
+    reloadBill,
     deletingLineId,
     deleteLineById,
     deleteLineMsg,
@@ -713,7 +718,10 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
   const [creatingFile, setCreatingFile] = useState(false);
   const [createFileMsg, setCreateFileMsg] = useState("");
   const [madeFiles, setMadeFiles] = useState<BillFile[]>([]);
-  const shownFiles = files.length ? files : madeFiles;
+  // madeFiles first: after Create File or Replace Invoice it is the bill's
+  // fresh file list, and the host's own copy is the one from before the save.
+  const shownFiles = madeFiles.length ? madeFiles : files;
+  const [replaceOpen, setReplaceOpen] = useState(false);
 
   // Pre-fill the moment the dialog opens — read fresh rather than assembled
   // from what the card already has, because vendor and customer names aren't
@@ -814,6 +822,7 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
     setCreateFileDesc("");
     setCreateFileMsg("");
     setMadeFiles([]);
+    setReplaceOpen(false);
   }, [bill?.id]);
 
   /** Every line the buyback dialog can offer, with the pre-tax dollar amount
@@ -1635,6 +1644,27 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
                         Create File
                       </Button>
                     )}
+                  </div>
+                )}
+                {/* REPLACE INVOICE: the vendor sent an updated invoice. Same
+                gates as Split (writes on, manage, not on a client invoice),
+                and closed while coding is unsaved, because the pop-up starts
+                from JobTread's lines, not the staged ones. */}
+                {!filesLoading && shownFiles.length > 0 && bill && manage && !bill.invoiced && reloadBill && (
+                  <div className="mb-2 flex justify-end">
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      disabled={lines.some((l) => staged.has(l.id) || edits[l.id] !== undefined)}
+                      title={
+                        lines.some((l) => staged.has(l.id) || edits[l.id] !== undefined)
+                          ? "Save or discard your changes first"
+                          : "Upload the vendor's updated invoice and change the lines to match"
+                      }
+                      onClick={() => setReplaceOpen(true)}
+                    >
+                      Replace invoice
+                    </Button>
                   </div>
                 )}
                 {createFileMsg && (
@@ -2485,6 +2515,20 @@ export function BillCodingCard({ ctl }: { ctl: CodingCardCtl }) {
         >
           <CostCodeSelect options={codeOptions} value={bulkCode} onChange={setBulkCode} inline />
         </Dialog>
+      )}
+
+      {replaceOpen && bill && reloadBill && (
+        <ReplaceInvoiceDialog
+          docId={bill.id}
+          lines={lines}
+          onClose={() => setReplaceOpen(false)}
+          onSaved={(msg, fresh) => {
+            setReplaceOpen(false);
+            setCreateFileMsg(msg);
+            if (fresh) setMadeFiles(fresh);
+            void reloadBill();
+          }}
+        />
       )}
 
       {/* Create File. A Dialog, like the two above. Every field on the record is

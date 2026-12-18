@@ -1377,6 +1377,7 @@ export function DraftCodingPanel({
       setDeleteLineMsg(r.text);
       if (r.ok) await reload();
     },
+    reloadBill: reload,
     deletingLineId,
     deleteLineById,
     deleteLineMsg,
