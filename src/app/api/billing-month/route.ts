@@ -7,7 +7,7 @@ import { openJournal } from "@/lib/financialJournal";
 
 /**
  * The billing month every non-Sunset bill files into — read by anyone signed
- * in, set by office and admin.
+ * in, set by admin only.
  *
  * Companion-only; nothing here touches JobTread. Ungated in src/lib/views.ts on
  * purpose: the READ is a month, which every role that sees the masthead needs,
@@ -33,8 +33,8 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await auth();
   const role = session?.user?.role ?? "field";
-  if (role !== "admin" && role !== "office") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (role !== "admin") {
+    return NextResponse.json({ error: "Only an admin can change the billing month." }, { status: 403 });
   }
 
   let body: Record<string, unknown>;
