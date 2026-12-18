@@ -1,5 +1,11 @@
 [
  {
+  "sha": "8865b96d",
+  "date": "2026-12-18T12:36:10-08:00",
+  "title": "split time clock and tracking sheet pages",
+  "plain": "Behind-the-scenes cleanup of the time clock and tracking sheet pages; nothing looks or works differently."
+ },
+ {
   "sha": "db12a4d2",
   "date": "2026-12-18T11:53:30-08:00",
   "title": "change log: always keep the newest entry",
