@@ -1,5 +1,11 @@
 [
  {
+  "sha": "29f68874",
+  "date": "2026-12-18T11:26:47-08:00",
+  "title": "bills: replace invoice",
+  "plain": "A bill now has a Replace invoice button: upload a vendor's updated invoice, fix the lines, and the old file is swapped out in JobTread and Google Drive."
+ },
+ {
   "sha": "d5319f9e",
   "date": "2026-12-18T11:22:48-08:00",
   "title": "invoices: p&o check per job",
