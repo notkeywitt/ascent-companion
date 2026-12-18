@@ -1,5 +1,11 @@
 [
  {
+  "sha": "65956997",
+  "date": "2026-12-18T07:05:20-08:00",
+  "title": "drive sync: run after the lander",
+  "plain": "The code copy in Drive now refreshes after each release lands."
+ },
+ {
   "sha": "713230fb",
   "date": "2026-12-18T02:49:52Z",
   "title": "jobs: bubble size by hours, colour by bills",
