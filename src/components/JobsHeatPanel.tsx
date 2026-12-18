@@ -3,20 +3,16 @@
 import { useMemo, useState } from "react";
 
 import { IslandBubbleMap, type HeatSpot } from "@/components/IslandBubbleMap";
-import { Button, Card, EmptyState, FilterChip, ListRow } from "@/components/ui";
+import { Button, Card, EmptyState, ListRow } from "@/components/ui";
 import { project } from "@/lib/lopezMap";
 import { heatScores, recentText, SHOP_OFFICE_ID, type RecentActivity } from "@/lib/recentActivity";
 
-/** How many jobs get a row in the list, and how many get a chip under the map. */
+/** How many jobs get a row in the list. */
 const TOP = 8;
-const MARKED = 3;
 
 type Band = "low" | "mid" | "high";
 const band = (s: number): Band => (s >= 0.66 ? "high" : s >= 0.33 ? "mid" : "low");
 const DOT: Record<Band, string> = { low: "bg-accent", mid: "bg-warn", high: "bg-danger" };
-
-/** "Moon Spring Farm LLC - Pole Barn" becomes "Pole Barn" for a small chip. */
-const shortName = (n: string) => n.split(/\s[-\u2013]\s/).pop()?.trim() || n;
 
 interface Row {
   id: string;
@@ -67,12 +63,12 @@ export function JobsHeatPanel({
       .sort((a, b) => b.score - a.score);
   }, [jobs, recent, money]);
 
-  const placed = rows.filter((r) => r.x != null);
+  // Only client jobs with an island address are plotted; Shop / Office stays in the list below.
+  const placed = rows.filter((r) => r.x != null && !r.internal);
   const top = rows.slice(0, TOP);
-  const marked = placed.slice(0, MARKED);
-  const offMap = rows.length - placed.length;
+  const offMap = rows.filter((r) => !r.internal).length - placed.length;
   const spots = useMemo<HeatSpot[]>(
-    () => placed.map((r) => ({ id: r.id, name: r.name, x: r.x!, y: r.y!, score: r.score, internal: r.internal })),
+    () => placed.map((r) => ({ id: r.id, name: r.name, x: r.x!, y: r.y!, hours: r.hours, spend: r.spend })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows],
   );
@@ -87,7 +83,7 @@ export function JobsHeatPanel({
         ) : placed.length === 0 ? (
           <EmptyState>None of the busy jobs has an address on the island yet.</EmptyState>
         ) : (
-          <IslandBubbleMap spots={spots} selectedId={shown?.id ?? null} onSelect={setPicked} />
+          <IslandBubbleMap spots={spots} money={money} selectedId={shown?.id ?? null} onSelect={setPicked} />
         )}
         {shown && (
           <div className="flex min-h-11 items-center justify-between gap-3">
@@ -103,28 +99,6 @@ export function JobsHeatPanel({
               </Button>
             )}
           </div>
-        )}
-        {marked.length > 1 && (
-          <ol className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {marked.map((r, i) => {
-              const on = r.id === shown?.id;
-              return (
-                <li key={r.id} className="shrink-0">
-                  <FilterChip
-                    on={on}
-                    onClick={() => setPicked(r.id)}
-                    className={`!text-sm !font-normal !text-neutral-900 dark:!text-neutral-100 ${
-                      on ? "!border-warn/60 !bg-ink-overlay" : "!border-line !bg-ink-raised"
-                    }`}
-                  >
-                    {on && <span aria-hidden className="h-2 w-2 rounded-full bg-warn shadow-[0_0_6px_rgb(var(--warn))]" />}
-                    <span className="tabular-nums text-neutral-500 dark:text-neutral-400">{i + 1}</span>
-                    <span>{shortName(r.name)}</span>
-                  </FilterChip>
-                </li>
-              );
-            })}
-          </ol>
         )}
         {offMap > 0 && <div className="text-xs text-neutral-500 dark:text-neutral-400">{offMap} not on the map (no island address)</div>}
       </Card>
