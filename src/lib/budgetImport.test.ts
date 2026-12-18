@@ -149,6 +149,32 @@ describe("planBudgetImport", () => {
   });
 });
 
+describe("$0 sheet lines (codes with no money yet)", () => {
+  const zero = (name: string, codeNumber: string) => item({ name, codeNumber, placeholder: true });
+  const p = planBudgetImport(
+    [
+      zero("06 15 00 Wood Decking", "06 15 00"),
+      zero("07 46 23 Wood Siding", "07 46 23"),
+      zero("09 29 23 Wood Backsplash", "09 29 23"),
+      zero("01 00 00 General Requirements", "01 00 00"),
+    ],
+    [
+      // Berger Main House: a hand-named $0 line with time entries, and a priced one.
+      leaf({ id: "deck", name: "Wood Decking", code: "06 15 00", costType: "Labor", timeEntries: 57 }),
+      leaf({ id: "sid", name: "Wood Siding", code: "07 46 23", costType: "Labor", unitCost: 50500 }),
+      leaf({ id: "sel", name: "Dishwasher", code: "01 00 00", selection: true }),
+    ],
+    18,
+    TT,
+  );
+
+  it("adds only the codes the budget lacks, and never touches a line already on a code", () => {
+    expect(p.rows.map((r) => `${r.sheet.codeNumber} ${r.action}`)).toEqual(["09 29 23 create", "01 00 00 create"]);
+    expect(p.alreadyCoded).toBe(2);
+    expect(p.untouched.map((l) => l.id)).toEqual(["deck", "sid"]);
+  });
+});
+
 describe("description from the sheet's notes", () => {
   const one = (sheetNotes: string, jt: string | null) =>
     planBudgetImport(

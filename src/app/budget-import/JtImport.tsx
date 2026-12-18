@@ -170,6 +170,7 @@ export default function JtImport({ projectId, markup }: { projectId: string; mar
               chooses.length > 0 && `${chooses.length} need a choice`,
               `${unchanged.length} unchanged`,
               untouched.length > 0 && `${untouched.length} left alone`,
+              answer.plan.alreadyCoded > 0 && `${answer.plan.alreadyCoded} unpriced codes already in the budget`,
               `budget after: ${money(sheetTotal + leftTotal)}`,
             ]}
           />
