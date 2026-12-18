@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Notice, Spinner } from "@/components/ui";
 import { JtLink } from "@/components/JtLink";
+import { PnoMark } from "@/components/PnoMark";
 import type { InvoiceRef } from "@/lib/jobtread";
 import { money } from "@/lib/money";
 
@@ -182,6 +183,7 @@ export function InvoiceReconcile({
               Invoice #{inv.number || "—"} ↗
             </JtLink>
             <span className="flex items-center gap-2">
+              <PnoMark invoiceId={inv.id} />
               <span className="rounded-chip bg-current/10 px-1 text-[10px] font-semibold uppercase tracking-wide">
                 {inv.status}
               </span>
