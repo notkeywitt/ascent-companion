@@ -1,5 +1,11 @@
 [
  {
+  "sha": "665c7344",
+  "date": "2026-12-18T10:42:27-08:00",
+  "title": "coi dot becomes a coi mark",
+  "plain": "The green dot beside a vendor with insurance on file is now a small COI label (amber when it expires within 30 days)."
+ },
+ {
   "sha": "c76bce0f",
   "date": "2026-12-18T10:31:51-08:00",
   "title": "mileage: add miles button for admin and office",
