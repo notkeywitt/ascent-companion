@@ -74,13 +74,13 @@ const ADDED = "2026-12-13";
 
 export const OWNER_TODOS: OwnerTodoItem[] = [
   // This week
-  { id: "suspicious-login", title: "Check the Dec 11 suspicious login and turn on two-step sign-in", group: "This week", links: [GOOGLE_SECURITY], added: ADDED, source: OTHER },
-  { id: "capital-one", title: "Answer the Capital One fraud check", group: "This week", added: ADDED, source: OTHER },
-  { id: "domain", title: "Renew the domain and move it into the company's name", group: "This week", added: ADDED, source: OTHER },
+  { id: "suspicious-login", title: "Check the Dec 11 suspicious login and turn on two-step sign-in", group: "This week", links: [GOOGLE_SECURITY], added: ADDED, source: OTHER, done: "2026-12-18" },
+  { id: "capital-one", title: "Answer the Capital One fraud check", group: "This week", added: ADDED, source: OTHER, done: "2026-12-18" },
+  { id: "domain", title: "Renew the domain and move it into the company's name", group: "This week", added: ADDED, source: OTHER, done: "2026-12-18" },
   { id: "health-plan", title: "Finish the health-plan renewal", group: "This week", added: ADDED, source: OTHER },
-  { id: "west-mechanical", title: "Send West Mechanical a signed agreement", group: "This week", note: "For the Gormley hydronic work.", added: ADDED, source: OTHER },
+  { id: "west-mechanical", title: "Send West Mechanical a signed agreement", group: "This week", note: "For the Gormley hydronic work.", added: ADDED, source: OTHER, done: "2026-12-18" },
   { id: "dirt-doctors-domain", title: "Ask Lopez Dirt Doctors to stop using ascentbuilding.com", group: "This week", added: ADDED, source: OTHER },
-  { id: "project-database", title: "Unpublish the Project Database", group: "This week", note: "In the sheet: File, Share, Publish to web, Stop publishing.", added: ADDED, source: OTHER },
+  { id: "project-database", title: "Unpublish the Project Database", group: "This week", note: "In the sheet: File, Share, Publish to web, Stop publishing.", added: ADDED, source: OTHER, done: "2026-12-18" },
   { id: "o18", title: "Enter six insurance dates on Vendors and re-request four subs", group: "This week", links: [PAGE.vendors, DRIVE.insurance], added: ADDED, source: `${OWNER} O18` },
   {
     id: "berger-punch-mirror",
@@ -125,7 +125,7 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
     added: "2026-12-18",
     source: "Claude session, job P&O check",
   },
-  { id: "sunset-quickbooks", title: "Bookkeeper: fix Sunset in QuickBooks", group: "Bills and billing", note: "Remove five Sunset expenses, approve four credits, fix credit 719377.", added: ADDED, source: OTHER },
+  { id: "sunset-quickbooks", title: "Bookkeeper: fix Sunset in QuickBooks", group: "Bills and billing", note: "Remove five Sunset expenses, approve four credits, fix credit 719377.", added: ADDED, source: OTHER, done: "2026-12-18" },
   {
     id: "qbo-audit-cleanup",
     title: "Bookkeeper: clean up QuickBooks from the December money audit",
@@ -137,7 +137,7 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
   },
   { id: "madrona-berger", title: "Find Madrona's October Berger bill", group: "Bills and billing", note: "Check the $85,020.07 Madrona bill on Ferron.", added: ADDED, source: OTHER },
   { id: "o20", title: "Set lien waivers on Vendors and add the waiver forms", group: "Bills and billing", links: [PAGE.vendors, PAGE.lienWaivers], added: ADDED, source: `${OWNER} O20` },
-  { id: "sunset-statement", title: "Ask Sunset for one monthly statement", group: "Bills and billing", added: ADDED, source: OTHER },
+  { id: "sunset-statement", title: "Ask Sunset for one monthly statement", group: "Bills and billing", added: ADDED, source: OTHER, done: "2026-12-18" },
   { id: "fixed-schedule", title: "Bill clients on a fixed schedule", group: "Bills and billing", added: ADDED, source: OTHER },
   { id: "berger-credit", title: "Send the Berger credit and answer his materials question", group: "Bills and billing", added: ADDED, source: OTHER },
   {
