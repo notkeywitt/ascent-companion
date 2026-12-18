@@ -99,33 +99,58 @@ export interface HeatColors {
   dark: boolean;
 }
 
-const WHITE: Rgb = [255, 255, 255];
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t) as Rgb;
-/** Nudges a green toward teal: less red, a little more blue. */
-const coolShift = (c: Rgb): Rgb => [c[0] * 0.6, c[1] * 0.96, Math.min(255, c[2] + (255 - c[2]) * 0.28)];
-/** Brightens a text-strength colour into a glowing one. */
-const lift = (c: Rgb, amount: number): Rgb => mix(c, WHITE, amount);
+
+/** Red, green, blue to hue (degrees), saturation and lightness (0–1). */
+const toHsl = ([r, g, b]: Rgb): [number, number, number] => {
+  const [R, G, B] = [r / 255, g / 255, b / 255];
+  const max = Math.max(R, G, B);
+  const min = Math.min(R, G, B);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+};
+/** Hue, saturation and lightness back to red, green, blue. */
+const fromHsl = (h: number, s: number, l: number): Rgb => {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+};
+/**
+ * A theme colour turned into a glow colour: its hue nudged by `dh` degrees,
+ * saturation pushed up to `s` and lightness set to `l`. It never mixes in
+ * white, so the colour stays rich instead of going milky.
+ */
+const glow = (c: Rgb, dh: number, s: number, l: number): Rgb => {
+  const [h, s0] = toHsl(c);
+  return fromHsl((h + dh + 360) % 360, Math.max(s0, s), l);
+};
 
 /**
- * 256 colours as red, green, blue, alpha (1024 numbers): clear below 5%, then
- * a fresh teal, a bright emerald, a warm amber and a luminous gold core. The
- * theme's green and amber are made for reading text on, so they are lifted
- * toward white to become glow colours. No red anywhere, and each step is
- * stronger than the last so there are no rings.
+ * 256 colours as red, green, blue, alpha (1024 numbers): clear below 8%, then
+ * a vibrant teal, a fresh emerald, a golden amber and a deep amber-gold core.
+ * The theme's green and amber are re-saturated (never washed toward white),
+ * and the core is the richest colour of all. No red anywhere, and each step
+ * is stronger than the last so there are no rings.
  */
 export function buildLut(c: HeatColors): Uint8ClampedArray {
   const d = c.dark;
-  const teal = coolShift(lift(c.ok, d ? 0.12 : 0.28));
-  const emerald = lift(c.ok, d ? 0.18 : 0.34);
-  const amber = lift(c.warn, d ? 0.22 : 0.38);
-  const gold = mix(amber, WHITE, d ? 0.35 : 0.45);
+  const teal = glow(c.ok, 12, 0.9, d ? 0.5 : 0.42);
+  const emerald = glow(c.ok, 0, 0.9, d ? 0.46 : 0.38);
+  const amber = glow(c.warn, 10, 0.92, d ? 0.54 : 0.48);
+  const gold = glow(c.warn, 8, 1, d ? 0.5 : 0.42);
   const stops: [number, Rgb, number][] = [
     [0, teal, 0],
-    [0.05, teal, 0],
-    [0.22, teal, d ? 0.26 : 0.3],
-    [0.5, emerald, d ? 0.5 : 0.52],
-    [0.78, amber, d ? 0.78 : 0.76],
-    [1, gold, d ? 0.92 : 0.88],
+    [0.08, teal, 0],
+    [0.28, teal, d ? 0.26 : 0.22],
+    [0.55, emerald, d ? 0.48 : 0.42],
+    [0.82, amber, d ? 0.76 : 0.68],
+    [1, gold, d ? 0.9 : 0.84],
   ];
   const lut = new Uint8ClampedArray(256 * 4);
   for (let i = 0; i < 256; i++) {
