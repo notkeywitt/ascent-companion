@@ -1,5 +1,11 @@
 [
  {
+  "sha": "6a11434e",
+  "date": "2026-12-18T07:40:48-08:00",
+  "title": "drive sync: note the secrets it needs",
+  "plain": "No change you will notice; a note in the Drive sync about the settings it needs."
+ },
+ {
   "sha": "8733a321",
   "date": "2026-12-18T07:22:37-08:00",
   "title": "drive sync: skip images and data files",
