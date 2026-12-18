@@ -21,9 +21,10 @@ try {
 const last = existing[0]?.sha;
 const range = last ? [`${last}..HEAD`] : ["--since=14 days ago", "HEAD"];
 const fresh = parseLog(git("log", "--no-merges", `--format=${LOG_FORMAT}`, ...range));
-const merged = mergeEntries(existing, fresh);
+// Keep the last 12 months; older entries stay in git history.
+const cutoff = Date.now() - 365 * 864e5;
+const merged = mergeEntries(existing, fresh).filter((e) => Date.parse(e.date) >= cutoff);
 
-if (merged.length !== existing.length) {
-  writeFileSync(FILE, JSON.stringify(merged, null, 1) + "\n");
-}
-console.log(`changelog: ${merged.length - existing.length} new`);
+// Always write: the lander commits only when the file actually changed.
+writeFileSync(FILE, JSON.stringify(merged, null, 1) + "\n");
+console.log(`changelog: ${merged.length} entries (${fresh.length} read from git)`);
