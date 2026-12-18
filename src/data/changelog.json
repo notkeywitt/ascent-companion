@@ -1,5 +1,11 @@
 [
  {
+  "sha": "48629cc0",
+  "date": "2026-12-18T13:30:56-08:00",
+  "title": "budget import: add every sheet code as a $0 line",
+  "plain": "Import into JT now adds a $0 budget line for every tracking-sheet code that has no money yet and isn't on the job's budget, so labor and bills can be coded to it; lines already on the budget are left as they are."
+ },
+ {
   "sha": "81d338b1",
   "date": "2026-12-04T09:49:11-08:00",
   "title": "weekly summary draft 2026-11-28",
