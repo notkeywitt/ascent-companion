@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { coiKey } from "@/lib/vendorCoi";
 
 /**
- * A green dot beside a vendor's name when their certificate of insurance is on
+ * A small green COI mark beside a vendor's name when their certificate of insurance is on
  * file in the Vendor COIs folder (owner, 2026-11-02). Every bill list draws it.
  *
  * One read per page load, shared by every dot on the page (and cached ten
@@ -61,8 +61,10 @@ export function CoiDot({ vendor, className = "" }: { vendor: string | null | und
         role="img"
         aria-label="COI expires within 30 days"
         title="COI expires within 30 days"
-        className={`ml-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500 align-middle ${className}`}
-      />
+        className={`ml-1.5 inline-block shrink-0 rounded-chip border border-current px-1 align-middle text-[10px] font-bold leading-4 text-warn ${className}`}
+      >
+        COI
+      </span>
     );
   }
   return (
@@ -70,7 +72,9 @@ export function CoiDot({ vendor, className = "" }: { vendor: string | null | und
       role="img"
       aria-label={`COI on file (${year})`}
       title={`COI on file (${year})`}
-      className={`ml-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-500 align-middle ${className}`}
-    />
+      className={`ml-1.5 inline-block shrink-0 rounded-chip border border-current px-1 align-middle text-[10px] font-bold leading-4 text-ok ${className}`}
+    >
+      COI
+    </span>
   );
 }
