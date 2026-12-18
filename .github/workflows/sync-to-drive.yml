@@ -17,17 +17,20 @@ jobs:
         with:
           ref: main
 
-      - name: Pack codebase into one text file
+      - name: Pack UI codebase into one text file
         run: |
           npx --yes repomix \
-            --include "src/**,app/**,components/**,styles/**,tailwind.config.*,next.config.*,package.json" \
-            --ignore "**/*.test.*,**/*.lock,node_modules/**,.next/**,public/**" \
+            --include "src/app/**/*.tsx,src/app/**/*.css,src/components/**/*.tsx,src/components/**/*.css,src/styles/**,tailwind.config.*,next.config.*,package.json" \
+            --ignore "src/app/api/**,src/data/**,src/db/**,src/lib/**,**/*.test.*,**/*.spec.*,**/*.lock,**/*.svg,**/*.map,**/*.csv,**/*.pdf,node_modules/**,.next/**,public/**" \
             --style xml \
             --output codebase-live.txt
+          ls -lh codebase-live.txt
 
       - name: Send packed file to Google Drive
         run: |
-          curl -sS -L \
+          RESPONSE=$(curl -sS -L \
             -H "Content-Type: text/plain" \
             --data-binary @codebase-live.txt \
-            "${{ secrets.SYNC_WEBHOOK_URL }}?target=nextjs&secret=${{ secrets.SYNC_SECRET }}"
+            "${{ secrets.SYNC_WEBHOOK_URL }}?target=nextjs&secret=${{ secrets.SYNC_SECRET }}")
+          echo "$RESPONSE"
+          echo "$RESPONSE" | grep -q '"status":"ok"'
