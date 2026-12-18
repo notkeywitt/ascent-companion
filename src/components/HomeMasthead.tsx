@@ -32,7 +32,7 @@ import { closedMonthWarning } from "@/lib/monthClose";
  * has passed and the month is still behind the calendar, it goes RED and a chip
  * names the month to switch to.
  *
- * Office and admin change it; anyone else with `recode` sees it read-only. It
+ * Only admin changes it; anyone else with `recode` sees it read-only. It
  * decides where money lands
  * org-wide, so the write is role-checked at /api/billing-month too — this is
  * only which control renders. Gated on `recode` overall: a role that never
@@ -143,7 +143,7 @@ export function HomeMasthead({
   const months = billingMonths(15);
   /** The Jobs page's own list (its old in-card picker's). */
   const viewMonths = billingMonths();
-  const canSet = access.role === "admin" || access.role === "office";
+  const canSet = access.role === "admin";
 
   // A reload, not a state update: the to-be-invoiced figures on this page and
   // in the header's job picker are all keyed to this month, and each fetched
