@@ -1,5 +1,11 @@
 [
  {
+  "sha": "821e648b",
+  "date": "2026-12-18T10:25:58-08:00",
+  "title": "bills: paid filter and paid mark",
+  "plain": "The Bills list now shows a Paid or Part paid mark from JobTread, and the filters have a Paid / Not paid choice."
+ },
+ {
   "sha": "2aeedfa6",
   "date": "2026-12-18T08:18:19-08:00",
   "title": "drive sync: strip comments and blank lines",
