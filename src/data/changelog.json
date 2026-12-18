@@ -1,5 +1,11 @@
 [
  {
+  "sha": "149906d5",
+  "date": "2026-12-18T11:29:25-08:00",
+  "title": "archive old docs, cap change log at 12 months",
+  "plain": "Old design mockups, the course and the QuickBooks money audit moved to the Drive archive, and the Change Log now keeps the last 12 months; nothing in the app changes."
+ },
+ {
   "sha": "29f68874",
   "date": "2026-12-18T11:26:47-08:00",
   "title": "bills: replace invoice",
