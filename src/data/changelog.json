@@ -1,5 +1,11 @@
 [
  {
+  "sha": "713230fb",
+  "date": "2026-12-18T02:49:52Z",
+  "title": "jobs: bubble size by hours, colour by bills",
+  "plain": "On the All jobs map, a bubble's size now shows the job's hours and its colour shows its bills, and the Shop / Office marker and the job chips under the map are gone."
+ },
+ {
   "sha": "2b722d86",
   "date": "2026-12-18T01:07:04Z",
   "title": "jobs: island map as sized job bubbles",
