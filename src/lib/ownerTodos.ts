@@ -117,6 +117,14 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
   { id: "o22", title: "Review the Drive move map", group: "Data and security", note: "Type OK or a change in the Decision column.", links: [DRIVE.moveMap, DRIVE.review], added: ADDED, source: `${OWNER} O22` },
 
   // Bills and billing
+  {
+    id: "job-pno-field",
+    title: "Add a P&O job field in JobTread, then fill it in on each job",
+    group: "Bills and billing",
+    note: "JobTread: Settings, Custom Fields, Jobs, add a Number field named P&O. Then type each job's markup (18, or 13.25 for Pole Barn) on its Job Details card.",
+    added: "2026-12-18",
+    source: "Claude session, job P&O check",
+  },
   { id: "sunset-quickbooks", title: "Bookkeeper: fix Sunset in QuickBooks", group: "Bills and billing", note: "Remove five Sunset expenses, approve four credits, fix credit 719377.", added: ADDED, source: OTHER },
   { id: "madrona-berger", title: "Find Madrona's October Berger bill", group: "Bills and billing", note: "Check the $85,020.07 Madrona bill on Ferron.", added: ADDED, source: OTHER },
   { id: "o20", title: "Set lien waivers on Vendors and add the waiver forms", group: "Bills and billing", links: [PAGE.vendors, PAGE.lienWaivers], added: ADDED, source: `${OWNER} O20` },

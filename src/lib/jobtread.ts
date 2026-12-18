@@ -163,6 +163,7 @@ export { prepareInvoiceConnect, sendInvoiceConnect } from "./jobtread/invoiceCon
 export type { ConnectPlan, ConnectResult } from "./jobtread/invoiceConnect";
 export { checkDraftInvoice, compareDraft, listDraftInvoices } from "./jobtread/invoiceDrift";
 export type { DriftMark, DriftReason, InvoiceDrift } from "./jobtread/invoiceDrift";
+export { getInvoicePno } from "./jobtread/invoicePno";
 export type {
   StageLine,
   MonthlyStaging,

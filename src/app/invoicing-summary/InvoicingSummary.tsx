@@ -48,6 +48,7 @@ import { InvoiceBreakdownSheet } from "./InvoiceBreakdownSheet";
 import { CloseMonth, type ClosedMark } from "@/app/trackingsheet/CloseMonth";
 import { InvoiceUpdateButton } from "@/app/trackingsheet/InvoiceUpdateButton";
 import { InvoiceConnectButton } from "@/app/trackingsheet/InvoiceConnectButton";
+import { PnoMark } from "@/components/PnoMark";
 import type { Finding } from "@/lib/invoiceReview/types";
 import { useJobChecks, type JobRun } from "@/app/trackingsheet/usePreSendCheck";
 
@@ -795,6 +796,11 @@ function InvoiceCard({ jobId, fallbackHref, inv }: { jobId: string; fallbackHref
               ) : null,
             ]}
           />
+          {inv.id && !inv.warranty ? (
+            <div className="mt-1 empty:hidden">
+              <PnoMark invoiceId={inv.id} />
+            </div>
+          ) : null}
         </div>
         <div className="shrink-0 text-right">
           <p className="text-sm font-semibold tabular-nums">{money(total)}</p>
