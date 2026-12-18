@@ -179,6 +179,13 @@ downloads it, and taking it out means changing `src/middleware.ts` (stop-and-ask
   ≤ 1.8 MB (move a folder between the two pack globs in `gemini-pack.sh` if needed).
 - **Verify:** as Slice 2, plus `npm run pack` sizes and a smoke pass of
   `/mileage-tracker`, `/leads`, `/bill/<id>`, `/tools`, `/labor-import`.
+- **Done (2026-12-18):** every page file in the slice is under 1,200 lines
+  (largest: `BillView.tsx` 1,179, `MileageClient.tsx` 1,144, `ToolsClient.tsx`
+  1,101). `tools/page.tsx` is now a server page over `ToolsClient.tsx`. The pages
+  packs could not both fit 1.8 MB by moving folders (3.73 MB together), so
+  `gemini-pack.sh` gained `companion-3c-pages-field` (time clock, time off, tools,
+  tool schedule, mileage, leads): 3a 1.57 MB, 3b 1.35 MB, 3c 0.86 MB. Raw
+  `<button>`/`<input>` swaps were skipped to keep the moves pure.
 
 ### Slice 4 — Split oversized `src/lib` and fix the core pack · Priority 4
 
