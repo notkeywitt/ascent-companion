@@ -1,5 +1,11 @@
 [
  {
+  "sha": "de78f547",
+  "date": "2026-12-18T00:06:27Z",
+  "title": "home: billing month picker admin only",
+  "plain": "Only admins can change the billing month on Home now; office and leads see it but can't change it."
+ },
+ {
   "sha": "f76b0fbc",
   "date": "2026-12-17T17:46:44Z",
   "title": "jobs: heat map edges and light colours",
