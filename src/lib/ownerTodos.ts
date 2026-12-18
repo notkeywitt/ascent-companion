@@ -118,6 +118,15 @@ export const OWNER_TODOS: OwnerTodoItem[] = [
 
   // Bills and billing
   { id: "sunset-quickbooks", title: "Bookkeeper: fix Sunset in QuickBooks", group: "Bills and billing", note: "Remove five Sunset expenses, approve four credits, fix credit 719377.", added: ADDED, source: OTHER },
+  {
+    id: "qbo-audit-cleanup",
+    title: "Bookkeeper: clean up QuickBooks from the December money audit",
+    group: "Bills and billing",
+    note: "Part 4 of the audit: the 47 walked bills, 9 voided client invoices, 86 Bill Clones originals, 16 Otis Perkins payments, the $8 test bill, one re-code check. Also decide: which bank-feed vendors default to \"don't push\", and retiring the Sunset statement bills.",
+    links: [{ label: "The audit (Drive archive)", url: "https://drive.google.com/file/d/1X0AxUpNrL0jmP2dFcJq0oUnFvBK2XARO/view" }],
+    added: "2026-12-18",
+    source: "Claude session, Slice 1 archive",
+  },
   { id: "madrona-berger", title: "Find Madrona's October Berger bill", group: "Bills and billing", note: "Check the $85,020.07 Madrona bill on Ferron.", added: ADDED, source: OTHER },
   { id: "o20", title: "Set lien waivers on Vendors and add the waiver forms", group: "Bills and billing", links: [PAGE.vendors, PAGE.lienWaivers], added: ADDED, source: `${OWNER} O20` },
   { id: "sunset-statement", title: "Ask Sunset for one monthly statement", group: "Bills and billing", added: ADDED, source: OTHER },

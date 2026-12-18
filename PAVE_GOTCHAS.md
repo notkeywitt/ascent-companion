@@ -51,6 +51,26 @@ queries:
   `createLine`: that sets `taxRate` to 0. Recognise a deposit by cost code CD,
   never by its name. CD posts to QuickBooks item 38.
 
+**Documents and QuickBooks** (seen live 2026-12-01/02, QuickBooks money audit):
+
+- When JobTread sends a document to QuickBooks it fills in `qboId` and writes
+  no event. `qboId` is the only trace. `purchase:N` is an Expense, a bare
+  number is a Bill, `vendorCredit:N` is a credit.
+- **Leaving draft is what pushes.** A draft walked to void (draft → pending →
+  denied) is pushed in the "pending" instant. Delete a draft; never void it.
+- **Voiding in JobTread does not remove the QuickBooks copy.** A void document
+  with a `qboId` stays in QuickBooks until the bookkeeper removes it there.
+- When the bookkeeper deletes a bill in QuickBooks, JobTread voids its copy
+  ("Bill deleted in QuickBooks Online"). It cannot record that for a bill that
+  was already void in JobTread.
+- **"Don't push" set while still a draft keeps a document out of QuickBooks**
+  through any later status change. Turning it on for a document already in
+  QuickBooks does not pull it back out.
+- JobTread refuses a second live bill with the same vendor and invoice number.
+  So moves and vendor changes stay delete-first (owner, 2026-12-02): they only
+  touch a draft never in QuickBooks, and the sheet row holds what is needed to
+  re-push if the recreate fails.
+
 **Tasks and schedules** (probed 2026-11-10 and 2026-11-19):
 
 - Pave has no equipment, resource or inventory object.
