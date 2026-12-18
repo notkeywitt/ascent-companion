@@ -1,5 +1,17 @@
 [
  {
+  "sha": "d5319f9e",
+  "date": "2026-12-18T11:22:48-08:00",
+  "title": "invoices: p&o check per job",
+  "plain": "Each invoice on the Tracking Sheet and Invoicing pages now shows whether every line is priced at the job's P&O, which is set on the job's Job Details card."
+ },
+ {
+  "sha": "60d724af",
+  "date": "2026-12-18T11:21:56-08:00",
+  "title": "invoices: p&o check per job",
+  "plain": "Each invoice on the Tracking Sheet and Invoicing pages now shows whether every line is priced at the job's P&O, which is set on the job's Job Details card."
+ },
+ {
   "sha": "665c7344",
   "date": "2026-12-18T10:42:27-08:00",
   "title": "coi dot becomes a coi mark",
