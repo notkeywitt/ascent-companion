@@ -1,5 +1,11 @@
 [
  {
+  "sha": "2aeedfa6",
+  "date": "2026-12-18T08:18:19-08:00",
+  "title": "drive sync: strip comments and blank lines",
+  "plain": "The code copy sent to Drive is smaller (comments and blank lines removed); pages and styles are untouched."
+ },
+ {
   "sha": "6a11434e",
   "date": "2026-12-18T07:40:48-08:00",
   "title": "drive sync: note the secrets it needs",
