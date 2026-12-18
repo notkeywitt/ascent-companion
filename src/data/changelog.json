@@ -1,5 +1,11 @@
 [
  {
+  "sha": "db12a4d2",
+  "date": "2026-12-18T11:53:30-08:00",
+  "title": "change log: always keep the newest entry",
+  "plain": "The Change Log keeps updating even if a change carries an old date."
+ },
+ {
   "sha": "149906d5",
   "date": "2026-12-18T11:29:25-08:00",
   "title": "archive old docs, cap change log at 12 months",
