@@ -50,20 +50,26 @@ pack() { # name  repo-dir  include-globs  extra-ignore-globs
 }
 
 if [ -n "$comp" ]; then
-  # 1a: top-level src/lib files, auth. 1b: db and the lib subfolders.
-  pack companion-1a-core "$comp" 'src/middleware.ts,src/auth.ts,src/lib/**' \
-    'src/lib/art/**,src/lib/jobtread/**,src/lib/invoiceReview/**,src/lib/digest/**,src/lib/onboarding/**,src/lib/home/**'
+  # 1a, 1a2: top-level src/lib files split by first letter (a-l, m-z), plus auth.
+  # 1b: db and the lib subfolders.
+  LIBSUB='src/lib/art/**,src/lib/jobtread/**,src/lib/invoiceReview/**,src/lib/digest/**,src/lib/onboarding/**,src/lib/home/**'
+  pack companion-1a-core "$comp" 'src/middleware.ts,src/auth.ts,src/lib/{a,b,c,d,e,f,g,h,i,j,k,l,A,B,C,D,E,F,G,H,I,J,K,L}*.{ts,tsx,json,mjs}' "$LIBSUB"
+  pack companion-1a2-core-m-z "$comp" 'src/lib/{m,n,o,p,q,r,s,t,u,v,w,x,y,z,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z}*.{ts,tsx,json,mjs}' "$LIBSUB"
   pack companion-1b-lib-modules "$comp" 'src/db/**,src/lib/jobtread/**,src/lib/invoiceReview/**,src/lib/digest/**,src/lib/onboarding/**,src/lib/home/**'
   pack companion-2-api "$comp" 'src/app/api/**'
-  # 3a: money pages (billing, invoicing, payments, labor cost). 3b: the rest.
-  MONEY='trackingsheet|bill|bills|bill-clone|bill-search|add-bill|payments|invoicing-summary|invoice-review|labor|labor-import|labor-rates|expenditure-history|amazon-import|budget-import|deposit-tracker|accounts-payable|ar-aging|unbilled|taxable-lines|historical-cost|payroll|employee-time'
+  # 3a: money pages (billing, invoicing, payments, labor cost). 3b: the rest. 3c: biggest folders.
+  MONEY='trackingsheet|bill|bills|bill-clone|bill-search|add-bill|payments|invoicing-summary|invoice-review|labor|labor-import|labor-rates|expenditure-history|amazon-import|budget-import|deposit-tracker|accounts-payable|ar-aging|unbilled|taxable-lines|historical-cost|payroll'
   moneyinc=""; moneyign=""
   for d in $(echo "$MONEY" | tr '|' ' '); do
     moneyinc="$moneyinc${moneyinc:+,}src/app/$d/**"
     moneyign="$moneyign${moneyign:+,}src/app/$d/**"
   done
+  # 3c: the biggest page folders (employee-time, admin, leads, tool-schedule), kept apart so 3a and 3b fit.
+  BIG='employee-time|admin|leads|tool-schedule'
+  biginc=""; for d in $(echo "$BIG" | tr '|' ' '); do biginc="$biginc${biginc:+,}src/app/$d/**"; done
   pack companion-3a-pages-money "$comp" "$moneyinc" 'src/app/api/**,src/app/art/**'
-  pack companion-3b-pages-rest "$comp" 'src/app/**' "src/app/api/**,src/app/art/**,$moneyign"
+  pack companion-3b-pages-rest "$comp" 'src/app/**' "src/app/api/**,src/app/art/**,$moneyign,$biginc"
+  pack companion-3c-pages-big "$comp" "$biginc" 'src/app/api/**,src/app/art/**'
   pack companion-4-components "$comp" 'src/components/**'
   pack companion-5-config-docs "$comp" '*.md,package.json,tsconfig.json,next.config.mjs,tailwind.config.ts,vercel.json,vitest.config.mts,scripts/**,docs/**,types/**,extension/**,desktop-widget/**' \
     'HANDOFF.md,JT_API_REFERENCE.md,docs/course/**,docs/mockups/**,**/*.html,**/*.svg,**/*.png,**/*.jpg,**/*.pdf,**/fixtures/**'
