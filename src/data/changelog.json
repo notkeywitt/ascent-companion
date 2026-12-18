@@ -1,5 +1,11 @@
 [
  {
+  "sha": "365b9526",
+  "date": "2026-12-18T23:44:28Z",
+  "title": "sync owner to-dos",
+  "plain": "Marked seven of the owner's to-dos done: the login check, the fraud check, the domain renewal, West Mechanical's agreement, unpublishing the Project Database, the Sunset QuickBooks fix and the Sunset statement question."
+ },
+ {
   "sha": "48629cc0",
   "date": "2026-12-18T13:30:56-08:00",
   "title": "budget import: add every sheet code as a $0 line",
