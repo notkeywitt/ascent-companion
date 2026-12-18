@@ -21,7 +21,7 @@ jobs:
         run: |
           npx --yes repomix \
             --include "src/app/**/*.tsx,src/app/**/*.css,src/components/**/*.tsx,src/components/**/*.css,src/styles/**,tailwind.config.*,next.config.*,package.json" \
-            --ignore "src/app/api/**,src/data/**,src/db/**,src/lib/**,**/*.test.*,**/*.spec.*,**/*.lock,node_modules/**,.next/**,public/**" \
+            --ignore "src/app/api/**,src/data/**,src/db/**,src/lib/**,**/*.test.*,**/*.spec.*,**/*.lock,**/*.svg,**/*.map,**/*.csv,**/*.pdf,node_modules/**,.next/**,public/**" \
             --style xml \
             --output codebase-live.txt
           ls -lh codebase-live.txt
