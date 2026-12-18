@@ -18,7 +18,8 @@ describe("approve wording", () => {
   });
 
   const screens = [
-    "app/trackingsheet/Board.tsx",
+    "app/trackingsheet/BoardClosing.tsx",
+    "app/trackingsheet/BoardOverlays.tsx",
     "app/trackingsheet/BillCodingCard.tsx",
     "app/payments/SunsetStatements.tsx",
     "components/ApproveAllBills.tsx",

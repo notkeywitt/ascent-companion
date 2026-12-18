@@ -48,6 +48,7 @@ import { postSplitBill } from "@/lib/splitBillClient";
 import { toast } from "@/components/Toast";
 import { useAccess } from "@/components/AccessProvider";
 import { useLineOps, type LineOps } from "./useLineOps";
+import { isDivisionLevelCode } from "./boardMath";
 
 /**
  * The two side columns of the needs-coding workbench — the budget rail and the
@@ -621,16 +622,6 @@ interface RailRow {
   budget: number;
   actual: number;
   pending: number;
-}
-
-/**
- * Is this cost code the DIVISION itself ("04 00 00", "26 00 00")? Everything
- * after the first two digits is zero. JobTread leaves these without a
- * parentCostCode — they ARE the parent — so their own name names the division.
- */
-function isDivisionLevelCode(number: string): boolean {
-  const digits = String(number ?? "").replace(/\D/g, "");
-  return digits.length >= 4 && /^0+$/.test(digits.slice(2));
 }
 
 const railRemaining = (r: RailRow) => r.budget - r.actual - r.pending;

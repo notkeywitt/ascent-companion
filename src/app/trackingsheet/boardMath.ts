@@ -17,7 +17,7 @@ import { round2 } from "@/lib/billLineMath";
 import { isSalesTaxLine } from "@/lib/salesTax";
 import type { CostDonutRow } from "./CostDonuts";
 import { remainingOf, usedOf, type Headroom } from "./headroom";
-import type { BillRef, JobBillLine } from "./Board";
+import type { BillRef, JobBillLine } from "./boardTypes";
 
 /**
  * Is this cost code the DIVISION itself ("04 00 00", "26 00 00")? Everything

@@ -153,6 +153,13 @@ downloads it, and taking it out means changing `src/middleware.ts` (stop-and-ask
 - **Verify:** `npm run typecheck` · `npm run lint` · `npm test` · `npm run build` ·
   `npm run dev`, then on a phone width: clock in/out view, approve a week,
   tracking-sheet board loads and codes a bill (writes off locally).
+- **Carryover (2026-12-18):** the split brought `EmployeeTimeClient.tsx` (1,091),
+  `Board.tsx` (447) and `TimeEntryList.tsx` (735) under target. Two files in the
+  slice's folders are still over 1,200 lines and were left for a later pass, same
+  pure-move rules:
+  - `src/app/employee-time/WeekCompare.tsx` — 1,262 lines
+  - `src/app/trackingsheet/DraftWorkbench.tsx` — 1,481 lines (its private
+    `isDivisionLevelCode` copy is gone; it imports the one in `boardMath.ts`)
 
 ### Slice 3 — Split the next tier of pages and trim the pages packs · Priority 3
 
