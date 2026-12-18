@@ -27,10 +27,12 @@
     "src/lib/jobtread/invoiceDraft.ts": 6,
     "src/lib/jobtread/invoiceStaging.ts": 3,
     "src/lib/jobtread/jobAccess.ts": 1,
-    "src/lib/jobtread/jobCostDetail.ts": 29,
+    "src/lib/jobtread/jobCostDetail.ts": 13,
     "src/lib/jobtread/jobDeposits.ts": 3,
+    "src/lib/jobtread/jobMonthReads.ts": 16,
     "src/lib/jobtread/lswddBills.ts": 1,
-    "src/lib/jobtread/sunsetStatements.ts": 26,
+    "src/lib/jobtread/monthlyInvoicing.ts": 16,
+    "src/lib/jobtread/sunsetStatements.ts": 10,
     "src/lib/jobtread/taskDocuments.ts": 5,
     "src/lib/jobtread/tasks.ts": 12,
     "src/lib/jobtread/timeEntries.ts": 9,
@@ -316,9 +318,7 @@
   },
   "bigFile": {
     "src/db/index.ts": 1,
-    "src/db/schema.ts": 1,
-    "src/lib/jobtread/jobCostDetail.ts": 1,
-    "src/lib/jobtread/sunsetStatements.ts": 1
+    "src/db/schema.ts": 1
   },
   "extraGlobalSearch": {}
 }

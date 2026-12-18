@@ -50,9 +50,11 @@ pack() { # name  repo-dir  include-globs  extra-ignore-globs
 }
 
 if [ -n "$comp" ]; then
-  # 1a: top-level src/lib files, auth. 1b: db and the lib subfolders.
-  pack companion-1a-core "$comp" 'src/middleware.ts,src/auth.ts,src/lib/**' \
-    'src/lib/art/**,src/lib/jobtread/**,src/lib/invoiceReview/**,src/lib/digest/**,src/lib/onboarding/**,src/lib/home/**'
+  # 1a, 1a2: top-level src/lib files split by first letter (a-l, m-z), plus auth.
+  # 1b: db and the lib subfolders.
+  LIBSUB='src/lib/art/**,src/lib/jobtread/**,src/lib/invoiceReview/**,src/lib/digest/**,src/lib/onboarding/**,src/lib/home/**'
+  pack companion-1a-core "$comp" 'src/middleware.ts,src/auth.ts,src/lib/{a,b,c,d,e,f,g,h,i,j,k,l,A,B,C,D,E,F,G,H,I,J,K,L}*.{ts,tsx,json,mjs}' "$LIBSUB"
+  pack companion-1a2-core-m-z "$comp" 'src/lib/{m,n,o,p,q,r,s,t,u,v,w,x,y,z,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z}*.{ts,tsx,json,mjs}' "$LIBSUB"
   pack companion-1b-lib-modules "$comp" 'src/db/**,src/lib/jobtread/**,src/lib/invoiceReview/**,src/lib/digest/**,src/lib/onboarding/**,src/lib/home/**'
   pack companion-2-api "$comp" 'src/app/api/**'
   # 3a: money pages (billing, invoicing, payments, labor cost). 3c: crew and
