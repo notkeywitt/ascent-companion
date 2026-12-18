@@ -21,9 +21,11 @@ try {
 const last = existing[0]?.sha;
 const range = last ? [`${last}..HEAD`] : ["--since=14 days ago", "HEAD"];
 const fresh = parseLog(git("log", "--no-merges", `--format=${LOG_FORMAT}`, ...range));
-// Keep the last 12 months; older entries stay in git history.
+// Keep the last 12 months; older entries stay in git history. The newest
+// entry always stays, whatever its date: its sha is the next run's starting
+// point, so a backdated HEAD cannot drop it and leave the log re-reading.
 const cutoff = Date.now() - 365 * 864e5;
-const merged = mergeEntries(existing, fresh).filter((e) => Date.parse(e.date) >= cutoff);
+const merged = mergeEntries(existing, fresh).filter((e, i) => i === 0 || Date.parse(e.date) >= cutoff);
 
 // Always write: the lander commits only when the file actually changed.
 writeFileSync(FILE, JSON.stringify(merged, null, 1) + "\n");
