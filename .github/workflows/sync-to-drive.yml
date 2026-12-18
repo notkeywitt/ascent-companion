@@ -21,6 +21,8 @@ jobs:
       - name: Pack UI codebase into one text file
         run: |
           npx --yes repomix \
+            --remove-comments \
+            --remove-empty-lines \
             --include "src/app/**/*.tsx,src/app/**/*.css,src/components/**/*.tsx,src/components/**/*.css,src/styles/**,tailwind.config.*,next.config.*,package.json" \
             --ignore "src/app/api/**,src/data/**,src/db/**,src/lib/**,**/*.test.*,**/*.spec.*,**/*.lock,**/*.svg,**/*.map,**/*.csv,**/*.pdf,node_modules/**,.next/**,public/**" \
             --style xml \
