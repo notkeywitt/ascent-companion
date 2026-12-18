@@ -2,27 +2,17 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { type Option } from "@/components/CostCodeSelect";
-import { jobLabel as jobRefLabel, type JobRef } from "@/components/JobPicker";
-import type { VendorRef } from "@/components/ChangeVendor";
 import { useBillMove } from "@/components/BillMove";
-import { PageTitle } from "@/components/PageTitle";
-import { BillStatusBadge } from "@/components/BillStatusBadge";
 import {
   Banner,
-  Button,
   Card,
-  Chip,
   Loading,
-  MetaLine,
   SectionHeading,
-  Segmented,
-  StatementBlock,
 } from "@/components/ui";
 import { TrackingSheetSyncFor } from "@/components/TrackingSheetSync";
 import { billLineMath, codingOnly, recodeLog } from "@/lib/billLineMath";
-import { billingMonths, issueDateFor, monthLabel } from "@/lib/billingMonths";
+import { billingMonths, monthLabel } from "@/lib/billingMonths";
 import { buildCombine, postCombine, type CombineRequest } from "@/lib/combineLines";
 import {
   BillCodingCard,
@@ -35,155 +25,30 @@ import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import {
   billDraftKey,
   discardDraft,
-  draftSavedAtLabel,
   loadDraft,
   reconcileDraft,
   saveDraft,
 } from "@/lib/codingDraft";
 import { isTaxRecoverable, SALES_TAX_LINE_NAME, splitSalesTax } from "@/lib/salesTax";
-import { money } from "@/lib/money";
-import type { QboPushConfirm } from "@/lib/qboPushGuard";
-import { QboPushConfirmDialog } from "@/components/QboPushConfirm";
 import { postSplitBill } from "@/lib/splitBillClient";
 import { hubHref } from "@/lib/hubUrl";
 import { useAccess } from "@/components/AccessProvider";
 import { useLineOps } from "@/app/trackingsheet/useLineOps";
+import {
+  billCache,
+  cachedBillPayload,
+  fetchBillPayload,
+  reloadJtWindow,
+  type BillPayload,
+  type FileNode,
+  type Header,
+  type Line,
+} from "./billPayload";
+import { useBillHeaderActions } from "./useBillHeaderActions";
+import { BillViewHeader } from "./BillViewHeader";
+import { BillSaveBar } from "./BillSaveBar";
 
-interface Line {
-  id: string;
-  name?: string;
-  cost?: number;
-  quantity?: number;
-  unitCost?: number;
-  costCode?: { number?: string; name?: string } | null;
-  jobCostItem?: { id?: string } | null;
-}
-interface Header {
-  id: string;
-  name?: string;
-  subject?: string;
-  fromName?: string;
-  /** The bill's own job and its customer. */
-  jobName?: string;
-  customerName?: string;
-  number?: string;
-  externalId?: string;
-  status?: string;
-  cost?: number;
-  issueDate?: string;
-  /** JobTread's "Payment Due" — when the vendor's invoice is due. Empty when the
-   *  bill runs on net terms instead. */
-  dueDate?: string;
-  /** Net terms in days, set only when there is no explicit due date. */
-  dueDays?: number | null;
-  qboIsIgnored?: boolean;
-  /** QuickBooks "Push as": "bill" | "purchase" (Expense) | null (Bill). */
-  qboDocumentType?: string | null;
-  /** Legacy document tax field — non-zero only on a bill pushed before 2026-09-05.
-   *  A bill's real sales tax comes off its 88 80 00 line (splitSalesTax). */
-  nonRecoverableTax?: number;
-  /** JobTread's "Record Tax" toggle. On means the bill shows a document tax row —
-   *  which the 88 80 00 model forbids, so a Save turns it off. */
-  recordsTax?: boolean;
-}
-interface FileNode {
-  id: string;
-  name?: string;
-  type?: string;
-  url?: string;
-  /** JobTread's own flat render of the file — page 1 as a JPEG. See BillFile in
-   *  src/lib/jobtread.ts, and InvoiceViewer.tsx for why the scan is never
-   *  iframed. */
-  imageUrl?: string | null;
-}
-
-/** Everything /api/bill returns — the whole bill view in one payload. */
-interface BillPayload {
-  header?: Header | null;
-  lines?: Line[];
-  budget?: Option[];
-  costToComplete?: Record<string, { budget: number; actual: number; remaining: number }>;
-  files?: FileNode[];
-  /** The bill's own job, resolved server-side — present even when the link that
-   *  opened this page carried no ?jobId. */
-  jobId?: string;
-  /** That job's Phase — what decides whether this bill's sales tax is recoverable. */
-  jobPhase?: string;
-  writesEnabled?: boolean;
-  reviewed?: boolean;
-  saved?: boolean;
-  error?: string;
-}
-
-// ---------------------------------------------------------------------------
-// BILL PAYLOAD CACHE
-// Coding is a queue: the bill you open next is almost always the one ‹ prev /
-// next › points at. So keep recent payloads here and fetch the neighbours in the
-// background while you read the current bill — stepping through the queue then
-// costs a state update instead of a round trip. Entries are short-lived, and a
-// cache hit still revalidates behind the scenes, so a stale read (someone edited
-// the bill in JobTread meanwhile) corrects itself a few hundred ms after landing.
-// Module scope, so it survives navigation between bills but not a page reload.
-// ---------------------------------------------------------------------------
-const BILL_CACHE_TTL_MS = 30_000;
-const billCache = new Map<string, { at: number; payload: BillPayload }>();
-const billCacheKey = (docId: string, jobId: string) => `${docId}|${jobId}`;
-
-async function fetchBillPayload(docId: string, jobId: string): Promise<BillPayload> {
-  const res = await fetch(
-    `/api/bill?docId=${encodeURIComponent(docId)}&jobId=${encodeURIComponent(jobId)}`,
-  );
-  const json = (await res.json()) as BillPayload;
-  if (!res.ok) throw new Error(json.error ?? "Request failed");
-  billCache.set(billCacheKey(docId, jobId), { at: Date.now(), payload: json });
-  return json;
-}
-
-function cachedBillPayload(docId: string, jobId: string): BillPayload | null {
-  const key = billCacheKey(docId, jobId);
-  const hit = billCache.get(key);
-  if (!hit) return null;
-  if (Date.now() - hit.at > BILL_CACHE_TTL_MS) {
-    billCache.delete(key);
-    return null;
-  }
-  return hit.payload;
-}
-
-/** Warm a bill into the cache ahead of a click — /bills does this down its list. */
-export function prefetchBill(docId: string, jobId: string): Promise<unknown> {
-  if (cachedBillPayload(docId, jobId)) return Promise.resolve();
-  return fetchBillPayload(docId, jobId).catch(() => {
-    /* best-effort; opening the bill retries and shows any error */
-  });
-}
-
-// In the side panel, ask the extension to open a bill in the docked JobTread
-// window (no-op on mobile / standalone).
-function driveMainWindowToDoc(jobId: string, docId: string) {
-  try {
-    if (typeof window !== "undefined" && window.top !== window.self && jobId) {
-      window.parent.postMessage(
-        { type: "ascentOpenJtDoc", href: `https://app.jobtread.com/jobs/${jobId}/documents/${docId}` },
-        "*",
-      );
-    }
-  } catch {
-    /* unframed — ignore */
-  }
-}
-
-// Ask the extension to reload the docked JobTread tab so JobTread's page shows
-// what the assistant just wrote (its SPA doesn't live-update from API writes).
-function reloadJtWindow() {
-  try {
-    if (typeof window !== "undefined" && window.top !== window.self) {
-      window.parent.postMessage({ type: "ascentReloadJt" }, "*");
-    }
-  } catch {
-    /* unframed — ignore */
-  }
-}
+export { prefetchBill } from "./billPayload";
 
 /**
  * One bill: its lines, coding, scan and actions. The /bill/[docId] page renders
@@ -288,33 +153,9 @@ export function BillView({
   const [saveMsg, setSaveMsg] = useState("");
   const [writes, setWrites] = useState(false);
   const [queue, setQueue] = useState<string[]>([]);
-  const [reassignMsg, setReassignMsg] = useState("");
-  const [reassigning, setReassigning] = useState(false);
-  const [monthSaving, setMonthSaving] = useState(false);
-  const [dueDateSaving, setDueDateSaving] = useState(false);
   const [bulkCode, setBulkCode] = useState("");
   const [reviewed, setReviewed] = useState(false);
   const [saved, setSaved] = useState(false); // Save has been clicked on this bill (assistant-local)
-  const [reviewLoading, setReviewLoading] = useState(false);
-  // "Needs review" — a companion-local flag + note for a billing correction the
-  // app can't make (a paid / invoiced / QuickBooks-pushed bill). See /api/bill-review.
-  const [needsReview, setNeedsReview] = useState(false);
-  const [reviewNote, setReviewNote] = useState("");
-  const [reviewFlaggedBy, setReviewFlaggedBy] = useState("");
-  const [reviewFlaggedAt, setReviewFlaggedAt] = useState("");
-  const [reviewSaving, setReviewSaving] = useState(false);
-  const [reviewMsg, setReviewMsg] = useState("");
-  // Split from / split into another bill — do the pieces still add up? Read
-  // from /api/split-bill (GET). Null = never split, or a role without the gate.
-  const [split, setSplit] = useState<{
-    pieces: { docId: string; externalId: string }[];
-    originalTotal: number;
-    total: number;
-    totalDiff: number;
-    lineCount: number;
-    lineDiff: number;
-    matches: boolean;
-  } | null>(null);
   const [addingLine, setAddingLine] = useState(false);
   const [newLine, setNewLine] = useState({ name: "", quantity: "1", unitCost: "0", code: "" });
   const [addLineSaving, setAddLineSaving] = useState(false);
@@ -332,11 +173,6 @@ export function BillView({
     dropped: number;
     savedAt: string;
   } | null>(null);
-  // Vendor Bill Number editor (JobTread externalId). Local draft synced from the
-  // header; committed on blur so we don't write on every keystroke.
-  const [billNumber, setBillNumber] = useState("");
-  const [billNumberSaving, setBillNumberSaving] = useState(false);
-  const [billNumberMsg, setBillNumberMsg] = useState("");
   // Bottom drawer holding the bill's secondary actions (open in JobTread, mark
   // reviewed, tracking-sheet sync). Collapsed by default so the save row and
   // the bill itself keep the screen; the panel is hidden, not unmounted.
@@ -448,48 +284,6 @@ export function BillView({
       });
     }
   }, [prevId, nextId, jobId, loading, cacheEpoch]);
-
-  // Keep the Bill Number draft in step with the header JobTread returns (on load,
-  // navigation between bills, and after a save re-reads the doc).
-  useEffect(() => {
-    setBillNumber(header?.externalId ?? "");
-    setBillNumberMsg("");
-  }, [header?.externalId, docId]);
-
-  // Persist the edited Vendor Bill Number (JobTread externalId). Optimistic, with
-  // a revert on failure; runs on blur only when the value actually changed.
-  async function saveBillNumber() {
-    const next = billNumber.trim();
-    const current = (header?.externalId ?? "").trim();
-    if (next === current) return;
-    setBillNumberSaving(true);
-    setBillNumberMsg("");
-    setHeader((h) => (h ? { ...h, externalId: next } : h)); // optimistic
-    try {
-      const res = await fetch("/api/bill-number", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docId, externalId: next }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setHeader((h) => (h ? { ...h, externalId: current } : h)); // revert
-        setBillNumberMsg(json.error ?? "Save failed");
-      } else if (json.previewed) {
-        setHeader((h) => (h ? { ...h, externalId: current } : h)); // nothing written
-        setBillNumberMsg("Writes are OFF — nothing saved to JobTread.");
-      } else {
-        setBillNumberMsg("Saved.");
-        invalidateBills(); // cached payload still carries the old number
-        reloadJtWindow(); // refresh JobTread's view
-      }
-    } catch (e) {
-      setHeader((h) => (h ? { ...h, externalId: current } : h)); // revert
-      setBillNumberMsg(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setBillNumberSaving(false);
-    }
-  }
 
   const round2 = (n: number) => Math.round(n * 100) / 100;
   // Sales tax is its OWN cost item coded 88 80 00 (src/lib/salesTax.ts), so it comes
@@ -642,6 +436,52 @@ export function BillView({
   // Same signal, readable from the load effect's async callback (see dirtyRef).
   dirtyRef.current = changeCount > 0;
 
+  // The bill's header-level actions — see useBillHeaderActions.ts.
+  const {
+    reassignMsg,
+    reassigning,
+    monthSaving,
+    dueDateSaving,
+    needsReview,
+    reviewNote,
+    setReviewNote,
+    reviewFlaggedBy,
+    reviewFlaggedAt,
+    reviewSaving,
+    reviewMsg,
+    split,
+    billNumber,
+    setBillNumber,
+    billNumberSaving,
+    billNumberMsg,
+    saveBillNumber,
+    patchBill,
+    pushConfirm,
+    setPushConfirm,
+    pushSending,
+    sendConfirmedPush,
+    reassignJob,
+    changeVendor,
+    setBillingMonth,
+    setDueDate,
+    toggleReviewed,
+    saveReview,
+  } = useBillHeaderActions({
+    docId,
+    jobId,
+    header,
+    setHeader,
+    setSaveMsg,
+    reviewed,
+    setReviewed,
+    lines,
+    changeCount,
+    invalidateBills,
+    reloadHeader,
+    router,
+    startBillMove,
+  });
+
   // Re-read the bill's header from JobTread (authoritative) without disturbing
   // in-progress line edits. Used after any header write so the toggles/status
   // reflect JT's true state — including fields JT changes on its own (e.g.
@@ -656,48 +496,6 @@ export function BillView({
       setSaved(Boolean(json.saved));
     } catch {
       /* keep optimistic state */
-    }
-  }
-
-  // Optimistically patch a bill header flag (name = Bill/Expense, qboIsIgnored =
-  // Push-to-QB), persist via /api/bill-fields, then re-read JT's truth.
-  //
-  // Turning Push to QuickBooks ON for a bill that has left draft sends it to
-  // QuickBooks at once, so the server answers 409 `needsQboPushConfirm` and an
-  // admin must confirm the bill and its amount (src/lib/qboPushGuard.ts).
-  async function patchBill(
-    fields: {
-      name?: string;
-      qboIsIgnored?: boolean;
-      qboDocumentType?: string;
-    },
-    confirmQboPushAmount?: number,
-  ) {
-    setHeader((h) => (h ? { ...h, ...fields } : h)); // optimistic
-    try {
-      const r = await fetch("/api/bill-fields", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docId, ...fields, confirmQboPushAmount }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (j.needsQboPushConfirm) setPushConfirm(j.needsQboPushConfirm as QboPushConfirm);
-      else if (j.error || j.vendorWarning) setSaveMsg(String(j.error || j.vendorWarning));
-    } catch {
-      /* optimistic; the reload below reflects the true state */
-    }
-    await reloadHeader();
-    reloadJtWindow(); // refresh JobTread's view of the change
-  }
-  const [pushConfirm, setPushConfirm] = useState<QboPushConfirm | null>(null);
-  const [pushSending, setPushSending] = useState(false);
-  async function sendConfirmedPush(amount: number) {
-    setPushSending(true);
-    try {
-      setPushConfirm(null);
-      await patchBill({ qboIsIgnored: false }, amount);
-    } finally {
-      setPushSending(false);
     }
   }
 
@@ -793,219 +591,6 @@ export function BillView({
     }
     await loadBill(); // reflect saved codes/descriptions + new status
     reloadJtWindow(); // refresh JobTread's view
-  }
-
-  // Move this bill to a different JobTread job. JT can't move bills, so Apps
-  // Script voids and recreates it on the new job (draft only) via its
-  // reassignment guard, keeping the sheet + Drive in sync. That chain runs for
-  // 30-90 seconds, so it is handed to BillMoveProvider and runs in the
-  // BACKGROUND: we leave for the new job's coding queue at once (this page's
-  // docId dies with the void) and the provider's banner reports the result on
-  // whatever page the user is looking at by then.
-  function reassignJob(target: JobRef) {
-    if (!target.id || target.id === jobId) return;
-    if ((header?.status ?? "draft") !== "draft") {
-      setReassignMsg("Only draft bills can be moved. Set it back to Draft in JobTread first.");
-      return;
-    }
-    if (
-      !window.confirm(
-        `Move this bill to ${jobRefLabel(target)}?\n\nJobTread can't move bills, so it will be voided and recreated on the new job. It stays a draft, keeps its PDF, and re-files in Drive.` +
-          (changeCount > 0
-            ? `\n\nIts ${changeCount} unsaved change${changeCount === 1 ? "" : "s"} will be lost — the recreated bill is a new document, so they can't be applied to it.`
-            : "") +
-          `\n\nThe move runs in the background — you can keep working while it finishes.`,
-      )
-    )
-      return;
-    setReassigning(true);
-    // The recreate mints a NEW document, so any draft held against this docId is
-    // dead — same reason the workbench drops its own.
-    discardDraft(billDraftKey(docId));
-    startBillMove({ docId, jobId: target.id, jobLabel: jobRefLabel(target) });
-    // Deliberately still `reassigning` — the navigation is what ends it, and
-    // re-enabling the picker first would offer a second move against a doc
-    // that is already being voided.
-    router.push(hubHref(target.id));
-  }
-
-  // Change this bill's vendor. JT can't do that either: Apps Script voids the
-  // bill and recreates it under the new vendor on the same job (draft only). The
-  // docId dies with the void, so we leave for the job's page at once and the
-  // provider's banner reports the result.
-  function changeVendor(vendor: VendorRef) {
-    if (!vendor.id) return;
-    if ((header?.status ?? "draft") !== "draft") {
-      setReassignMsg("Only draft bills can change vendor. Set it back to Draft in JobTread first.");
-      return;
-    }
-    if (
-      !window.confirm(
-        `Change this bill's vendor to ${vendor.name}?\n\nJobTread can't change a bill's vendor, so it will be voided and recreated under that vendor. It stays a draft on this job, keeps its PDF, and re-files in Drive.` +
-          (changeCount > 0
-            ? `\n\nIts ${changeCount} unsaved change${changeCount === 1 ? "" : "s"} will be lost — the recreated bill is a new document, so they can't be applied to it.`
-            : "") +
-          `\n\nThe change runs in the background — you can keep working while it finishes.`,
-      )
-    )
-      return;
-    setReassigning(true);
-    discardDraft(billDraftKey(docId));
-    startBillMove({ docId, jobId, jobLabel: vendor.name, vendorAccountId: vendor.id });
-    router.push(hubHref(jobId));
-  }
-
-  /**
-   * File this bill in a different billing month. Lifted verbatim out of the
-   * Select this page used to draw; the card calls it with a `ym`, and
-   * `issueDateFor` turns that into the last-day issueDate `/api/bill-issuedate`
-   * expects — the same helper the board uses, so the two can't disagree.
-   */
-  async function setBillingMonth(targetYm: string) {
-    if (!targetYm) return;
-    setMonthSaving(true);
-    try {
-      const issueDate = issueDateFor(targetYm);
-      setHeader((h) => (h ? { ...h, issueDate } : h));
-      await fetch("/api/bill-issuedate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docId, issueDate }),
-      });
-      invalidateBills(); // cached payload still carries the old issueDate
-    } finally {
-      setMonthSaving(false);
-    }
-  }
-
-  /**
-   * Set this bill's PAYMENT DUE date — when the vendor has to be paid. It is a
-   * different field from the billing month above (`issueDate`), and changing it
-   * moves no money and re-files nothing.
-   *
-   * Optimistic, then reconciled: the route answers with what JobTread stored, so
-   * a rejected date (JT refuses one before the bill's own date) comes straight
-   * back as a message instead of a field that silently reverts. "" clears the
-   * date and puts the bill back on net-30.
-   */
-  async function setDueDate(next: string) {
-    const prev = header?.dueDate ?? "";
-    if (next === prev) return;
-    setDueDateSaving(true);
-    setSaveMsg("");
-    setHeader((h) => (h ? { ...h, dueDate: next } : h)); // optimistic
-    try {
-      const res = await fetch("/api/bill-duedate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docId, dueDate: next }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setHeader((h) => (h ? { ...h, dueDate: prev } : h)); // revert
-        setSaveMsg(json.error ?? "Couldn't set the due date.");
-      } else if (json.previewed) {
-        setHeader((h) => (h ? { ...h, dueDate: prev } : h)); // nothing written
-        setSaveMsg("Preview only — writes are OFF. The due date wasn't changed.");
-      } else {
-        setHeader((h) =>
-          h ? { ...h, dueDate: json.dueDate ?? next, dueDays: json.dueDays ?? null } : h,
-        );
-        invalidateBills(); // cached payload still carries the old due date
-      }
-    } catch (e) {
-      setHeader((h) => (h ? { ...h, dueDate: prev } : h)); // revert
-      setSaveMsg(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setDueDateSaving(false);
-    }
-  }
-
-  // Toggle the assistant-local "reviewed" flag. Not a JobTread write — just
-  // records that the office marked this bill done — so it works with writes OFF.
-  async function toggleReviewed() {
-    const next = !reviewed;
-    setReviewed(next); // optimistic
-    setReviewLoading(true);
-    try {
-      const res = await fetch("/api/bill-reviewed", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docId, reviewed: next }),
-      });
-      if (!res.ok) setReviewed(!next); // revert on failure
-      else invalidateBills(); // cached payload still carries the old flag
-    } catch {
-      setReviewed(!next); // revert on error
-    } finally {
-      setReviewLoading(false);
-    }
-  }
-
-  // Load this bill's "Needs review" flag + note once, on open. Kept separate
-  // from the main bill fetch so it doesn't ride the JobTread cache.
-  useEffect(() => {
-    let alive = true;
-    fetch(`/api/bill-review?docId=${encodeURIComponent(docId)}`)
-      .then((r) => r.json())
-      .then((j) => {
-        if (!alive || j?.error) return;
-        setNeedsReview(Boolean(j.needsReview));
-        setReviewNote(String(j.note ?? ""));
-        setReviewFlaggedBy(String(j.flaggedBy ?? ""));
-        setReviewFlaggedAt(String(j.flaggedAt ?? ""));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [docId]);
-
-  // Re-read after every bill load, so a split just made or a piece just edited shows.
-  useEffect(() => {
-    if (!lines) return;
-    let alive = true;
-    fetch(`/api/split-bill?docId=${encodeURIComponent(docId)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (alive) setSplit(j?.split ?? null);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [docId, lines]);
-
-  // Set/clear the "Needs review" flag with the current note. Companion-local
-  // (writes to saved_bills), never a JobTread write — works with writes OFF.
-  async function saveReview(next: boolean) {
-    setReviewSaving(true);
-    setReviewMsg("");
-    try {
-      const res = await fetch("/api/bill-review", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ docId, needsReview: next, note: reviewNote }),
-      });
-      const j = await res.json();
-      if (!res.ok) {
-        setReviewMsg(j?.error ?? "Couldn't save.");
-        return;
-      }
-      setNeedsReview(next);
-      if (!next) {
-        setReviewNote("");
-        setReviewFlaggedBy("");
-        setReviewFlaggedAt("");
-        setReviewMsg("Cleared.");
-      } else {
-        setReviewMsg("Flagged for review.");
-      }
-    } catch (e) {
-      setReviewMsg(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setReviewSaving(false);
-    }
   }
 
   // Add a new line to this bill (createCostItem on the document). On success we
@@ -1512,6 +1097,21 @@ export function BillView({
     filingMsg: reassignMsg || billNumberMsg,
   };
 
+  // Discard: drop every unsaved edit on this bill (the sticky bar's button).
+  function discardChanges() {
+    setPicked({});
+    setEdits({});
+    setTaxEdit(null);
+    setCombinePending(null);
+    setCombineMsg("");
+    setSelected([]);
+    lineOps.clear();
+    setRestored(null);
+    // Discard is the office saying "I don't want this work" — so
+    // the saved draft goes with it, on every device.
+    discardDraft(billDraftKey(docId));
+  }
+
   return (
     // The bottom action drawer is `fixed` to the bottom edge, so the page's own
     // bottom padding has to clear BOTH the drawer and the home-indicator inset
@@ -1526,292 +1126,12 @@ export function BillView({
           : "w-full max-w-2xl px-4 pad:max-w-3xl pad:px-7 lg:max-w-6xl 2xl:max-w-7xl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5"
       }
     >
-      {/* Back owns the top row at a 44px hit height (Apple HIG / WCAG 2.5.5
-          target size). There is no Refresh here any more — the app header's
-          reload button (in the job-picker bar) remounts this page, which
-          re-runs the load effect and re-reads the bill from JobTread, so a
-          second one on the page was the same action twice. */}
-      {!embedded && (
-        <div className="flex items-center gap-2">
-          <Link
-            href={backHref}
-            onClick={goBack}
-            className="-ml-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-accent transition hover:bg-accent/10 dark:text-accent-soft"
-          >
-            ‹ Back
-          </Link>
-        </div>
-      )}
-
-      {/* Flagged for a billing correction — shown up top, and made loud on
-          purpose (thick red edge, uppercase heading) so it's the first thing
-          seen without scrolling to the coding panel, where the note and its
-          controls live. */}
-      {needsReview && (
-        <Banner tone="warning" className="mt-3 !py-2.5">
-          <span aria-hidden className="mr-1.5">
-            ⚑
-          </span>
-          <b>Needs review</b> — {reviewNote ? reviewNote : "flagged for a billing correction."}
-        </Banner>
-      )}
-
-      {/* One top row, at least 44px tall: Back on the left, the bill's place in the
-          queue and its two arrows on the right. Embedded on a phone this row is
-          the only navigation above the bill (the section tabs and the list's own
-          Back row step aside). */}
-      {/* PHONE, embedded: ONE row replaces this one and the total/type block below.
-          ‹ back, the total, ‹ 13/99 ›, then Bill | Expense. */}
-      {phoneRow && (
-        <div className="flex min-h-11 items-center gap-1 pad:hidden">
-          <Button variant="ghost" size="md" aria-label={backLabel} onClick={onBack} className="-ml-2 !h-11 !w-9 !px-0 text-xl !text-accent">
-            ‹
-          </Button>
-          <p className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight tabular-nums">
-            {lines ? money(total) : ""}
-          </p>
-          {qIdx >= 0 && queue.length > 1 && (
-            <span className="flex shrink-0 items-center">
-              {prevId ? (
-                <Link
-                  href={billLink(prevId)}
-                  onClick={() => driveMainWindowToDoc(jobId, prevId)}
-                  aria-label="Previous bill"
-                  className="inline-flex h-11 w-8 items-center justify-center rounded-control text-xl leading-none text-accent dark:text-accent-soft"
-                >
-                  ‹
-                </Link>
-              ) : (
-                <span aria-hidden className="inline-flex h-11 w-8 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700">
-                  ‹
-                </span>
-              )}
-              <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-                {qIdx + 1}/{queue.length}
-              </span>
-              {nextId ? (
-                <Link
-                  href={billLink(nextId)}
-                  onClick={() => driveMainWindowToDoc(jobId, nextId)}
-                  aria-label="Next bill"
-                  className="inline-flex h-11 w-8 items-center justify-center rounded-control text-xl leading-none text-accent dark:text-accent-soft"
-                >
-                  ›
-                </Link>
-              ) : (
-                <span aria-hidden className="inline-flex h-11 w-8 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700">
-                  ›
-                </span>
-              )}
-            </span>
-          )}
-          {lines &&
-            (canManage ? (
-              <Segmented
-                label="Bill or expense"
-                value={isExpense ? "Expense" : "Bill"}
-                options={[
-                  { value: "Bill", label: "Bill" },
-                  { value: "Expense", label: "Expense" },
-                ]}
-                onChange={(t) => {
-                  const on = (isExpense ? "Expense" : "Bill") === t;
-                  const qbo = t === "Expense" ? "purchase" : "bill";
-                  if (!on || header?.name !== t || (header?.qboDocumentType ?? "bill") !== qbo) {
-                    patchBill({ name: t, qboDocumentType: qbo });
-                  }
-                }}
-              />
-            ) : (
-              <span className="text-sm font-semibold">{isExpense ? "Expense" : "Bill"}</span>
-            ))}
-        </div>
-      )}
-      {(embedded && onBack) || (qIdx >= 0 && queue.length > 1) ? (
-        <nav aria-label="Coding queue" className={`flex min-h-11 items-center gap-0.5 ${phoneRow ? "max-pad:hidden" : ""}`}>
-          {embedded && onBack && (
-            <Button variant="ghost" size="md" onClick={onBack} className="-ml-3 !text-accent lg:hidden">
-              ‹ {backLabel}
-            </Button>
-          )}
-          {qIdx >= 0 && queue.length > 1 && (
-            <>
-              <span className="ml-auto mr-1 text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-                Bill {qIdx + 1} of {queue.length}
-              </span>
-              {prevId ? (
-                <Link
-                  href={billLink(prevId)}
-                  onClick={() => driveMainWindowToDoc(jobId, prevId)}
-                  aria-label="Previous bill"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-control text-xl leading-none text-accent transition hover:bg-accent/10 dark:text-accent-soft"
-                >
-                  ‹
-                </Link>
-              ) : (
-                <span
-                  aria-hidden
-                  className="inline-flex h-11 w-11 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700"
-                >
-                  ‹
-                </span>
-              )}
-              {nextId ? (
-                <Link
-                  href={billLink(nextId)}
-                  onClick={() => driveMainWindowToDoc(jobId, nextId)}
-                  aria-label="Next bill"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-control text-xl leading-none text-accent transition hover:bg-accent/10 dark:text-accent-soft"
-                >
-                  ›
-                </Link>
-              ) : (
-                <span
-                  aria-hidden
-                  className="inline-flex h-11 w-11 items-center justify-center text-xl leading-none text-neutral-300 dark:text-neutral-700"
-                >
-                  ›
-                </span>
-              )}
-            </>
-          )}
-        </nav>
-      ) : null}
-
-      <header className="mb-3 mt-1 pad:mb-5">
-        <PageTitle>{title}</PageTitle>
-        {/* Status, the saved marker and the document's own identifiers are all
-            metadata about the same thing, so they share one wrapping strip
-            under the title rather than stacking as separate rows. */}
-        {/* One quiet strip of metadata, not a row of pills. Status, the saved
-            marker, the date and the id are all the same KIND of fact — "what
-            this document is" — so they read as one line of small text, and the
-            only thing that keeps a coloured chip is the flag, which is the one
-            thing here that means act on it. */}
-        <MetaLine
-          className={`${phoneRow ? "max-pad:!hidden " : ""}mt-1 !flex-nowrap overflow-hidden whitespace-nowrap pad:mt-2 pad:!flex-wrap`}
-          items={[
-            needsReview && (
-              <Chip
-                key="flag"
-                tone="danger"
-                title="Flagged for a billing correction — see the note above"
-              >
-                ⚑ Needs review
-              </Chip>
-            ),
-            header?.status && <BillStatusBadge key="status" status={header.status} />,
-            saved && !reviewed && (
-              <span
-                key="saved"
-                title="Save has been clicked on this bill"
-                className="font-semibold text-ok"
-              >
-                ✓ Saved
-              </span>
-            ),
-            header?.issueDate && (
-              <span key="date" className="tabular-nums">
-                {header.issueDate}
-              </span>
-            ),
-            <span key="id" className="truncate font-mono tabular-nums text-neutral-400 dark:text-neutral-500">
-              {docId}
-            </span>,
-          ]}
-        />
-
-        {/* The total is the number checked on every single bill, so it leads at
-            display size in tabular figures. The tax that makes it up is NOT
-            here — it sits in the totals block under the line items, where a
-            paper invoice puts it. */}
-        {lines && (
-          <div className={`${phoneRow ? "max-pad:hidden " : ""}mt-2 flex items-end justify-between gap-x-8 gap-y-3 pad:mt-4 pad:flex-wrap pad:justify-start`}>
-            {/* The line count is the coding card's (it leaves out the tax line),
-                so it is said once, there. */}
-            <StatementBlock label="Bill total" value={money(total)} rule={false} className="pad:border-t-[3px] pad:border-accent pad:pt-3" />
-            {/* Type: one tap sets the name AND QuickBooks' Push as Bill/Expense, and makes
-               it this vendor's default (/api/bill-fields). */}
-            <div className="flex items-center gap-2 pb-1">
-              <span className="text-[10px] uppercase tracking-wide text-neutral-400">Type</span>
-              {canManage ? (
-                <Segmented
-                  label="Bill or expense"
-                  value={isExpense ? "Expense" : "Bill"}
-                  options={[
-                    { value: "Bill", label: "Bill" },
-                    { value: "Expense", label: "Expense" },
-                  ]}
-                  onChange={(t) => {
-                    const on = (isExpense ? "Expense" : "Bill") === t;
-                    const qbo = t === "Expense" ? "purchase" : "bill";
-                    // "On" trusts either field, so a tap on it still writes when the two disagree.
-                    if (!on || header?.name !== t || (header?.qboDocumentType ?? "bill") !== qbo) {
-                      patchBill({ name: t, qboDocumentType: qbo });
-                    }
-                  }}
-                />
-              ) : (
-                <span className="text-sm font-semibold">{isExpense ? "Expense" : "Bill"}</span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {split && (
-          <Banner tone={split.matches ? "neutral" : "warning"} className="mt-3 !px-3 !py-2.5 !text-xs">
-            Split bill: {split.pieces.map((p) => p.externalId || p.docId).join(" + ")} sum to {money(split.total)}
-            {split.matches
-              ? `, matches the original ${money(split.originalTotal)}.`
-              : `, differs from the original ${money(split.originalTotal)} by ${money(split.totalDiff)}${
-                  split.lineDiff ? ` and ${split.lineDiff > 0 ? "+" : ""}${split.lineDiff} lines` : ""
-                }.`}
-          </Banner>
-        )}
-
-        {saveMsg && (
-          <Banner tone="neutral" className="mt-3 !px-3 !py-2.5 !text-xs">
-            {saveMsg}
-          </Banner>
-        )}
-
-        {/* Unsaved coding on this bill came back. Said out loud rather than
-            restored silently: the figures below now include changes JobTread
-            doesn't have, and Save is what sends them. */}
-        {restored && (
-          <Banner tone="info" className="mt-3 !px-3 !py-2.5 !text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span>
-                Restored {restored.kept} unsaved change{restored.kept === 1 ? "" : "s"} from{" "}
-                {draftSavedAtLabel(restored.savedAt)}
-                {restored.dropped > 0 && <> · {restored.dropped} no longer applied</>}. Nothing is
-                in JobTread until you Save.
-              </span>
-              <Button variant="ghost" size="xs" onClick={() => setRestored(null)} className="-my-1 shrink-0">
-                Dismiss
-              </Button>
-            </div>
-          </Banner>
-        )}
-
-        {/* An admin confirms before a finished bill is sent to QuickBooks. */}
-        {pushConfirm && (
-          <QboPushConfirmDialog
-            confirm={pushConfirm}
-            busy={pushSending}
-            onCancel={() => setPushConfirm(null)}
-            onSend={sendConfirmedPush}
-          />
-        )}
-
-        {/* Push-to-QB toggle and the Approve-for-payment / Record-payment
-            action were hidden 2026-07-18 per request. Their handlers
-            (patchBill/pushToQb, approveBill) stay for an easy restore; git holds
-            the old markup. Restored, the toggle is a `Segmented` and the action
-            a full-width primary `Button`, and a Yes on a bill that has left
-            draft opens the admin confirm above. Status still shows via the
-            BillStatusBadge above. */}
-      </header>
+      <BillViewHeader
+        {...{ embedded, phoneRow, onBack, backLabel, backHref, goBack, billLink, qIdx, queue, prevId }}
+        {...{ nextId, docId, jobId, header, lines, title, total, canManage, isExpense, saved }}
+        {...{ reviewed, saveMsg, restored, setRestored, needsReview, reviewNote, split, patchBill }}
+        {...{ pushConfirm, pushSending, setPushConfirm, sendConfirmedPush }}
+      />
 
       {loading && <Loading label="Loading bill from JobTread…" />}
       {error && <Banner tone="error">{error}</Banner>}
@@ -1844,120 +1164,11 @@ export function BillView({
         </>
       )}
 
-      {/* Sticky bottom drawer — always shown once the bill loads, so Save can re-push the
-          bill to JobTread even with nothing edited here (JT's stored costs can drift on
-          their own). Save re-sends the WHOLE bill (every line + the tax). The page's
-          bottom padding keeps content clear of it. */}
-      {header && (
-        // Docked ABOVE the tab bar via --tabbar-h (globals.css) — both are
-        // `fixed` to the bottom edge, so without the offset the tab bar would
-        // sit on top of Save. The variable already carries the safe-area inset,
-        // which is why this bar no longer adds its own.
-        <div
-          style={
-            embedded
-              ? { bottom: "var(--tabbar-h, 0px)", paddingBottom: "var(--bar-pad, 0px)" }
-              : { bottom: "var(--tabbar-h, 0px)", left: "var(--rail-w, 0px)" }
-          }
-          className={`${embedded ? `sticky mt-4 ${inset ? "-mx-3" : ""}` : "fixed inset-x-0"} z-30 print:hidden ${
-            // Open, it reads as a sheet over the bill: a full edge, a shadow,
-            // and a see-through ground blurring what is behind it. Closed, it
-            // is the quiet strip it always was.
-            drawerOpen
-              ? "rounded-t-card border border-b-0 border-line-strong bg-page/70 shadow-lg backdrop-blur-xl dark:bg-ink/70"
-              : "border-t border-line-strong bg-page shadow-[0_-4px_12px_rgba(0,0,0,0.06)] dark:border-white/10 dark:bg-ink"
-          }`}
-        >
-          <div className={embedded ? "px-3" : "max-w-2xl px-4 pad:max-w-3xl pad:px-7 lg:max-w-6xl 2xl:max-w-7xl"}>
-            {/* `hidden` rather than a conditional render: TrackingSheetSyncFor
-                owns its own sync state, and unmounting it on collapse would
-                throw away the result of a sync the office kicked off and
-                scrolled away from. Open, the list sits ABOVE the bar's one row,
-                so Save never moves under the thumb. */}
-            <div
-              id="bill-actions"
-              hidden={!drawerOpen}
-              className="max-h-[70dvh] overflow-y-auto border-b border-line py-3 dark:border-white/10"
-            >
-              {/* The bill's actions — the coding card renders them here
-                  (`actionsSlot`), the same list the Tracking Sheets column
-                  shows in its Actions footer, plus this page's tracking-sheet
-                  push (`extraActions`). */}
-              <div ref={setActionsSlot} />
-            </div>
-
-            {/* ONE row, always: the actions toggle, where the bill stands, and
-                Save. It used to be two (a handle over a status-and-buttons
-                row), and on a phone the status wrapped onto a second line
-                between them. Discard shows only when there is something to
-                discard, and Save stays a quiet outline until there are
-                changes — it still works with none, to re-send the bill (JT's
-                stored costs can drift on their own). */}
-            <div className="flex min-h-14 items-center gap-2 py-1.5">
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => setDrawerOpen((v) => !v)}
-                aria-expanded={drawerOpen}
-                aria-controls="bill-actions"
-                className="-ml-2 shrink-0"
-              >
-                <span
-                  aria-hidden
-                  className={`inline-block text-[9px] transition-transform ${drawerOpen ? "rotate-180" : ""}`}
-                >
-                  ▲
-                </span>
-                {drawerOpen ? "Hide actions" : "Actions"}
-              </Button>
-              {/* Unsaved work is stated in amber — the same "something is
-                  pending" colour the rest of the app uses — so the bar reads
-                  differently at a glance depending on whether it matters. */}
-              <span className="min-w-0 flex-1 truncate whitespace-nowrap text-right text-xs">
-                {changeCount === 0 ? (
-                  <span className="text-neutral-500 dark:text-neutral-400">No unsaved changes</span>
-                ) : (
-                  <span className="font-semibold text-warn">
-                    {changeCount} unsaved
-                  </span>
-                )}
-              </span>
-              {changeCount > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="shrink-0"
-                  onClick={() => {
-                    setPicked({});
-                    setEdits({});
-                    setTaxEdit(null);
-                    setCombinePending(null);
-                    setCombineMsg("");
-                    setSelected([]);
-                    lineOps.clear();
-                    setRestored(null);
-                    // Discard is the office saying "I don't want this work" — so
-                    // the saved draft goes with it, on every device.
-                    discardDraft(billDraftKey(docId));
-                  }}
-                  disabled={saving}
-                >
-                  Discard
-                </Button>
-              )}
-              <Button
-                variant={changeCount === 0 ? "secondary" : "primary"}
-                size={changeCount === 0 ? "sm" : "lg"}
-                className={changeCount === 0 ? "shrink-0" : "min-w-28 flex-1 pad:flex-none"}
-                onClick={saveCoding}
-                disabled={saving}
-              >
-                {saving ? "Saving…" : changeCount === 0 ? "Save" : `Save (${changeCount})`}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BillSaveBar
+        {...{ embedded, inset, header, drawerOpen, setDrawerOpen, setActionsSlot, changeCount }}
+        {...{ saving, saveCoding }}
+        onDiscard={discardChanges}
+      />
     </Shell>
   );
 }
