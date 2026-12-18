@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ca9b04e3",
+  "date": "2026-12-18T13:04:06-08:00",
+  "title": "split big jobtread readers and code packs",
+  "plain": "No change for the office; behind-the-scenes code was reorganized so it is easier to review."
+ },
+ {
   "sha": "3446d881",
   "date": "2026-12-18T12:54:55-08:00",
   "title": "split bill, mileage, leads, tools and labor import pages",
