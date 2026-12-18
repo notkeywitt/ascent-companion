@@ -100,7 +100,7 @@ export function IslandHeatCanvas({
         role="group"
         aria-label="Map of Lopez Island, warmer where more time was logged or more money was spent in the last 30 days"
       >
-        <path d={LOPEZ_COAST} fill="none" className="stroke-line opacity-35" strokeWidth={1.25} strokeLinejoin="round" />
+        <path d={LOPEZ_COAST} fill="none" className="stroke-line-strong opacity-70 dark:stroke-line dark:opacity-45" strokeWidth={1.5} strokeLinejoin="round" />
         {shop && (
           <g transform={`translate(${shop.x},${shop.y})`} className="cursor-pointer" onClick={() => onSelect(shop.id)}>
             <title>{shop.name}</title>
@@ -144,7 +144,7 @@ export function IslandHeatCanvas({
           );
         })}
       </svg>
-      <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-pill border border-line bg-ink-raised/90 px-2.5 py-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+      <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-pill border border-line bg-white/90 px-2.5 dark:bg-ink-raised/90 py-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
         Low
         <span aria-hidden className="h-2 w-20 rounded-pill" style={{ background: theme ? theme.gradient : undefined }} />
         High

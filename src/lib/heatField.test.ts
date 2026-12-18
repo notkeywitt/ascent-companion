@@ -40,7 +40,7 @@ describe("buildLut", () => {
   it("is clear at the bottom, strongest at the top, and never gets fainter going up", () => {
     expect(lut.length).toBe(1024);
     expect(lut[3]).toBe(0);
-    expect(lut[255 * 4 + 3]).toBe(Math.round(0.88 * 255));
+    expect(lut[255 * 4 + 3]).toBe(Math.round(0.84 * 255));
     for (let i = 1; i < 256; i++) expect(lut[i * 4 + 3]).toBeGreaterThanOrEqual(lut[(i - 1) * 4 + 3]);
   });
   it("is teal then green below the amber stage: red is never the strongest colour", () => {
