@@ -1,0 +1,33 @@
+name: Sync Next.js Codebase to Drive
+
+# The lander pushes main with the built-in token, and GitHub does not start
+# other workflows from such a push. So run after the Lander finishes instead.
+on:
+  workflow_run:
+    workflows: ["Lander"]
+    types: [completed]
+  workflow_dispatch:
+
+jobs:
+  pack-and-sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Pack codebase into one text file
+        run: |
+          npx --yes repomix \
+            --include "src/**,app/**,components/**,styles/**,tailwind.config.*,next.config.*,package.json" \
+            --ignore "**/*.test.*,**/*.lock,node_modules/**,.next/**,public/**" \
+            --style xml \
+            --output codebase-live.txt
+
+      - name: Send packed file to Google Drive
+        run: |
+          curl -sS -L \
+            -H "Content-Type: text/plain" \
+            --data-binary @codebase-live.txt \
+            "${{ secrets.SYNC_WEBHOOK_URL }}?target=nextjs&secret=${{ secrets.SYNC_SECRET }}"
