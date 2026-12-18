@@ -2,6 +2,7 @@ name: Sync Next.js Codebase to Drive
 
 # The lander pushes main with the built-in token, and GitHub does not start
 # other workflows from such a push. So run after the Lander finishes instead.
+# Needs repo secrets SYNC_WEBHOOK_URL and SYNC_SECRET.
 on:
   workflow_run:
     workflows: ["Lander"]
