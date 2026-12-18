@@ -1532,6 +1532,7 @@ export function Board({ embed }: { embed?: BoardEmbed } = {}) {
     buybackId,
     buybackLineById,
     splitBill,
+    reloadBill: () => load({ preserveStaged: true }),
     deletingLineId,
     deleteLineById,
     deleteLineMsg,
