@@ -1,5 +1,11 @@
 [
  {
+  "sha": "2b722d86",
+  "date": "2026-12-18T01:07:04Z",
+  "title": "jobs: island map as sized job bubbles",
+  "plain": "The All jobs map now shows each busy job as a soft bubble sized by its last 30 days of work, and tapping a bubble picks that job."
+ },
+ {
   "sha": "8b399d76",
   "date": "2026-12-18T00:25:56Z",
   "title": "jobs: saturated heat map core and crisp coast",
