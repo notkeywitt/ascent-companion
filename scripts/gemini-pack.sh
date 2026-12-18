@@ -57,19 +57,16 @@ if [ -n "$comp" ]; then
   pack companion-1a2-core-m-z "$comp" 'src/lib/{m,n,o,p,q,r,s,t,u,v,w,x,y,z,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z}*.{ts,tsx,json,mjs}' "$LIBSUB"
   pack companion-1b-lib-modules "$comp" 'src/db/**,src/lib/jobtread/**,src/lib/invoiceReview/**,src/lib/digest/**,src/lib/onboarding/**,src/lib/home/**'
   pack companion-2-api "$comp" 'src/app/api/**'
-  # 3a: money pages (billing, invoicing, payments, labor cost). 3b: the rest. 3c: biggest folders.
+  # 3a: money pages (billing, invoicing, payments, labor cost). 3c: crew and
+  # field pages (time clock, time off, tools, mileage, leads). 3b: the rest.
   MONEY='trackingsheet|bill|bills|bill-clone|bill-search|add-bill|payments|invoicing-summary|invoice-review|labor|labor-import|labor-rates|expenditure-history|amazon-import|budget-import|deposit-tracker|accounts-payable|ar-aging|unbilled|taxable-lines|historical-cost|payroll'
-  moneyinc=""; moneyign=""
-  for d in $(echo "$MONEY" | tr '|' ' '); do
-    moneyinc="$moneyinc${moneyinc:+,}src/app/$d/**"
-    moneyign="$moneyign${moneyign:+,}src/app/$d/**"
-  done
-  # 3c: the biggest page folders (employee-time, admin, leads, tool-schedule), kept apart so 3a and 3b fit.
-  BIG='employee-time|admin|leads|tool-schedule'
-  biginc=""; for d in $(echo "$BIG" | tr '|' ' '); do biginc="$biginc${biginc:+,}src/app/$d/**"; done
+  FIELD='employee-time|time-off|tools|tool-schedule|mileage-tracker|leads'
+  moneyinc=""; fieldinc=""
+  for d in $(echo "$MONEY" | tr '|' ' '); do moneyinc="$moneyinc${moneyinc:+,}src/app/$d/**"; done
+  for d in $(echo "$FIELD" | tr '|' ' '); do fieldinc="$fieldinc${fieldinc:+,}src/app/$d/**"; done
   pack companion-3a-pages-money "$comp" "$moneyinc" 'src/app/api/**,src/app/art/**'
-  pack companion-3b-pages-rest "$comp" 'src/app/**' "src/app/api/**,src/app/art/**,$moneyign,$biginc"
-  pack companion-3c-pages-big "$comp" "$biginc" 'src/app/api/**,src/app/art/**'
+  pack companion-3b-pages-rest "$comp" 'src/app/**' "src/app/api/**,src/app/art/**,$moneyinc,$fieldinc"
+  pack companion-3c-pages-field "$comp" "$fieldinc" 'src/app/api/**,src/app/art/**'
   pack companion-4-components "$comp" 'src/components/**'
   pack companion-5-config-docs "$comp" '*.md,package.json,tsconfig.json,next.config.mjs,tailwind.config.ts,vercel.json,vitest.config.mts,scripts/**,docs/**,types/**,extension/**,desktop-widget/**' \
     'HANDOFF.md,JT_API_REFERENCE.md,docs/course/**,docs/mockups/**,**/*.html,**/*.svg,**/*.png,**/*.jpg,**/*.pdf,**/fixtures/**'
