@@ -10,19 +10,19 @@ would do it: **You** (owner or office manager), **Claude** (with your yes), or
 
 ## This week
 
-- [ ] **Check the Dec 11 "suspicious login" alert** on an employee's Google
+- [x] **Check the Dec 11 "suspicious login" alert** — done 2026-12-18 on an employee's Google
   account. If the sign-in wasn't them, reset the password. — You
-- [ ] **Turn on two-step sign-in for every company Google account** (Workspace
+- [x] **Turn on two-step sign-in for every company Google account** — done 2026-12-18 (Workspace
   admin, Security). — You
-- [ ] **Answer the Capital One "confirm your recent purchase" fraud check**
+- [x] **Answer the Capital One "confirm your recent purchase" fraud check** — done 2026-12-18
   from Dec 11. It's still unread. — You
-- [ ] **Renew whatever is expiring at the domain registrar** (notice Dec 12),
+- [x] **Renew whatever is expiring at the domain registrar** — done 2026-12-18 (notice Dec 12),
   then move the domain into the company's name. It's registered under another
   person's name today, and if it lapses, company email stops. — You
 - [ ] **Finish the health-plan renewal.** DocuSign says "expiration pending"
   (Dec 8) and the broker's "missing info – urgent" request is from Dec 11.
   — You
-- [ ] **Send West Mechanical a signed agreement** for the Gormley hydronic
+- [x] **Send West Mechanical a signed agreement** — done 2026-12-18 for the Gormley hydronic
   work. They can't schedule until they have one (Nov 30). — You
 - [ ] **Ask Lopez Dirt Doctors to stop using "ascentbuilding.com"** (no "co").
   You don't own that domain. Consider buying it so nobody can use it to pose
@@ -30,7 +30,7 @@ would do it: **You** (owner or office manager), **Claude** (with your yes), or
 
 ## Protecting personal and company data
 
-- [ ] **Unpublish the Project Database.** It is published to the web for
+- [x] **Unpublish the Project Database.** — done 2026-12-18 It is published to the web for
   anyone, not just link-shared. In the sheet: File → Share → Publish to web →
   Stop publishing. Nothing in the app needs it. — You
 
@@ -77,7 +77,7 @@ would do it: **You** (owner or office manager), **Claude** (with your yes), or
   $5,400 cut on Dec 9. Pay only the corrected invoice. — You
 - [ ] **Get Sunset's three missing credits into QuickBooks** (flagged Nov 16).
   — You or the bookkeeper
-- [ ] **Sunset in QuickBooks, by hand (bookkeeper):** remove the five
+- [x] **Sunset in QuickBooks, by hand (bookkeeper):** — done 2026-12-18 remove the five
   Sunset Expenses sent on and before Dec 1 (723850, 724560–2, 724221, 725747,
   723837), approve the four pending Sunset credits, and fix credit 719377
   (filed against the checking account). — You or the bookkeeper
@@ -87,7 +87,7 @@ would do it: **You** (owner or office manager), **Claude** (with your yes), or
   never reached QuickBooks.
   - Cause: from Oct 23 to Nov 18 the app and the Apps Script deliberately
     filed Sunset invoices as Expenses, and old drafts kept that setting.
-- [ ] **Ask Sunset for one monthly statement** and reconcile against it once a
+- [x] **Ask Sunset for one monthly statement** — done 2026-12-18 (owner chose not to) and reconcile against it once a
   month, instead of working through ~130 emails. — You
 - [ ] **Have checks show which Sunset accounts they cover.** The November check
   run took nine days of back-and-forth. — You or the bookkeeper
