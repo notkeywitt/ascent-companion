@@ -2,13 +2,12 @@
 
 import { useMemo, useState } from "react";
 
-import { IslandHeatCanvas, type HeatSpot } from "@/components/IslandHeatCanvas";
-import { useHeatTheme } from "@/components/useHeatTheme";
+import { IslandBubbleMap, type HeatSpot } from "@/components/IslandBubbleMap";
 import { Button, Card, EmptyState, FilterChip, ListRow } from "@/components/ui";
 import { project } from "@/lib/lopezMap";
 import { heatScores, recentText, SHOP_OFFICE_ID, type RecentActivity } from "@/lib/recentActivity";
 
-/** How many jobs get a row in the list, and how many get a dot on the map. */
+/** How many jobs get a row in the list, and how many get a chip under the map. */
 const TOP = 8;
 const MARKED = 3;
 
@@ -44,7 +43,6 @@ export function JobsHeatPanel({
   onPick: (jobId: string) => void;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const theme = useHeatTheme();
   const money = recent.money;
 
   const rows = useMemo<Row[]>(() => {
@@ -78,7 +76,7 @@ export function JobsHeatPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows],
   );
-  // The dot tapped, else the busiest: so the top job is always the one shown.
+  // The bubble tapped, else the busiest: so the top job is always the one shown.
   const shown = placed.find((r) => r.id === picked) ?? placed[0];
 
   return (
@@ -89,13 +87,7 @@ export function JobsHeatPanel({
         ) : placed.length === 0 ? (
           <EmptyState>None of the busy jobs has an address on the island yet.</EmptyState>
         ) : (
-          <IslandHeatCanvas
-            spots={spots}
-            theme={theme}
-            selectedId={shown?.id ?? null}
-            onSelect={setPicked}
-            markedIds={marked.map((r) => r.id)}
-          />
+          <IslandBubbleMap spots={spots} selectedId={shown?.id ?? null} onSelect={setPicked} />
         )}
         {shown && (
           <div className="flex min-h-11 items-center justify-between gap-3">
