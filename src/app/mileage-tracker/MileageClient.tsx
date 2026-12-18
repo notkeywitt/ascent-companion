@@ -471,6 +471,7 @@ export function MileageClient({
   const [historyErr, setHistoryErr] = useState("");
   // The logged trip open in the edit dialog.
   const [editing, setEditing] = useState<Record<string, string> | null>(null);
+  const [adding, setAdding] = useState(false);
 
   // Admin-only monthly PDF report.
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -2024,6 +2025,11 @@ export function MileageClient({
       {/* ------------------------------------------------------------ HISTORY */}
       {(
         <div className={`space-y-4 ${tab === "history" ? "" : "max-lg:hidden lg:mt-8 lg:border-t lg:border-neutral-200 lg:pt-6 dark:lg:border-white/10"}`}>
+          {isAdmin && (
+            <Button type="button" className="w-full" onClick={() => setAdding(true)}>
+              Add Miles
+            </Button>
+          )}
           <Card className="space-y-3">
             {isAdmin && (
               <div>
@@ -2145,6 +2151,16 @@ export function MileageClient({
                 />
               ))}
             </ul>
+          )}
+
+          {adding && (
+            <AddMilesDialog
+              onClose={() => setAdding(false)}
+              onSaved={() => {
+                setAdding(false);
+                loadHistory();
+              }}
+            />
           )}
 
           {editing && (
@@ -2423,6 +2439,89 @@ function TripEditDialog({
         <div>
           <Label htmlFor="mlg-edit-purpose">Purpose</Label>
           <Textarea id="mlg-edit-purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+        </div>
+        {error && <Banner tone="error">{error}</Banner>}
+      </div>
+    </Dialog>
+  );
+}
+
+function AddMilesDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [driver, setDriver] = useState("");
+  const [miles, setMiles] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [key] = useState(() => crypto.randomUUID());
+
+  useEffect(() => {
+    fetch("/api/employees")
+      .then((r) => r.json())
+      .then((j) => setEmployees(j.employees ?? []))
+      .catch(() => setError("Could not load employees."));
+  }, []);
+
+  async function save() {
+    setError("");
+    const m = Number(miles);
+    if (!driver) return setError("Pick an employee.");
+    if (!Number.isFinite(m) || m <= 0) return setError("Enter the miles driven (a number greater than 0).");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/mileage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ manual: true, miles: m, date: today(), driver, clientKey: key }),
+      });
+      const json: TripResult = await res.json();
+      if (!res.ok || json.ok === false) return setError(json.error || "Could not save the miles.");
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the miles.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      onClose={onClose}
+      busy={busy}
+      title="Add miles"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button type="button" onClick={save} disabled={busy}>
+            {busy ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        <div>
+          <Label htmlFor="mlg-add-driver">Employee</Label>
+          <Select id="mlg-add-driver" value={driver} onChange={(e) => setDriver(e.target.value)}>
+            <option value="">Select an employee</option>
+            {employees.map((e) => (
+              <option key={e.id || e.name} value={e.name}>
+                {e.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="mlg-add-miles">Miles</Label>
+          <Input
+            id="mlg-add-miles"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.1"
+            value={miles}
+            onChange={(e) => setMiles(e.target.value)}
+          />
         </div>
         {error && <Banner tone="error">{error}</Banner>}
       </div>
