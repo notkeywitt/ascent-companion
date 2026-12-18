@@ -10,11 +10,12 @@ JobTread↔Sheet↔Drive mirror).
 
 | Before you… | Read |
 |---|---|
-| touch `src/` | the task table in `CODEBASE_MAP.md`. It is not auto-loaded. Do not guess where a file lives. If it does not name the file: `docs/CODEBASE_DIRS.md` |
+| touch `src/` | the task table in `CODEBASE_MAP.md`. It is not auto-loaded. Do not guess where a file lives. If it does not name the file: `docs/CODEBASE_DIRS.md`. Skip CODEBASE_MAP.md if the prompt already names the exact page or component |
 | write UI | "Rules for writing UI" in `THEME.md`. Only that section, unless the task is a palette |
 | compose or change a Pave query | `PAVE_GOTCHAS.md` (paging, the 413 rule), then only the `JT_API_REFERENCE.md` section you need (`PAVE_GOTCHAS.md` says how) |
 | refactor, or ask "should we rewrite X" | `ARCHITECTURE_REVIEW.md`. Do not re-open its closed decisions. Tick its checklist as stages land |
 | change how views reach JobTread | `FRONTEND_ARCHITECTURE.md` |
+|                                 |                            |
 
 ## Write like this
 
@@ -48,6 +49,7 @@ JobTread, and this app behave, but I do not speak developer jargon.
 > production.
 
 ## UI copy
+No raw <button> tags: Always use Button, Segmented, or FilterChip from ui.tsx—even for small inline pills or icon triggers. Raw <button> elements fail the ship check.
 
 Write every label, tooltip and helper text in plain everyday English for a
 construction office team, not developers.
@@ -71,6 +73,8 @@ release queue, verifies and deploys it) pushes `main`.
 
 Work in a worktree (a private copy of the repo folder) when the session-start
 hook says so. A cloud session on a `claude/*` branch is already isolated.
+
+If the owner says "preview first" or "don't ship yet", stop after checks pass and wait for "ship it". Otherwise, run npm run ship automatically once checks pass.
 
 **Ship when a change is done.** Do not wait to be asked. Name each file this
 change touched; leave edits you did not make, and name those files to the owner.
@@ -154,8 +158,7 @@ Worked example: `src/app/jobs/` (`page.tsx` → `JobsBrowser.tsx`). Match it and
 2. **Server page → client component** that fetches the route.
 3. **Gate it.** Add a `VIEW` in `src/lib/views.ts` listing every API route the
    page calls in its `paths`, and a tab in `src/lib/workspaces.ts`.
-4. **Build on `ui.tsx` primitives.** Mobile-first (`max-w-2xl`, thumb-sized
-   targets), theme-aware.
+4. Build on ui.tsx primitives. Mobile-first (< pad, thumb-sized targets), expanding cleanly at pad: / lg: / xl: for iPad and desktop without breaking phone layouts.
 
 ## JobTread rules
 
@@ -188,4 +191,5 @@ ingestion. `CODEBASE_MAP.md` names the file.
   `git log --oneline -1 -- docs/plans/<NAME>.md` names the commit that deleted
   it; `git show <commit>^:docs/plans/<NAME>.md` prints it.
 - Keep a code comment that records a live API probe, with its date. Delete one
-  that says what the code used to be; git holds that.
+  that says what the code used to be; git holds that.  
+  Parallel-session rule: During routine UI or bug-fix tasks, read CODEBASE_MAP.md as needed, but do not edit CODEBASE_MAP.md, ARCHITECTURE_REVIEW.md, or files in docs/plans/ unless explicitly asked—editing shared docs across parallel sessions causes release-queue merge conflicts.
