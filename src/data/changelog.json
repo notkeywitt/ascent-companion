@@ -1,5 +1,11 @@
 [
  {
+  "sha": "c76bce0f",
+  "date": "2026-12-18T10:31:51-08:00",
+  "title": "mileage: add miles button for admin and office",
+  "plain": "Admin and office can now add miles for any employee from the Logged miles tab with the Add Miles button."
+ },
+ {
   "sha": "821e648b",
   "date": "2026-12-18T10:25:58-08:00",
   "title": "bills: paid filter and paid mark",
