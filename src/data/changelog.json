@@ -1,5 +1,11 @@
 [
  {
+  "sha": "8b399d76",
+  "date": "2026-12-18T00:25:56Z",
+  "title": "jobs: saturated heat map core and crisp coast",
+  "plain": "The Jobs heat map now glows in rich teal, emerald and deep amber instead of milky colours, the island's outline shows clearly over the heat, and the Low–High key is light in Light Mode."
+ },
+ {
   "sha": "de78f547",
   "date": "2026-12-18T00:06:27Z",
   "title": "home: billing month picker admin only",
