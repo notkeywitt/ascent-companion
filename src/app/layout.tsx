@@ -10,6 +10,7 @@ import { FlockSaver } from "@/components/FlockSaver";
 import { CopyProvider } from "@/components/CopyProvider";
 import { CopyInPlace } from "@/components/CopyInPlace";
 import { StuckVendorPopup, StuckVendorsProvider } from "@/components/StuckVendors";
+import { StuckBillsHost } from "@/components/StuckBillDialog";
 import { RemindersPopup } from "@/components/Reminders";
 import { BillMoveProvider } from "@/components/BillMove";
 import { NoticeCenter } from "@/components/Notices";
@@ -250,6 +251,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <TabBar />
               </Suspense>
               <StuckVendorPopup />
+              {/* Fix a bill that can't reach JobTread over any page: opened by
+                  Needs attention's stuck row and the Stuck list. */}
+              {(session?.user || devOpen) && <StuckBillsHost />}
               {/* Reminders with a date ("Pay LSWDD by Monday") pop up on their due date. */}
               {session?.user && <RemindersPopup />}
               </div>

@@ -7,11 +7,14 @@ import { cached } from "@/lib/homeFacts";
 import type { AttentionRow } from "@/lib/homeAttention";
 import { countNewRequisitions } from "@/lib/requisitionsSeen";
 import { ageNote, splitNote, tierCount, triage, type Tier } from "@/lib/attentionTriage";
+import { ATTENTION_CHANGED, openStuck } from "@/lib/stuckBills";
 
 /**
  * NEEDS ATTENTION — what needs this person, one row per kind of work, each
  * with its count, money first (lib/homeAttention). Every row opens the page
- * where that work is done; the items are there, not here.
+ * where that work is done; the items are there, not here. One exception: the
+ * stuck-bills row opens the stuck-bill pop-up over the page you are on
+ * (components/StuckBillDialog), so a bill is fixed without leaving.
  *
  * THE SOURCE is `loadAttention` below: one request to /api/attention, which
  * counts every queue and every kind of warning on the server and gates each by
@@ -39,14 +42,33 @@ export function useAttention(): { rows: AttentionRow[]; done: boolean } {
   const [state, setState] = useState<{ rows: AttentionRow[]; done: boolean }>({ rows: [], done: false });
   useEffect(() => {
     let alive = true;
-    loadAttention()
-      .then((rows) => alive && setState({ rows, done: true }))
-      .catch(() => alive && setState({ rows: [], done: true }));
+    const read = () =>
+      loadAttention()
+        .then((rows) => alive && setState({ rows, done: true }))
+        .catch(() => alive && setState({ rows: [], done: true }));
+    read();
+    // A stuck bill fixed in its pop-up: re-read the counts (the cache is already dropped).
+    window.addEventListener(ATTENTION_CHANGED, read);
     return () => {
       alive = false;
+      window.removeEventListener(ATTENTION_CHANGED, read);
     };
   }, []);
   return state;
+}
+
+/** Where a row goes: its page, or for stuck bills the pop-up over this page. */
+function rowOpens(r: AttentionRow, onPick?: () => void): { href?: string; onClick?: () => void } {
+  if (r.key !== "stuck") return { href: r.href, onClick: onPick };
+  return {
+    onClick: () => {
+      onPick?.();
+      // From inside a sheet, wait for it to slide away first: it hands focus and
+      // the page's scroll lock back as it closes, which would undo the pop-up's.
+      // ponytail: fixed delay matched to Sheet's 300ms slide; use its close event if that changes.
+      window.setTimeout(() => openStuck(), onPick ? 350 : 0);
+    },
+  };
 }
 
 /** The Office dashboard's card: the same list as Home, and every warning under it. */
@@ -90,8 +112,7 @@ export function AttentionList({ rows, done, onPick }: { rows: AttentionRow[]; do
         return (
           <ListRow
             key={r.key}
-            href={r.href}
-            onClick={onPick}
+            {...rowOpens(r, onPick)}
             label={r.label}
             desc={splitNote(r) || r.detail}
             badge={
@@ -182,8 +203,7 @@ export function TieredAttentionList({
               return (
                 <ListRow
                   key={r.key}
-                  href={r.href}
-                  onClick={onPick}
+                  {...rowOpens(r, onPick)}
                   label={r.label}
                   desc={note}
                   badge={
