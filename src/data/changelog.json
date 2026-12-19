@@ -1,5 +1,11 @@
 [
  {
+  "sha": "3028cb85",
+  "date": "2026-12-18T23:37:54-08:00",
+  "title": "stuck bills open in a pop-up from needs attention",
+  "plain": "Tapping Bills that can't reach JobTread in Needs attention now opens each stuck bill in a pop-up over the page, one at a time, where you can assign a job, code it, push, dismiss or delete it, and the Stuck list is now one simple list that opens the same pop-up."
+ },
+ {
   "sha": "2529a761",
   "date": "2026-12-18T21:04:11-08:00",
   "title": "sync to drive: upload each gemini pack",
