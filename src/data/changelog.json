@@ -1,5 +1,11 @@
 [
  {
+  "sha": "5a79cc49",
+  "date": "2026-12-19T19:10:33Z",
+  "title": "widen employee time clock and timesheets for desktop",
+  "plain": "Time clock and Timesheets now use a two-column desktop layout, with centred pop-ups instead of full-width bottom drawers."
+ },
+ {
   "sha": "c4934aee",
   "date": "2026-12-19T06:55:55-08:00",
   "title": "week calendar: detail control, copy from others, cleaner split view",
