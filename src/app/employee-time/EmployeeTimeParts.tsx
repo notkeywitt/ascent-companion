@@ -227,7 +227,10 @@ function quarterHours(value: string): string[] {
   return out;
 }
 
-/** A bottom sheet — the app's picker/confirm surface, dismissed by tap or Esc. */
+/**
+ * The app's picker/confirm surface, dismissed by tap or Esc. A bottom sheet on
+ * a phone; a centred dialog from pad up, so it never stretches across a screen.
+ */
 export function Sheet({
   open,
   title,
@@ -259,10 +262,10 @@ export function Sheet({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-40 flex flex-col justify-end pad:items-center pad:justify-center pad:p-6" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/40" />
       <div
-        className={`relative flex flex-col rounded-t-3xl border-t border-line bg-page shadow-2xl dark:bg-ink-overlay ${
+        className={`relative flex flex-col rounded-t-3xl border-t border-line bg-page shadow-2xl dark:bg-ink-overlay pad:w-full pad:max-w-lg pad:rounded-sheet pad:border pad:max-h-[85vh] ${
           tall ? "max-h-[92vh]" : "max-h-[85vh]"
         }`}
       >
@@ -647,15 +650,16 @@ export function SwitchSheet({
 /**
  * The docked action strip: one big pill centred above the tab bar, with the
  * "log a range" button parked at the right. Offset by --tabbar-h (globals.css)
- * so the two bars can never overlap.
+ * so the two bars can never overlap. Docked only below lg: on a desktop it
+ * sits inline where it is placed, so it never covers the page.
  */
 export function Dock({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="fixed inset-x-0 z-20 px-4 pad:px-7 print:hidden"
+      className="fixed inset-x-0 z-20 px-4 pad:px-7 print:hidden lg:static lg:inset-auto lg:px-0 lg:pt-4"
       style={{ bottom: "calc(var(--tabbar-h, 0px) + 0.75rem)", left: "var(--rail-w, 0px)" }}
     >
-      <div className="relative flex max-w-2xl items-center justify-center gap-2">{children}</div>
+      <div className="relative flex max-w-2xl items-center justify-center gap-2 lg:max-w-none">{children}</div>
     </div>
   );
 }
@@ -786,7 +790,7 @@ function EntryBody({ e }: { e: HistoryEntry }) {
  */
 function EntryRow({ e, onEdit }: { e: HistoryEntry; onEdit: (e: HistoryEntry) => void }) {
   const rowClass =
-    "flex w-full items-start justify-between gap-3 border-b border-line-soft px-3 py-3 text-left last:border-b-0";
+    "flex w-full items-start justify-between gap-3 border-b border-line-soft px-3 py-3 text-left last:border-b-0 lg:items-center lg:gap-6 lg:px-4";
   if (e.open) {
     return (
       <JtLink href={e.jtUrl} className={rowClass}>

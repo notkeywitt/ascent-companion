@@ -738,7 +738,7 @@ export function EmployeeTimeClient({
   const showCard = tab === "clock" && clockView === "card" && desktop && !acting && !!me?.jtUserId;
 
   return (
-    <main className={`w-full ${tab === "compare" || showCard ? "max-w-7xl" : "max-w-2xl"} px-4 pad:px-7 pb-28 pt-4`}>
+    <main className={`w-full ${tab === "compare" || showCard ? "max-w-7xl" : "max-w-2xl lg:max-w-6xl"} px-4 pad:px-7 pb-28 pt-4`}>
       {/* A bare <h1>: no peak mark on this page, and a description only
           while an admin is acting as someone else. */}
       {/* On a phone the header bar already says "Time", so the heading hides
@@ -790,12 +790,14 @@ export function EmployeeTimeClient({
         </div>
       )}
 
+      {/* Desktop: the view switch stays compact, with who + PTO beside it. */}
+      <div className="lg:mb-3 lg:flex lg:items-center lg:justify-between lg:gap-4">
       {/* Time clock | Timesheets — the app's two halves, one tap apart. */}
       <Segmented
         label="Time view"
         size="md"
         fill
-        className="mb-3"
+        className="mb-3 lg:mb-0 lg:max-w-md"
         value={tab}
         onChange={setTab}
         options={[
@@ -808,7 +810,7 @@ export function EmployeeTimeClient({
       {/* Who + PTO/sick, on one thin line so the clock screen stays clean.
           Hidden on a phone (owner, 2026-11-10); Time Off is in the ☰ menu. */}
       {tab !== "compare" && (
-      <div className="mb-3 flex max-pad:hidden flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-neutral-500">
+      <div className="mb-3 flex max-pad:hidden flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-neutral-500 lg:mb-0 lg:min-w-0 lg:flex-1 lg:justify-end">
         <span className="truncate">
           {effectiveName ? (
             <>
@@ -836,6 +838,7 @@ export function EmployeeTimeClient({
         </Link>
       </div>
       )}
+      </div>
 
       {err && (
         <Banner tone="error" className="mb-3">
