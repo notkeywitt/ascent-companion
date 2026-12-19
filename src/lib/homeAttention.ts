@@ -9,6 +9,7 @@ import { reviewTiers } from "@/lib/invoiceReview/current";
 import { refreshSources } from "@/lib/findingSources";
 import { listRequests } from "@/lib/leaveService";
 import { resolveAllowedViews } from "@/lib/views";
+import { readStuckList } from "@/lib/stuckBillsCache";
 
 /**
  * NEEDS ATTENTION — one row per kind of work waiting on the reader, each with
@@ -80,14 +81,9 @@ const SOURCES: Source[] = [
     label: "Bills that can't reach JobTread",
     href: "/email?section=stuck",
     load: async () => {
-      type Items = { ok?: boolean; items?: { expId?: string }[]; error?: string };
-      const [held, never] = await Promise.all([
-        callAppsScript<Items>({ action: "listNeedsProject" }),
-        callAppsScript<Items>({ action: "listUncaptured" }),
-      ]);
-      for (const [r, name] of [[held, "listNeedsProject"], [never, "listUncaptured"]] as const)
-        if (r.error || !r.data?.ok) throw new Error(r.error || r.data?.error || `${name} failed`);
-      const ids = new Set([...(held.data?.items ?? []), ...(never.data?.items ?? [])].map((b) => b.expId ?? ""));
+      // The shared one-minute copy, so the Stuck page opened from this row reads it warm.
+      const [held, never] = await Promise.all([readStuckList("listNeedsProject"), readStuckList("listUncaptured")]);
+      const ids = new Set([...(held.items ?? []), ...(never.items ?? [])].map((b) => String(b.expId ?? "")));
       const n = ids.size;
       return { count: n, detail: `${plural(n, "bill")} not in JobTread` };
     },

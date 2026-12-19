@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/appsScript";
 import { writesEnabled } from "@/lib/config";
 import { writesOffResponse } from "@/lib/writesOff";
+import { dropStuckBillsCache } from "@/lib/stuckBillsCache";
 
 // Proxy to the Apps Script web app's task registry — the back-end for the
 // Assistant's Actions page. Reuses the same web-app deployment + shared secret
@@ -55,5 +56,6 @@ export async function POST(req: NextRequest) {
   // 60s cached answer. Otherwise the banner keeps naming a vendor the run just
   // fixed, and the owner reasonably concludes the sync didn't work.
   revalidateTag("stuck-vendors");
+  dropStuckBillsCache(); // the invoice sweep pushes stuck bills too
   return NextResponse.json(r.data, { status: 200 });
 }

@@ -292,7 +292,8 @@ what takes the bill out of the Apps Script queues); `ascent.presend.v1:<ym>:<job
 **Work queues stay counts** (owner, 2026-12-09): Home's queue rows in
 `homeAttention.ts` (bills that can't reach JobTread, to-log, time off,
 requisitions, bills to delete) are counted from their own lists and do not move
-into findings. **Open (owner):** whether `sheet-tracking-tab-off` is a real
+into findings. The stuck-bill lists come from `stuckBillsCache.ts`, a one-minute
+server copy shared with the Inbox → Stuck page and dropped by every stuck-bill write. **Open (owner):** whether `sheet-tracking-tab-off` is a real
 signal (it compares a filled month block with live rows, so it depends on Apps
 Script timing).
 

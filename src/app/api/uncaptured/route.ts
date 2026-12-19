@@ -6,6 +6,7 @@ import { appsScriptWriteEvent } from "@/lib/billJournal";
 import { openJournal } from "@/lib/financialJournal";
 import { writesEnabled } from "@/lib/config";
 import { writesOffResponse } from "@/lib/writesOff";
+import { dropStuckBillsCache, readStuckList } from "@/lib/stuckBillsCache";
 
 // Proxy the "Not in JobTread" queue to the Apps Script doPost router.
 //
@@ -32,8 +33,13 @@ const PUSH_TIMEOUT_MS = 110_000;
 //   → { ok, items: [{ expId, vendor, amount, date, status, projectId, jtJobId,
 //                     billingMonth, billingYear, driveUrl, paymentReceipt,
 //                     lines: [{ lineId, csi, description, amount }] }] }
-export async function GET() {
-  return callAppsScriptResponse({ action: "listUncaptured" });
+// Answered from the shared one-minute copy (lib/stuckBillsCache); ?refresh=1 reads afresh.
+export async function GET(req: NextRequest) {
+  try {
+    return NextResponse.json(await readStuckList("listUncaptured", req.nextUrl.searchParams.get("refresh") === "1"));
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Unknown error" }, { status: 502 });
+  }
 }
 
 // POST /api/uncaptured
@@ -58,7 +64,9 @@ export async function POST(req: NextRequest) {
   }
 
   if (body.dismiss === true) {
-    return callAppsScriptResponse({ action: "dismissUncaptured", expId });
+    const res = await callAppsScriptResponse({ action: "dismissUncaptured", expId });
+    dropStuckBillsCache();
+    return res;
   }
 
   // The vendor is in JobTread under another name (components/LinkVendor.tsx).
@@ -66,6 +74,7 @@ export async function POST(req: NextRequest) {
   if (body.linkAccountId) {
     const res = await callAppsScriptResponse({ action: "linkVendor", expId, accountId: String(body.linkAccountId) });
     revalidateTag("stuck-vendors");
+    dropStuckBillsCache();
     return res;
   }
 
@@ -81,6 +90,7 @@ export async function POST(req: NextRequest) {
     }
     const res = await callAppsScriptResponse({ action: "forgetStuckBill", expId, confirm: true });
     revalidateTag("stuck-vendors");
+    dropStuckBillsCache();
     return res;
   }
 
@@ -140,6 +150,7 @@ export async function POST(req: NextRequest) {
       meta: { expId, linesReplaced: Array.isArray(payload.lines) },
     }),
   ]);
+  dropStuckBillsCache();
   if (res.error) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json(res.data, { status: 200 });
 }

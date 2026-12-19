@@ -50,7 +50,7 @@ export function useStuckLoader() {
   const { can } = useAccess();
   const held = can("needs-project");
   const never = can("bill-manage");
-  return useCallback(() => loadStuck({ held, never }), [held, never]);
+  return useCallback((fresh = false) => loadStuck({ held, never }, fresh), [held, never]);
 }
 
 type Done = (assigned?: { docId: string; jobId: string }) => void;

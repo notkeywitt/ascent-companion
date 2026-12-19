@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const callAppsScriptResponse = vi.fn();
-vi.mock("next/cache", () => ({ revalidateTag: () => {} }));
+vi.mock("next/cache", () => ({ revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
 vi.mock("@/lib/officeOnly", () => ({ requireOfficeOrAdmin: async () => null }));
 vi.mock("@/lib/appsScript", () => ({
   callAppsScript: vi.fn(),

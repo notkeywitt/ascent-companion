@@ -97,4 +97,13 @@ describe("the store", () => {
     expect(getStuck().heldError).toBe("Apps Script down");
     expect(getStuck().held).toBe(before);
   });
+
+  it("shares a read already running, and Refresh asks for a fresh copy", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ ok: true, items: [] }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    await Promise.all([loadStuck({ held: true, never: false }), loadStuck({ held: true, never: false })]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await loadStuck({ held: true, never: false }, true);
+    expect(fetchMock.mock.calls[1]).toEqual(["/api/needs-project?refresh=1", { cache: "no-store" }]);
+  });
 });
