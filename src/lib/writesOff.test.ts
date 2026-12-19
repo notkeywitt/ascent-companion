@@ -20,6 +20,11 @@ const ROUTES = [
   "jt-sync",
   // Phase 1 audit finding 4: the one route 2.11 missed.
   "jobs-hub/scan-bills",
+  // Slice 5 audit (2026-12-19): gated already, now locked here too.
+  "bill-void",
+  "invoice-draft",
+  "lswdd",
+  "vendor-create",
 ];
 
 const src = (r: string) => readFileSync(join(__dirname, "..", "app", "api", r, "route.ts"), "utf8");
@@ -32,7 +37,7 @@ describe("Apps Script write routes check the writes switch", () => {
     expect(gate).toBeGreaterThan(-1);
     // The write call comes after the gate. (A read such as GET listTasks may
     // come before it; the last Apps Script call in each file is the write.)
-    const calls = [...s.matchAll(/callAppsScript(?:Response)?(?:<[^(\n]*>)?\(/g)].map((m) => m.index ?? -1);
+    const calls = [...s.matchAll(/callAppsScript(?:Response|OrThrow)?(?:<[^(\n]*>)?\(/g)].map((m) => m.index ?? -1);
     const lastCall = Math.max(-1, ...calls);
     expect(lastCall).toBeGreaterThan(gate);
   });
