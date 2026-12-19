@@ -78,6 +78,27 @@ export function ChangeOrders({ jobId }: { jobId?: string }) {
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [rows]);
 
+  const groupOptions = [
+    ...(jobId ? [] : [{ value: "job" as const, label: "Job" }]),
+    { value: "status" as const, label: "Status" },
+    { value: "none" as const, label: "None" },
+  ];
+  const statusOptions = (Object.keys(STATUS_LABEL) as CoStatus[]).map((s) => (
+    <option key={s} value={s}>
+      {STATUS_LABEL[s]}
+    </option>
+  ));
+  const jobOptions = logJobs.map(([id, label]) => (
+    <option key={id} value={id}>
+      {label}
+    </option>
+  ));
+  const sortOptions = SORT_OPTIONS.map((o) => (
+    <option key={o.value} value={o.value}>
+      {o.label}
+    </option>
+  ));
+
   const newButton = (
     <Button onClick={() => setCreating(true)} className="min-h-11">
       New CO
@@ -85,7 +106,7 @@ export function ChangeOrders({ jobId }: { jobId?: string }) {
   );
 
   return (
-    <div className={jobId ? "space-y-3" : "mx-auto max-w-2xl space-y-4 p-4"}>
+    <div className={jobId ? "space-y-3" : "w-full max-w-2xl space-y-4 px-4 pb-24 pt-6 pad:px-7 lg:max-w-none"}>
       {jobId ? <div className="flex justify-end">{newButton}</div> : <PageHeader title="Change Orders" actions={newButton} />}
 
       {error ? (
@@ -94,58 +115,59 @@ export function ChangeOrders({ jobId }: { jobId?: string }) {
         <Loading />
       ) : (
         <Card pad={false} className="overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-2">
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 lg:gap-3 lg:px-4 lg:py-2.5">
+            <span className="mr-auto min-w-0 flex-1 truncate text-sm font-semibold lg:flex-none">
               {shown} change order{shown === 1 ? "" : "s"}
             </span>
-            <FilterIconButton
-              open={filterOpen}
-              onClick={() => setFilterOpen((o) => !o)}
-              label="Filter change orders"
-              count={filters}
-            />
-            <SortIconButton open={sortOpen} onClick={() => setSortOpen((o) => !o)} label="Sort change orders" />
+            <div className="flex items-center gap-2 lg:hidden">
+              <FilterIconButton
+                open={filterOpen}
+                onClick={() => setFilterOpen((o) => !o)}
+                label="Filter change orders"
+                count={filters}
+              />
+              <SortIconButton open={sortOpen} onClick={() => setSortOpen((o) => !o)} label="Sort change orders" />
+            </div>
+            <div className="hidden lg:flex lg:flex-wrap lg:items-center lg:gap-2.5">
+              <Select aria-label="Status" className="!w-36" value={status} onChange={(e) => setStatus(e.target.value as CoStatus | "")}>
+                <option value="">All statuses</option>
+                {statusOptions}
+              </Select>
+              {!jobId && (
+                <Select aria-label="Job" className="!w-56" value={jobFilter} onChange={(e) => setJobFilter(e.target.value)}>
+                  <option value="">All jobs</option>
+                  {jobOptions}
+                </Select>
+              )}
+              <Select aria-label="Sort" className="!w-40" value={sort} onChange={(e) => setSort(e.target.value as CoSort)}>
+                {sortOptions}
+              </Select>
+              <Segmented label="Group" value={group} onChange={setGroup} options={groupOptions} />
+            </div>
           </div>
 
           {sortOpen && (
-            <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-t lg:hidden border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
               <div className="min-w-[9rem] flex-1">
                 <Label htmlFor="co-sort">Sort</Label>
                 <Select id="co-sort" value={sort} onChange={(e) => setSort(e.target.value as CoSort)}>
-                  {SORT_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
+                  {sortOptions}
                 </Select>
               </div>
               <div>
                 <Label>Group</Label>
-                <Segmented
-                  label="Group"
-                  value={group}
-                  onChange={setGroup}
-                  options={[
-                    ...(jobId ? [] : [{ value: "job" as const, label: "Job" }]),
-                    { value: "status" as const, label: "Status" },
-                    { value: "none" as const, label: "None" },
-                  ]}
-                />
+                <Segmented label="Group" value={group} onChange={setGroup} options={groupOptions} />
               </div>
             </div>
           )}
 
           {filterOpen && (
-            <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-t border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-t lg:hidden border-line-soft bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
               <div className="min-w-[9rem] flex-1">
                 <Label htmlFor="co-status">Status</Label>
                 <Select id="co-status" value={status} onChange={(e) => setStatus(e.target.value as CoStatus | "")}>
                   <option value="">All</option>
-                  {(Object.keys(STATUS_LABEL) as CoStatus[]).map((s) => (
-                    <option key={s} value={s}>
-                      {STATUS_LABEL[s]}
-                    </option>
-                  ))}
+                  {statusOptions}
                 </Select>
               </div>
               {!jobId && (
@@ -153,11 +175,7 @@ export function ChangeOrders({ jobId }: { jobId?: string }) {
                   <Label htmlFor="co-job">Job</Label>
                   <Select id="co-job" value={jobFilter} onChange={(e) => setJobFilter(e.target.value)}>
                     <option value="">All jobs</option>
-                    {logJobs.map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
+                    {jobOptions}
                   </Select>
                 </div>
               )}
@@ -170,7 +188,7 @@ export function ChangeOrders({ jobId }: { jobId?: string }) {
             groups.map((g) => (
               <div key={g.key} className="border-t border-line-soft">
                 {group !== "none" && (
-                  <div className="flex items-baseline gap-2 bg-neutral-50 px-3 py-2 dark:bg-ink-raised/50">
+                  <div className="flex items-baseline gap-2 bg-neutral-50 px-3 py-2 lg:px-4 dark:bg-ink-raised/50">
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.label}</span>
                     <MetaLine
                       items={[
@@ -187,7 +205,7 @@ export function ChangeOrders({ jobId }: { jobId?: string }) {
                         href={jtDocUrl(r.jobId, r.id)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex min-h-11 items-center gap-3 px-3 py-2 transition hover:bg-neutral-50 dark:hover:bg-white/5"
+                        className="flex min-h-11 items-center gap-3 px-3 py-2 lg:px-4 lg:py-2.5 transition hover:bg-neutral-50 dark:hover:bg-white/5"
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold">

@@ -141,7 +141,7 @@ export function PunchList({ jobId }: { jobId: string }) {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-[17px] font-semibold">Final Inspection Punch List</div>
@@ -173,6 +173,7 @@ export function PunchList({ jobId }: { jobId: string }) {
 
       {error && <Banner tone="error">{error}</Banner>}
 
+      <div className="space-y-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-6 xl:space-y-0">
       {sections.map((sec) => {
         const rows = editing
           ? sec.rows
@@ -265,7 +266,9 @@ export function PunchList({ jobId }: { jobId: string }) {
           </section>
         );
       })}
+      </div>
 
+      <div className="space-y-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-6 xl:space-y-0">
       <section className="space-y-2">
         <SectionHeading>Notes</SectionHeading>
         <Textarea
@@ -357,6 +360,7 @@ export function PunchList({ jobId }: { jobId: string }) {
           </Card>
         )}
       </section>
+      </div>
     </div>
   );
 }

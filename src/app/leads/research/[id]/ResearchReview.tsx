@@ -203,7 +203,7 @@ export function ResearchReview({ id }: { id: string }) {
   if (loading && !run) return <Loading />;
   if (!run) {
     return (
-      <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-3">
+      <main className="w-full max-w-2xl px-4 pb-32 pt-6 pad:px-7 lg:max-w-none">
         <Banner tone="error">{err || "No such research run."}</Banner>
       </main>
     );
@@ -211,7 +211,7 @@ export function ResearchReview({ id }: { id: string }) {
 
   const m = run.match;
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 pb-32 pt-3 pad:px-7">
+    <main className="w-full max-w-2xl px-4 pb-32 pt-6 pad:px-7 lg:max-w-none">
       <PageHeader
         title="Property research"
         description={
@@ -262,7 +262,8 @@ export function ResearchReview({ id }: { id: string }) {
       )}
 
       {reviewing && (
-        <div className="mt-5 space-y-6">
+        <div className="mt-5 space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8 lg:space-y-0">
+          <div className="min-w-0 space-y-6">
           {/* ------------------------------------------------------- summary */}
           <section className="space-y-2">
             <SectionHeading>Summary</SectionHeading>
@@ -300,7 +301,9 @@ export function ResearchReview({ id }: { id: string }) {
               ))
             )}
           </section>
+          </div>
 
+          <div className="min-w-0 space-y-6">
           {/* ------------------------------------------ the app's own fields */}
           <section className="space-y-2">
             <SectionHeading>Property details</SectionHeading>
@@ -366,7 +369,7 @@ export function ResearchReview({ id }: { id: string }) {
               {filesTarget ? `, on ${filesTarget}` : ""}.
             </p>
             {files.length === 0 && <p className="text-xs italic text-neutral-500">No files were downloaded.</p>}
-            <div className="grid grid-cols-2 gap-2 pad:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 pad:grid-cols-3 xl:grid-cols-4">
               {files
                 .filter((f) => f.kind === "photo")
                 .map((f) => (
@@ -438,6 +441,7 @@ export function ResearchReview({ id }: { id: string }) {
             )}
             <MetaLine items={[run.runner && `Run on ${run.runner}`, run.finishedAt && `finished ${when(run.finishedAt)}`, run.requestedBy && `asked by ${run.requestedBy}`]} />
           </section>
+          </div>
         </div>
       )}
 

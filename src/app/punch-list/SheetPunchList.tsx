@@ -67,6 +67,19 @@ const STALE_PULL_MS = 10 * 60_000;
 const time = (iso: string) =>
   iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never";
 
+// ponytail: same as PageMapPanel's; move both to a shared file if a third page needs it.
+function useMedia(q: string) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const f = () => setOn(mq.matches);
+    f();
+    mq.addEventListener("change", f);
+    return () => mq.removeEventListener("change", f);
+  }, [q]);
+  return on;
+}
+
 async function post(id: string, body: unknown) {
   const r = await fetch(`/api/punch-list/sheets/${id}`, {
     method: "POST",
@@ -95,6 +108,8 @@ export function SheetPunchList({ id }: { id: string }) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<SheetItem | null>(null);
+  // Desktop shows the item beside the list; below that it opens as a bottom sheet.
+  const wide = useMedia("(min-width: 1024px)");
   const [settings, setSettings] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [pulling, setPulling] = useState(false);
@@ -288,8 +303,30 @@ export function SheetPunchList({ id }: { id: string }) {
       ? `${counts.pending} waiting for the sheet`
       : "Sheet up to date";
 
+  const editing = open ?? draft;
+  const closeEditor = () => {
+    setOpenId(null);
+    setDraft(null);
+  };
+  const editor = (inline: boolean) =>
+    editing && (
+      <SheetItemEditor
+        key={editing.id}
+        inline={inline}
+        state={state}
+        item={editing}
+        crew={crew}
+        canTask={canTask}
+        canSheet={canManage}
+        hasJob={Boolean(meta.jobId)}
+        onOp={send}
+        onTask={makeTask}
+        onClose={closeEditor}
+      />
+    );
+
   return (
-    <div className="mx-auto max-w-2xl space-y-3 px-4 py-3 pad:px-7">
+    <main className="w-full max-w-2xl space-y-4 px-4 pb-24 pt-4 pad:px-7 lg:max-w-none">
       {/* The app bar already names the list; the heading is for screen readers. */}
       <h1 className="sr-only">{meta.title}</h1>
       <div className="flex items-center justify-between gap-3">
@@ -340,7 +377,10 @@ export function SheetPunchList({ id }: { id: string }) {
       {canManage && state.pushError && <Banner tone="warning">The sheet did not take the last changes: {state.pushError}</Banner>}
       {error && <Banner tone="error">{error}</Banner>}
 
-      <QuietInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the list" aria-label="Search" />
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start lg:gap-6 lg:space-y-0 xl:grid-cols-[minmax(0,1fr)_30rem]">
+      <div className="min-w-0 space-y-3">
+      <div className="space-y-3 lg:flex lg:items-center lg:gap-3 lg:space-y-0">
+      <QuietInput className="lg:max-w-xs" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the list" aria-label="Search" />
       <ChipScroller>
         {(
           [
@@ -360,6 +400,7 @@ export function SheetPunchList({ id }: { id: string }) {
           </FilterChip>
         ))}
       </ChipScroller>
+      </div>
 
       {groups.length === 0 ? (
         <EmptyState>
@@ -379,6 +420,7 @@ export function SheetPunchList({ id }: { id: string }) {
                   detailCols={detailCols}
                   crewName={crewName}
                   canManage={canManage}
+                  selected={wide && i.id === openId}
                   onOpen={() => setOpenId(i.id)}
                   onStatus={(v) => statusCol && send({ op: "set", id: i.id, col: statusCol.index, value: v })}
                 />
@@ -388,27 +430,22 @@ export function SheetPunchList({ id }: { id: string }) {
         ))
       )}
 
-      <Button variant="outline" className="w-full" onClick={newItem}>
+      <Button variant="outline" className="w-full lg:w-auto" onClick={newItem}>
         Add an item
       </Button>
+      </div>
 
-      {(open || draft) && (
-        <SheetItemEditor
-          key={(open ?? draft)!.id}
-          state={state}
-          item={(open ?? draft)!}
-          crew={crew}
-          canTask={canTask}
-          canSheet={canManage}
-          hasJob={Boolean(meta.jobId)}
-          onOp={send}
-          onTask={makeTask}
-          onClose={() => {
-            setOpenId(null);
-            setDraft(null);
-          }}
-        />
-      )}
+      <div className="hidden lg:sticky lg:top-[calc(var(--appheader-h,3.5rem)+0.75rem)] lg:block">
+        {wide &&
+          (editor(true) || (
+            <Card className="text-sm text-neutral-500">
+              Select an item to edit its details, crew, or JobTread to-do, or click Add an item.
+            </Card>
+          ))}
+      </div>
+      </div>
+
+      {!wide && editor(false)}
 
       {comparing && (
         <OwnerCompare id={id} state={state} onOp={send} onLoaded={(d) => take({ meta, state: d.state, version: d.version })} onClose={() => setComparing(false)} />
@@ -428,7 +465,7 @@ export function SheetPunchList({ id }: { id: string }) {
           onRemoved={() => router.push("/punch-list")}
         />
       )}
-    </div>
+    </main>
   );
 }
 
@@ -439,6 +476,7 @@ function ItemRow({
   detailCols,
   crewName,
   canManage,
+  selected = false,
   onOpen,
   onStatus,
 }: {
@@ -448,6 +486,7 @@ function ItemRow({
   detailCols: SheetColumn[];
   crewName: Map<string, string>;
   canManage: boolean;
+  selected?: boolean;
   onOpen: () => void;
   onStatus: (value: string) => void;
 }) {
@@ -466,7 +505,7 @@ function ItemRow({
   const syncChip = canManage && (item.gone || conflicted || item.row === 0 || isPending(item));
 
   return (
-    <div className="flex items-start gap-3 p-3">
+    <div className={`flex items-start gap-3 p-3 ${selected ? "bg-accent/5" : ""}`}>
       <div
         role="button"
         tabIndex={0}

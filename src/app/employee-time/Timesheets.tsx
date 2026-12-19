@@ -35,7 +35,7 @@ export function TimesheetsPanel({
   return (
     // Desktop: the period controls in a sticky rail, the days beside them.
     // Below lg the rail's pieces stack above the days, as before.
-    <div className="space-y-3 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+    <div className="space-y-3 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
       <div className="space-y-3 lg:sticky lg:top-[calc(var(--appheader-h,3.5rem)+0.75rem)]">
         <Button
           className="w-full"

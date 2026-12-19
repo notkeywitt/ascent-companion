@@ -46,7 +46,7 @@ export function DoneScreen({
 }) {
   const dur = fmtDuration(done.summary.startTime, done.summary.endTime);
   return (
-    <main className="w-full max-w-2xl px-4 pad:px-7 pb-24 pt-6 lg:max-w-3xl">
+    <main className="w-full max-w-2xl px-4 pad:px-7 pb-24 pt-6 lg:max-w-4xl">
       {/* A bare <h1>: no peak mark and no description on this page. */}
       <PageHeader titleSlot={<h1 className="text-xl font-bold tracking-tight">{linkTitle}</h1>} />
       <div className="space-y-4">
@@ -209,7 +209,7 @@ export function ClockPanel({
 
   return (
     // Desktop: status and actions on the left, the job card on the right.
-    <div className="lg:grid lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
+    <div className="lg:grid lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
       {/* Plain below lg; a card on a desktop. */}
       <div className="lg:rounded-card lg:border lg:border-line lg:bg-white lg:p-4 lg:dark:bg-ink-raised">
         <div className="mb-3 flex items-baseline justify-between rounded-card bg-neutral-100 px-3 py-2 dark:bg-neutral-800/60">

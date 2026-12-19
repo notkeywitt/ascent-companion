@@ -63,19 +63,45 @@ export function PunchListPage() {
   }, [view, jobs]);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <PageHeader title="Punch List" />
-      <Segmented
-        value={view}
-        onChange={setView}
-        label="Kind of punch list"
-        size="md"
-        fill
-        options={[
-          { value: "lists", label: "Customer lists" },
-          { value: "final", label: "Final inspection" },
-        ]}
+    <main className="w-full max-w-2xl space-y-4 px-4 pb-24 pt-6 pad:px-7 lg:max-w-none">
+      <PageHeader
+        title="Punch List"
+        actions={
+          canImport && view === "lists" ? (
+            <span className="hidden pad:block">
+              <Button variant="outline" onClick={() => setImporting(true)}>
+                Import a Google Sheet
+              </Button>
+            </span>
+          ) : undefined
+        }
       />
+      <div className="space-y-4 lg:flex lg:items-center lg:gap-3 lg:space-y-0">
+        <Segmented
+          value={view}
+          onChange={setView}
+          label="Kind of punch list"
+          size="md"
+          fill
+          className="lg:max-w-md"
+          options={[
+            { value: "lists", label: "Customer lists" },
+            { value: "final", label: "Final inspection" },
+          ]}
+        />
+        {view === "final" && jobs && (
+          <Select value={jobId} onChange={(e) => setJobId(e.target.value)} aria-label="Job" className="lg:max-w-md">
+            <option value="">Pick a job…</option>
+            {[...jobs]
+              .sort((a, b) => label(a).localeCompare(label(b)))
+              .map((j) => (
+                <option key={j.id} value={j.id}>
+                  {label(j)}
+                </option>
+              ))}
+          </Select>
+        )}
+      </div>
 
       {view === "lists" ? (
         <>
@@ -117,31 +143,20 @@ export function PunchListPage() {
             </Card>
           )}
           {canImport && (
-            <Button variant="outline" className="w-full" onClick={() => setImporting(true)}>
-              Import a Google Sheet
-            </Button>
+            <div className="pad:hidden">
+              <Button variant="outline" className="w-full" onClick={() => setImporting(true)}>
+                Import a Google Sheet
+              </Button>
+            </div>
           )}
           {importing && <SheetImport onClose={() => setImporting(false)} />}
         </>
       ) : (
         <>
-          {!jobs ? (
-            <Loading />
-          ) : (
-            <Select value={jobId} onChange={(e) => setJobId(e.target.value)} aria-label="Job">
-              <option value="">Pick a job…</option>
-              {[...jobs]
-                .sort((a, b) => label(a).localeCompare(label(b)))
-                .map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {label(j)}
-                  </option>
-                ))}
-            </Select>
-          )}
+          {!jobs && <Loading />}
           {jobId && <PunchList key={jobId} jobId={jobId} />}
         </>
       )}
-    </div>
+    </main>
   );
 }

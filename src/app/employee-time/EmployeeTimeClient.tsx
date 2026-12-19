@@ -738,7 +738,7 @@ export function EmployeeTimeClient({
   const showCard = tab === "clock" && clockView === "card" && desktop && !acting && !!me?.jtUserId;
 
   return (
-    <main className={`w-full ${tab === "compare" || showCard ? "max-w-7xl" : "max-w-2xl lg:max-w-6xl"} px-4 pad:px-7 pb-28 pt-4`}>
+    <main className={"w-full max-w-2xl lg:max-w-none px-4 pad:px-7 pb-28 pt-4"}>
       {/* A bare <h1>: no peak mark on this page, and a description only
           while an admin is acting as someone else. */}
       {/* On a phone the header bar already says "Time", so the heading hides
