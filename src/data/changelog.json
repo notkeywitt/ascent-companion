@@ -1,5 +1,11 @@
 [
  {
+  "sha": "101c5487",
+  "date": "2026-12-19T01:14:54Z",
+  "title": "add 23 missing files, pages and components to the codebase map",
+  "plain": "No change you will see: the developer notes that list every file now include the heat map, widget, SOP and invoice markup pieces."
+ },
+ {
   "sha": "eb0816db",
   "date": "2026-12-19T01:04:43Z",
   "title": "lock four more apps script write routes behind the preview writes check",
