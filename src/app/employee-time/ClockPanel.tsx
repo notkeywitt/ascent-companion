@@ -46,7 +46,7 @@ export function DoneScreen({
 }) {
   const dur = fmtDuration(done.summary.startTime, done.summary.endTime);
   return (
-    <main className="w-full max-w-2xl px-4 pad:px-7 pb-24 pt-6">
+    <main className="w-full max-w-2xl px-4 pad:px-7 pb-24 pt-6 lg:max-w-3xl">
       {/* A bare <h1>: no peak mark and no description on this page. */}
       <PageHeader titleSlot={<h1 className="text-xl font-bold tracking-tight">{linkTitle}</h1>} />
       <div className="space-y-4">
@@ -179,78 +179,206 @@ export function ClockPanel({
   clockIn: () => void;
   openManual: () => void;
 }) {
-  return (
+  // The running entry's JobTread link and Cancel. Below lg they sit under the
+  // job card; on a desktop they sit in the status card, beside the job card.
+  const entryLinks = running ? (
     <>
-      <div className="mb-3 flex items-baseline justify-between rounded-card bg-neutral-100 px-3 py-2 dark:bg-neutral-800/60">
-        <span className="text-sm font-semibold text-neutral-600 dark:text-neutral-300">Today&apos;s hours</span>
-        <span className="text-xl font-bold tabular-nums">{fmtMinutes(todayTotalMin) || "0m"}</span>
-      </div>
-      {clockNote && (
-        <p className="mb-3 rounded-card bg-neutral-100 px-3 py-2 text-xs text-neutral-600 dark:bg-neutral-800/60 dark:text-neutral-300">
-          {clockNote}
-        </p>
+      {/* The running entry, in JobTread. Only once it HAS one — a preview
+          clock (writes off) exists on this phone and nowhere else. */}
+      {activeClock?.entryId && (
+        <div className="mt-4 text-center">
+          <JtLink
+            href={jtTimeUrl({ entryId: activeClock.entryId })}
+            title="Open this time entry in JobTread"
+            className="text-xs font-semibold text-neutral-500 underline-offset-2 hover:text-accent hover:underline"
+          >
+            View in JobTread ↗
+          </JtLink>
+        </div>
       )}
+      <button
+        type="button"
+        onClick={cancelClockIn}
+        disabled={busy}
+        className="mx-auto mt-4 block text-xs text-neutral-500 underline-offset-2 hover:text-danger hover:underline disabled:opacity-40"
+      >
+        Cancel this clock-in
+      </button>
+    </>
+  ) : null;
 
-      {clockUnknown && !activeClock && (
-        <Banner tone="warning" className="mb-3">
-          Couldn&apos;t check JobTread for a running clock, so this screen may be out of date. Reopen the
-          page in a minute.
-        </Banner>
-      )}
-
-      {/* The state, big — the one thing a crew member checks at a glance. */}
-      <div className="pb-4 pt-2 text-center">
-        <h2 className="flex items-center justify-center gap-2 text-2xl font-bold">
-          <span
-            className={`inline-block h-3 w-3 rounded-full ${
-              !running ? "bg-neutral-400" : onBreakSince ? "bg-amber-400" : "bg-ok"
-            }`}
-            aria-hidden
-          />
-          {running ? (onBreakSince ? "On break" : "Clocked in") : "Clocked out"}
-        </h2>
-        {running && (
-          <>
-            {/* On break the big figure is the BREAK, because the shift
-                entry is closed — the hours before it are already filed. */}
-            <div className="mt-1 flex items-center justify-center gap-2">
-              <span
-                className={`inline-block h-2.5 w-2.5 animate-pulse rounded-full ${
-                  onBreakSince ? "bg-amber-400" : "bg-accent"
-                }`}
-                aria-hidden
-              />
-              <span className="text-4xl font-bold tabular-nums">
-                {onBreakSince ? fmtElapsed(runningBreakMs) : elapsed}
-              </span>
-            </div>
-            {onBreakSince ? (
-              <p className="mt-1 text-xs font-semibold text-warn">
-                Your hours up to {fmt12h(onBreakSince.slice(11, 16))} are filed. End the break to
-                start the next entry.
-              </p>
-            ) : bankedBreak ? (
-              <p className="mt-1 text-xs text-neutral-500">
-                {fmtMinutes(bankedBreak)} on break today — this entry started after it.
-              </p>
-            ) : null}
-            {activeClock?.previewed && (
-              <p className="mt-1 text-xs text-warn">
-                JobTread push is OFF — this clock is local-only until writes are enabled.
-              </p>
-            )}
-            {/* Desktop only: brings back the floating clock if it was closed. */}
-            {!acting && !onBreakSince && (
-              <button
-                type="button"
-                onClick={showTimeBug}
-                className="mt-2 hidden text-xs font-semibold text-accent hover:underline dark:text-accent-soft lg:inline-block"
-              >
-                Show time bug
-              </button>
-            )}
-          </>
+  return (
+    // Desktop: status and actions on the left, the job card on the right.
+    <div className="lg:grid lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
+      {/* Plain below lg; a card on a desktop. */}
+      <div className="lg:rounded-card lg:border lg:border-line lg:bg-white lg:p-4 lg:dark:bg-ink-raised">
+        <div className="mb-3 flex items-baseline justify-between rounded-card bg-neutral-100 px-3 py-2 dark:bg-neutral-800/60">
+          <span className="text-sm font-semibold text-neutral-600 dark:text-neutral-300">Today&apos;s hours</span>
+          <span className="text-xl font-bold tabular-nums">{fmtMinutes(todayTotalMin) || "0m"}</span>
+        </div>
+        {clockNote && (
+          <p className="mb-3 rounded-card bg-neutral-100 px-3 py-2 text-xs text-neutral-600 dark:bg-neutral-800/60 dark:text-neutral-300">
+            {clockNote}
+          </p>
         )}
+
+        {clockUnknown && !activeClock && (
+          <Banner tone="warning" className="mb-3">
+            Couldn&apos;t check JobTread for a running clock, so this screen may be out of date. Reopen the
+            page in a minute.
+          </Banner>
+        )}
+
+        {/* The state, big — the one thing a crew member checks at a glance. */}
+        <div className="pb-4 pt-2 text-center">
+          <h2 className="flex items-center justify-center gap-2 text-2xl font-bold">
+            <span
+              className={`inline-block h-3 w-3 rounded-full ${
+                !running ? "bg-neutral-400" : onBreakSince ? "bg-amber-400" : "bg-ok"
+              }`}
+              aria-hidden
+            />
+            {running ? (onBreakSince ? "On break" : "Clocked in") : "Clocked out"}
+          </h2>
+          {running && (
+            <>
+              {/* On break the big figure is the BREAK, because the shift
+                  entry is closed — the hours before it are already filed. */}
+              <div className="mt-1 flex items-center justify-center gap-2">
+                <span
+                  className={`inline-block h-2.5 w-2.5 animate-pulse rounded-full ${
+                    onBreakSince ? "bg-amber-400" : "bg-accent"
+                  }`}
+                  aria-hidden
+                />
+                <span className="text-4xl font-bold tabular-nums">
+                  {onBreakSince ? fmtElapsed(runningBreakMs) : elapsed}
+                </span>
+              </div>
+              {onBreakSince ? (
+                <p className="mt-1 text-xs font-semibold text-warn">
+                  Your hours up to {fmt12h(onBreakSince.slice(11, 16))} are filed. End the break to
+                  start the next entry.
+                </p>
+              ) : bankedBreak ? (
+                <p className="mt-1 text-xs text-neutral-500">
+                  {fmtMinutes(bankedBreak)} on break today — this entry started after it.
+                </p>
+              ) : null}
+              {activeClock?.previewed && (
+                <p className="mt-1 text-xs text-warn">
+                  JobTread push is OFF — this clock is local-only until writes are enabled.
+                </p>
+              )}
+              {/* Desktop only: brings back the floating clock if it was closed. */}
+              {!acting && !onBreakSince && (
+                <button
+                  type="button"
+                  onClick={showTimeBug}
+                  className="mt-2 hidden text-xs font-semibold text-accent hover:underline dark:text-accent-soft lg:inline-block"
+                >
+                  Show time bug
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {entryLinks && <div className="hidden lg:block">{entryLinks}</div>}
+
+        {/* The one big action, docked above the tab bar below lg, plus "log a
+            range". On a desktop it sits inline at the foot of this card. */}
+        <Dock>
+          {/* Pause — a break, started from where the thumb already is. Hidden
+              while one runs: the pill below IS the way back from a break, so
+              two controls for one state would be two answers to one question. */}
+          {running && !onBreakSince && (
+            <button
+              type="button"
+              onClick={startBreak}
+              disabled={busy || checkingClock || !activeClock?.entryId}
+              aria-label="Start a break"
+              title="Start a break — closes this entry and opens a new one when you come back"
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-amber-400 text-black shadow-lg transition hover:bg-amber-500 active:scale-95 disabled:opacity-40"
+            >
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
+                <rect x="6.5" y="5" width="4" height="14" rx="1.2" />
+                <rect x="13.5" y="5" width="4" height="14" rx="1.2" />
+              </svg>
+            </button>
+          )}
+          {/* Switch — JobTread's own: close this entry and start the next
+              job and item at the same moment. Not on a break: End Break
+              starts the next entry. */}
+          {running && !onBreakSince && (
+            <button
+              type="button"
+              onClick={() => {
+                setErr("");
+                openSheet("jobswitch");
+              }}
+              disabled={busy || checkingClock || !activeClock?.entryId}
+              aria-label="Switch job or item"
+              title="Switch — close this entry and start the next job and item now"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition hover:bg-blue-700 active:scale-95 disabled:opacity-40"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M4 8h13l-3.5-3.5" />
+                <path d="M20 16H7l3.5 3.5" />
+              </svg>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={
+              onBreakSince
+                ? endBreak
+                : running
+                  ? openClockOut
+                  : clockIn
+            }
+            disabled={busy || resolving || checkingClock}
+            // The screen's one primary action, in the app's button shape
+            // (DESIGN.md): square-cornered where the skin is, not an oval.
+            className={`min-w-0 flex-1 whitespace-nowrap px-4 ${running ? "sm:max-w-[260px]" : ""} h-12 rounded-control text-lg font-bold shadow-lg transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+              onBreakSince
+                ? "bg-amber-400 text-black hover:bg-amber-500"
+                : running
+                  ? "bg-red-600 text-white hover:bg-red-700"
+                  : "bg-accent text-accent-fg hover:bg-accent-hover"
+            }`}
+          >
+            {busy
+              ? "Working…"
+              : resolving || checkingClock
+                ? "Checking…"
+                : onBreakSince
+                  ? "End Break"
+                  : running
+                    ? "Clock out"
+                    : "Clock in"}
+          </button>
+          <button
+            type="button"
+            aria-label="Log a range of time"
+            title="Log a range"
+            onClick={openManual}
+            // A bordered button beside Clock in, the same height and corners,
+            // with a word: a round "+" read as a second Add button.
+            className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-control border border-line-strong bg-white px-4 text-sm font-semibold text-accent shadow-lg transition active:scale-[0.98] dark:bg-ink-raised dark:text-accent-soft"
+          >
+            <span aria-hidden className="text-lg leading-none">+</span> Log
+          </button>
+        </Dock>
       </div>
 
       <Card pad={false} className="overflow-hidden">
@@ -356,124 +484,8 @@ export function ClockPanel({
         )}
       </Card>
 
-      {/* The running entry, in JobTread. Only once it HAS one — a preview
-          clock (writes off) exists on this phone and nowhere else. */}
-      {running && activeClock?.entryId && (
-        <div className="mt-4 text-center">
-          <JtLink
-            href={jtTimeUrl({ entryId: activeClock.entryId })}
-            title="Open this time entry in JobTread"
-            className="text-xs font-semibold text-neutral-500 underline-offset-2 hover:text-accent hover:underline"
-          >
-            View in JobTread ↗
-          </JtLink>
-        </div>
-      )}
-
-      {running && (
-        <button
-          type="button"
-          onClick={cancelClockIn}
-          disabled={busy}
-          className="mx-auto mt-4 block text-xs text-neutral-500 underline-offset-2 hover:text-danger hover:underline disabled:opacity-40"
-        >
-          Cancel this clock-in
-        </button>
-      )}
-
-      {/* The one big action, docked above the tab bar, plus "log a range". */}
-      <Dock>
-        {/* Pause — a break, started from where the thumb already is. Hidden
-            while one runs: the pill below IS the way back from a break, so
-            two controls for one state would be two answers to one question. */}
-        {running && !onBreakSince && (
-          <button
-            type="button"
-            onClick={startBreak}
-            disabled={busy || checkingClock || !activeClock?.entryId}
-            aria-label="Start a break"
-            title="Start a break — closes this entry and opens a new one when you come back"
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-amber-400 text-black shadow-lg transition hover:bg-amber-500 active:scale-95 disabled:opacity-40"
-          >
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
-              <rect x="6.5" y="5" width="4" height="14" rx="1.2" />
-              <rect x="13.5" y="5" width="4" height="14" rx="1.2" />
-            </svg>
-          </button>
-        )}
-        {/* Switch — JobTread's own: close this entry and start the next
-            job and item at the same moment. Not on a break: End Break
-            starts the next entry. */}
-        {running && !onBreakSince && (
-          <button
-            type="button"
-            onClick={() => {
-              setErr("");
-              openSheet("jobswitch");
-            }}
-            disabled={busy || checkingClock || !activeClock?.entryId}
-            aria-label="Switch job or item"
-            title="Switch — close this entry and start the next job and item now"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition hover:bg-blue-700 active:scale-95 disabled:opacity-40"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="M4 8h13l-3.5-3.5" />
-              <path d="M20 16H7l3.5 3.5" />
-            </svg>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={
-            onBreakSince
-              ? endBreak
-              : running
-                ? openClockOut
-                : clockIn
-          }
-          disabled={busy || resolving || checkingClock}
-          // The screen's one primary action, in the app's button shape
-          // (DESIGN.md): square-cornered where the skin is, not an oval.
-          className={`min-w-0 flex-1 px-4 ${running ? "sm:max-w-[260px]" : ""} h-12 rounded-control text-lg font-bold shadow-lg transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
-            onBreakSince
-              ? "bg-amber-400 text-black hover:bg-amber-500"
-              : running
-                ? "bg-red-600 text-white hover:bg-red-700"
-                : "bg-accent text-accent-fg hover:bg-accent-hover"
-          }`}
-        >
-          {busy
-            ? "Working…"
-            : resolving || checkingClock
-              ? "Checking…"
-              : onBreakSince
-                ? "End Break"
-                : running
-                  ? "Clock out"
-                  : "Clock in"}
-        </button>
-        <button
-          type="button"
-          aria-label="Log a range of time"
-          title="Log a range"
-          onClick={openManual}
-          // A bordered button beside Clock in, the same height and corners,
-          // with a word: a round "+" read as a second Add button.
-          className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-control border border-line-strong bg-white px-4 text-sm font-semibold text-accent shadow-lg transition active:scale-[0.98] dark:bg-ink-raised dark:text-accent-soft"
-        >
-          <span aria-hidden className="text-lg leading-none">+</span> Log
-        </button>
-      </Dock>
-    </>
+      {entryLinks && <div className="lg:hidden">{entryLinks}</div>}
+    </div>
   );
 }
 

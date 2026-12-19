@@ -33,75 +33,81 @@ export function TimesheetsPanel({
   openEdit: (e: HistoryEntry) => void;
 }): ReactNode {
   return (
-    <div className="space-y-3">
-      <Button
-        className="w-full"
-        onClick={openManual}
-      >
-        Add timesheet
-      </Button>
-      {/* Pay period: pick the month (arrows step it), then the two halves
-          + an open filter. */}
-      <div className="flex items-center gap-2">
-        <IconButton label="Previous month" onClick={() => setHistoryMonth((m) => shiftMonth(m, -1))}>
-          ‹
-        </IconButton>
-        <Select
-          aria-label="Month"
-          value={historyMonth}
-          onChange={(e) => setHistoryMonth(e.target.value)}
-          className="min-h-11 flex-1 text-center text-sm font-bold"
+    // Desktop: the period controls in a sticky rail, the days beside them.
+    // Below lg the rail's pieces stack above the days, as before.
+    <div className="space-y-3 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-3 lg:sticky lg:top-[calc(var(--appheader-h,3.5rem)+0.75rem)]">
+        <Button
+          className="w-full"
+          onClick={openManual}
         >
-          {monthPicks.map((m) => (
-            <option key={m} value={m}>
-              {monthLabel(m)}
-            </option>
-          ))}
-        </Select>
-        <IconButton label="Next month" onClick={() => setHistoryMonth((m) => shiftMonth(m, 1))}>
-          ›
-        </IconButton>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <PillTab active={historyHalf === "a"} onClick={() => setHistoryHalf("a")}>
-          1–15
-        </PillTab>
-        <PillTab active={historyHalf === "b"} onClick={() => setHistoryHalf("b")}>
-          16–end
-        </PillTab>
-        {/* Only while this period holds a running entry: a filter with
-            nothing to find is a button that does nothing. */}
-        {historyOpenCount > 0 && (
-          <PillTab active={openOnly} onClick={() => setOpenOnly((v) => !v)} className="ml-auto">
-            Still clocked in{historyOpenCount ? ` (${historyOpenCount})` : ""}
+          Add timesheet
+        </Button>
+        {/* Pay period: pick the month (arrows step it), then the two halves
+            + an open filter. */}
+        <div className="flex items-center gap-2">
+          <IconButton label="Previous month" onClick={() => setHistoryMonth((m) => shiftMonth(m, -1))}>
+            ‹
+          </IconButton>
+          <Select
+            aria-label="Month"
+            value={historyMonth}
+            onChange={(e) => setHistoryMonth(e.target.value)}
+            className="min-h-11 flex-1 text-center text-sm font-bold"
+          >
+            {monthPicks.map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+              </option>
+            ))}
+          </Select>
+          <IconButton label="Next month" onClick={() => setHistoryMonth((m) => shiftMonth(m, 1))}>
+            ›
+          </IconButton>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <PillTab active={historyHalf === "a"} onClick={() => setHistoryHalf("a")}>
+            1–15
           </PillTab>
+          <PillTab active={historyHalf === "b"} onClick={() => setHistoryHalf("b")}>
+            16–end
+          </PillTab>
+          {/* Only while this period holds a running entry: a filter with
+              nothing to find is a button that does nothing. */}
+          {historyOpenCount > 0 && (
+            <PillTab active={openOnly} onClick={() => setOpenOnly((v) => !v)} className="ml-auto">
+              Still clocked in{historyOpenCount ? ` (${historyOpenCount})` : ""}
+            </PillTab>
+          )}
+        </div>
+
+        {/* Admin + office: the pay period's email to the bookkeeper. It covers
+            every employee, whoever this tab is showing. */}
+        {canCompare && (
+          <TimeEntriesEmailButton key={`${historyMonth}-${historyHalf}`} ym={historyMonth} half={historyHalf} />
+        )}
+
+        <Card className="flex items-baseline justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+            Period total
+          </span>
+          <span className="text-2xl font-bold tabular-nums">{fmtMinutes(historyTotalMin) || "0m"}</span>
+        </Card>
+      </div>
+
+      <div className="min-w-0 space-y-3">
+        {historyErr && <Banner tone="error">{historyErr}</Banner>}
+
+        {historyLoading ? (
+          <Loading label="Loading your time…" />
+        ) : dayGroups.length === 0 ? (
+          <EmptyState>
+            {openOnly && historyOpenCount > 0 ? "Nothing is running right now." : "No time logged for this period."}
+          </EmptyState>
+        ) : (
+          dayGroups.map((g) => <DaySection key={g.date} group={g} onEdit={openEdit} />)
         )}
       </div>
-
-      {/* Admin + office: the pay period's email to the bookkeeper. It covers
-          every employee, whoever this tab is showing. */}
-      {canCompare && (
-        <TimeEntriesEmailButton key={`${historyMonth}-${historyHalf}`} ym={historyMonth} half={historyHalf} />
-      )}
-
-      <Card className="flex items-baseline justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-          Period total
-        </span>
-        <span className="text-2xl font-bold tabular-nums">{fmtMinutes(historyTotalMin) || "0m"}</span>
-      </Card>
-
-      {historyErr && <Banner tone="error">{historyErr}</Banner>}
-
-      {historyLoading ? (
-        <Loading label="Loading your time…" />
-      ) : dayGroups.length === 0 ? (
-        <EmptyState>
-          {openOnly && historyOpenCount > 0 ? "Nothing is running right now." : "No time logged for this period."}
-        </EmptyState>
-      ) : (
-        dayGroups.map((g) => <DaySection key={g.date} group={g} onEdit={openEdit} />)
-      )}
     </div>
   );
 }
