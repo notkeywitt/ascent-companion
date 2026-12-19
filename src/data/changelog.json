@@ -1,5 +1,11 @@
 [
  {
+  "sha": "2529a761",
+  "date": "2026-12-18T21:04:11-08:00",
+  "title": "sync to drive: upload each gemini pack",
+  "plain": "No change to the app. The nightly code copy sent to Drive now uploads the ten audit packs instead of one big file."
+ },
+ {
   "sha": "ad63cfd3",
   "date": "2026-12-19T01:30:06Z",
   "title": "gate stuck-vendor actions behind the preview writes check",
