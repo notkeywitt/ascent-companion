@@ -16,8 +16,10 @@ import {
   Segmented,
   Select,
 } from "@/components/ui";
+import { Dialog } from "@/components/Dialog";
 import { Sheet } from "@/components/Sheet";
 import { Popover } from "@/components/Menu";
+import { toast } from "@/components/Toast";
 import { addDays, shortDay, weekStart } from "@/lib/timeEntryDates";
 import { orgDay } from "@/lib/orgTime";
 import { nextManualStartTime } from "@/lib/manualStart";
@@ -84,8 +86,11 @@ const HUES = [
   { block: "border-teal-500 bg-teal-500/15", dot: "bg-teal-500" },
 ] as const;
 const MAX_PEOPLE = HUES.length;
-const HOUR_PX = 44;
-const SNAP_MIN = 15;
+const DENSITY = {
+  compact: { hourPx: 44, snap: 30, tick: 30 },
+  normal: { hourPx: 64, snap: 15, tick: 30 },
+  detailed: { hourPx: 88, snap: 15, tick: 15 },
+} as const;
 /** Entries before 6 AM never pick where the day opens (they stay drawn, above). */
 const EARLY_CUTOFF_MIN = 6 * 60;
 
@@ -97,6 +102,9 @@ interface Draft {
   /** The start was typed in the form, so a change of day or person keeps it. */
   startTyped?: boolean;
   job: { id: string; label: string } | null;
+  /** Another person's entry being copied onto your time, and the ones queued after it. */
+  copy?: Entry;
+  queue?: Entry[];
   /** The form is showing. On a phone a tapped spot first shows a dashed box; its + opens the form. */
   open: boolean;
 }
@@ -121,17 +129,19 @@ interface Stack {
 
 // Matches the `pad` screen in tailwind.config.ts. False until mounted, so the
 // server's render and the first client render agree.
-function useIsPad() {
+function useMin(px: number) {
   const [pad, setPad] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 744px)");
+    const mq = window.matchMedia(`(min-width: ${px}px)`);
     const on = () => setPad(mq.matches);
     on();
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
-  }, []);
+  }, [px]);
   return pad;
 }
+const useIsPad = () => useMin(744);
+const useIsXl = () => useMin(1280); // tailwind `xl`
 
 const weekdayShort = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" });
@@ -176,6 +186,10 @@ export function WeekCalendar({
     name: string;
     close: () => void;
     reload: () => void;
+    /** Another person's entry: opens the copy form for your own time. */
+    onCopyEntry?: () => void;
+    /** Another person's entry that is already on your week. */
+    onMine?: boolean;
   }) => ReactNode;
 }) {
   // Everyone who signs into the app, you first.
@@ -203,6 +217,7 @@ export function WeekCalendar({
   );
   // A phone shows one day (or three) of the week at a time; `pad` and up, the whole week.
   const isPad = useIsPad();
+  const isXl = useIsXl();
   const [mode, setMode] = useState<"day" | "3day">("day");
   // Today's place in this week's columns (Saturday and Sunday fall on Friday when not drawn).
   const todayIndex = () => {
@@ -236,6 +251,9 @@ export function WeekCalendar({
     ro.current.observe(el);
   }, []);
   const [stack, setStack] = useState<Stack | null>(null);
+  // How tall an hour draws (px), where a tapped empty spot snaps and where the faint lines fall (minutes).
+  const [density, setDensity] = useState<keyof typeof DENSITY>("normal");
+  const { hourPx, snap, tick } = DENSITY[density];
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrolled = useRef(false);
   const [scrollTop, setScrollTop] = useState(0);
@@ -251,13 +269,6 @@ export function WeekCalendar({
   const [sides, setSides] = useState<Record<string, Side>>({});
   const [sel, setSel] = useState<{ who: string; id: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  // On a pad the new entry's form opens under the calendar: bring it into view.
-  const draftBox = useRef<HTMLDivElement>(null);
-  const [draftOpened, setDraftOpened] = useState(0);
-  useEffect(() => {
-    if (!draftOpened || !isPad) return;
-    requestAnimationFrame(() => draftBox.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }, [draftOpened, isPad]);
   // Sent, not yet read back from JobTread (the create is detached), per person.
   const [pending, setPending] = useState<{ who: string; e: Entry }[]>([]);
   // Another person's pay-type rules and default cost codes, read when you add time for them.
@@ -323,7 +334,7 @@ export function WeekCalendar({
 
   const range = hourRange(perPerson.flatMap((p) => p.entries.map(entrySpan)));
   const hours = Array.from({ length: range.to - range.from }, (_, i) => range.from + i);
-  const height = (range.to - range.from) * HOUR_PX;
+  const height = (range.to - range.from) * hourPx;
   const loading = perPerson.some((p) => !p.side || p.side.loading);
   const errors = perPerson.filter((p) => p.side?.err);
   const today = orgToday();
@@ -341,7 +352,7 @@ export function WeekCalendar({
   );
   const scrollTarget = Math.max(
     0,
-    (((Number.isFinite(firstStart) ? firstStart - 30 : 7 * 60) - range.from * 60) / 60) * HOUR_PX,
+    (((Number.isFinite(firstStart) ? firstStart - 30 : 7 * 60) - range.from * 60) / 60) * hourPx,
   );
   const shownKey = shownCols.join("|");
   const lastShownKey = useRef(shownKey);
@@ -366,7 +377,7 @@ export function WeekCalendar({
       p.entries.filter(
         (e) =>
           shownCols.includes(e.date) &&
-          ((entrySpan(e).end - range.from * 60) / 60) * HOUR_PX <= scrollTop,
+          ((entrySpan(e).end - range.from * 60) / 60) * hourPx <= scrollTop,
       ).length,
     0,
   );
@@ -471,8 +482,13 @@ export function WeekCalendar({
     onCreated: (e) => {
       const who = subject;
       setPending((p) => [...p, { who, e }]);
-      setDraft(null);
-      setSel({ who, id: e.id });
+      const next = draft?.queue ?? [];
+      if (draft?.copy) toast(`Copied ${fmtClock(e.minutes)} to your time`, { description: rowLabel(e) });
+      if (next.length) copyEntries(next);
+      else {
+        setDraft(null);
+        setSel({ who, id: e.id });
+      }
       // The JobTread write finishes after the answer, so look twice.
       setTimeout(() => load(who, true), 5000);
       setTimeout(() => load(who, true), 15000);
@@ -495,14 +511,66 @@ export function WeekCalendar({
       job: before ? { id: before.jobId, label: rowLabel(before) } : null,
       open,
     });
-    setDraftOpened((n) => n + 1);
   }
+
+  /** Open the copy form for the first of `list`; the rest follow one save at a time. */
+  function copyEntries(list: Entry[]) {
+    const [e, ...queue] = list;
+    if (!meOn) setMeOn(true);
+    setSel(null);
+    const at = cols.indexOf(e.date);
+    if (at >= 0 && !shownCols.includes(e.date)) setFocus(at);
+    setDraft({
+      who: myId,
+      day: e.date,
+      start: e.startTime,
+      startTyped: true,
+      job: { id: e.jobId, label: rowLabel(e) },
+      copy: e,
+      queue,
+      open: true,
+    });
+  }
+  /** Already on your week: same day and job, and the same start or the same note. */
+  const onMine = (e: Entry) =>
+    entriesOf(myId).some(
+      (m) =>
+        m.date === e.date &&
+        m.jobId === e.jobId &&
+        (m.startTime === e.startTime || (!!e.notes.trim() && m.notes.trim() === e.notes.trim())),
+    );
+
+  /** Copy this entry, or all of that person's day, onto your time. */
+  const copyBar = (e: Entry, who: string) => {
+    const day = entriesOf(who)
+      .filter((x) => x.date === e.date && x.minutes > 0 && !x.open && !x.pending)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const fresh = day.filter((x) => !onMine(x));
+    const list = fresh.length ? fresh : day;
+    const mine = onMine(e);
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" disabled={e.open || !e.minutes} onClick={() => copyEntries([e])}>
+          Copy to my time
+        </Button>
+        {day.length > 1 && (
+          <Button variant="secondary" size="sm" onClick={() => copyEntries(list)}>
+            Copy day ({list.length})
+          </Button>
+        )}
+        {mine && <Chip>{e.notes.trim() ? "Already copied" : "On yours"}</Chip>}
+      </div>
+    );
+  };
+
+  const draftTitle = (d: Draft) =>
+    d.copy ? (d.queue?.length ? `Copying ${d.queue.length + 1} entries` : "Copy to your time") : "New entry";
 
   const draftForm = (draft: Draft) => (
     <>
       <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-neutral-500">
         <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(draft.who).dot}`} />
-        New entry for
+        {draft.copy ? (draft.queue?.length ? `Copying ${draft.queue.length + 1} entries to` : "Copy to") : "New entry for"}
         <Select
           aria-label="Employee"
           value={draft.who}
@@ -555,12 +623,22 @@ export function WeekCalendar({
         <Loading />
       ) : draft.job ? (
         <NewEntry
-          key={`${draft.who}-${draft.job.id}`}
+          key={`${draft.who}-${draft.job.id}-${draft.copy?.id ?? ""}`}
           jobId={draft.job.id}
           label={draft.job.label}
           day={draft.day}
           open
           ctx={ctx}
+          prefill={
+            draft.copy && draft.copy.jobId === draft.job.id
+              ? {
+                  start: draft.copy.startTime,
+                  hours: fmtClock(draft.copy.minutes),
+                  note: draft.copy.notes,
+                  costItemId: draft.copy.costItemId,
+                }
+              : undefined
+          }
           startAt={draft.start}
           onStartTyped={(start) => setDraft((d) => d && { ...d, start, startTyped: true })}
           onCancel={() => setDraft(null)}
@@ -594,8 +672,32 @@ export function WeekCalendar({
     if (sel?.who === id) setSel(null);
   }
 
+  const detailsCard = sel && picked && !renderPanel && (
+    <Card className="space-y-3">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-neutral-500">
+        <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(sel.who).dot}`} />
+        {nameOf(sel.who)} · {rowLabel(picked)} · {shortDay(picked.date)}
+      </p>
+      {sel.who === myId && !picked.pending && !picked.open ? (
+        <EntryEditor
+          key={picked.id}
+          e={picked}
+          label={rowLabel(picked)}
+          onSaved={() => load(myId, true)}
+        />
+      ) : (
+        <ReadEntry e={picked} />
+      )}
+      {sel.who !== myId && copyBar(picked, sel.who)}
+    </Card>
+  );
+
   return (
-    <div className={renderPanel ? "xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-4" : ""}>
+    <div
+      className={`xl:grid xl:items-start xl:gap-4 ${
+        renderPanel ? "xl:grid-cols-[minmax(0,1fr)_24rem]" : "xl:grid-cols-[minmax(0,1fr)_22rem]"
+      }`}
+    >
     <div className="min-w-0 space-y-3">
       {/* pad and up: the page's own switch (Labor's List | Calendar) stays above, as it was. */}
       {isPad && leading}
@@ -615,12 +717,9 @@ export function WeekCalendar({
             + Add time
           </Button>
           {onExit && (
-            <>
-              <Chip>Beta</Chip>
-              <Button variant="secondary" size="sm" className="ml-auto" onClick={onExit}>
-                Back to Split View
-              </Button>
-            </>
+            <Button variant="secondary" size="sm" className="ml-auto" onClick={onExit}>
+              Back to Split View
+            </Button>
           )}
         </div>
         {/* Phone row 2: the week on the left, Today and Day | 3-Day on the right, never wrapping. */}
@@ -660,6 +759,17 @@ export function WeekCalendar({
                 <span className="hidden pad:inline">This week</span>
               </Button>
             )}
+            <Segmented
+              label="Calendar detail"
+              className="max-pad:hidden"
+              value={density}
+              onChange={setDensity}
+              options={[
+                { value: "compact", label: "Compact" },
+                { value: "normal", label: "Normal" },
+                { value: "detailed", label: "Detailed" },
+              ]}
+            />
             <Segmented
               label="Days shown"
               className="pad:hidden"
@@ -816,7 +926,7 @@ export function WeekCalendar({
                 <div
                   key={h}
                   className="pr-1.5 text-right text-[10px] text-neutral-500 tabular-nums"
-                  style={{ height: HOUR_PX }}
+                  style={{ height: hourPx }}
                 >
                   {hourLabel(h)}
                 </div>
@@ -840,11 +950,11 @@ export function WeekCalendar({
                   );
                   const min =
                     range.from * 60 +
-                    Math.floor((((ev.clientY - box.top) / HOUR_PX) * 60) / SNAP_MIN) * SNAP_MIN;
+                    Math.floor((((ev.clientY - box.top) / hourPx) * 60) / snap) * snap;
                   startDraft(
                     merged ? shown[0] : shown[lane],
                     d,
-                    hhmm(Math.min(Math.max(min, 0), 24 * 60 - SNAP_MIN)),
+                    hhmm(Math.min(Math.max(min, 0), 24 * 60 - snap)),
                     isPad,
                   );
                 }}
@@ -856,8 +966,8 @@ export function WeekCalendar({
                       draft.open ? "pointer-events-none" : "z-10"
                     }`}
                     style={{
-                      top: ((toMin(draft.start || ctx.startHint(d)) - range.from * 60) / 60) * HOUR_PX,
-                      height: HOUR_PX,
+                      top: ((toMin(draft.start || ctx.startHint(d)) - range.from * 60) / 60) * hourPx,
+                      height: hourPx,
                       left: merged
                         ? "1px"
                         : `calc(${(Math.max(0, shown.indexOf(draft.who)) * 100) / shown.length}% + 1px)`,
@@ -883,14 +993,25 @@ export function WeekCalendar({
                     key={h}
                     aria-hidden
                     className="absolute inset-x-0 border-t border-line-soft"
-                    style={{ top: (h - range.from) * HOUR_PX }}
+                    style={{ top: (h - range.from) * hourPx }}
                   />
                 ))}
+                {tick > 0 &&
+                  hours.flatMap((h) =>
+                    Array.from({ length: 60 / tick - 1 }, (_, i) => (
+                      <div
+                        key={`${h}-${i}`}
+                        aria-hidden
+                        className="absolute inset-x-0 border-t border-dashed border-line-soft opacity-50"
+                        style={{ top: (h - range.from) * hourPx + ((i + 1) * tick * hourPx) / 60 }}
+                      />
+                    )),
+                  )}
                 {lanesFor(d).map(({ lane, lanes, pieces }) =>
                   pieces.map((pc) => {
                     const laneW = 100 / lanes;
-                    const top = (m: number) => ((m - range.from * 60) / 60) * HOUR_PX;
-                    const tall = (a: number, z: number) => Math.max(((z - a) / 60) * HOUR_PX - 1, 18);
+                    const top = (m: number) => ((m - range.from * 60) / 60) * hourPx;
+                    const tall = (a: number, z: number) => Math.max(((z - a) / 60) * hourPx - 1, 18);
                     // One button draws both kinds: a single entry, or a fold of overlapping ones.
                     let key: string;
                     let title: string;
@@ -908,7 +1029,7 @@ export function WeekCalendar({
                         items: pc.items,
                         minutes: pc.minutes,
                         who: merged ? shown[0] : shown[lane],
-                        end: hhmm(Math.min(pc.end, 24 * 60 - SNAP_MIN)),
+                        end: hhmm(Math.min(pc.end, 24 * 60 - snap)),
                       };
                       st = s;
                       on = stack?.key === key;
@@ -1030,44 +1151,31 @@ export function WeekCalendar({
         {stack && stackList(stack)}
       </Sheet>
 
-      {sel && picked && !renderPanel && (
-        <Card className="space-y-3">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-neutral-500">
-            <span aria-hidden className={`h-2 w-2 rounded-full ${hueOf(sel.who).dot}`} />
-            {nameOf(sel.who)} · {rowLabel(picked)} · {shortDay(picked.date)}
-          </p>
-          {sel.who === myId && !picked.pending && !picked.open ? (
-            <EntryEditor
-              key={picked.id}
-              e={picked}
-              label={rowLabel(picked)}
-              onSaved={() => load(myId, true)}
-            />
-          ) : (
-            <ReadEntry e={picked} />
-          )}
-        </Card>
-      )}
-      {draft && isPad && (
-        <div ref={draftBox} className="scroll-mt-20">
-          <Card className="space-y-3">{draftForm(draft)}</Card>
-        </div>
+      {!isXl && detailsCard}
+      {isPad && !!draft?.open && (
+        <Dialog onClose={() => setDraft(null)} title={draftTitle(draft)}>
+          <div className="space-y-3">{draftForm(draft)}</div>
+        </Dialog>
       )}
       <Sheet
         open={!isPad && !!draft?.open}
         onClose={() => setDraft(null)}
-        title="New entry"
+        title={draft ? draftTitle(draft) : "New entry"}
         expandable={false}
       >
         {draft && <div className="space-y-3">{draftForm(draft)}</div>}
       </Sheet>
-      {!sel && !draft && !loading && (
-        <p className="text-center text-xs text-neutral-500">
-          Tap an entry to see its note and details. Tap an empty spot in a lane, then its +, to add
-          time for that person.
-        </p>
-      )}
     </div>
+    {!renderPanel && isXl && (
+      <aside className="sticky top-4">
+        {detailsCard || (
+          <Card>
+            <p className="text-sm font-semibold">Details</p>
+            <p className="mt-1 text-xs text-neutral-500">Select a time entry to see it here.</p>
+          </Card>
+        )}
+      </aside>
+    )}
     {renderPanel && (
       <aside className="mt-3 xl:sticky xl:top-4 xl:mt-0">
         {sel && picked ? (
@@ -1077,6 +1185,8 @@ export function WeekCalendar({
             name: nameOf(sel.who),
             close: () => setSel(null),
             reload: () => load(sel.who, true),
+            onCopyEntry: sel.who !== myId ? () => copyEntries([picked]) : undefined,
+            onMine: sel.who !== myId ? onMine(picked) : undefined,
           })
         ) : (
           <Card className="hidden xl:block">
