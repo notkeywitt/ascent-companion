@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { btn } from "@/components/ui";
 import { SaveFileLink } from "@/components/SaveFileLink";
-import { billPdfName, namedPdfHref } from "@/lib/billPdfUrl";
+import { billPdfName, isBillPdfUrl, namedPdfHref } from "@/lib/billPdfUrl";
 
 /**
  * THE INVOICE VIEWER — how a bill's attached scan is shown, everywhere.
@@ -188,6 +188,19 @@ ${imgs}
 }
 
 /**
+ * Where "open" and "download" go. A JobTread file goes through the app so it
+ * keeps its name; any other link (a Drive PDF) is used as it is, because the
+ * app's PDF route only fetches JobTread files and answers anything else with
+ * an error page.
+ */
+const pdfHref = (file: InvoiceFile, download: boolean) => {
+  if (!file.url) return "";
+  if (isBillPdfUrl(file.url)) return namedPdfHref(file, download);
+  const drive = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(file.url);
+  return download && drive ? `https://drive.google.com/uc?export=download&id=${drive[1]}` : file.url;
+};
+
+/**
  * The Download button for a PDF: saves it under its filed name. A phone, and
  * above all the app on an iPhone home screen, opens a download in a bare viewer
  * with no way out, so there SaveFileLink opens the share sheet (Save to Files)
@@ -195,7 +208,7 @@ ${imgs}
  */
 function PdfDownload({ file }: { file: InvoiceFile }) {
   const named = { url: file.url, name: file.saveName || file.name };
-  const href = namedPdfHref(named, true);
+  const href = pdfHref({ ...file, name: named.name }, true);
   if (!href) return null;
   return (
     <SaveFileLink
@@ -328,7 +341,7 @@ export function InvoiceLightbox({
         )}
         {file.url && (
           <a
-            href={isPdf ? namedPdfHref(file, false) : file.url}
+            href={isPdf ? pdfHref(file, false) : file.url}
             target="_blank"
             rel="noreferrer"
             className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-white/90 underline underline-offset-2 hover:text-white"
@@ -435,6 +448,10 @@ export function InvoiceAttachment({
   const src = flatImageSrc(file);
   const isPdf = !isImageFile(file);
   const pages = usePageCount(file);
+  // The preview image failed to load (a Drive PDF the server could not turn
+  // into a picture): show a plain note instead of a broken-image icon.
+  const [failedSrc, setFailedSrc] = useState("");
+  const previewFailed = !!src && failedSrc === src;
 
   // Nothing to show and nowhere to send them: just name the file.
   if (!file.url) {
@@ -443,7 +460,11 @@ export function InvoiceAttachment({
 
   return (
     <div>
-      {src ? (
+      {previewFailed ? (
+        <p className={`${radiusClass} border border-line bg-ink px-3 py-6 text-center text-xs text-neutral-500 dark:text-neutral-400`}>
+          No preview for this PDF. Use the link below to open it.
+        </p>
+      ) : src ? (
         <>
           {/* ONE PAGE PER SCREENFUL, scrolled sideways. Each page is `w-full
               shrink-0`, so a single-page bill is exactly what it was before —
@@ -466,6 +487,7 @@ export function InvoiceAttachment({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={pageSrc(file, n)}
+                  onError={() => n === 1 && setFailedSrc(src)}
                   alt={pages > 1 ? `${file.name ?? "invoice"} page ${n}` : (file.name ?? "invoice")}
                   className={`${maxHClass} ${radiusClass} w-full cursor-zoom-in border border-line object-contain dark:border-neutral-800`}
                 />
@@ -482,7 +504,7 @@ export function InvoiceAttachment({
       {isPdf && !hideLink && (
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <a
-            href={namedPdfHref(file, false)}
+            href={pdfHref(file, false)}
             target="_blank"
             rel="noreferrer"
             className="inline-block text-xs font-semibold text-accent dark:text-accent-soft"
