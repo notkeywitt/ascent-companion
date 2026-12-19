@@ -18,22 +18,29 @@ jobs:
         with:
           ref: main
 
-      - name: Pack UI codebase into one text file
+      - name: Pack codebase into Gemini packs
+        env:
+          GEMINI_PACK_DIR: /tmp/gemini-packs
         run: |
-          npx --yes repomix \
-            --remove-comments \
-            --remove-empty-lines \
-            --include "src/app/**/*.tsx,src/app/**/*.css,src/components/**/*.tsx,src/components/**/*.css,src/styles/**,tailwind.config.*,next.config.*,package.json" \
-            --ignore "src/app/api/**,src/data/**,src/db/**,src/lib/**,**/*.test.*,**/*.spec.*,**/*.lock,**/*.svg,**/*.map,**/*.csv,**/*.pdf,node_modules/**,.next/**,public/**" \
-            --style xml \
-            --output codebase-live.txt
-          ls -lh codebase-live.txt
+          npm run pack
+          ls /tmp/gemini-packs/companion-*.txt >/dev/null 2>&1 || { echo "No companion packs were made"; exit 1; }
+          ls -l /tmp/gemini-packs
 
-      - name: Send packed file to Google Drive
+      - name: Send packs to Google Drive
+        env:
+          SYNC_WEBHOOK_URL: ${{ secrets.SYNC_WEBHOOK_URL }}
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
         run: |
-          RESPONSE=$(curl -sS -L \
-            -H "Content-Type: text/plain" \
-            --data-binary @codebase-live.txt \
-            "${{ secrets.SYNC_WEBHOOK_URL }}?target=nextjs&secret=${{ secrets.SYNC_SECRET }}")
-          echo "$RESPONSE"
-          echo "$RESPONSE" | grep -q '"status":"ok"'
+          for f in /tmp/gemini-packs/companion-*.txt; do
+            fname=$(basename "$f")
+            RESPONSE=$(curl -fsSL \
+              -H "Content-Type: text/plain; charset=utf-8" \
+              --data-binary "@$f" \
+              "${SYNC_WEBHOOK_URL}?file=${fname}&secret=${SYNC_SECRET}") || { echo "$fname: upload failed"; exit 1; }
+            if echo "$RESPONSE" | grep -q '"status":"ok"'; then
+              echo "$fname: $(wc -c < "$f") bytes, status ok"
+            else
+              echo "$fname: $(wc -c < "$f") bytes, status NOT ok"
+              exit 1
+            fi
+          done
