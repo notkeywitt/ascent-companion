@@ -1,5 +1,11 @@
 [
  {
+  "sha": "80463152",
+  "date": "2026-12-18T23:43:20-08:00",
+  "title": "fix broken preview for pdf in drive",
+  "plain": "A Drive PDF with no preview now shows a short note instead of a broken picture, and its Open and Download links work."
+ },
+ {
   "sha": "3028cb85",
   "date": "2026-12-18T23:37:54-08:00",
   "title": "stuck bills open in a pop-up from needs attention",
