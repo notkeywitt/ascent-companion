@@ -25,21 +25,44 @@ const ROUTES = [
   "invoice-draft",
   "lswdd",
   "vendor-create",
+  // Slice 9 (2026-12-19): bill-clone was gated, stuck-vendors gated now.
+  "bill-clone",
+  "stuck-vendors",
 ];
+
+// POST makes sheet-only Apps Script calls (dismiss, link, forget) before its
+// gate. For these the last POST call, the JobTread push, must follow the gate.
+// Every other route: no Apps Script call in POST may come before the gate.
+const SHEET_CALLS_BEFORE_GATE = new Set(["uncaptured", "needs-project", "lswdd"]);
 
 const src = (r: string) => readFileSync(join(__dirname, "..", "app", "api", r, "route.ts"), "utf8");
 
+// The POST handler's source: from its export to the next top-level export.
+const postOf = (s: string) => {
+  const at = s.search(/export async function POST\b/);
+  if (at < 0) return "";
+  const next = s.slice(at + 1).search(/\nexport /);
+  return next < 0 ? s.slice(at) : s.slice(at, at + 1 + next);
+};
+
 describe("Apps Script write routes check the writes switch", () => {
-  it.each(ROUTES)("/api/%s calls writesEnabled() before Apps Script", (r) => {
+  it("locks 15 routes", () => expect(ROUTES).toHaveLength(15));
+
+  it.each(ROUTES)("/api/%s calls writesEnabled() in POST before Apps Script", (r) => {
     const s = src(r);
     expect(s).toMatch(/import \{[^}]*\bwritesEnabled\b[^}]*\} from "@\/lib\/config"/);
-    const gate = s.indexOf("writesEnabled()");
+    const post = postOf(s);
+    expect(post).not.toBe("");
+    const gate = post.indexOf("writesEnabled()");
     expect(gate).toBeGreaterThan(-1);
-    // The write call comes after the gate. (A read such as GET listTasks may
-    // come before it; the last Apps Script call in each file is the write.)
-    const calls = [...s.matchAll(/callAppsScript(?:Response|OrThrow)?(?:<[^(\n]*>)?\(/g)].map((m) => m.index ?? -1);
-    const lastCall = Math.max(-1, ...calls);
-    expect(lastCall).toBeGreaterThan(gate);
+    // A GET read (listTasks, listStuckVendors) may call Apps Script anywhere;
+    // only the POST handler is checked.
+    const calls = [...post.matchAll(/callAppsScript(?:Response|OrThrow)?(?:<[^(\n]*>)?\(/g)].map((m) => m.index ?? -1);
+    if (SHEET_CALLS_BEFORE_GATE.has(r)) {
+      expect(Math.max(-1, ...calls)).toBeGreaterThan(gate);
+    } else {
+      for (const c of calls) expect(c).toBeGreaterThan(gate);
+    }
   });
 });
 

@@ -12,6 +12,7 @@ const post = (body: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("COMPANION_WRITES_ENABLED", "true");
   callAppsScriptOrThrow.mockResolvedValue({ ok: true });
 });
 
@@ -31,5 +32,14 @@ describe("/api/stuck-vendors forget", () => {
   it("links a vendor without a confirm", async () => {
     expect((await post({ expId: "E1", linkAccountId: "A1" })).status).toBe(200);
     expect(callAppsScriptOrThrow.mock.calls[0][0].action).toBe("linkVendor");
+  });
+});
+
+describe("/api/stuck-vendors with writes off", () => {
+  it("refuses a forget and a link, and never calls Apps Script", async () => {
+    vi.stubEnv("COMPANION_WRITES_ENABLED", "false");
+    expect((await post({ expId: "E1", confirm: true })).status).toBe(409);
+    expect((await post({ expId: "E1", linkAccountId: "A1" })).status).toBe(409);
+    expect(callAppsScriptOrThrow).not.toHaveBeenCalled();
   });
 });

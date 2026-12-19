@@ -1,6 +1,8 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { callAppsScriptOrThrow } from "@/lib/appsScript";
+import { writesEnabled } from "@/lib/config";
+import { writesOffResponse } from "@/lib/writesOff";
 
 // Proxy the unmatched-vendor alert to the Apps Script doPost router
 // (action "listStuckVendors" — Diagnostics.js).
@@ -97,6 +99,8 @@ export async function POST(req: NextRequest) {
   if (!linkAccountId && body.confirm !== true) {
     return NextResponse.json({ error: "Forgetting a bill needs confirm: true." }, { status: 400 });
   }
+  // Both actions change the live sheet, Drive and Gmail: a preview must not.
+  if (!writesEnabled()) return writesOffResponse();
   try {
     const res = linkAccountId
       ? await callAppsScriptOrThrow({ action: "linkVendor", expId, accountId: linkAccountId }, { timeoutMs: 50_000 })
