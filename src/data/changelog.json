@@ -1,5 +1,11 @@
 [
  {
+  "sha": "c4934aee",
+  "date": "2026-12-19T06:55:55-08:00",
+  "title": "week calendar: detail control, copy from others, cleaner split view",
+  "plain": "The Split View calendar has a Compact/Normal/Detailed control, one-click Copy to my time and Copy day for another person's entries, a side panel for details on wide screens, and a shorter header."
+ },
+ {
   "sha": "15ab4eee",
   "date": "2026-12-18T23:51:15-08:00",
   "title": "stuck bills load from a shared one-minute copy",
