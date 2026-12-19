@@ -1,5 +1,11 @@
 [
  {
+  "sha": "b8c8f0d4",
+  "date": "2026-12-19T19:19:31Z",
+  "title": "open the phone menu at full height",
+  "plain": "On a phone, the menu now opens all the way up instead of stopping halfway."
+ },
+ {
   "sha": "5a79cc49",
   "date": "2026-12-19T19:10:33Z",
   "title": "widen employee time clock and timesheets for desktop",
