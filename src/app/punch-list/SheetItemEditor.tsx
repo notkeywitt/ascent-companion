@@ -3,14 +3,15 @@
 import { useState } from "react";
 
 import { Sheet } from "@/components/Sheet";
-import { Banner, Button, FilterChip, Input, Label, MetaLine, Select, Textarea } from "@/components/ui";
+import { Banner, Button, Card, FilterChip, Input, Label, MetaLine, Select, Textarea } from "@/components/ui";
 import { sheetDate, type PunchSheetState, type SheetColumn, type SheetItem, type SheetOp } from "@/lib/punchSheet";
 
 /**
  * One item of an imported punch list, in a bottom sheet: every shown column as
  * a field (a dropdown, a date with Today, long text or text), the crew on it,
  * and the JobTread to-do. A dropdown or crew tap saves at once; a typed field
- * saves when you leave it. A new item (`draft`) saves on Add.
+ * saves when you leave it. A new item (`draft`) saves on Add. `inline` shows
+ * the same fields in a side panel (desktop) instead of the bottom sheet.
  */
 
 export interface CrewMember {
@@ -100,6 +101,7 @@ export function SheetItemEditor({
   onOp,
   onTask,
   onClose,
+  inline = false,
 }: {
   state: PunchSheetState;
   /** A saved item, or a new one not yet added (row 0, no updatedAt). */
@@ -112,6 +114,8 @@ export function SheetItemEditor({
   onOp: (op: SheetOp) => Promise<boolean>;
   onTask: (itemId: string, dueDate: string) => Promise<void>;
   onClose: () => void;
+  /** Desktop: a side panel card, not a bottom sheet. */
+  inline?: boolean;
 }) {
   const draft = !item.updatedAt;
   const [cells, setCells] = useState<string[]>(item.cells);
@@ -137,25 +141,20 @@ export function SheetItemEditor({
   };
   const conflict = (c: number) => item.conflicts?.[String(c)];
 
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={draft ? "New item" : title || "Item"}
-      footer={
-        draft ? (
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button onClick={add} disabled={busy || !cells.some((v) => v.trim())}>
-              Add
-            </Button>
-          </div>
-        ) : undefined
-      }
-    >
-      <div className="space-y-4 pb-4">
+  const heading = draft ? "New item" : title || "Item";
+  const footer = draft ? (
+    <div className="flex justify-end gap-2">
+      <Button variant="ghost" onClick={onClose}>
+        Cancel
+      </Button>
+      <Button onClick={add} disabled={busy || !cells.some((v) => v.trim())}>
+        Add
+      </Button>
+    </div>
+  ) : undefined;
+
+  const body = (
+      <div className={inline ? "space-y-4" : "space-y-4 pb-4"}>
         {canSheet && item.gone && (
           <Banner tone="warning">
             <p>This row is no longer in the sheet.</p>
@@ -258,6 +257,26 @@ export function SheetItemEditor({
           />
         )}
       </div>
+  );
+
+  if (inline) {
+    return (
+      <Card className="space-y-4">
+        <div className="flex items-start gap-2">
+          <h2 className="min-w-0 flex-1 text-base font-semibold">{heading}</h2>
+          <Button variant="ghost" size="xs" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+        {body}
+        {footer}
+      </Card>
+    );
+  }
+
+  return (
+    <Sheet open onClose={onClose} title={heading} footer={footer}>
+      {body}
     </Sheet>
   );
 }

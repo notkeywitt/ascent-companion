@@ -768,7 +768,7 @@ function EntryBody({ e }: { e: HistoryEntry }) {
               .join(" · ")}
           </span>
         )}
-        {e.notes && <span className="block truncate text-xs text-neutral-400">{e.notes}</span>}
+        {e.notes && <span className="block truncate text-xs text-neutral-400 lg:whitespace-normal lg:line-clamp-2">{e.notes}</span>}
       </span>
       <span className="shrink-0 text-right">
         <span className="block text-[15px] font-bold tabular-nums">
