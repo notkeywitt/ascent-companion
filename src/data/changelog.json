@@ -1,5 +1,11 @@
 [
  {
+  "sha": "ad63cfd3",
+  "date": "2026-12-19T01:30:06Z",
+  "title": "gate stuck-vendor actions behind the preview writes check",
+  "plain": "On a phone preview, linking or forgetting a stuck-vendor bill is now refused instead of changing the live sheet, Gmail or Drive."
+ },
+ {
   "sha": "101c5487",
   "date": "2026-12-19T01:14:54Z",
   "title": "add 23 missing files, pages and components to the codebase map",
