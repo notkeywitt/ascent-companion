@@ -1,5 +1,11 @@
 [
  {
+  "sha": "cd59f0aa",
+  "date": "2026-12-19T11:45:16-08:00",
+  "title": "make time, change orders, punch list and lead research full-width on desktop",
+  "plain": "Time, Change Orders, Punch List and Property Research now fill the desktop screen, with inline filters on Change Orders and a side-by-side item editor on Punch Lists."
+ },
+ {
   "sha": "b8c8f0d4",
   "date": "2026-12-19T19:19:31Z",
   "title": "open the phone menu at full height",
