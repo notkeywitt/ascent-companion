@@ -210,6 +210,26 @@ including edge middleware.
 | `jobtread/lswddBills.ts` | One job's bills from an LSWDD statement, as the LSWDD page lists them. |
 | `onboarding/open.ts` | Does this person still owe new-hire paperwork? Server only. |
 
+### More shared modules (added to the map 2026-12-19)
+
+| File | Purpose |
+|---|---|
+| `billPdfUrl.ts` | Links for a bill's PDF that save and open under its stored file name, not JobTread's long token. They go through `/api/bill/pdf`. |
+| `heatMap.ts` | The island heat map's maths: weighted places (jobs, trips) become a grid of warm squares on the Lopez map. Pure. `IslandHeatMap` draws it. |
+| `invoicePno.ts` | Is every line on a client invoice priced at the job's P&O markup? The pure rule. The JobTread read is `jobtread/invoicePno.ts`. |
+| `pdfFileName.ts` | The name a downloaded PDF is saved under: the clean Drive name, never a token. Only what a path or header cannot carry is changed. |
+| `recentActivity.ts` | Hours and dollars per job over the last 30 days, and the blend that warms the heat map. Pure. The read is `jobtread/recentActivity.ts`. |
+| `replaceInvoice.ts` | Replace Invoice: checks what the pop-up sent against the bill's real lines and turns it into the writes to make. Pure. The route is `/api/bill/replace-invoice`. |
+| `sopAiFormat.ts` | Claude turns pasted text into a draft SOP (title, category, steps). Used by `/api/sops/format`. Claude cost is tracked. |
+| `sopDoc.ts` | Reads an SOP's Google Doc copy back into the app, and says whether the Doc was edited in Drive since the last sync. |
+| `sopSeeds.ts` | Starter SOPs written from the Drive "0) Operations" docs. Each is copied into the saved list once, so a later edit or delete sticks. |
+| `sopStore.ts` | Server read and edit of the saved SOP list (`company_details`, key `sops`), and the check that only office and admin may sync SOP Docs. |
+| `widgetSummary.ts` | The iPhone Home Screen widget's counts (`/api/widget-summary`). A count that could not be read is `null`, never a wrong 0. |
+| `jobtread/invoicePno.ts` | JobTread read: each client invoice checked against its job's P&O. Two phases per invoice: the job's custom fields, then the lines. |
+| `jobtread/jobMonthReads.ts` | JobTread reads for a month: a job's bills, time and bill lines, the org-wide time, and the job lists (jobs, a person's jobs, job phases). |
+| `jobtread/monthlyInvoicing.ts` | JobTread reads for the month-wide Invoicing preview: jobs with uninvoiced bills, open customer invoices, a job's client documents, the month's time and all bills. |
+| `jobtread/recentActivity.ts` | JobTread read: recent hours and bill dollars per job, for the heat map and Jobs Hub. |
+
 ### `src/lib/findings.ts` — the warnings (`/attention`)
 
 **Three kinds, one rule each** (owner, 2026-12-09; the LSWDD pay pop-up is the
@@ -487,6 +507,10 @@ Each page is a server component (`page.tsx`) that hands non-secret context to a
 - **Added to the map 2026-12-16:** `renewals` (Renewals: licences, insurance and
   other things with a due date; office + admin; `Renewals.tsx` → `/api/renewals`).
 
+- **Added to the map 2026-12-19:** `heat-map` (Island Heat Map: Lopez Island
+  warmed in where the jobs are, over `/api/jobs` only, no money; `page.tsx` →
+  `HeatMapClient.tsx`; a tab in the Jobs workspace; view group Office).
+
 ## `src/app/api/` — server routes (the only place the grant key is used)
 
 Grouped by domain; each folder is `…/route.ts`.
@@ -585,6 +609,10 @@ Grouped by domain; each folder is `…/route.ts`.
   (change a draft bill's vendor through Apps Script), `check-mailed` (Accounts
   Payable "check mailed" marks; companion DB only, not a JobTread write),
   `renewals` (the Renewals list, one JSON row in `company_details`).
+
+- **Added to the map 2026-12-19:** `widget-summary` (the iPhone Home Screen
+  widget's counts. Read-only, counts only, no names or amounts. It checks a
+  `WIDGET_TOKEN` bearer token itself, so its path is public in `views.ts`).
 
 ## `src/components/` — UI
 
@@ -685,6 +713,16 @@ Grouped by domain; each folder is `…/route.ts`.
   `StatementShell` (the shared header of the Sunset, LSWDD and Amazon tabs),
   `SunsetJobCredits` (statement credits placed on jobs), `ToolsTabs` (the tab strip
   across the Tools pages).
+
+- **Added to the map 2026-12-19:** `IslandBubbleMap` (the island with one bubble per
+  job: size is hours, colour is bills; drawn inside `JobsHeatPanel`),
+  `IslandHeatMap` (the island with busy corners warmed in), `JobHeatGrid` (every
+  busy job in a row with two warm cells, bills and hours), `JobsHeatPanel` (the
+  Jobs Hub's recent-activity panel: the top jobs and the bubble map), `PnoMark`
+  (one mark per client invoice: does every line carry the job's P&O; marks drawn
+  together share one read of `/api/stage/pno`), `TimeFilters` (the time-entry
+  list's row shape, small helpers and filter controls; `TimeEntryList.tsx`
+  re-exports it).
 
 ## `src/db/` — companion DB (Drizzle + libSQL; companion-only data, NOT JobTread)
 
