@@ -1,5 +1,11 @@
 [
  {
+  "sha": "eb0816db",
+  "date": "2026-12-19T01:04:43Z",
+  "title": "lock four more apps script write routes behind the preview writes check",
+  "plain": "No change you will see: an automatic check now makes sure four more JobTread actions stay switched off in the phone preview."
+ },
+ {
   "sha": "365b9526",
   "date": "2026-12-18T23:44:28Z",
   "title": "sync owner to-dos",
