@@ -304,6 +304,7 @@ export function AppMenu({
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
+        expandable={false}
         label={account ? "Account" : "Menu"}
         title={
           <div className="flex items-center gap-3">
