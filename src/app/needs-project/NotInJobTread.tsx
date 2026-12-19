@@ -50,7 +50,7 @@ export function NotInJobTread({ embedded = false, switcher }: { embedded?: boole
         titleSlot={embedded ? (switcher ?? <span className="sr-only">Stuck</span>) : undefined}
         description={embedded ? undefined : "Every bill that has not reached JobTread: no job yet, a vendor JobTread does not have, or a capture that was never pushed."}
         actions={
-          <Button variant="secondary" size="sm" onClick={() => void reload()} disabled={loading}>
+          <Button variant="secondary" size="sm" onClick={() => void reload(true)} disabled={loading}>
             {loading ? "Refreshing…" : "Refresh"}
           </Button>
         }

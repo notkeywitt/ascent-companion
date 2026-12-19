@@ -4,6 +4,7 @@ import { appsScriptWriteEvent } from "@/lib/billJournal";
 import { openJournal } from "@/lib/financialJournal";
 import { writesEnabled } from "@/lib/config";
 import { writesOffResponse } from "@/lib/writesOff";
+import { dropStuckBillsCache, readStuckList } from "@/lib/stuckBillsCache";
 
 // Proxy the Needs-Project review queue to the Apps Script doPost router. These are
 // ingested bills held for a JOB decision (Status "Needs Review", no Project ID,
@@ -16,9 +17,14 @@ import { writesOffResponse } from "@/lib/writesOff";
 //   APPS_SCRIPT_SYNC_URL, APPS_SCRIPT_SYNC_SECRET
 export const maxDuration = 120;
 
-// GET /api/needs-project → { ok, items: [{ expId, vendor, amount, date, driveUrl }] }
-export async function GET() {
-  return callAppsScriptResponse({ action: "listNeedsProject" });
+// GET /api/needs-project[?refresh=1] → { ok, items: [{ expId, vendor, amount, date, driveUrl }] }
+// Answered from the shared one-minute copy (lib/stuckBillsCache); refresh=1 reads afresh.
+export async function GET(req: NextRequest) {
+  try {
+    return NextResponse.json(await readStuckList("listNeedsProject", req.nextUrl.searchParams.get("refresh") === "1"));
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Unknown error" }, { status: 502 });
+  }
 }
 
 // POST /api/needs-project
@@ -38,7 +44,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "expId is required." }, { status: 400 });
   }
   if (body.dismiss === true) {
-    return callAppsScriptResponse({ action: "dismissNeedsProject", expId });
+    const res = await callAppsScriptResponse({ action: "dismissNeedsProject", expId });
+    dropStuckBillsCache();
+    return res;
   }
   const jobId = String(body.jobId ?? "").trim();
   if (!jobId) {
@@ -54,6 +62,8 @@ export async function POST(req: NextRequest) {
     { action: "resolveNeedsProject", expId, jobId },
     { timeoutMs: 110_000 },
   );
+  // The job is written to the sheet before the push, so drop the copy even on a failed push.
+  dropStuckBillsCache();
   await journal.record([
     appsScriptWriteEvent({
       action: "bill.create",

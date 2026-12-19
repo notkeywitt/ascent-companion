@@ -131,12 +131,28 @@ async function read<T>(url: string): Promise<{ data?: T; error?: string }> {
   }
 }
 
-/** Re-read the lists this person may see (each rides its own view). */
-export async function loadStuck(can: { held: boolean; never: boolean }): Promise<void> {
+let inflight: Promise<void> | null = null;
+
+/**
+ * Re-read the lists this person may see (each rides its own view). A read
+ * already running is shared (the page and the pop-up mount together), unless
+ * `fresh` (the Refresh button) asks the server to skip its one-minute copy.
+ */
+export function loadStuck(can: { held: boolean; never: boolean }, fresh = false): Promise<void> {
+  if (inflight && !fresh) return inflight;
+  const p = readStuck(can, fresh).finally(() => {
+    if (inflight === p) inflight = null;
+  });
+  inflight = p;
+  return p;
+}
+
+async function readStuck(can: { held: boolean; never: boolean }, fresh: boolean): Promise<void> {
   set({ loading: true });
+  const q = fresh ? "?refresh=1" : "";
   const [h, n] = await Promise.all([
-    can.held ? read<{ items?: Omit<HeldBill, "kind">[] }>("/api/needs-project") : null,
-    can.never ? read<{ items?: Omit<NeverBill, "kind">[]; scanned?: number; since?: string }>("/api/uncaptured") : null,
+    can.held ? read<{ items?: Omit<HeldBill, "kind">[] }>(`/api/needs-project${q}`) : null,
+    can.never ? read<{ items?: Omit<NeverBill, "kind">[]; scanned?: number; since?: string }>(`/api/uncaptured${q}`) : null,
   ]);
   set({
     loading: false,

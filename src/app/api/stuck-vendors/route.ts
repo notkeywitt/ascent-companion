@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { callAppsScriptOrThrow } from "@/lib/appsScript";
 import { writesEnabled } from "@/lib/config";
 import { writesOffResponse } from "@/lib/writesOff";
+import { dropStuckBillsCache } from "@/lib/stuckBillsCache";
 
 // Proxy the unmatched-vendor alert to the Apps Script doPost router
 // (action "listStuckVendors" — Diagnostics.js).
@@ -106,6 +107,7 @@ export async function POST(req: NextRequest) {
       ? await callAppsScriptOrThrow({ action: "linkVendor", expId, accountId: linkAccountId }, { timeoutMs: 50_000 })
       : await callAppsScriptOrThrow({ action: "forgetStuckBill", expId, confirm: true }, { timeoutMs: 50_000 });
     revalidateTag("stuck-vendors");
+    dropStuckBillsCache();
     return NextResponse.json(res, { status: 200 });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Unknown error" }, { status: 502 });
